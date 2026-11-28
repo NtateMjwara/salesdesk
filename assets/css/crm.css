@@ -235,14 +235,18 @@
 }
 
 /* ── My day (dealer and exec dashboards) ─────────────────────── */
-.crm-myday { margin-bottom: 1.5rem; }
+.crm-myday { margin-bottom: 24px; }
+.crm-myday__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.crm-myday__head .ui-section-title { display: flex; align-items: center; gap: 8px; }
+.crm-myday__head .ui-seg__count { background: var(--white); border: 1px solid var(--border); }
+.crm-myday__all { display: inline-flex; align-items: center; min-height: 40px; font-size: 14px; font-weight: 600; text-decoration: none; }
 .crm-myday__clear {
   display: flex; align-items: center; gap: 10px;
   padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--r-md);
   background: var(--white); font-size: 15px; color: var(--muted);
 }
 .crm-myday__clear i { color: var(--green); }
-.crm-myday__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.crm-myday__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
 .crm-myday__group {
   background: var(--white); border: 1px solid var(--border); border-radius: var(--r-md);
   padding: 12px 14px; border-top: 3px solid var(--border);

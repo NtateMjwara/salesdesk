@@ -1,0 +1,10 @@
+/* SalesDesk: dealer and exec "Today" screens (UX phase 2). Components come from ui.css; My day from crm.css. */
+
+.today-alert { margin-bottom: 12px; }
+.today-alert a { font-weight: 600; margin-left: 4px; }
+.today-grid { display: grid; gap: 28px; }
+@media (min-width: 1024px) { .today-grid { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; } }
+.today-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.today-head__more { display: inline-flex; align-items: center; min-height: 40px; font-size: 14px; font-weight: 600; text-decoration: none; }
+.today-team { margin-top: 12px; }
+.crm-myday + .ui-stats { margin-top: 4px; }

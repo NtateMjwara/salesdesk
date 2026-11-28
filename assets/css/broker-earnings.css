@@ -1,0 +1,35 @@
+/* SalesDesk: broker Earnings (UX phase 3). Tables, pills, cards and fields come from ui.css. */
+
+.be-alert { margin-bottom: 16px; }
+.be-alert a { font-weight: 600; margin-left: 4px; }
+
+/* What's owed and what's been paid, first */
+.be-summary { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); margin-bottom: 10px; }
+@media (min-width: 768px) { .be-summary { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); } }
+.be-summary__main, .be-summary__side {
+  display: flex; flex-direction: column; gap: 2px; padding: 20px; border-radius: var(--r-lg); border: 1px solid var(--border); background: var(--white);
+}
+.be-summary__main { background: var(--gr-bg); border-color: var(--gr-b); }
+.be-summary__label { font-size: 14px; font-weight: 600; color: var(--text2); }
+.be-summary__main .be-summary__label { color: var(--green); }
+.be-summary__amount { font-size: 36px; font-weight: 700; line-height: 1.15; color: var(--green); }
+.be-summary__paid { font-size: var(--ui-fs-number); font-weight: 700; line-height: 1.2; color: var(--text); }
+.be-summary__sub { font-size: 14px; color: var(--muted); }
+.be-how { margin: 0 0 24px; font-size: var(--ui-fs-body); color: var(--muted); line-height: 1.55; max-width: 72ch; }
+
+.be-section { margin-bottom: 28px; }
+.be-section > .ui-section-title { margin-bottom: 12px; }
+.be-net { color: var(--green); }
+.be-gross { display: block; font-size: var(--ui-fs-caption); color: var(--muted); font-weight: 400; }
+.be-mono { font-family: var(--mono); font-size: 14px; }
+@media (max-width: 767px) { .ui-table td.is-num { text-align: right; } .be-gross { text-align: right; } }
+
+/* Bank account */
+.be-bank { display: flex; align-items: center; gap: 14px; padding: 14px 16px; margin-bottom: 12px; border-radius: var(--r-md); background: var(--bg); border: 1px solid var(--border); }
+.be-bank__icon { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: var(--r-md); background: var(--p-light); color: var(--p); flex-shrink: 0; }
+.be-bank__info { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: var(--ui-fs-body); color: var(--text2); }
+.be-bank__info strong { color: var(--text); font-size: var(--ui-fs-emph); }
+.be-bankform > summary { list-style: none; }
+.be-bankform > summary::-webkit-details-marker { display: none; }
+.be-bankform[open] > summary { display: none; }
+.be-bankform form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }

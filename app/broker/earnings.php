@@ -17,6 +17,7 @@ require_once '../../includes/database.php';
 require_once '../../includes/functions.php';
 require_once '../../includes/vip_network.php';   // 4a: network bonus
 require_once '../../includes/csrf.php';
+require_once '../../includes/ui.php';   // UX phase 3: shared components
 
 applyCachePolicy('auth');
 requireLogin();
@@ -29,7 +30,7 @@ $userId = (int) $_SESSION['user_id'];
 $deskStmt = $pdo->prepare("SELECT id, display_name FROM salesdesks WHERE user_id = ? AND is_active = 1 LIMIT 1");
 $deskStmt->execute([$userId]);
 $desk = $deskStmt->fetch();
-if (!$desk) { redirect('/auth/register.php'); }
+if (!$desk) { redirect('/auth/register'); }
 $salesdeskId = (int) $desk['id'];
 
 $csrf = generateCSRFToken();
@@ -73,15 +74,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     is_primary=1
             ")->execute([$userId, $holder, $bank, preg_replace('/\s/', '', $accNum), preg_replace('/\s/', '', $branch), $accType]);
             $_SESSION['flash_ok'] = 'Bank account saved successfully.';
-            redirect('/app/broker/earnings.php');
+            redirect('/app/broker/earnings');
         }
     }
 }
 
 $bankErrors = $bankErrors ?? [];
-$flash      = $_SESSION['flash_ok']    ?? '';
-$flashError = $_SESSION['flash_error'] ?? '';
-unset($_SESSION['flash_ok'], $_SESSION['flash_error']);
+// UX phase 3: saved messages show as the app's toast (layout-app.php); bank form errors stay in the form.
 
 // ── Load bank account ─────────────────────────────────────────
 $bankStmt = $pdo->prepare("
@@ -143,296 +142,136 @@ $saBanks = [
 ];
 
 // ── Render ────────────────────────────────────────────────────
-$pageTitle = 'Earnings | ' . $desk['display_name'];
+$pageTitle  = 'Earnings';
+$pageStyles = ['/assets/css/broker-earnings.css'];
+$e = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+$commPill = static fn(string $st): string => match ($st) {
+    'pending'    => sdUiPill('pending', 'Waiting for approval'),
+    'approved'   => sdUiPill('approved', 'Approved'),
+    'scheduled'  => sdUiPill('scheduled', 'Payout scheduled', 'blue'),
+    'processing' => sdUiPill('processing', 'Being paid', 'blue'),
+    'paid'       => sdUiPill('paid', 'Paid'),
+    'failed'     => sdUiPill('failed', 'Payout failed'),
+    default      => sdUiPill($st),
+};
+$owed  = (float) $totals['total_pending'];
+$paid  = (float) $totals['total_paid'];
+$owedN = count(array_filter($commissions, static fn($c) => in_array($c['status'], ['pending', 'approved', 'scheduled'], true)));
+$val   = static fn(string $k): string => (string) ($_POST[$k] ?? ($k === 'account_number' || !is_array($bankAccount) ? '' : ($bankAccount[$k] ?? '')));   // the account number is never shown back
+
 ob_start();
 ?>
+<?= sdUiPageHeader('Your *earnings*', $desk['display_name']) ?>
 
-<?php if ($flash): ?>
-<div class="alert alert-success" style="margin-bottom:1rem">
-  <i class="fa-solid fa-circle-check alert-icon"></i> <?= htmlspecialchars($flash) ?>
-</div>
-<?php endif; ?>
-<?php if ($flashError): ?>
-<div class="alert alert-error" style="margin-bottom:1rem">
-  <i class="fa-solid fa-circle-exclamation alert-icon"></i> <?= htmlspecialchars($flashError) ?>
+<?php if (!$bankAccount): ?>
+<div class="alert alert-warn be-alert">
+  <i class="fa-solid fa-building-columns alert-icon" aria-hidden="true"></i>
+  <div><strong>Add your bank account so SalesDesk can pay you.</strong> <a href="#bank">Add it now</a></div>
 </div>
 <?php endif; ?>
 
-<div class="earnings-header">
-  <div>
-    <h1 class="earnings-title">Earnings</h1>
-    <p style="font-size:13px;color:var(--muted);margin-top:2px;"><?= htmlspecialchars($desk['display_name']) ?></p>
+<section class="be-summary" aria-label="Summary">
+  <div class="be-summary__main">
+    <span class="be-summary__label">Owed to you</span>
+    <span class="be-summary__amount"><?= formatZAR($owed) ?></span>
+    <span class="be-summary__sub"><?= $owedN ? $owedN . ' commission' . ($owedN === 1 ? '' : 's') . ' on the way' : 'Nothing waiting right now' ?></span>
   </div>
-</div>
+  <div class="be-summary__side">
+    <span class="be-summary__label">Paid to you</span>
+    <span class="be-summary__paid"><?= formatZAR($paid) ?></span>
+    <span class="be-summary__sub"><?= (int) $totals['count_paid'] ?> commission<?= (int) $totals['count_paid'] === 1 ? '' : 's' ?> all time</span>
+  </div>
+</section>
+<p class="be-how">How it works: when a buyer you sent buys the car, the dealership closes the deal and your commission is created.
+  SalesDesk approves it, then pays it into your bank account. Amounts are after the SalesDesk fee.</p>
 
-<!-- Summary cards -->
-<div class="earnings-summary">
-  <div class="earn-card">
-    <div class="earn-card-icon" style="background:var(--gr-bg);color:var(--green)">
-      <i class="fa-solid fa-circle-check"></i>
-    </div>
-    <div>
-      <div class="earn-card-num"><?= formatZAR((float)$totals['total_paid']) ?></div>
-      <div class="earn-card-label">Total paid out</div>
-      <div class="earn-card-sub"><?= (int)$totals['count_paid'] ?> commission<?= (int)$totals['count_paid'] !== 1 ? 's' : '' ?></div>
-    </div>
-  </div>
-  <div class="earn-card">
-    <div class="earn-card-icon" style="background:var(--amb-bg);color:var(--amber)">
-      <i class="fa-solid fa-clock"></i>
-    </div>
-    <div>
-      <div class="earn-card-num"><?= formatZAR((float)$totals['total_pending']) ?></div>
-      <div class="earn-card-label">Pending</div>
-      <div class="earn-card-sub"><?= (int)$totals['count_pending'] ?> commission<?= (int)$totals['count_pending'] !== 1 ? 's' : '' ?></div>
-    </div>
-  </div>
-  <div class="earn-card">
-    <div class="earn-card-icon" style="background:var(--p-light);color:var(--p)">
-      <i class="fa-solid fa-sack-dollar"></i>
-    </div>
-    <div>
-      <div class="earn-card-num"><?= formatZAR((float)$totals['total_paid'] + (float)$totals['total_pending']) ?></div>
-      <div class="earn-card-label">All-time earnings</div>
-      <div class="earn-card-sub">Gross → net after platform fee</div>
-    </div>
-  </div>
-</div>
-
-<!-- Bank account setup -->
-<div class="earn-section">
-  <div class="section-head" style="margin-bottom:.75rem">
-    <h2 class="section-title">
-      <i class="fa-solid fa-building-columns" style="color:var(--p);margin-right:5px"></i>
-      Bank account
-    </h2>
-    <?php if (!$bankAccount): ?>
-    <span class="badge badge-pending">Setup required</span>
-    <?php endif; ?>
-  </div>
-
-  <?php if ($bankAccount && empty($bankErrors)): ?>
-  <!-- Show existing account -->
-  <div class="bank-card">
-    <div class="bank-card-icon"><i class="fa-solid fa-building-columns"></i></div>
-    <div class="bank-card-info">
-      <div class="bank-name"><?= htmlspecialchars($bankAccount['bank_name']) ?></div>
-      <div class="bank-holder"><?= htmlspecialchars($bankAccount['account_holder']) ?></div>
-      <div class="bank-num">···· <?= htmlspecialchars(substr($bankAccount['account_number'], -4)) ?>
-        · <?= ucfirst($bankAccount['account_type']) ?>
-      </div>
-    </div>
-    <button class="btn btn-ghost btn-sm" onclick="document.getElementById('bankForm').style.display='block';this.style.display='none'">
-      <i class="fa-solid fa-pen"></i> Update
-    </button>
-  </div>
-  <div id="bankForm" style="display:none;margin-top:12px;">
-  <?php else: ?>
-  <?php if (!$bankAccount): ?>
-  <div class="alert alert-warn" style="margin-bottom:1rem">
-    <i class="fa-solid fa-triangle-exclamation alert-icon"></i>
-    Add your bank account to receive commission payouts.
-  </div>
-  <?php endif; ?>
-  <?php if (!empty($bankErrors)): ?>
-  <div class="alert alert-error" style="margin-bottom:1rem">
-    <i class="fa-solid fa-circle-exclamation alert-icon"></i>
-    <?= htmlspecialchars($bankErrors[0]) ?>
-  </div>
-  <?php endif; ?>
-  <div id="bankForm">
-  <?php endif; ?>
-
-    <form method="POST">
-      <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
-      <input type="hidden" name="action" value="save_bank_account">
-      <div class="frow">
-        <div class="fgroup">
-          <label class="flabel" for="account_holder">Account holder name</label>
-          <input class="finput" type="text" id="account_holder" name="account_holder"
-                 required maxlength="120" autocomplete="name"
-                 placeholder="Full legal name or company name"
-                 value="<?= htmlspecialchars($_POST['account_holder'] ?? $bankAccount['account_holder'] ?? '') ?>">
-        </div>
-        <div class="fgroup">
-          <label class="flabel" for="bank_name">Bank</label>
-          <select class="finput" id="bank_name" name="bank_name" required>
-            <option value="">— Select bank —</option>
-            <?php foreach ($saBanks as $b): ?>
-            <option value="<?= htmlspecialchars($b) ?>"
-              <?= (($_POST['bank_name'] ?? $bankAccount['bank_name'] ?? '') === $b) ? 'selected' : '' ?>>
-              <?= htmlspecialchars($b) ?>
-            </option>
-            <?php endforeach; ?>
-          </select>
-        </div>
-      </div>
-      <div class="frow">
-        <div class="fgroup">
-          <label class="flabel" for="account_number">Account number</label>
-          <input class="finput" type="text" id="account_number" name="account_number"
-                 required maxlength="20" inputmode="numeric"
-                 placeholder="Digits only"
-                 value="<?= htmlspecialchars($_POST['account_number'] ?? '') ?>">
-        </div>
-        <div class="fgroup">
-          <label class="flabel" for="branch_code">Branch code</label>
-          <input class="finput" type="text" id="branch_code" name="branch_code"
-                 required maxlength="6" inputmode="numeric"
-                 placeholder="e.g. 250655"
-                 value="<?= htmlspecialchars($_POST['branch_code'] ?? $bankAccount['branch_code'] ?? '') ?>">
-        </div>
-      </div>
-      <div class="fgroup">
-        <label class="flabel" for="account_type">Account type</label>
-        <select class="finput" id="account_type" name="account_type" style="max-width:200px">
-          <?php foreach (['cheque'=>'Cheque','savings'=>'Savings','transmission'=>'Transmission'] as $v=>$l): ?>
-          <option value="<?= $v ?>" <?= (($_POST['account_type'] ?? $bankAccount['account_type'] ?? 'cheque') === $v) ? 'selected' : '' ?>>
-            <?= $l ?>
-          </option>
-          <?php endforeach; ?>
-        </select>
-      </div>
-      <div class="alert alert-info" style="margin-bottom:1rem">
-        <i class="fa-solid fa-shield-halved alert-icon"></i>
-        Your banking details are stored securely and only used for commission payouts.
-        We will never share your details with third parties.
-      </div>
-      <button class="btn btn-primary" type="submit">
-        <i class="fa-solid fa-floppy-disk"></i> Save bank account
-      </button>
-    </form>
-  </div>
-</div>
-
-<!-- Commissions table -->
-<div class="earn-section">
-  <div class="section-head" style="margin-bottom:.75rem">
-    <h2 class="section-title">Commission history</h2>
-    <span class="section-count"><?= count($commissions) ?></span>
-  </div>
-
+<section class="be-section" aria-labelledby="beComm">
+  <h2 class="ui-section-title" id="beComm">Commissions</h2>
   <?php if (empty($commissions)): ?>
-  <div class="empty">
-    <span class="empty-icon"><i class="fa-solid fa-coins"></i></span>
-    No commissions yet. Commissions are created when a dealer closes a lead.
-  </div>
+  <?= sdUiEmpty('No commissions yet', 'A commission is created when a dealership closes a sale on a lead from your desk.',
+      [['See your leads', '/app/broker/leads', 'secondary']], 'fa-solid fa-coins') ?>
   <?php else: ?>
-  <div class="roster-wrap">
-    <table class="roster">
-      <thead>
-        <tr>
-          <th>Car</th>
-          <th>Dealer</th>
-          <th>Buyer</th>
-          <th>Gross</th>
-          <th>Fee</th>
-          <th style="color:var(--green)">Net</th>
-          <th>Status</th>
-          <th>Date</th>
-        </tr>
-      </thead>
+  <div class="ui-table-wrap">
+    <table class="ui-table">
+      <thead><tr><th>Car</th><th>Buyer</th><th>Dealership</th><th class="is-num">To you</th><th>Status</th><th>Date</th></tr></thead>
       <tbody>
       <?php foreach ($commissions as $c): ?>
       <tr>
-        <td style="font-weight:500;font-size:13px;">
-          <?= htmlspecialchars($c['year'].' '.$c['make'].' '.$c['model']) ?>
-        </td>
-        <td style="font-size:12px;color:var(--muted);"><?= htmlspecialchars($c['dealer_name']) ?></td>
-        <td style="font-size:12px;color:var(--muted);"><?= htmlspecialchars(sdBuyerFirstName($c['buyer_name'])) ?></td>
-        <td style="font-family:var(--mono);font-size:12px;"><?= formatZAR((float)$c['gross_amount']) ?>
-          <?php if ((float) $c['network_bonus'] > 0): ?><div class="net-bonus-note">incl. <?= formatZAR((float) $c['network_bonus']) ?> network bonus</div><?php endif; ?>
-        </td>
-        <td style="font-family:var(--mono);font-size:12px;color:var(--red);">
-          -<?= formatZAR((float)$c['platform_fee']) ?>
-        </td>
-        <td style="font-family:var(--mono);font-size:13px;font-weight:700;color:var(--green);">
-          <?= formatZAR((float)$c['net_amount']) ?>
-        </td>
-        <td>
-          <span class="badge badge-<?= match($c['status']) {
-            'paid'      => 'verified',
-            'pending'   => 'pending',
-            'approved'  => 'pending',
-            'scheduled' => 'active',
-            'failed'    => 'rejected',
-            default     => 'suspended',
-          } ?>">
-            <?= ucfirst($c['status']) ?>
-          </span>
-        </td>
-        <td style="font-size:11px;color:var(--faint);">
-          <?= date('d M Y', strtotime($c['created_at'])) ?>
-        </td>
+        <td class="is-primary" data-label=""><?= $e($c['year'] . ' ' . $c['make'] . ' ' . $c['model']) ?></td>
+        <td data-label="Buyer"><?= $e(sdBuyerFirstName($c['buyer_name'])) ?></td>
+        <td data-label="Dealership"><?= $e($c['dealer_name']) ?></td>
+        <td class="is-num" data-label="To you"><strong class="be-net"><?= formatZAR((float) $c['net_amount']) ?></strong>
+          <span class="be-gross"><?= formatZAR((float) $c['gross_amount']) ?> less <?= formatZAR((float) $c['platform_fee']) ?> fee<?= (float) $c['network_bonus'] > 0 ? ', incl. ' . formatZAR((float) $c['network_bonus']) . ' network bonus' : '' ?></span></td>
+        <td data-label="Status"><?= $commPill((string) $c['status']) ?></td>
+        <td data-label="Date"><?= $e(date('j M Y', strtotime($c['paid_at'] ?: $c['created_at']))) ?></td>
       </tr>
       <?php endforeach; ?>
       </tbody>
     </table>
   </div>
   <?php endif; ?>
-</div>
+</section>
 
-<!-- Payout history -->
 <?php if (!empty($payouts)): ?>
-<div class="earn-section">
-  <div class="section-head" style="margin-bottom:.75rem">
-    <h2 class="section-title">Payout history</h2>
-  </div>
-  <div class="roster-wrap">
-    <table class="roster">
-      <thead><tr><th>Amount</th><th>Bank</th><th>Reference</th><th>Status</th><th>Date</th></tr></thead>
+<section class="be-section" aria-labelledby="bePay">
+  <h2 class="ui-section-title" id="bePay">Payouts</h2>
+  <div class="ui-table-wrap">
+    <table class="ui-table">
+      <thead><tr><th class="is-num">Amount</th><th>Paid into</th><th>Reference</th><th>Status</th><th>Date</th></tr></thead>
       <tbody>
       <?php foreach ($payouts as $p): ?>
       <tr>
-        <td style="font-family:var(--mono);font-weight:700;color:var(--green);">
-          <?= formatZAR((float)$p['amount']) ?>
-        </td>
-        <td style="font-size:12px;">
-          <?= htmlspecialchars($p['bank_name'] ?? '—') ?>
-          <?php if ($p['account_number']): ?>
-          ···<?= htmlspecialchars(substr($p['account_number'], -4)) ?>
-          <?php endif; ?>
-        </td>
-        <td style="font-family:var(--mono);font-size:11px;color:var(--muted);">
-          <?= htmlspecialchars($p['reference_number'] ?? '—') ?>
-        </td>
-        <td>
-          <span class="badge badge-<?= $p['status'] === 'paid' ? 'verified' : ($p['status'] === 'failed' ? 'rejected' : 'pending') ?>">
-            <?= ucfirst($p['status']) ?>
-          </span>
-        </td>
-        <td style="font-size:11px;color:var(--faint);">
-          <?= date('d M Y', strtotime($p['processed_at'] ?: $p['scheduled_at'])) ?>
-        </td>
+        <td class="is-primary is-num" data-label=""><?= formatZAR((float) $p['amount']) ?></td>
+        <td data-label="Paid into"><?= $e($p['bank_name'] ?? '—') ?><?= $p['account_number'] ? ' ···' . $e(substr($p['account_number'], -4)) : '' ?></td>
+        <td data-label="Reference" class="be-mono"><?= $e($p['reference_number'] ?? '—') ?></td>
+        <td data-label="Status"><?= $p['status'] === 'paid' ? sdUiPill('paid') : ($p['status'] === 'failed' ? sdUiPill('failed') : sdUiPill('scheduled', ucfirst((string) $p['status']), 'blue')) ?></td>
+        <td data-label="Date"><?= $e(date('j M Y', strtotime($p['processed_at'] ?: $p['scheduled_at']))) ?></td>
       </tr>
       <?php endforeach; ?>
       </tbody>
     </table>
   </div>
-</div>
+</section>
 <?php endif; ?>
 
-<style>
-.earnings-header { display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:1.25rem; }
-.earnings-title  { font-family:var(--serif);font-size:1.5rem;font-weight:300; }
-
-.earnings-summary { display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:1.5rem; }
-.earn-card { background:var(--white);border:1px solid var(--border);border-radius:var(--r-lg);padding:16px;display:flex;gap:14px;align-items:flex-start; }
-.earn-card-icon { width:42px;height:42px;border-radius:var(--r-md);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0; }
-.earn-card-num  { font-size:1.25rem;font-weight:700;font-family:var(--mono);color:var(--text); }
-.earn-card-label{ font-size:12px;color:var(--muted);margin-top:1px; }
-.earn-card-sub  { font-size:11px;color:var(--faint);margin-top:4px; }
-
-.earn-section { background:var(--white);border:1px solid var(--border);border-radius:var(--r-lg);padding:1.25rem;margin-bottom:1rem; }
-
-.bank-card { display:flex;align-items:center;gap:14px;padding:12px 14px;background:var(--bg);border:1px solid var(--border);border-radius:var(--r-md); }
-.bank-card-icon { width:36px;height:36px;border-radius:var(--r-md);background:var(--p-light);color:var(--p);display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0; }
-.bank-name   { font-size:14px;font-weight:600;color:var(--text); }
-.bank-holder { font-size:12px;color:var(--muted); }
-.bank-num    { font-size:11px;font-family:var(--mono);color:var(--faint);margin-top:2px; }
-
-@media (max-width:600px) { .earnings-summary { grid-template-columns:1fr; } }
-</style>
+<section class="be-section" id="bank" aria-labelledby="beBank">
+  <?php ob_start(); ?>
+    <?php if ($bankAccount): ?>
+    <div class="be-bank">
+      <span class="be-bank__icon" aria-hidden="true"><i class="fa-solid fa-building-columns"></i></span>
+      <span class="be-bank__info">
+        <strong><?= $e($bankAccount['bank_name']) ?></strong>
+        <span><?= $e($bankAccount['account_holder']) ?> · ···· <?= $e(substr($bankAccount['account_number'], -4)) ?> · <?= $e(ucfirst($bankAccount['account_type'])) ?></span>
+      </span>
+    </div>
+    <?php endif; ?>
+    <details class="be-bankform"<?= (!$bankAccount || $bankErrors) ? ' open' : '' ?>>
+      <summary class="ui-btn ui-btn--secondary"<?= !$bankAccount ? ' hidden' : '' ?>><i class="fa-solid fa-pen" aria-hidden="true"></i><span>Change bank account</span></summary>
+      <form method="POST" id="bankForm" data-ui-once>
+        <input type="hidden" name="csrf_token" value="<?= $e($csrf) ?>">
+        <input type="hidden" name="action" value="save_bank_account">
+        <?php if ($bankErrors): ?>
+        <div class="alert alert-error" role="alert"><i class="fa-solid fa-circle-exclamation alert-icon" aria-hidden="true"></i><div><?= $e(implode(' ', $bankErrors)) ?></div></div>
+        <?php endif; ?>
+        <?= sdUiField('Account holder', '<input class="ui-input" type="text" id="account_holder" name="account_holder" required maxlength="120" autocomplete="name" placeholder="Full legal name or company name" value="' . $e($val('account_holder')) . '">', 'account_holder') ?>
+        <div class="ui-fields-2">
+          <?php $bankOpts = '<option value="">Choose your bank</option>';
+          foreach ($saBanks as $b) { $bankOpts .= '<option value="' . $e($b) . '"' . ($val('bank_name') === $b ? ' selected' : '') . '>' . $e($b) . '</option>'; } ?>
+          <?= sdUiField('Bank', '<select class="ui-input" id="bank_name" name="bank_name" required>' . $bankOpts . '</select>', 'bank_name') ?>
+          <?php $typeOpts = '';
+          foreach (['cheque' => 'Cheque', 'savings' => 'Savings', 'transmission' => 'Transmission'] as $v => $l) { $typeOpts .= '<option value="' . $v . '"' . (($val('account_type') ?: 'cheque') === $v ? ' selected' : '') . '>' . $l . '</option>'; } ?>
+          <?= sdUiField('Account type', '<select class="ui-input" id="account_type" name="account_type">' . $typeOpts . '</select>', 'account_type') ?>
+        </div>
+        <div class="ui-fields-2">
+          <?= sdUiField('Account number', '<input class="ui-input" type="text" id="account_number" name="account_number" required maxlength="20" inputmode="numeric" autocomplete="off" placeholder="Digits only" value="' . $e($val('account_number')) . '">', 'account_number', $bankAccount ? 'Enter the full number again to change it.' : '') ?>
+          <?= sdUiField('Branch code', '<input class="ui-input" type="text" id="branch_code" name="branch_code" required maxlength="6" inputmode="numeric" placeholder="e.g. 250655" value="' . $e($val('branch_code')) . '">', 'branch_code') ?>
+        </div>
+        <p class="ui-field__help"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Used only to pay your commission. Never shared.</p>
+        <div class="ui-card__actions"><button class="ui-btn ui-btn--primary" type="submit"><i class="fa-solid fa-check" aria-hidden="true"></i><span>Save bank account</span></button></div>
+      </form>
+    </details>
+  <?php echo sdUiCard('Where we *pay you*', ob_get_clean()); ?>
+</section>
 
 <?php
 $pageContent = ob_get_clean();

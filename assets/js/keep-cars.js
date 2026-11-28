@@ -6,7 +6,7 @@
  *   - Live "n of limit chosen" counter as boxes are ticked.
  *   - Over the limit: the count turns red, the submit buttons are
  *     disabled and a short message shows. The server checks again.
- *   - A submit button with data-confirm asks before submitting.
+ *   - "Pause the rest now" asks first via the app's confirm sheet (assets/js/app.js).
  */
 (function () {
   'use strict';
@@ -35,12 +35,8 @@
   });
 
   form.addEventListener('submit', function (e) {
+    if (e.defaultPrevented) return;   // the app's confirm sheet is asking first (UX phase 3)
     var btn = e.submitter;
-    var msg = btn && btn.getAttribute('data-confirm');
-    if (msg && !window.confirm(msg)) {
-      e.preventDefault();
-      return;
-    }
     // One request per click.
     for (var i = 0; i < buttons.length; i++) {
       if (buttons[i] !== btn) buttons[i].disabled = true;

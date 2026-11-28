@@ -1,6 +1,6 @@
 <?php
 /**
- * SalesDesk — In-app migration runner  (0012–0027)
+ * SalesDesk — In-app migration runner  (0012–0028)
  *
  * WHY: pasting a migration into a web SQL tool (app/admin/database.php,
  * or phpMyAdmin on some hosts) sends the SQL in the request body. Hosting
@@ -33,6 +33,7 @@ const SD_MIGRATIONS = [
     '0025_network_dashboard.sql'            => 'VIP perks 2: network announcements, business dashboard, network badge',
     '0026_business_billing.sql'             => 'Business billing: Business Pro pays online (PayFast), Enterprise is invoiced monthly (EFT)',
     '0027_crm.sql'                          => 'CRM: lead timeline, follow-up tasks, assignment to sales execs, untouched/stale alerts',
+    '0028_cron_runs.sql'                    => 'Scheduled jobs: record each run for Admin → Scheduled jobs',
 ];
 
 /**

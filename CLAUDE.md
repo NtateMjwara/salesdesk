@@ -53,7 +53,9 @@ c/                    legacy /c/ redirect shims only
 - Local database: `mysql -u salesdesk_user -p salesdesk_db < db/NNNN_name.sql`, in order, or use the in-app runner.
 - `php -S` ignores `.htaccess`, so clean URLs and desk slugs won't route. Test through Apache (or a local
   Apache/MariaDB container) when routing matters.
-- Cron: `php cron/billing-daily.php` (daily), `php cron/crm-alerts.php` (every 15 minutes).
+- Cron: `php cron/crm-alerts.php` (every 15 minutes), `billing-daily.php` (daily 02:15), `nudge-check.php` (daily
+  08:00), `popia-scrub.php` (Sundays 02:00). All run through `includes/cron.php`; Admin → Scheduled jobs shows their runs,
+  the exact crontab lines, and has "Run now".
 
 ## Conventions (follow these)
 
@@ -93,8 +95,8 @@ c/                    legacy /c/ redirect shims only
 
 **Database**
 - New migration = `db/00NN_name.sql`, idempotent (safe to re-run). Register it in `SD_MIGRATIONS` in
-  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0027** (CRM, on
-  branch `claude/crm`).
+  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0028** (scheduled
+  job runs).
 - Never drop tables holding real data without Sfiso's say-so. The October 2026 lean-up removed features but kept their tables.
 - Never run anything against production. Use a local copy.
 
@@ -129,7 +131,7 @@ Built and shipped through migration 0026: dealer workspace (0015–0018), plans 
 networks (0020–0021), PayFast billing for brokers and Business Pro (0022, 0026), downgrade grace (0023), all four VIP
 perks (0024–0025), Enterprise invoicing (0026), and the dynamic /pricing page.
 
-Built, not yet live: the **CRM in the portal** v1 (`docs/crm/spec.md`, merged to `main` from `claude/crm`). Go-live
-needs migration 0027 and the `cron/crm-alerts.php` cron line; open questions are in spec section 11.
+Built, going live: the **CRM in the portal** v1 (`docs/crm/spec.md`, merged to `main` from `claude/crm`) and
+Admin → Scheduled jobs (0028). Go-live needs migrations 0027 and 0028 and the cron lines shown on that page.
 Before going live, see `docs/open-items.md`. The PayFast sandbox round trips and a credentials rotation are still
 outstanding.

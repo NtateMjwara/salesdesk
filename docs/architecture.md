@@ -85,6 +85,8 @@ utf8mb4_unicode_ci).
 | `migrations.php` | In-app migration runner (`SD_MIGRATIONS`, `SD_MIGRATION_POST`) |
 | `crm.php` | CRM (0027): timeline, follow-ups, assignment, alerts (`sdCrmReady()`) |
 | `popia.php` | POPIA buyer-data clean-up and erase (`sdPopiaReady()`) |
+| `cron.php` | Scheduled-job runner and registry (`sdCronReady()`, 0028) |
+| `nudges.php` | Daily lead nudges / 10-day admin flag |
 | `importers/` | Stock importers (each `insertCar` calls `sdAssertDealerCanList()`) |
 
 ## Core tables (not exhaustive)
@@ -116,9 +118,9 @@ name, stage, dates, stage history, commission; never buyer contact details). Eve
 
 ## Migrations
 
-- `db/` holds numbered SQL files. The in-app runner covers **0012–0027**. A fresh local database builds cleanly
+- `db/` holds numbered SQL files. The in-app runner covers **0012–0028**. A fresh local database builds cleanly
   (checked 28 Nov 2026 on MariaDB 10.11): pipe 0002–0009 into the database in order (there is no 0010 or 0011;
-  both 0009 files), add a user #13 (0012+ audit as that user), then run 0012–0027 through the runner.
+  both 0009 files), add a user #13 (0012+ audit as that user), then run 0012–0028 through the runner.
   `db/seed.sql` is stale: it fails partway on the organisations insert, because it predates 0013.
 - All are idempotent. The runner stops at the first failure, because later migrations depend on earlier ones.
 - PHP backfills run straight after their SQL via `SD_MIGRATION_POST` (e.g. 0020 → `sdBackfillBusinessOrgs`).
@@ -126,20 +128,25 @@ name, stage, dates, stage history, commission; never buyer contact details). Eve
 
 ## Cron
 
-`cron/billing-daily.php` (CLI only): PayFast lapse, expired checkouts, grace windows (`sdGraceDaily`), invoices
+Every job runs through `sdCronRun()` in `includes/cron.php` (registry `SD_CRON_JOBS`): the scripts in `cron/` are thin
+CLI wrappers (`sdCronCli()`), and superadmin **Admin → Scheduled jobs** (`app/admin/cron.php`) can "Run now" (step-up,
+audited `cron.run_now`). Each job takes a MySQL `GET_LOCK` so runs never overlap (a second one is recorded as
+skipped), and every run is recorded in `cron_runs` (0028; pruned after 90 days). The page shows the crontab lines for
+this server and warns when a job hasn't been started by cron within 2.5× its schedule.
+
+`cron/billing-daily.php` (CLI only, daily 02:15): PayFast lapse, expired checkouts, grace windows (`sdGraceDaily`), invoices
 (`sdInvoiceDaily`), VIP repair (`sdVipDaily`). Access to paid features also stops on its own at
 `current_period_end` via `sdSubscriptionGrants()`, even if cron doesn't run.
 
 `cron/crm-alerts.php` (CLI only, **every 15 minutes**, 0027): untouched / escalated / stale lead alerts, follow-up
 reminders (`sdCrmAlertsRun`) and the 08:00 morning summary (`sdCrmDigestRun`). Each alert fires once per quiet period
-(`lead_alerts`, `lead_tasks.reminded_at`); a `GET_LOCK` stops overlapping runs. Once 0027 is installed,
-`cron/nudge-check.php` keeps only its 10-day admin flag.
+(`lead_alerts`, `lead_tasks.reminded_at`). Once 0027 is installed, `cron/nudge-check.php` (daily 08:00,
+`sdNudgeCheckRun()` in `includes/nudges.php`) keeps only its 10-day admin flag.
 
-`cron/popia-scrub.php` (weekly, CLI only): clears buyer personal data on leads past `popia_retention_days` through
-`sdPopiaRetentionRun()` in `includes/popia.php`, the same routine as superadmin Admin → Buyer data → "Erase buyer data".
-Refuses to run if the retention setting is under 30 days. Logs each run in `popia_audit`.
-
-`cron/nudge-check.php` (daily) is an older job, see `README.md` for its crontab line.
+`cron/popia-scrub.php` (weekly, Sundays 02:00): clears buyer personal data on leads past `popia_retention_days`
+through `sdPopiaWeeklyJob()` in `includes/popia.php`, the same clean-up as superadmin Admin → Buyer data → "Erase buyer
+data", including the `notes` field of old `lead.status_changed` audit entries. Refuses to run if the retention setting
+is under 30 days. Logs each run in `popia_audit`.
 
 ## Legacy and stale things to know about
 

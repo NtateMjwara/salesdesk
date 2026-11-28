@@ -4,15 +4,8 @@
 .bl-list-col { display: flex; flex-direction: column; }
 .bl-detail-col { background: var(--white); border: 1px solid var(--border); border-radius: var(--r-lg); overflow: hidden; }
 
-.bl-header { display: flex; align-items: center; gap: 10px; margin-bottom: .5rem; }
+.bl-header { display: flex; align-items: center; gap: 10px; margin-bottom: .75rem; }
 .bl-title  { font-family: var(--serif); font-size: 1.4rem; font-weight: 300; }
-
-.bl-intro {
-  font-size: 12px; line-height: 1.5; color: var(--muted);
-  background: var(--p-light); border: 1px solid var(--p-b); border-radius: var(--r-md);
-  padding: 8px 10px; margin: 0 0 .75rem;
-}
-.bl-intro i { color: var(--p); margin-right: 4px; }
 
 .bl-tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: .75rem; }
 .bl-tab {
@@ -108,7 +101,6 @@
 .bl-history-date { display: inline-block; min-width: 82px; font-family: var(--mono); font-size: 11px; color: var(--faint); }
 .bl-history-note { display: block; margin-left: 82px; color: var(--muted); font-size: 11px; }
 
-.bl-footnote { font-size: 10px; color: var(--faint); margin-top: 1.25rem; line-height: 1.5; }
 
 @media (max-width: 720px) {
   .bl-layout     { grid-template-columns: 1fr; }

@@ -145,8 +145,9 @@ timeline is a trustworthy record of what happened.
   activity timeline.
 - The broker's **new-lead email** (`sendNewLeadEmail(..., 'broker')`) stops including the buyer's phone number, and
   says the dealership will contact the buyer.
-- This is a visible change for brokers (today they always see contact details). Suggested wording on the page:
-  "The dealership contacts your buyer directly. You'll see every stage here, and your commission when it closes."
+- This is a visible change for brokers (today they always see contact details). No explanation on the page
+  (Sfiso, 28 Nov 2026): the contact details are simply not there. The new-lead email and notification keep one short
+  line saying the dealership will contact the buyer.
 
 ### 3.7 Page rework
 
@@ -291,10 +292,12 @@ do today.
   WhatsApp/email templates, trade-in and finance details, group-wide CRM for Enterprise owners.
 - **Broker tools:** to be scoped once the dealer CRM is in use.
 
-## 11. Still to confirm with Sfiso
+## 11. Confirmed with Sfiso (28 Nov 2026)
 
-1. **Business hours:** are Mon–Fri 08:00–17:00 and Sat 08:00–13:00 right for most dealerships?
-2. **Can execs claim leads from the Unassigned queue themselves?** The spec says no: only the principal assigns.
-3. **Broker wording:** the copy in 3.6 that explains why contact details are gone.
-4. **Server:** a cron slot every 15 minutes for `cron/crm-alerts.php`. Check the host allows that frequency. If it
-   only allows hourly, the job still works: alerts arrive up to an hour late.
+1. **Business hours:** Mon–Fri 08:00–17:00 and Sat 08:00–13:00 are right (the `crm_business_hours` default).
+2. **Unassigned queue:** only the principal assigns; execs can't claim leads.
+3. **Broker wording:** no explanation on the page (removed).
+4. **Server:** the host allows a cron every 15 minutes. All jobs are set up and watched from Admin → Scheduled jobs
+   (0028, `app/admin/cron.php`).
+5. **Old audit notes:** the POPIA clean-up blanks the `notes` field of old `lead.status_changed` audit entries; the
+   entries themselves stay.

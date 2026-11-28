@@ -102,7 +102,8 @@ ob_start();
 
 <div class="alert alert-info" style="margin-bottom:1.25rem;">
   <span class="alert-icon">ℹ</span>
-  <div>Audit logs are <strong>append-only</strong>. No entries can be deleted or modified.
+  <div>Audit logs are <strong>append-only</strong>. No entries can be deleted or modified, with one exception: the
+  POPIA clean-up replaces buyer notes in old lead entries with “[removed]” (who did what, and when, stays).
   This log is the authoritative record for dispute resolution.</div>
 </div>
 

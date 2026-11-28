@@ -161,6 +161,19 @@ ob_start();
   </ul>
   <?php endif; ?>
 
+  <h3 class="bd-h3">Notes in the audit log <span class="section-count"><?= count($lead['audit_notes']) ?></span></h3>
+  <?php if (!$lead['audit_notes']): ?>
+  <p class="adm-sub">None.</p>
+  <?php else: ?>
+  <ul class="bd-list">
+    <?php foreach ($lead['audit_notes'] as $an): ?>
+    <li><span class="adm-mono"><?= date('d M Y', strtotime($an['created_at'])) ?></span>
+      <span class="adm-sub">stage change</span>
+      <span class="bd-pre"><?= htmlspecialchars((string) $an['note']) ?></span></li>
+    <?php endforeach; ?>
+  </ul>
+  <?php endif; ?>
+
   <p class="adm-sub bd-note">Not covered here: emails already sent about this lead, and the buyer’s details the
     dealership may have copied into its own systems.</p>
 
@@ -170,8 +183,8 @@ ob_start();
     <input type="hidden" name="action" value="erase">
     <input type="hidden" name="lead_id" value="<?= (int) $lead['id'] ?>">
     <h3 class="bd-h3 bd-danger">Erase buyer data</h3>
-    <p class="adm-muted">Clears the name, phone, email, message, dealer notes, timeline notes, follow-ups and
-      notifications about this lead, and cancels open follow-ups. The lead, its stage, dates, consent record and any
+    <p class="adm-muted">Clears the name, phone, email, message, dealer notes, timeline notes, follow-ups,
+      notifications and audit-log notes about this lead, and cancels open follow-ups. The lead, its stage, dates, consent record and any
       commission stay. This can’t be undone.</p>
     <label class="flabel" for="bdReason">Reason</label>
     <input class="finput" id="bdReason" name="reason" required minlength="5" maxlength="200"

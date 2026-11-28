@@ -58,3 +58,17 @@
 .set-two { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 20px; align-items: start; }
 @media (min-width: 1024px) { .set-two { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); } }
 .set-gap { margin-top: 16px; }
+
+/* Broker Settings (UX phase 3): brand colour and the desk link field */
+.bs-colour { display: flex; align-items: center; gap: 12px; }
+.bs-colour input[type="color"] { width: var(--ui-tap); height: var(--ui-tap); padding: 2px; border: 1px solid var(--border2); border-radius: var(--r-sm); background: var(--white); cursor: pointer; }
+.bs-colour__hex { font-family: var(--mono); font-size: 14px; color: var(--text2); }
+.bs-slug { display: flex; align-items: stretch; }
+.bs-slug__prefix {
+  display: flex; align-items: center; padding: 0 12px; border: 1px solid var(--border2); border-right: 0;
+  border-radius: var(--r-sm) 0 0 var(--r-sm); background: var(--bg); color: var(--muted); font-size: 14px; white-space: nowrap;
+}
+.bs-slug .ui-input { border-radius: 0 var(--r-sm) var(--r-sm) 0; min-width: 0; }
+@media (max-width: 400px) { .bs-slug__prefix { display: none; } .bs-slug .ui-input { border-radius: var(--r-sm); } }
+.ui-field__help.is-ok { color: var(--green); }
+.ui-field__help.is-bad { color: var(--red); }

@@ -26,6 +26,7 @@ require_once '../../includes/csrf.php';
 require_once '../../includes/org_membership.php';
 require_once '../../includes/entitlements.php';
 require_once '../../includes/plan_grace.php';
+require_once '../../includes/ui.php';   // UX phase 3: shared components
 
 applyCachePolicy('auth');
 requireLogin();
@@ -66,16 +67,12 @@ $keepSet = array_flip($keepSet);
 
 ob_start();
 ?>
-<div class="section-head">
-  <h1 class="section-title">Choose which cars stay live</h1>
-</div>
+<?= sdUiPageHeader('Choose which cars *stay live*', 'Your desk has more cars than your plan allows.', '', '/app/broker/inventory?tab=desk', 'My desk') ?>
 
 <?php require __DIR__ . '/../../views/partials/grace-banner.php'; ?>
 
 <?php if (!$over): ?>
-<div class="alert alert-success"><i class="fa-solid fa-circle-check alert-icon"></i>
-  <div>Your desk is within its plan limit — every car stays live. <a href="/app/broker/inventory.php?tab=desk">Back to My Desk</a></div>
-</div>
+<?= sdUiEmpty('Every car stays live', 'Your desk is within its plan limit, so there’s nothing to choose.', [['Back to My desk', '/app/broker/inventory?tab=desk', 'secondary']], 'fa-solid fa-circle-check', 'done') ?>
 <?php else: ?>
 <form method="POST" class="keep-form" data-keep-form data-limit="<?= (int) $limit ?>">
   <?= csrf_hidden_field() ?>
@@ -117,11 +114,11 @@ ob_start();
 
   <div class="keep-actions">
     <?php if ($grace): ?>
-    <button class="btn btn-primary" type="submit" name="action" value="save" data-keep-submit>Save choice</button>
+    <button class="ui-btn ui-btn--primary" type="submit" name="action" value="save" data-keep-submit>Save choice</button>
     <?php endif; ?>
-    <button class="btn btn-warn" type="submit" name="action" value="apply" data-keep-submit
-            data-confirm="Pause the cars you didn't tick now? They stay saved and come back after an upgrade.">Pause the rest now</button>
-    <a class="btn btn-ghost" href="/app/broker/plan">Upgrade instead</a>
+    <button class="ui-btn ui-btn--secondary" type="submit" name="action" value="apply" data-keep-submit
+            <?= sdUiConfirmAttrs('Pause the cars you didn’t tick now?', 'They stay saved and come back after an upgrade.', 'Pause them') ?>>Pause the rest now</button>
+    <a class="ui-btn ui-btn--ghost" href="/app/broker/plan">Upgrade instead</a>
   </div>
   <?php if ($grace): ?>
   <p class="keep-fine">If you do nothing, your choice (or ours) is applied on <?= htmlspecialchars(date('j M Y', strtotime((string) $grace['ends_at']))) ?>.</p>
@@ -130,7 +127,7 @@ ob_start();
 <?php endif; ?>
 <?php
 $pageContent = ob_get_clean();
-$pageTitle   = 'Choose cars | ' . $desk['display_name'];
+$pageTitle   = 'Choose cars';
 $pageStyles  = ['/assets/css/plans.css'];
 $pageScripts = ['/assets/js/keep-cars.js'];
 require_once '../../views/layout-app.php';

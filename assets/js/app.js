@@ -7,7 +7,7 @@
  *   • "More" sheet (#ui-more): open/close, focus handling, scroll lock
  *   • filter bar ([data-ui-filter]): search as you type, desktop panel applies on change,
  *     sheets close on backdrop tap and Escape
- *   • confirm sheet for forms with data-ui-confirm
+ *   • confirm sheet for forms (or one submit button) with data-ui-confirm
  *   • toasts: success auto-dismisses, close button
  *   • segmented control: brings the active view into sight
  */
@@ -121,20 +121,23 @@
   function esc(s) { var t = doc.createElement('span'); t.textContent = s || ''; return t.innerHTML; }
   doc.addEventListener('submit', function (e) {
     var form = e.target;
-    if (!form.matches || !form.matches('form[data-ui-confirm]') || form.dataset.uiConfirmed === '1') { return; }
-    e.preventDefault();
     var submitter = e.submitter || null;
+    // The question sits on the form, or on one button when only that button needs asking (e.g. Save vs Pause).
+    var src = submitter && submitter.hasAttribute && submitter.hasAttribute('data-ui-confirm') ? submitter
+      : (form.matches && form.matches('form[data-ui-confirm]') ? form : null);
+    if (!src || form.dataset.uiConfirmed === '1') { return; }
+    e.preventDefault();
     var box = doc.createElement('div');
     box.className = 'ui-confirm';
     box.setAttribute('role', 'alertdialog');
     box.setAttribute('aria-modal', 'true');
     box.innerHTML =
       '<div class="ui-confirm__backdrop" data-x></div>' +
-      '<div class="ui-confirm__box"><p class="ui-confirm__title" id="uiConfirmTitle">' + esc(form.dataset.uiConfirm) + '</p>' +
-      (form.dataset.uiConfirmDetail ? '<p class="ui-confirm__detail">' + esc(form.dataset.uiConfirmDetail) + '</p>' : '') +
+      '<div class="ui-confirm__box"><p class="ui-confirm__title" id="uiConfirmTitle">' + esc(src.dataset.uiConfirm) + '</p>' +
+      (src.dataset.uiConfirmDetail ? '<p class="ui-confirm__detail">' + esc(src.dataset.uiConfirmDetail) + '</p>' : '') +
       '<div class="ui-confirm__actions"><button type="button" class="ui-btn ui-btn--secondary" data-x>Cancel</button>' +
-      '<button type="button" class="ui-btn ' + (form.hasAttribute('data-ui-confirm-danger') ? 'ui-btn--danger-solid' : 'ui-btn--primary') + '" data-ok>' +
-      esc(form.dataset.uiConfirmOk || 'Confirm') + '</button></div></div>';
+      '<button type="button" class="ui-btn ' + (src.hasAttribute('data-ui-confirm-danger') ? 'ui-btn--danger-solid' : 'ui-btn--primary') + '" data-ok>' +
+      esc(src.dataset.uiConfirmOk || 'Confirm') + '</button></div></div>';
     box.setAttribute('aria-labelledby', 'uiConfirmTitle');
     var opener = doc.activeElement;
     function close() { box.remove(); lockScroll(false); if (opener && opener.focus) { opener.focus(); } doc.removeEventListener('keydown', onKey); }

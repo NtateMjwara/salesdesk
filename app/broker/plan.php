@@ -25,6 +25,7 @@ require_once '../../includes/org_membership.php';
 require_once '../../includes/entitlements.php';
 require_once '../../includes/billing.php';   // Phase 3: PayFast
 require_once '../../includes/plan_grace.php';   // 3b: downgrade window banner
+require_once '../../includes/ui.php';   // UX phase 3: shared components
 
 applyCachePolicy('auth');
 requireLogin();
@@ -88,13 +89,10 @@ $pct = static fn (int $used, ?int $limit): int => $limit === null || $limit <= 0
 
 ob_start();
 ?>
-<div class="section-head">
-  <h1 class="section-title">Your plan</h1>
-  <?php if ($plan): ?><span class="plan-chip"><?= htmlspecialchars($plan['name']) ?></span><?php endif; ?>
-</div>
+<?= sdUiPageHeader('Your *plan*', $plan ? 'You’re on ' . $plan['name'] . '. Prices exclude VAT.' : 'Prices exclude VAT.') ?>
 
 <?php if (!$ready): ?>
-<div class="alert alert-warn"><span class="alert-icon">!</span>
+<div class="alert alert-warn"><i class="fa-solid fa-circle-info alert-icon" aria-hidden="true"></i>
   <div>Plans are being switched on. Your desk works as usual in the meantime.</div>
 </div>
 <?php else: ?>
@@ -146,13 +144,12 @@ ob_start();
     <!-- Phase 3: manage the online subscription -->
     <div class="plan-billing-actions">
       <?php if ($cardUrl): ?>
-      <a class="btn btn-ghost btn-sm" href="<?= htmlspecialchars($cardUrl) ?>"><i class="fa-solid fa-credit-card" aria-hidden="true"></i> Update card</a>
+      <a class="ui-btn ui-btn--secondary" href="<?= htmlspecialchars($cardUrl) ?>"><i class="fa-solid fa-credit-card" aria-hidden="true"></i> Update card</a>
       <?php endif; ?>
-      <form method="POST" action="<?= $self ?>"
-            data-confirm="Cancel your <?= htmlspecialchars($plan['name'], ENT_QUOTES) ?> subscription? You won’t be charged again, and your plan stays on until <?= htmlspecialchars($paidThrough, ENT_QUOTES) ?>.">
+      <form method="POST" action="<?= $self ?>" data-ui-once <?= sdUiConfirmAttrs('Cancel your ' . $plan['name'] . ' subscription?', 'You won’t be charged again, and your plan stays on until ' . $paidThrough . '.', 'Cancel subscription') ?>>
         <?= csrf_hidden_field() ?>
         <input type="hidden" name="action" value="cancel_billing">
-        <button class="btn btn-ghost btn-sm" type="submit" data-busy-label="Cancelling…">Cancel subscription</button>
+        <button class="ui-btn ui-btn--secondary" type="submit" data-busy-label="Cancelling…">Cancel subscription</button>
       </form>
     </div>
     <?php endif; ?>
@@ -215,32 +212,32 @@ ob_start();
     </ul>
 
     <?php if ($isCurrent): ?>
-    <button class="btn btn-ghost btn-sm plan-option__cta" type="button" disabled>Current plan</button>
+    <button class="ui-btn ui-btn--secondary plan-option__cta" type="button" disabled>Current plan</button>
     <?php elseif ($isUp && $billingOn): /* Phase 3: pay online */ ?>
     <?php if ($cancelling): ?>
-    <button class="btn btn-ghost btn-sm plan-option__cta" type="button" disabled>Available after <?= htmlspecialchars($paidThrough) ?></button>
+    <button class="ui-btn ui-btn--secondary plan-option__cta" type="button" disabled>Available after <?= htmlspecialchars($paidThrough) ?></button>
     <?php else: ?>
-    <form method="POST" action="<?= $self ?>">
+    <form method="POST" action="<?= $self ?>" data-ui-once>
       <?= csrf_hidden_field() ?>
       <input type="hidden" name="action" value="checkout">
       <input type="hidden" name="plan_code" value="<?= htmlspecialchars($p['code']) ?>">
-      <button class="btn btn-primary btn-sm plan-option__cta" type="submit" data-busy-label="Opening PayFast…">
+      <button class="ui-btn ui-btn--primary plan-option__cta" type="submit" data-busy-label="Opening PayFast…">
         Upgrade to <?= htmlspecialchars($p['name']) ?>
       </button>
     </form>
     <p class="plan-option__fine">Pay monthly by card through PayFast. Cancel any time.</p>
     <?php endif; ?>
     <?php elseif ($isUp && $requested): ?>
-    <button class="btn btn-ghost btn-sm plan-option__cta" type="button" disabled>
+    <button class="ui-btn ui-btn--secondary plan-option__cta" type="button" disabled>
       <i class="fa-solid fa-check" aria-hidden="true"></i> Requested <?= date('j M', strtotime($lastRequest)) ?>
     </button>
     <p class="plan-option__fine">We’ll contact you to set it up.</p>
     <?php elseif ($isUp): ?>
-    <form method="POST" action="<?= $self ?>">
+    <form method="POST" action="<?= $self ?>" data-ui-once>
       <?= csrf_hidden_field() ?>
       <input type="hidden" name="action" value="request_upgrade">
       <input type="hidden" name="plan_code" value="<?= htmlspecialchars($p['code']) ?>">
-      <button class="btn btn-primary btn-sm plan-option__cta" type="submit" data-busy-label="Sending…">
+      <button class="ui-btn ui-btn--primary plan-option__cta" type="submit" data-busy-label="Sending…">
         Request <?= htmlspecialchars($p['name']) ?>
       </button>
     </form>
@@ -254,7 +251,7 @@ ob_start();
 <?php endif; ?>
 <?php
 $pageContent = ob_get_clean();
-$pageTitle   = 'Your plan' . ($desk ? ' | ' . $desk['display_name'] : '');
+$pageTitle   = 'Plan';
 $pageStyles  = ['/assets/css/plans.css'];
-$pageScripts = ['/assets/js/admin.js', '/assets/js/billing-return.js'];   // data-confirm + waiting-for-PayFast refresh
+$pageScripts = ['/assets/js/billing-return.js'];   // waiting-for-PayFast refresh (confirmations: the app's confirm sheet)
 require_once '../../views/layout-app.php';

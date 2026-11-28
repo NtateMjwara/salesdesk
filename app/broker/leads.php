@@ -19,6 +19,7 @@ require_once '../../includes/functions.php';
 require_once '../../includes/csrf.php';
 require_once '../../includes/vip_network.php';   // 4a: network bonus
 require_once '../../includes/crm.php';           // 0027: stage history, status labels
+require_once '../../includes/ui.php';            // UX phase 3: shared components
 
 applyCachePolicy('auth');
 requireLogin();
@@ -31,7 +32,7 @@ $userId = (int) $_SESSION['user_id'];
 $deskStmt = $pdo->prepare("SELECT id, display_name FROM salesdesks WHERE user_id = ? AND is_active = 1 LIMIT 1");
 $deskStmt->execute([$userId]);
 $desk = $deskStmt->fetch();
-if (!$desk) { redirect('/auth/register.php'); }
+if (!$desk) { redirect('/auth/register'); }
 $salesdeskId = (int) $desk['id'];
 
 // ── Filters ───────────────────────────────────────────────────
@@ -39,7 +40,7 @@ $statusFilter = (string) ($_GET['status'] ?? '');
 if ($statusFilter !== '' && !in_array($statusFilter, SD_LEAD_STATUSES, true)) {
     $statusFilter = '';
 }
-$selectedLead = (int) ($_GET['lead'] ?? 0);
+$selectedLead = (int) ($_GET['id'] ?? $_GET['lead'] ?? 0);   // UX phase 3: ?id= like the dealer screens (?lead= still works)
 
 // ── Lead counts by status ─────────────────────────────────────
 $countStmt = $pdo->prepare("SELECT status, COUNT(*) AS cnt FROM leads WHERE salesdesk_id = ? GROUP BY status");
@@ -98,168 +99,125 @@ $intentLabels = [
     'within_30d' => 'Buying within 30 days',
     'one_to_3mo' => 'Buying in 1–3 months',
 ];
-$intentShort = static fn(?string $i): string => match ($i) {
-    'within_30d' => '30d',
-    'one_to_3mo' => '1–3mo',
-    default      => 'Browsing',
-};
-$intentClass = static fn(?string $i): string => match ($i) {
-    'within_30d' => 'bl-intent--hot',
-    'one_to_3mo' => 'bl-intent--warm',
-    default      => '',
-};
-$stageClass = static fn(string $s): string => 'bl-stage--' . str_replace('_', '-', $s);
-$fmtDate    = static fn(?string $d, string $f = 'd M Y'): string => $d ? date($f, strtotime($d)) : '—';
-$leadUrl    = static fn(int $id): string => '?' . http_build_query(array_filter(['status' => $statusFilter, 'lead' => $id]));
+$commLabels = [
+    'pending' => 'Waiting for approval', 'approved' => 'Approved', 'scheduled' => 'Payout scheduled',
+    'processing' => 'Being paid', 'paid' => 'Paid to you', 'failed' => 'Payout didn’t go through',
+];
+$fmtDate = static fn(?string $d, string $f = 'j M Y'): string => $d ? date($f, strtotime($d)) : '—';
+$listUrl = static fn(array $over = []): string => '/app/broker/leads' . (($q = http_build_query(array_filter(
+    array_merge(['status' => $statusFilter, 'id' => null], $over), static fn($v) => $v !== null && $v !== ''))) !== '' ? '?' . $q : '');
+$e = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 
 // ── Render ────────────────────────────────────────────────────
-$pageTitle  = 'My Leads | ' . $desk['display_name'];
-$pageStyles = ['/assets/css/broker-leads.css'];
+$pageTitle  = 'Leads';
+$pageStyles = ['/assets/css/crm.css', '/assets/css/broker-leads.css'];
+
+$segItems = ['' => ['label' => 'All', 'href' => $listUrl(['status' => null]), 'count' => $totalLeads]];
+foreach ($stageLabels as $s => $label) {
+    $cnt = $statusCounts[$s] ?? 0;
+    if ($cnt || $statusFilter === $s) {
+        $segItems[$s] = ['label' => $label, 'href' => $listUrl(['status' => $s]), 'count' => $cnt];
+    }
+}
+
 ob_start();
 ?>
+<div class="lead-screen<?= $leadDetail ? ' has-detail' : '' ?>">
 
-<div class="bl-layout">
+  <section class="lead-screen__list" aria-label="Leads">
+    <?= sdUiPageHeader('Your *leads*', $totalLeads
+        ? $totalLeads . ' lead' . ($totalLeads === 1 ? '' : 's') . ' from your desk. The dealership works each one; you see how it’s going.'
+        : 'Buyers who enquire through your desk link land here.') ?>
+    <?php if ($totalLeads): ?><?= sdUiSegmented($segItems, $statusFilter, 'Lead stages') ?><?php endif; ?>
 
-  <!-- Left: list -->
-  <div class="bl-list-col">
-    <div class="bl-header">
-      <h1 class="bl-title">My Leads</h1>
-      <span class="section-count"><?= $totalLeads ?></span>
-    </div>
-
-    <!-- Status filter tabs -->
-    <nav class="bl-tabs" aria-label="Filter by stage">
-      <a href="?" class="bl-tab <?= $statusFilter === '' ? 'is-active' : '' ?>">
-        All <span class="bl-tab-count"><?= $totalLeads ?></span>
-      </a>
-      <?php foreach ($stageLabels as $s => $label):
-        $cnt = $statusCounts[$s] ?? 0;
-        if (!$cnt && $statusFilter !== $s) continue;
-      ?>
-      <a href="?status=<?= $s ?>" class="bl-tab <?= $statusFilter === $s ? 'is-active' : '' ?>">
-        <?= $label ?> <span class="bl-tab-count"><?= $cnt ?></span>
-      </a>
-      <?php endforeach; ?>
-    </nav>
-
-    <!-- Leads list -->
     <?php if (empty($leads)): ?>
-    <div class="empty bl-empty">
-      <span class="empty-icon"><i class="fa-solid fa-inbox"></i></span>
-      No leads <?= $statusFilter !== '' ? 'at the "' . htmlspecialchars($stageLabels[$statusFilter]) . '" stage' : 'yet' ?>.
-    </div>
+    <?= $statusFilter !== ''
+        ? sdUiEmpty('No leads at this stage', 'Pick another stage, or see them all.', [['All leads', $listUrl(['status' => null]), 'secondary']], 'fa-solid fa-filter', 'no-results')
+        : sdUiEmpty('No leads yet', 'Share your desk link or a car’s link: when a buyer enquires, the lead shows up here and the dealership takes it from there.',
+            [['Share your desk link', '/app/broker/dashboard'], ['Find cars', '/app/broker/inventory', 'secondary']], 'fa-solid fa-inbox') ?>
     <?php else: ?>
-    <div class="bl-list">
-      <?php foreach ($leads as $lead): ?>
-      <a href="<?= htmlspecialchars($leadUrl((int) $lead['id'])) ?>"
-         class="bl-row <?= (int) $lead['id'] === $selectedLead ? 'is-selected' : '' ?>">
-        <div class="bl-row-main">
-          <span class="bl-buyer"><?= htmlspecialchars(sdBuyerFirstName($lead['buyer_name'])) ?></span>
-          <span class="bl-stage <?= $stageClass($lead['status']) ?>"><?= $stageLabels[$lead['status']] ?? htmlspecialchars($lead['status']) ?></span>
-        </div>
-        <div class="bl-row-car"><?= htmlspecialchars($lead['year'] . ' ' . $lead['make'] . ' ' . $lead['model']) ?></div>
-        <div class="bl-row-meta">
-          <span class="bl-intent <?= $intentClass($lead['buyer_intent']) ?>"><?= $intentShort($lead['buyer_intent']) ?></span>
-          <span><?= $fmtDate($lead['created_at'], 'd M') ?></span>
-          <?php if ($lead['commission_id']): ?>
-          <span class="bl-row-money"><?= formatZAR((float) $lead['net_amount']) ?></span>
-          <?php endif; ?>
-        </div>
-      </a>
-      <?php endforeach; ?>
+    <div class="ui-list">
+      <?php foreach ($leads as $lead):
+        $meta = [$fmtDate($lead['created_at'], 'j M')];
+        if ($lead['buyer_intent'] === 'within_30d') { $meta[] = 'Buying within 30 days'; }
+        echo sdUiRow([
+            'title'  => sdBuyerFirstName($lead['buyer_name']),
+            'sub'    => trim("{$lead['year']} {$lead['make']} {$lead['model']}") . ' · ' . $lead['dealer_name'],
+            'meta'   => $meta,
+            'pill'   => sdUiPill($lead['status']),
+            'value'  => $lead['commission_id'] ? formatZAR((float) $lead['net_amount']) : null,
+            'href'   => $listUrl(['id' => (int) $lead['id']]),
+            'active' => (int) $lead['id'] === $selectedLead,
+        ]);
+      endforeach; ?>
     </div>
     <?php endif; ?>
-  </div>
+    <?php if ($selectedLead > 0 && !$leadDetail): ?>
+    <p class="ui-field__help bl-missing">That lead isn’t on your desk.</p>
+    <?php endif; ?>
+  </section>
 
-  <!-- Right: detail panel -->
-  <div class="bl-detail-col">
-    <?php if (!$leadDetail): ?>
-    <div class="bl-detail-empty">
-      <i class="fa-solid fa-hand-pointer" aria-hidden="true"></i>
-      <?= $selectedLead > 0 ? 'That lead isn\'t on your desk.' : 'Select a lead to see how it\'s going' ?>
-    </div>
-    <?php else: $ld = $leadDetail; ?>
-    <div class="bl-detail">
-      <div class="bl-detail-head">
-        <div>
-          <h2 class="bl-detail-name"><?= htmlspecialchars(sdBuyerFirstName($ld['buyer_name'])) ?></h2>
-          <p class="bl-detail-car">
-            <?= htmlspecialchars($ld['year'] . ' ' . $ld['make'] . ' ' . $ld['model']) ?>
-            · R <?= number_format((float) $ld['price'], 0, '.', ',') ?>
-          </p>
+  <?php if ($leadDetail): $ld = $leadDetail; ?>
+  <section class="lead-screen__detail" aria-label="Lead details">
+    <article class="lead-detail">
+      <header class="lead-detail__head">
+        <a class="ui-back lead-detail__back" href="<?= $e($listUrl()) ?>"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i> Your leads</a>
+        <div class="lead-detail__title-row">
+          <h2 class="lead-detail__name"><?= $e(sdBuyerFirstName($ld['buyer_name'])) ?></h2>
+          <a class="ui-iconbtn lead-detail__close" href="<?= $e($listUrl()) ?>" aria-label="Close lead"><i class="fa-solid fa-xmark" aria-hidden="true"></i></a>
         </div>
-        <span class="bl-stage bl-stage--lg <?= $stageClass($ld['status']) ?>"><?= $stageLabels[$ld['status']] ?? htmlspecialchars($ld['status']) ?></span>
+        <p class="lead-detail__car"><?= $e("{$ld['year']} {$ld['make']} {$ld['model']}") ?> · R <?= number_format((float) $ld['price'], 0, '.', ' ') ?></p>
+        <div class="lead-detail__pills">
+          <?= sdUiPill($ld['status']) ?>
+          <?php if ($ld['buyer_intent'] === 'within_30d'): ?><?= sdUiPill('hot', 'Buying within 30 days', 'green') ?><?php endif; ?>
+        </div>
+      </header>
+
+      <div class="lead-detail__body">
+        <?php if ($ld['commission_id']): ?>
+        <section class="bl-money">
+          <span class="bl-money__label"><?= $e($commLabels[$ld['commission_status']] ?? ucfirst((string) $ld['commission_status'])) ?></span>
+          <span class="bl-money__amount"><?= formatZAR((float) $ld['net_amount']) ?></span>
+          <span class="bl-money__note">Your commission after the SalesDesk fee<?= (float) $ld['network_bonus'] > 0 ? ', including a ' . formatZAR((float) $ld['network_bonus']) . ' network bonus' : '' ?>.
+            <a href="/app/broker/earnings">Earnings</a></span>
+        </section>
+        <?php elseif ($ld['network_bonus_type'] && !in_array($ld['status'], ['closed', 'lost'], true)): /* 4a */ ?>
+        <section class="bl-bonus">
+          <i class="fa-solid fa-gift" aria-hidden="true"></i>
+          <span><?= $e(sdBonusText($ld['network_bonus_type'], $ld['network_bonus_value'])) ?> network bonus on top of the commission if this sale closes. It was locked in when the lead came in.</span>
+        </section>
+        <?php endif; ?>
+
+        <section class="bl-section" aria-labelledby="blProgress">
+          <h3 class="bl-section__title" id="blProgress">How it’s going</h3>
+          <ol class="bl-timeline">
+            <li><span class="bl-timeline__when"><?= $fmtDate($ld['created_at'], 'j M Y, H:i') ?></span><span>Enquiry received<?= $ld['buyer_intent'] ? ' · ' . $e($intentLabels[$ld['buyer_intent']] ?? 'just browsing') : '' ?></span></li>
+            <?php foreach ($stageHistory as $h): ?>
+            <li><span class="bl-timeline__when"><?= $fmtDate($h['at'], 'j M Y, H:i') ?></span>
+              <span><?= $h['from'] ? $e($stageLabels[$h['from']]) . ' → ' : 'Moved to ' ?><strong><?= $e($stageLabels[$h['to']]) ?></strong>
+                <?php if ($h['lost_reason']): ?><span class="bl-timeline__note"><?= $e($h['lost_reason']) ?></span><?php endif; ?></span></li>
+            <?php endforeach; ?>
+            <?php if (!$stageHistory && $ld['status'] !== 'new'): ?>
+            <li><span class="bl-timeline__when"><?= $fmtDate($ld['status_updated_at'] ?? null, 'j M Y, H:i') ?></span><span>Now at <strong><?= $e($stageLabels[$ld['status']] ?? $ld['status']) ?></strong></span></li>
+            <?php endif; ?>
+          </ol>
+          <p class="ui-field__help">The dealership contacts the buyer and moves the stage. Buyer contact details stay with them.</p>
+        </section>
+
+        <section class="bl-section" aria-labelledby="blAttr">
+          <h3 class="bl-section__title" id="blAttr">This lead is yours <i class="fa-solid fa-lock" aria-hidden="true"></i></h3>
+          <dl class="bl-facts">
+            <div><dt>Your desk</dt><dd><?= $e($desk['display_name']) ?></dd></div>
+            <div><dt>Dealership</dt><dd><?= $e($ld['dealer_name']) ?></dd></div>
+            <div><dt>Credited to you</dt><dd><?= $fmtDate($ld['attributed_at'], 'j M Y, H:i') ?></dd></div>
+            <div><dt>Lead reference</dt><dd class="bl-mono"><?= $e(strtoupper(substr((string) $ld['uuid'], 0, 8))) ?></dd></div>
+          </dl>
+          <p class="ui-field__help">Locked: if this buyer buys the car, the commission is yours.</p>
+        </section>
       </div>
-
-      <!-- Progress -->
-      <section class="bl-section">
-        <h3 class="bl-section-title"><i class="fa-solid fa-chart-line" aria-hidden="true"></i> Progress</h3>
-        <dl class="bl-grid">
-          <dt>Enquiry</dt>           <dd><?= $fmtDate($ld['created_at'], 'd M Y H:i') ?></dd>
-          <dt>Stage last changed</dt><dd><?= $fmtDate($ld['status_updated_at'] ?? null, 'd M Y H:i') ?></dd>
-          <dt>Buyer's timing</dt>    <dd><?= htmlspecialchars($intentLabels[$ld['buyer_intent']] ?? 'Just browsing') ?></dd>
-        </dl>
-
-        <ol class="bl-history">
-          <li class="bl-history-item">
-            <span class="bl-history-date"><?= $fmtDate($ld['created_at'], 'd M Y') ?></span>
-            Enquiry received
-          </li>
-          <?php foreach ($stageHistory as $h): ?>
-          <li class="bl-history-item">
-            <span class="bl-history-date"><?= $fmtDate($h['at'], 'd M Y') ?></span>
-            <?= $h['from'] ? htmlspecialchars($stageLabels[$h['from']]) . ' → ' : 'Moved to ' ?><strong><?= htmlspecialchars($stageLabels[$h['to']]) ?></strong>
-            <?php if ($h['lost_reason']): ?><span class="bl-history-note"><?= htmlspecialchars($h['lost_reason']) ?></span><?php endif; ?>
-          </li>
-          <?php endforeach; ?>
-          <?php if (!$stageHistory && $ld['status'] !== 'new'): ?>
-          <li class="bl-history-item">
-            <span class="bl-history-date"><?= $fmtDate($ld['status_updated_at'] ?? null, 'd M Y') ?></span>
-            Now at <strong><?= htmlspecialchars($stageLabels[$ld['status']] ?? $ld['status']) ?></strong>
-          </li>
-          <?php endif; ?>
-        </ol>
-      </section>
-
-      <!-- Attribution (immutable) -->
-      <section class="bl-section">
-        <h3 class="bl-section-title">
-          <i class="fa-solid fa-lock" aria-hidden="true"></i> Attribution <span class="bl-locked">Locked</span>
-        </h3>
-        <dl class="bl-grid">
-          <dt>Your desk</dt>  <dd><?= htmlspecialchars($desk['display_name']) ?></dd>
-          <dt>Dealer</dt>     <dd><?= htmlspecialchars($ld['dealer_name']) ?></dd>
-          <dt>Attributed</dt> <dd><?= $fmtDate($ld['attributed_at'], 'd M Y H:i') ?></dd>
-          <dt>Lead ref</dt>   <dd class="bl-mono"><?= htmlspecialchars(strtoupper(substr((string) $ld['uuid'], 0, 8))) ?></dd>
-        </dl>
-      </section>
-
-      <!-- Commission / network bonus -->
-      <?php if ($ld['commission_id']): ?>
-      <section class="bl-section">
-        <h3 class="bl-section-title"><i class="fa-solid fa-sack-dollar" aria-hidden="true"></i> Commission</h3>
-        <dl class="bl-grid">
-          <dt>Gross</dt>
-          <dd><?= formatZAR((float) $ld['gross_amount']) ?>
-            <?php if ((float) $ld['network_bonus'] > 0): ?><span class="net-bonus-note">incl. <?= formatZAR((float) $ld['network_bonus']) ?> network bonus</span><?php endif; ?>
-          </dd>
-          <dt>Net to you</dt> <dd class="bl-money"><?= formatZAR((float) $ld['net_amount']) ?></dd>
-          <dt>Status</dt>
-          <dd><span class="badge badge-<?= $ld['commission_status'] === 'paid' ? 'verified' : 'pending' ?>">
-            <?= htmlspecialchars(ucfirst(str_replace('_', ' ', (string) $ld['commission_status']))) ?>
-          </span></dd>
-        </dl>
-      </section>
-      <?php elseif ($ld['network_bonus_type'] && !in_array($ld['status'], ['closed', 'lost'], true)): /* 4a */ ?>
-      <section class="bl-section">
-        <h3 class="bl-section-title"><i class="fa-solid fa-gift" aria-hidden="true"></i> Network bonus</h3>
-        <p class="net-bonus-locked"><?= htmlspecialchars(sdBonusText($ld['network_bonus_type'], $ld['network_bonus_value'])) ?>
-          on top of the commission if this sale closes — locked in when the lead came in.</p>
-      </section>
-      <?php endif; ?>
-    </div>
-    <?php endif; ?>
-  </div>
+    </article>
+  </section>
+  <?php endif; ?>
 
 </div>
 

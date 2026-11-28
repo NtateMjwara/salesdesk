@@ -1,109 +1,45 @@
-/* SalesDesk: broker leads page, status only (CRM spec 3.6). Loaded by app/broker/leads.php. */
+/* SalesDesk: broker leads, status only (CRM spec 3.6; UX phase 3). The list/lead split, rows and pills come
+   from crm.css (.lead-screen, .lead-detail) and ui.css; this file is what's inside the open lead. */
 
-.bl-layout { display: grid; grid-template-columns: 340px 1fr; gap: 16px; min-height: calc(100vh - 200px); }
-.bl-list-col { display: flex; flex-direction: column; }
-.bl-detail-col { background: var(--white); border: 1px solid var(--border); border-radius: var(--r-lg); overflow: hidden; }
+.bl-missing { margin-top: 12px; }
 
-.bl-header { display: flex; align-items: center; gap: 10px; margin-bottom: .75rem; }
-.bl-title  { font-family: var(--serif); font-size: 1.4rem; font-weight: 300; }
-
-.bl-tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: .75rem; }
-.bl-tab {
-  display: inline-flex; align-items: center; gap: 5px;
-  padding: 5px 10px; border-radius: var(--r-full);
-  font-size: 12px; color: var(--muted);
-  border: 1px solid var(--border); background: var(--white);
-  text-decoration: none; transition: all .15s; white-space: nowrap;
+/* The commission, when the deal has closed */
+.bl-money {
+  display: flex; flex-direction: column; gap: 2px; margin: 16px 0 4px; padding: 14px 16px; border-radius: var(--r-md);
+  background: var(--gr-bg); border: 1px solid var(--gr-b);
 }
-.bl-tab:hover     { border-color: var(--p); color: var(--p); }
-.bl-tab.is-active { background: var(--p); color: #fff; border-color: var(--p); }
-.bl-tab-count     { font-family: var(--mono); font-size: 10px; }
+.bl-money__label { font-size: 14px; font-weight: 600; color: var(--green); }
+.bl-money__amount { font-size: var(--ui-fs-number); font-weight: 700; color: var(--green); line-height: 1.2; }
+.bl-money__note { font-size: 14px; color: var(--text2); }
+.bl-money__note a { font-weight: 600; }
 
-.bl-empty { margin-top: 1rem; }
+.bl-bonus {
+  display: flex; gap: 10px; align-items: flex-start; margin: 16px 0 4px; padding: 12px 14px; border-radius: var(--r-md);
+  background: var(--pur-bg); border: 1px solid var(--pur-b); color: var(--text2); font-size: var(--ui-fs-body);
+}
+.bl-bonus i { color: var(--purple); margin-top: 3px; }
 
-.bl-list { display: flex; flex-direction: column; }
-.bl-row {
-  display: flex; flex-direction: column; gap: 4px;
-  padding: 12px 14px; margin-bottom: 6px;
-  border: 1px solid var(--border); border-radius: var(--r-md);
-  background: var(--white); text-decoration: none;
-  transition: border-color .15s, box-shadow .15s;
-}
-.bl-row:hover       { border-color: var(--p-b); box-shadow: var(--shadow-sm); }
-.bl-row.is-selected { border-color: var(--p); background: var(--p-light); }
-.bl-row-main  { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.bl-buyer     { font-size: 13px; font-weight: 600; color: var(--text); }
-.bl-row-car   { font-size: 11px; color: var(--muted); }
-.bl-row-meta  { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--faint); }
-.bl-row-money { font-family: var(--mono); font-size: 10px; color: var(--green); }
+.bl-section { padding: 16px 0; border-top: 1px solid var(--border); }
+.bl-section:first-child, .bl-money + .bl-section, .bl-bonus + .bl-section { border-top: 0; }
+.bl-section__title { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: var(--ui-fs-emph); font-weight: 600; color: var(--text); }
+.bl-section__title i { color: var(--faint); font-size: 13px; }
 
-/* Stage pill */
-.bl-stage {
-  display: inline-block; font-size: 10px; font-weight: 600; line-height: 1.6;
-  padding: 0 8px; border-radius: var(--r-full); white-space: nowrap;
-  border: 1px solid var(--border); background: var(--bg); color: var(--muted);
+/* Stage history */
+.bl-timeline { list-style: none; margin: 0 0 10px; padding: 0 0 0 18px; border-left: 2px solid var(--border); }
+.bl-timeline li { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 0 0 14px; font-size: var(--ui-fs-body); color: var(--text); }
+.bl-timeline li::before {
+  content: ''; position: absolute; left: -24px; top: 6px; width: 10px; height: 10px; border-radius: 50%;
+  background: var(--white); border: 2px solid var(--p);
 }
-.bl-stage--lg          { font-size: 12px; padding: 2px 10px; }
-.bl-stage--new         { background: var(--p-light); color: var(--p);      border-color: var(--p-b); }
-.bl-stage--contacted   { background: var(--amb-bg);  color: var(--amber);  border-color: var(--amb-b); }
-.bl-stage--test-drive  { background: var(--teal-bg); color: var(--teal);   border-color: var(--teal-b); }
-.bl-stage--negotiation { background: var(--pur-bg);  color: var(--purple); border-color: var(--pur-b); }
-.bl-stage--closed      { background: var(--gr-bg);   color: var(--green);  border-color: var(--gr-b); }
-.bl-stage--lost        { background: var(--bg);      color: var(--faint);  border-color: var(--border); }
+.bl-timeline li:last-child { padding-bottom: 0; }
+.bl-timeline li:last-child::before { background: var(--p); }
+.bl-timeline__when { font-size: 14px; color: var(--muted); }
+.bl-timeline__note { display: block; font-size: 14px; color: var(--text2); }
 
-/* Intent chip */
-.bl-intent {
-  font-family: var(--mono); font-size: 10px; padding: 1px 6px; border-radius: var(--r-full);
-  background: var(--bg); color: var(--faint); border: 1px solid var(--border);
-}
-.bl-intent--hot  { background: var(--red-bg); color: var(--red);   border-color: var(--red-b); }
-.bl-intent--warm { background: var(--amb-bg); color: var(--amber); border-color: var(--amb-b); }
-
-/* Detail panel */
-.bl-detail-empty {
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  height: 100%; padding: 2rem; font-size: 13px; color: var(--faint); text-align: center;
-}
-.bl-detail-empty i { font-size: 32px; color: var(--border); margin-bottom: 12px; }
-.bl-detail      { padding: 1.25rem; height: 100%; overflow-y: auto; }
-.bl-detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 1.25rem; }
-.bl-detail-name { font-size: 1.1rem; font-weight: 700; color: var(--text); }
-.bl-detail-car  { font-size: 12px; color: var(--muted); margin-top: 2px; }
-
-.bl-section {
-  background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-md);
-  padding: 12px 14px; margin-bottom: 10px;
-}
-.bl-section-title {
-  display: flex; align-items: center; gap: 6px; margin: 0 0 10px;
-  font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
-}
-.bl-locked {
-  font-size: 9px; font-family: var(--mono); letter-spacing: 0; margin-left: 4px; padding: 1px 6px;
-  background: var(--gr-bg); color: var(--green); border: 1px solid var(--gr-b); border-radius: var(--r-full);
-}
-
-.bl-grid { display: grid; grid-template-columns: 130px 1fr; gap: 8px 12px; margin: 0; font-size: 13px; }
-.bl-grid dt { color: var(--faint); font-size: 12px; }
-.bl-grid dd { margin: 0; color: var(--text); font-weight: 500; }
-.bl-mono  { font-family: var(--mono); font-size: 11px; }
-.bl-money { font-weight: 700; color: var(--green) !important; }
-
-.bl-history { list-style: none; margin: 12px 0 0; padding: 10px 0 0; border-top: 1px solid var(--border); }
-.bl-history-item {
-  position: relative; padding: 0 0 8px 16px; font-size: 12px; color: var(--text2);
-}
-.bl-history-item::before {
-  content: ''; position: absolute; left: 2px; top: 5px;
-  width: 7px; height: 7px; border-radius: 50%; background: var(--p-b);
-}
-.bl-history-item:last-child::before { background: var(--p); }
-.bl-history-date { display: inline-block; min-width: 82px; font-family: var(--mono); font-size: 11px; color: var(--faint); }
-.bl-history-note { display: block; margin-left: 82px; color: var(--muted); font-size: 11px; }
-
-
-@media (max-width: 720px) {
-  .bl-layout     { grid-template-columns: 1fr; }
-  .bl-detail-col { min-height: 300px; }
-  .bl-grid       { grid-template-columns: 110px 1fr; }
-}
+/* Locked attribution */
+.bl-facts { margin: 0 0 8px; }
+.bl-facts div { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-top: 1px solid var(--border); font-size: var(--ui-fs-body); }
+.bl-facts div:first-child { border-top: 0; }
+.bl-facts dt { color: var(--muted); }
+.bl-facts dd { margin: 0; color: var(--text); font-weight: 500; text-align: right; overflow-wrap: anywhere; }
+.bl-mono { font-family: var(--mono); letter-spacing: .04em; }

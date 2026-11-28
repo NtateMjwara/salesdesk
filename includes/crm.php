@@ -1087,9 +1087,9 @@ function sdCrmRowFlags(array $lead, int $untouchedHours): string
               . htmlspecialchars(date('D j M, H:i', strtotime($lead['next_task_at']))) . '</span>';
     }
     if (sdCrmIsStale($lead)) {
-        $out .= '<span class="crm-flag crm-flag--stale">Stale</span>';
+        $out .= '<span class="crm-flag crm-flag--stale"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i> Gone quiet</span>';
     }
-    return $out !== '' ? '<div class="crm-flags">' . $out . '</div>' : '';
+    return $out !== '' ? '<span class="crm-flags">' . $out . '</span>' : '';
 }
 
 /** WhatsApp wants 27…; SA numbers are usually typed 0…. */

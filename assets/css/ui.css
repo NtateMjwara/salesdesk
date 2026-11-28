@@ -157,6 +157,9 @@ details[open][data-ui-sheet]::before {   /* backdrop on phones */
 }
 .ui-row:first-child { border-top: 0; }
 a.ui-row:hover { background: var(--bg2); text-decoration: none; }
+.ui-row.is-active { background: var(--p-light); box-shadow: inset 3px 0 0 var(--p); }
+.ui-row__title.is-muted { color: var(--muted); font-weight: 500; }
+.ui-row__extra { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .ui-row__lead {
   width: 40px; height: 40px; border-radius: 50%; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
   background: var(--p-light); color: var(--p); font: 700 13px/1 var(--sans);
@@ -252,6 +255,8 @@ select.ui-input { appearance: none; -webkit-appearance: none; padding-right: 40p
   body:not(.has-nav) .ui-actionbar { bottom: var(--ui-safe-b); }
   .ui-actionbar__inner > * { flex: 1; }
   body.ui-app:has(.ui-actionbar) .app-body { padding-bottom: calc(32px + 66px); }
+  /* A sheet opened from the action bar must cover the tab bar too. */
+  .ui-actionbar.is-raised, .ui-actionbar:has(details[open]) { z-index: calc(var(--z-modal) + 1); }
 }
 
 /* ── Confirm sheet (built by assets/js/app.js for forms with data-ui-confirm) ── */

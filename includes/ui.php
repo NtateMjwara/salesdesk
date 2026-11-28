@@ -232,7 +232,9 @@ function sdUiStat(string $value, string $label, string $sub = '', ?string $href 
 
 /**
  * List row: the one row for leads, cars, users, invoices. $o: title, sub, meta (list of strings),
- * pill (HTML from sdUiPill), value (right-hand text), href, lead (avatar initials or icon class).
+ * pill (HTML from sdUiPill), value (right-hand text), href, initials or icon (the round lead),
+ * extra (trusted HTML under the meta line, e.g. flags), active (bool: the row that's open),
+ * muted (bool: title shown quieter, e.g. "Buyer details removed").
  */
 function sdUiRow(array $o): string
 {
@@ -247,10 +249,13 @@ function sdUiRow(array $o): string
     foreach ($o['meta'] ?? [] as $m) {
         $meta .= '<span>' . sdUiE($m) . '</span>';
     }
-    return '<' . $tag . ' class="ui-row"' . ($tag === 'a' ? ' href="' . sdUiE($o['href']) . '"' : '') . '>' . $lead
-        . '<span class="ui-row__main"><span class="ui-row__title">' . sdUiE($o['title'] ?? '') . '</span>'
+    $active = !empty($o['active']);
+    return '<' . $tag . ' class="ui-row' . ($active ? ' is-active' : '') . '"' . ($tag === 'a' ? ' href="' . sdUiE($o['href']) . '"' : '')
+        . ($active ? ' aria-current="true"' : '') . '>' . $lead
+        . '<span class="ui-row__main"><span class="ui-row__title' . (!empty($o['muted']) ? ' is-muted' : '') . '">' . sdUiE($o['title'] ?? '') . '</span>'
         . (!empty($o['sub']) ? '<span class="ui-row__sub">' . sdUiE($o['sub']) . '</span>' : '')
-        . ($meta !== '' ? '<span class="ui-row__meta">' . $meta . '</span>' : '') . '</span>'
+        . ($meta !== '' ? '<span class="ui-row__meta">' . $meta . '</span>' : '')
+        . (!empty($o['extra']) ? '<span class="ui-row__extra">' . $o['extra'] . '</span>' : '') . '</span>'
         . '<span class="ui-row__side">' . ($o['pill'] ?? '')
         . (isset($o['value']) ? '<span class="ui-row__value">' . sdUiE($o['value']) . '</span>' : '') . '</span>'
         . ($tag === 'a' ? '<i class="fa-solid fa-chevron-right ui-row__go" aria-hidden="true"></i>' : '') . '</' . $tag . '>';

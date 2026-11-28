@@ -14,6 +14,7 @@ require_once '../../includes/functions.php';
 require_once '../../includes/csrf.php';
 require_once '../../includes/exec_guard.php';
 require_once '../../includes/crm.php';
+require_once '../../includes/ui.php';   // UX phase 2: shared components
 
 applyCachePolicy('auth');
 
@@ -198,218 +199,132 @@ if ($detailLead) {
     }
 }
 
-$pageTitle   = 'Leads';
+$isOpenLead = $detailLead && !in_array($detailLead['status'], ['closed', 'lost'], true);
+$totalLeads = array_sum($statusCounts);
+$hasFilter  = $filterStatus !== '' || $search !== '';
+$stageNames = ['new' => 'New', 'contacted' => 'Contacted', 'test_drive' => 'Test drive', 'negotiation' => 'Negotiating', 'closed' => 'Closed', 'lost' => 'Lost'];
+
+$segItems = [];
+if ($crmReady) {
+    $segItems['all'] = ['label' => 'All', 'href' => $listUrl(['view' => '', 'id' => null]), 'count' => $totalLeads];
+    foreach (['untouched' => ['Untouched', true], 'overdue' => ['Overdue follow-ups', true], 'stale' => ['Gone quiet', false]] as $k => [$label, $alert]) {
+        $segItems[$k] = ['label' => $label, 'href' => $listUrl(['view' => $k, 'id' => null]), 'count' => $worklist[$k] ?? 0, 'alert' => $alert && ($worklist[$k] ?? 0) > 0];
+    }
+}
+$stageOptions = ['' => 'Any stage'];
+foreach ($stageNames as $k => $label) {
+    $stageOptions[$k] = $label . ' (' . $statusCounts[$k] . ')';
+}
+
+if ($totalLeads === 0) {
+    $emptyHtml = $crmReady
+        ? sdUiEmpty('No leads for you yet', 'When the dealership gives you a lead, or a buyer enquires about a car you listed, it lands here.', [['See your cars', '/app/exec/inventory']], 'fa-solid fa-inbox')
+        : sdUiEmpty('No leads yet on your listings', 'Leads land here when a buyer enquires about a car you listed.', [['List a car', '/app/exec/car-upload']], 'fa-solid fa-inbox');
+} elseif ($hasFilter) {
+    $emptyHtml = sdUiEmpty('Nothing matches these filters', 'Try fewer filters, or search by phone number.',
+        [['Clear filters', $listUrl(['status' => '', 'q' => '', 'id' => null]), 'secondary']], 'fa-solid fa-magnifying-glass', 'no-results');
+} else {
+    $emptyHtml = match ($view) {
+        'untouched' => sdUiEmpty('Every lead has been contacted', 'Nothing is waiting for a first call or message.', [], 'fa-solid fa-check', 'done'),
+        'overdue'   => sdUiEmpty('No overdue follow-ups', 'Every follow-up is on time.', [], 'fa-solid fa-check', 'done'),
+        'stale'     => sdUiEmpty('Nothing has gone quiet', 'Every open lead has had something logged in the last few days.', [], 'fa-solid fa-check', 'done'),
+        default     => sdUiEmpty('No leads here', '', [], 'fa-regular fa-folder-open', 'no-results'),
+    };
+}
+
+$sub = ($crmReady ? 'Assigned to you' : 'On cars you listed') . ' · ' . $totalLeads . ' lead' . ($totalLeads === 1 ? '' : 's');
+
+$pageTitle   = $detailLead ? (($detailLead['buyer_name'] ?? 'Lead') . ' · Leads') : 'Leads';
 $pageStyles  = ['/assets/css/crm.css'];
 $pageScripts = ['/assets/js/crm.js'];
 ob_start();
 ?>
+<div class="lead-screen<?= $detailLead ? ' has-detail' : '' ?>">
 
-<div class="d-split-layout">
+  <section class="lead-screen__list" aria-label="Leads">
+    <?= sdUiPageHeader('My *leads*', $sub) ?>
+    <?php if ($segItems): ?><?= sdUiSegmented($segItems, $view ?: 'all', 'Lead views') ?><?php endif; ?>
+    <?= sdUiFilterBar([
+        'action' => '/app/exec/leads',
+        'params' => $filters,
+        'search' => ['name' => 'q', 'placeholder' => 'Search name, phone or car'],
+        'fields' => [['name' => 'status', 'label' => 'Stage', 'options' => $stageOptions]],
+        'keep'   => ['view'],
+        'count'  => count($leads),
+        'noun'   => ['lead', 'leads'],
+    ]) ?>
+    <?php
+      $leadRowUrl   = static fn(int $id): string => $listUrl(['id' => $id]);
+      $selectedId   = $detailId;
+      $showAssignee = false;
+      $assignees    = [];
+      require __DIR__ . '/../../views/partials/crm/lead-list.php';
+    ?>
+  </section>
 
-  <!-- ── LEADS LIST PANEL ────────────────────────────────────── -->
-  <div class="d-split-layout__main">
-
-    <div class="dash-header">
-      <div class="dash-header__text">
-        <h1 class="page-header__title">My lead <em>pipeline</em></h1>
-        <p class="dash-header__sub-plain">
-          <?= $crmReady ? 'Leads assigned to you' : 'Leads on cars you uploaded' ?> at <?= htmlspecialchars($exec['dealer_name']) ?>
-        </p>
-      </div>
-    </div>
-
-    <?php if ($crmReady): ?>
-    <nav class="d-tab-bar crm-worklist" aria-label="Work lists">
-      <?php foreach (['untouched' => ['Untouched', true], 'overdue' => ['Overdue follow-ups', true], 'stale' => ['Stale', false]] as $key => [$label, $alert]):
-        $active = $view === $key;
-        $n      = $worklist[$key] ?? 0;
-      ?>
-      <a href="<?= htmlspecialchars($listUrl(['view' => $active ? '' : $key, 'id' => null])) ?>"
-         class="d-tab <?= $active ? 'd-tab--active' : '' ?> <?= $alert && $n > 0 ? 'crm-tab--alert' : '' ?>"
-         <?= $active ? 'aria-current="page"' : '' ?>>
-        <?= htmlspecialchars($label) ?> (<?= $n ?>)
-      </a>
-      <?php endforeach; ?>
-    </nav>
-    <?php endif; ?>
-
-    <nav class="d-tab-bar" aria-label="Filter leads by stage">
-      <?php
-      $tabDefs = ['' => 'All (' . array_sum($statusCounts) . ')'];
-      foreach (['new' => 'New', 'contacted' => 'Contacted', 'test_drive' => 'Test Drive',
-                'negotiation' => 'Negotiation', 'closed' => 'Closed', 'lost' => 'Lost'] as $val => $label) {
-          $tabDefs[$val] = $label . ' (' . $statusCounts[$val] . ')';
-      }
-      foreach ($tabDefs as $val => $label):
-        $active = $filterStatus === $val;
-      ?>
-      <a href="<?= htmlspecialchars($listUrl(['status' => $val, 'id' => null])) ?>"
-         class="d-tab <?= $active ? 'd-tab--active' : '' ?>" <?= $active ? 'aria-current="page"' : '' ?>>
-        <?= $label ?>
-      </a>
-      <?php endforeach; ?>
-    </nav>
-
-    <form method="GET" action="/app/exec/leads" class="crm-filters">
-      <input type="hidden" name="status" value="<?= htmlspecialchars($filterStatus) ?>">
-      <?php if ($view): ?><input type="hidden" name="view" value="<?= htmlspecialchars($view) ?>"><?php endif; ?>
-      <label class="sr-only" for="leadSearch">Search leads</label>
-      <input class="finput" id="leadSearch" name="q" placeholder="Search buyer, phone or vehicle…"
-             value="<?= htmlspecialchars($search) ?>">
-      <button class="btn btn-ghost btn-sm" type="submit">Search</button>
-      <?php if ($search): ?>
-      <a href="<?= htmlspecialchars($listUrl(['q' => '', 'id' => null])) ?>" class="btn btn-ghost btn-sm">Clear</a>
-      <?php endif; ?>
-    </form>
-
-    <?php if (empty($leads)): ?>
-    <div class="empty">
-      <span class="empty-icon"><i class="fa-solid fa-inbox" aria-hidden="true"></i></span>
-      <?= ($filterStatus || $view || $search) ? 'No leads match your filters.'
-          : ($crmReady ? 'No leads assigned to you yet.' : 'No leads yet on your listings.') ?>
-    </div>
-    <?php else: ?>
-    <div class="d-roster-wrap">
-      <table class="d-roster">
-        <thead>
-          <tr>
-            <th>Buyer</th>
-            <th class="d-hide-sm">Vehicle</th>
-            <th class="d-hide-sm">Broker</th>
-            <th>Intent</th>
-            <th>Status</th>
-            <th class="d-hide-sm">Date</th>
-          </tr>
-        </thead>
-        <tbody>
-        <?php foreach ($leads as $lead):
-          $isSelected = $detailId === (int) $lead['id'];
-        ?>
-        <tr class="d-roster__row <?= $isSelected ? 'd-roster__row--selected' : '' ?>" tabindex="0"
-            data-href="<?= htmlspecialchars($listUrl(['id' => (int) $lead['id']])) ?>">
-          <td>
-            <div class="d-lead-buyer-name"><?= $lead['buyer_name'] !== null ? htmlspecialchars($lead['buyer_name']) : '<span class="crm-muted">Details removed (POPIA)</span>' ?></div>
-            <div class="d-lead-buyer-phone"><?= htmlspecialchars((string) $lead['buyer_phone']) ?></div>
-            <?= $crmReady ? sdCrmRowFlags($lead, $untouchedHours) : '' ?>
-          </td>
-          <td class="d-hide-sm crm-cell-car"><?= htmlspecialchars("{$lead['year']} {$lead['make']} {$lead['model']}") ?></td>
-          <td class="d-hide-sm crm-cell-muted"><?= htmlspecialchars($lead['desk_name'] ?? $lead['broker_email'] ?? 'SalesDesk (no broker)') ?></td>
-          <td><?= sdLeadIntentBadge($lead['buyer_intent']) ?></td>
-          <td><?= sdLeadStatusPill($lead['status']) ?></td>
-          <td class="d-hide-sm crm-cell-age"><?= sdLeadAge($lead['created_at']) ?></td>
-        </tr>
-        <?php endforeach; ?>
-        </tbody>
-      </table>
-    </div>
-    <?php endif; ?>
-  </div>
-
-  <!-- ── LEAD DETAIL PANEL ────────────────────────────────────── -->
   <?php if ($detailLead): ?>
-  <div class="d-detail-panel crm-panel" id="detailPanel">
-    <div class="d-detail-card">
-
-      <div class="d-detail-card__head">
-        <div class="crm-head-main">
-          <div class="d-detail-card__head-name"><?= $detailLead['buyer_name'] !== null ? htmlspecialchars($detailLead['buyer_name']) : 'Buyer details removed' ?></div>
-          <div class="crm-panel__badges">
-            <?= sdLeadIntentBadge($detailLead['buyer_intent']) ?>
-            <?= sdLeadStatusPill($detailLead['status']) ?>
-            <?php if ($crmReady && sdCrmIsUntouched($detailLead, $untouchedHours)): ?>
-            <span class="crm-flag crm-flag--untouched"><i class="fa-solid fa-bell" aria-hidden="true"></i> Untouched</span>
-            <?php elseif ($crmReady && sdCrmIsStale($detailLead)): ?>
-            <span class="crm-flag crm-flag--stale">Stale</span>
-            <?php endif; ?>
-          </div>
+  <section class="lead-screen__detail" aria-label="Lead details">
+    <article class="lead-detail" id="detailPanel">
+      <header class="lead-detail__head">
+        <a class="ui-back lead-detail__back" href="<?= htmlspecialchars($listUrl(['id' => null])) ?>"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i> My leads</a>
+        <div class="lead-detail__title-row">
+          <h2 class="lead-detail__name<?= $detailLead['buyer_name'] === null ? ' is-muted' : '' ?>"><?= htmlspecialchars($detailLead['buyer_name'] ?? 'Buyer details removed') ?></h2>
+          <a class="ui-iconbtn lead-detail__close" href="<?= htmlspecialchars($listUrl(['id' => null])) ?>" aria-label="Close lead"><i class="fa-solid fa-xmark" aria-hidden="true"></i></a>
         </div>
-        <a href="<?= htmlspecialchars($listUrl(['id' => null])) ?>" class="d-detail-card__close" aria-label="Close lead">
-          <i class="fa-solid fa-xmark" aria-hidden="true"></i>
-        </a>
-      </div>
+        <p class="lead-detail__car"><?= htmlspecialchars("{$detailLead['year']} {$detailLead['make']} {$detailLead['model']}") ?> · R <?= number_format((float) $detailLead['price'], 0, '.', ' ') ?></p>
+        <div class="lead-detail__pills">
+          <?= sdUiPill($detailLead['status']) ?>
+          <?php if ($detailLead['buyer_intent'] === 'within_30d'): ?><?= sdUiPill('hot', 'Buying within 30 days', 'green') ?><?php elseif ($detailLead['buyer_intent'] === 'one_to_3mo'): ?><?= sdUiPill('warm', 'Buying in 1–3 months', 'amber') ?><?php endif; ?>
+          <?php if ($crmReady && sdCrmIsUntouched($detailLead, $untouchedHours)): ?><?= sdUiPill('untouched', 'Untouched', 'red') ?><?php elseif ($crmReady && sdCrmIsStale($detailLead)): ?><?= sdUiPill('stale', 'Gone quiet', 'amber') ?><?php endif; ?>
+        </div>
+      </header>
 
-      <div class="d-detail-card__body">
+      <?php if ($isOpenLead || $crmReady): ?>
+      <?= sdUiActionBar(
+          ($crmReady ? sdUiButton('Log update', '#crm-log', 'secondary', 'fa-solid fa-pen') : '')
+          . ($isOpenLead ? (function () use ($crmLead, $crmPostUrl, $csrf, $crmReady): string {
+              $stageCanClose = false;
+              ob_start();
+              require __DIR__ . '/../../views/partials/crm/stage-sheet.php';
+              return (string) ob_get_clean();
+          })() : '')
+      ) ?>
+      <?php endif; ?>
 
+      <div class="lead-detail__body">
         <?php require __DIR__ . '/../../views/partials/crm/contact.php'; ?>
 
         <?php if ($detailLead['commission_id']): ?>
         <div class="d-detail-section">
-          <div class="d-commission-block">
-            <span class="d-commission-block__label">Commission</span>
-            <div class="d-commission-block__status">Status: <?= htmlspecialchars($detailLead['commission_status']) ?></div>
-          </div>
+          <span class="d-detail-section__label">Commission</span>
+          <?= sdUiPill((string) $detailLead['commission_status']) ?>
         </div>
         <?php endif; ?>
 
-        <?php if (!in_array($detailLead['status'], ['closed', 'lost'], true)): ?>
-        <form method="POST" action="<?= htmlspecialchars($crmPostUrl) ?>" class="d-detail-section">
-          <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
-          <input type="hidden" name="action" value="update_status">
-          <input type="hidden" name="lead_id" value="<?= (int) $detailLead['id'] ?>">
-          <span class="d-detail-section__label">Pipeline stage</span>
-          <div class="d-stage-list">
-            <?php foreach ([['new', 'New'], ['contacted', 'Contacted'], ['test_drive', 'Test Drive'], ['negotiation', 'Negotiation']] as [$sv, $sl]):
-              $isCurrent = $detailLead['status'] === $sv;
-            ?>
-            <label class="d-stage-label <?= $isCurrent ? 'd-stage-label--active' : '' ?>">
-              <input type="radio" name="new_status" value="<?= $sv ?>" <?= $isCurrent ? 'checked' : '' ?>>
-              <span class="d-stage-label__text"><?= $sl ?></span>
-              <?php if ($isCurrent): ?><span class="d-stage-label__current">CURRENT</span><?php endif; ?>
-            </label>
-            <?php endforeach; ?>
-          </div>
-          <div class="fgroup">
-            <?php if ($crmReady): ?>
-            <label class="flabel" for="stageNote">Note with this change <span class="flabel-opt">(optional, internal)</span></label>
-            <textarea class="finput" id="stageNote" name="dealer_notes" rows="2" maxlength="<?= SD_CRM_BODY_MAX ?>"
-                      placeholder="e.g. Booked a test drive for Saturday"></textarea>
-            <?php else: ?>
-            <label class="flabel" for="exec_notes">Notes <span class="flabel-opt">(internal)</span></label>
-            <textarea class="finput" id="exec_notes" name="dealer_notes" rows="3" maxlength="500"
-                      placeholder="Call notes, test drive feedback…"><?= htmlspecialchars($detailLead['dealer_notes'] ?? '') ?></textarea>
-            <?php endif; ?>
-          </div>
-          <div class="alert alert-info">
-            <i class="fa-solid fa-circle-info alert-icon" aria-hidden="true"></i>
-            Closing a deal or marking it lost is done by the dealership.
-          </div>
-          <button class="btn btn-primary btn-full" type="submit">Update stage</button>
-        </form>
-        <?php elseif (!$crmReady): ?>
-        <div class="crm-terminal">
-          <?= sdLeadStatusPill($detailLead['status']) ?>
-          <?php if ($detailLead['dealer_notes']): ?>
-          <div class="crm-terminal__notes"><?= htmlspecialchars($detailLead['dealer_notes']) ?></div>
-          <?php endif; ?>
+        <?php if (!$crmReady && !$isOpenLead && $detailLead['dealer_notes']): ?>
+        <div class="d-detail-section">
+          <span class="d-detail-section__label">Notes</span>
+          <p class="lead-notes"><?= nl2br(htmlspecialchars($detailLead['dealer_notes'])) ?></p>
         </div>
         <?php endif; ?>
 
         <?php if ($crmReady) { require __DIR__ . '/../../views/partials/crm/lead-panel.php'; } ?>
 
-        <div class="d-detail-section">
-          <span class="d-detail-section__label">Vehicle</span>
-          <div class="crm-vehicle__title"><?= htmlspecialchars("{$detailLead['year']} {$detailLead['make']} {$detailLead['model']}") ?></div>
-          <div class="crm-vehicle__price">R <?= number_format($detailLead['price'], 0) ?></div>
-        </div>
-
-        <div class="d-detail-section">
-          <div class="d-attribution">
-            <div class="d-attribution__label"><i class="fa-solid fa-lock" aria-hidden="true"></i> Attribution (locked)</div>
-            <div class="d-attribution__content">
-              <strong>Broker:</strong>
-              <?= htmlspecialchars(trim(($detailLead['broker_first'] ?? '') . ' ' . ($detailLead['broker_last'] ?? '')) ?: ($detailLead['broker_email'] ?? 'None: came in through SalesDesk directly')) ?>
-              <br><strong>Desk:</strong> <?= htmlspecialchars($detailLead['desk_name'] ?? '—') ?>
-              <br><strong>Attributed:</strong> <?= date('d M Y H:i', strtotime($detailLead['attributed_at'])) ?>
-            </div>
-          </div>
-        </div>
-
-      </div><!-- /d-detail-card__body -->
-    </div>
-  </div>
+        <details class="d-detail-section lead-more">
+          <summary class="lead-more__summary">Car and who referred it <i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+          <dl class="lead-facts">
+            <dt>Car</dt><dd><?= htmlspecialchars("{$detailLead['year']} {$detailLead['make']} {$detailLead['model']}") ?> · R <?= number_format((float) $detailLead['price'], 0, '.', ' ') ?></dd>
+            <dt>Broker</dt><dd><?= htmlspecialchars(trim(($detailLead['broker_first'] ?? '') . ' ' . ($detailLead['broker_last'] ?? '')) ?: ($detailLead['broker_email'] ?? 'None: came in through SalesDesk directly')) ?></dd>
+            <dt>Desk</dt><dd><?= htmlspecialchars($detailLead['desk_name'] ?? '—') ?></dd>
+            <dt>Attributed</dt><dd><?= date('d M Y, H:i', strtotime($detailLead['attributed_at'])) ?> <span class="lead-opt"><i class="fa-solid fa-lock" aria-hidden="true"></i> locked</span></dd>
+          </dl>
+        </details>
+      </div>
+    </article>
+  </section>
   <?php endif; // detailLead ?>
 
-</div><!-- /d-split-layout -->
+</div>
 
 <?php
 $pageContent = ob_get_clean();

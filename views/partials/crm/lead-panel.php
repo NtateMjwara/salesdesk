@@ -157,7 +157,7 @@ $defaultDue = sdCrmNextBusinessMorning();
 
 <!-- Log -->
 <?php if ($crmCanWrite): ?>
-<div class="d-detail-section crm-log">
+<div class="d-detail-section crm-log" id="crm-log">
   <span class="d-detail-section__label">Log an update</span>
   <form method="POST" action="<?= $e($crmPostUrl) ?>" data-crm-log-form>
     <?= $hidden('crm_log') ?>

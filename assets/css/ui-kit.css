@@ -1,0 +1,47 @@
+/* SalesDesk: Admin → UI kit page only. The components themselves live in ui.css. */
+
+.kit-toc { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 28px; }
+.kit-toc a {
+  display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: var(--r-full);
+  background: var(--white); border: 1px solid var(--border); color: var(--text2); font-size: 14px; text-decoration: none;
+}
+.kit-toc a:hover { border-color: var(--p-b); color: var(--p); text-decoration: none; }
+
+.kit-section { margin-bottom: 40px; scroll-margin-top: calc(var(--ui-topbar-h) + 16px); }
+.kit-card { background: var(--white); border: 1px solid var(--border); border-radius: var(--r-md); padding: 20px; }
+.kit-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.kit-row--wrap { gap: 8px; }
+.kit-grid { display: grid; gap: 16px; }
+@media (min-width: 1024px) { .kit-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.kit-note { color: var(--muted); margin: 8px 0 0; }
+.kit-code {
+  margin: 10px 0 0; padding: 10px 12px; overflow-x: auto; border-radius: var(--r-sm);
+  background: var(--ink); color: var(--on-ink); font: 400 13px/1.5 var(--mono); white-space: pre;
+}
+.kit-rules { margin: 0; padding-left: 20px; display: grid; gap: 8px; color: var(--text2); }
+
+.kit-type p { margin: 0 0 14px; color: var(--text); line-height: 1.3; }
+.kit-type p:last-child { margin-bottom: 0; }
+.kit-type span { display: block; margin-top: 2px; font: 400 var(--ui-fs-caption)/1.4 var(--sans); color: var(--muted); }
+.kit-type span code { font-family: var(--mono); }
+.kit-type__title { font: 300 var(--ui-fs-title)/1.2 var(--serif); }
+.kit-type__title em { font-style: italic; color: var(--p); }
+.kit-type__num { font-size: var(--ui-fs-number); font-weight: 600; }
+.kit-type__section { font-size: var(--ui-fs-section); font-weight: 600; }
+.kit-type__emph { font-size: var(--ui-fs-emph); font-weight: 600; }
+.kit-type__body { font-size: var(--ui-fs-body); }
+.kit-type__cap { font-size: var(--ui-fs-caption); color: var(--muted); }
+
+.kit-swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.kit-swatch { background: var(--white); border: 1px solid var(--border); border-radius: var(--r-md); padding: 12px; display: grid; gap: 2px; }
+.kit-swatch span { height: 36px; border-radius: var(--r-sm); margin-bottom: 6px; border: 1px solid; }
+.kit-swatch small { color: var(--muted); font-size: var(--ui-fs-caption); line-height: 1.4; }
+.kit-swatch--blue span   { background: var(--ui-blue);   border-color: var(--ui-blue-b); }
+.kit-swatch--green span  { background: var(--ui-green);  border-color: var(--ui-green-b); }
+.kit-swatch--amber span  { background: var(--ui-amber);  border-color: var(--ui-amber-b); }
+.kit-swatch--red span    { background: var(--ui-red);    border-color: var(--ui-red-b); }
+.kit-swatch--teal span   { background: var(--ui-teal);   border-color: var(--ui-teal-b); }
+.kit-swatch--purple span { background: var(--ui-purple); border-color: var(--ui-purple-b); }
+.kit-swatch--grey span   { background: var(--ui-grey);   border-color: var(--ui-grey-b); }
+
+.kit-form { display: grid; gap: 16px; max-width: 520px; }

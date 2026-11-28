@@ -8,10 +8,9 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
       password and the SMTP mailbox password on the host, delete the file, and purge it from git history
       (`git filter-repo` or BFG). Then confirm `includes/config.php` in the repo only ever holds placeholders, and that
       the live config sits on the server only (ideally outside the web root).
-- [ ] Delete the unauthenticated debug scripts `app/dealer/test-fetch.php` and `app/dealer/verify-deployment.php`
-      from the server and the repo.
-- [ ] Remove stray debug and log files from the repo and server (`app/dealer/motus-debug.log`,
-      `includes/importers/motus-debug.log`, `app/dealer/fetch-test-results.txt`), and make sure `.htaccess` blocks `*.log`.
+- [x] Debug scripts `app/dealer/test-fetch.php`, `app/dealer/verify-deployment.php` and the stray logs deleted from
+      the repo (UX phase 1, 28 Nov 2026). **Still to do on the server:** delete them there too (the zip can't delete
+      files), and make `.htaccess` block `*.log` (it doesn't yet).
 - [ ] Non-admin sessions aren't re-checked on each request, so a suspended user stays signed in until their session
       expires.
 - [ ] `reinstateDealer()` reactivates every paused car, including ones under a superadmin listing hold.
@@ -51,13 +50,22 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
 
 ## Cleanup
 
-- [ ] Remove duplicate files such as `app/exec/leads(001).php`. Search for other `(001)` / `1.php` copies.
+- [x] Duplicate copies removed (UX phase 1): `app/exec/*(001).php`, `settings002.php`, `dashboard1.php`,
+      `api/leads/submit1.php`. Delete them on the server too.
+- [ ] The public `careers/`, `outreach/` and `newsletter/` folders (and `includes/careers.php`, `includes/outreach.php`)
+      look dead: `.htaccess` returns 404 for `/careers` and `/outreach`, and their admin pages are gone. Review in the
+      public-site campaign (newsletter confirm/unsubscribe links in old emails still route).
+- [ ] `includes/cache.php` and `includes/cache-reset.php` aren't used anywhere. Keep for the public-site work or remove.
+- [ ] Migration 0010 (cars `variant`, `vin`, `mm_code` and the other vehicle-detail columns) isn't in `db/`, so a
+      database built from the repo lacks those columns and the broker "My desk" page fails on it. Recover 0010 from the
+      server schema or write an idempotent replacement.
 - [ ] Rewrite the stale `README.md` setup section.
 - [ ] Confirm `browse-additions.css` and `mobile-hero-nav-fix.css` are merged and deleted, and that nothing references them.
 - [ ] Move inline styles out of portal pages as you touch them. The three leads pages are done (CRM); the broker
       dashboard and earnings pages still have plenty.
-- [ ] `views/layout-app.php` links `/assets/css/broker.css` on every broker page, but the file isn't in the repo
-      (found 28 Nov 2026). Check whether it exists on the server; if not, drop the link or add the file.
+- [x] The missing `broker.css` link was dropped from `views/layout-app.php` (UX phase 1).
+- [ ] Pages not yet redone still show their own message banners or native `confirm()` boxes (e.g. broker inventory);
+      they move to the toast and confirm sheet in phases 2–4.
 
 ## Product backlog (not urgent)
 

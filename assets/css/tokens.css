@@ -1,0 +1,44 @@
+/**
+ * SalesDesk — logged-in design tokens (UX campaign phase 1, docs/ux/brief.md §3).
+ * Builds on the colour, spacing, radius and shadow tokens in global.css; adds the app's type
+ * scale, tap size and shell measurements. Pages use these names, never raw sizes.
+ */
+:root {
+  /* Type scale: six sizes. Body text is 15px (at least 15px on phones, decided 28 Nov 2026). */
+  --ui-fs-caption: 12px;
+  --ui-fs-body:    15px;
+  --ui-fs-emph:    16px;
+  --ui-fs-section: 18px;
+  --ui-fs-title:   24px;
+  --ui-fs-number:  28px;
+  --ui-lh:         1.5;
+  --ui-lh-tight:   1.25;
+
+  /* Touch */
+  --ui-tap:        44px;    /* minimum tap target */
+  --ui-input-h:    46px;
+
+  /* Shell */
+  --ui-sidebar-w:  248px;
+  --ui-topbar-h:   56px;
+  --ui-tabbar-h:   64px;
+  --ui-content-w:  1120px;
+  --ui-gutter:     16px;
+  --ui-safe-b:     env(safe-area-inset-bottom, 0px);
+
+  /* Tones used by pills, stats and empty states (all from global.css) */
+  --ui-blue:   var(--p);       --ui-blue-bg:   var(--p-light);  --ui-blue-b:   var(--p-b);
+  --ui-green:  var(--green);   --ui-green-bg:  var(--gr-bg);    --ui-green-b:  var(--gr-b);
+  --ui-amber:  var(--amber);   --ui-amber-bg:  var(--amb-bg);   --ui-amber-b:  var(--amb-b);
+  --ui-red:    var(--red);     --ui-red-bg:    var(--red-bg);   --ui-red-b:    var(--red-b);
+  --ui-teal:   var(--teal);    --ui-teal-bg:   var(--teal-bg);  --ui-teal-b:   var(--teal-b);
+  --ui-purple: var(--purple);  --ui-purple-bg: var(--pur-bg);   --ui-purple-b: var(--pur-b);
+  --ui-grey:   var(--muted);   --ui-grey-bg:   var(--bg);       --ui-grey-b:   var(--border2);
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --ui-fs-title: 28px;
+    --ui-gutter:   32px;
+  }
+}

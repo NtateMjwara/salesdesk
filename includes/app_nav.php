@@ -1,0 +1,160 @@
+<?php
+/**
+ * SalesDesk — logged-in navigation (UX campaign phase 1, docs/ux/brief.md §3, §5).
+ *
+ * One definition per role, used by views/layout-app.php for the desktop sidebar (grouped
+ * sections), the phone/tablet bottom tab bar (the first items flagged 'tab', at most 4) and
+ * the "More" sheet (everything else). Links are extensionless because the site strips .php
+ * from URLs; 'match' lists extra path prefixes that count as the same place (detail pages).
+ */
+
+declare(strict_types=1);
+
+/**
+ * @return array{home: string, groups: list<array{label: string, items: list<array>}>}
+ *         Item: href, label, icon (Font Awesome class), tab (bool), match (list of path prefixes),
+ *               query (optional ['key' => 'value'] the URL must carry to be active).
+ */
+function sdAppNav(string $navRole, bool $superadmin): array
+{
+    $i = static fn(string $href, string $label, string $icon, bool $tab = false, array $match = [], array $query = []): array
+        => compact('href', 'label', 'icon', 'tab', 'match', 'query');
+
+    return match ($navRole) {
+        'dealer' => [
+            'home'   => '/app/dealer/dashboard',
+            'groups' => [
+                ['label' => 'Sell', 'items' => [
+                    $i('/app/dealer/dashboard', 'Today', 'fa-solid fa-house', true),
+                    $i('/app/dealer/leads', 'Leads', 'fa-solid fa-user-group', true),
+                    $i('/app/dealer/inventory', 'Cars', 'fa-solid fa-car', true, ['/app/dealer/car-upload']),
+                    $i('/app/dealer/import', 'Import', 'fa-solid fa-file-import', false, ['/app/dealer/import-']),
+                ]],
+                ['label' => 'Dealership', 'items' => [
+                    $i('/app/dealer/team', 'Team', 'fa-solid fa-users', true),
+                    $i('/app/dealer/network', 'Network', 'fa-solid fa-people-group'),
+                    $i('/app/dealer/analytics', 'Analytics', 'fa-solid fa-chart-column'),
+                    $i('/app/dealer/plan', 'Plan', 'fa-solid fa-gem'),
+                    $i('/app/dealer/settings', 'Settings', 'fa-solid fa-gear'),
+                ]],
+            ],
+        ],
+        'sales_exec' => [
+            'home'   => '/app/exec/dashboard',
+            'groups' => [
+                ['label' => 'Sell', 'items' => [
+                    $i('/app/exec/dashboard', 'Today', 'fa-solid fa-house', true),
+                    $i('/app/exec/leads', 'Leads', 'fa-solid fa-user-group', true),
+                    $i('/app/exec/inventory', 'Cars', 'fa-solid fa-car', true, ['/app/exec/car-upload']),
+                ]],
+                ['label' => 'You', 'items' => [
+                    $i('/app/exec/analytics', 'Analytics', 'fa-solid fa-chart-column'),
+                    $i('/app/exec/settings', 'Settings', 'fa-solid fa-gear'),
+                ]],
+            ],
+        ],
+        'broker' => [
+            'home'   => '/app/broker/dashboard',
+            'groups' => [
+                ['label' => 'Sell', 'items' => [
+                    $i('/app/broker/dashboard', 'Today', 'fa-solid fa-house', true),
+                    $i('/app/broker/inventory', 'Marketplace', 'fa-solid fa-store', true, ['/app/broker/keep-cars']),
+                    $i('/app/broker/inventory', 'My desk', 'fa-solid fa-table-columns', true, [], ['tab' => 'desk']),
+                    $i('/app/broker/leads', 'Leads', 'fa-solid fa-user-group', true),
+                ]],
+                ['label' => 'Business', 'items' => [
+                    $i('/app/broker/earnings', 'Earnings', 'fa-solid fa-wallet'),
+                    $i('/app/broker/networks', 'Networks', 'fa-solid fa-people-group'),
+                    $i('/app/broker/plan', 'Plan', 'fa-solid fa-gem'),
+                    $i('/app/settings', 'Settings', 'fa-solid fa-gear'),
+                ]],
+            ],
+        ],
+        'admin' => $superadmin ? [
+            'home'   => '/app/admin/dashboard',
+            'groups' => [
+                ['label' => 'Overview', 'items' => [
+                    $i('/app/admin/dashboard', 'Dashboard', 'fa-solid fa-gauge-high', true),
+                ]],
+                ['label' => 'People', 'items' => [
+                    $i('/app/admin/users', 'Users', 'fa-solid fa-users', true),
+                    $i('/app/admin/admins', 'Admins', 'fa-solid fa-user-shield'),
+                    $i('/app/admin/unplaced-execs', 'Unplaced execs', 'fa-solid fa-user-clock'),
+                ]],
+                ['label' => 'Dealerships', 'items' => [
+                    $i('/app/admin/dealerships', 'Dealerships', 'fa-solid fa-building', true),
+                    $i('/app/admin/workspace', 'Workspaces', 'fa-solid fa-briefcase'),
+                    $i('/app/admin/approvals', 'Approvals', 'fa-solid fa-circle-check'),
+                ]],
+                ['label' => 'Money', 'items' => [
+                    $i('/app/admin/payouts', 'Payouts', 'fa-solid fa-money-bill-transfer', true),
+                    $i('/app/admin/plans', 'Plans', 'fa-solid fa-gem'),
+                ]],
+                ['label' => 'System', 'items' => [
+                    $i('/app/admin/buyer-data', 'Buyer data', 'fa-solid fa-user-lock'),
+                    $i('/app/admin/cron', 'Jobs', 'fa-solid fa-clock-rotate-left'),
+                    $i('/app/admin/audit', 'Audit', 'fa-solid fa-shield-halved'),
+                    $i('/app/admin/migrations', 'Database updates', 'fa-solid fa-database'),
+                    $i('/app/admin/ui-kit', 'UI kit', 'fa-solid fa-swatchbook'),
+                ]],
+            ],
+        ] : [
+            'home'   => '/app/admin/dealerships',
+            'groups' => [
+                ['label' => 'Dealerships', 'items' => [
+                    $i('/app/admin/dealerships', 'Dealerships', 'fa-solid fa-building', true),
+                    $i('/app/admin/workspace', 'Workspaces', 'fa-solid fa-briefcase', true),
+                    $i('/app/admin/approvals', 'Approvals', 'fa-solid fa-circle-check', true),
+                ]],
+                ['label' => 'People', 'items' => [
+                    $i('/app/admin/users', 'Users', 'fa-solid fa-users', true),
+                    $i('/app/admin/unplaced-execs', 'Unplaced execs', 'fa-solid fa-user-clock'),
+                ]],
+                ['label' => 'Money', 'items' => [
+                    $i('/app/admin/payouts', 'Payouts', 'fa-solid fa-money-bill-transfer'),
+                ]],
+            ],
+        ],
+        default => ['home' => '/app/settings', 'groups' => []],
+    };
+}
+
+/**
+ * Is this nav item the current page? Matches the path exactly, a detail page that extends it
+ * ("/app/admin/users" → "/app/admin/users-view"), or one of its 'match' prefixes. When the item
+ * names a query (broker "My desk" = inventory?tab=desk), the URL must carry it; an item without
+ * one doesn't claim URLs that another item with the same path claims by query.
+ */
+function sdNavItemActive(array $item, string $path, array $query, array $siblings): bool
+{
+    $path = preg_replace('/\.php$/', '', rtrim($path, '/')) ?: '/';
+    $hit  = $path === $item['href']
+        || str_starts_with($path, $item['href'] . '-')
+        || str_starts_with($path, $item['href'] . '/');
+    foreach ($item['match'] as $prefix) {
+        $hit = $hit || str_starts_with($path, $prefix);
+    }
+    if (!$hit) {
+        return false;
+    }
+    if ($item['query']) {
+        foreach ($item['query'] as $k => $v) {
+            if (($query[$k] ?? null) !== $v) {
+                return false;
+            }
+        }
+        return true;
+    }
+    foreach ($siblings as $s) {   // another item with the same path wins when its query matches
+        if ($s !== $item && $s['href'] === $item['href'] && $s['query']) {
+            $all = true;
+            foreach ($s['query'] as $k => $v) {
+                $all = $all && (($query[$k] ?? null) === $v);
+            }
+            if ($all) {
+                return false;
+            }
+        }
+    }
+    return true;
+}

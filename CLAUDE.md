@@ -89,6 +89,11 @@ c/                    legacy /c/ redirect shims only
 - **No inline CSS/JS:** no `<style>`, `<script>` blocks, `style=""` or `on*=""` in pages. Put CSS/JS in external files
   and reuse the shared ones (`global.css`, `public.css`, `public.js`). Many older portal pages (e.g. `app/*/leads.php`) still
   have inline styles. When you rework one of them, move its styles out.
+- **Logged-in pages use the design system** (`docs/ux/brief.md`, live at `/app/admin/ui-kit`): `includes/ui.php`
+  (`sdUiPageHeader`, `sdUiButton`, `sdUiPill`, `sdUiSegmented`, `sdUiFilterBar`, `sdUiRow`, `sdUiStat`, `sdUiEmpty`,
+  `sdUiField`, `sdUiActionBar`, `sdUiConfirmAttrs`) with `assets/css/tokens.css` + `ui.css`. Don't add new tab, badge,
+  filter or empty-state styles; one primary button per screen; nothing under 12 px; tap targets at least 44 px.
+  Navigation per role lives in `includes/app_nav.php` (sidebar on desktop, bottom tab bar + More sheet on phones).
 - Extensionless internal links (`/app/dealer/leads`, not `.php`).
 - Assets in the app layout use `sdAsset()` (content-hash URLs).
 - Orange buttons use ink text (WCAG AA).
@@ -133,5 +138,7 @@ perks (0024–0025), Enterprise invoicing (0026), and the dynamic /pricing page.
 
 Built, going live: the **CRM in the portal** v1 (`docs/crm/spec.md`, merged to `main` from `claude/crm`) and
 Admin → Scheduled jobs (0028). Go-live needs migrations 0027 and 0028 and the cron lines shown on that page.
+In progress: the **logged-in UX campaign** (`docs/ux/brief.md`, branch `claude/ux`). Phase 1 (design system, new app
+shell, UI kit) is built; next is phase 2, the dealer and exec screens.
 Before going live, see `docs/open-items.md`. The PayFast sandbox round trips and a credentials rotation are still
 outstanding.

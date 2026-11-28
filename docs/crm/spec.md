@@ -10,7 +10,11 @@ Branch `claude/crm`, migration `db/0027_crm.sql`, module `includes/crm.php`.
       confirm/dispute on the timeline, exec leads released on suspend/decline, assignment email. Inline CSS/JS removed
       from both pages. Tested locally in a browser: each role, before and after 0027, viewer read-only, forged
       writes refused, closing still creates the commission.
-- [ ] Lead submission: auto-assign and notify (**needed before 0027 goes live**, or new leads arrive unassigned)
+- [x] Lead submission: auto-assign (`sdCrmOnNewLead()`, inside the submission transaction, logged as SalesDesk) and an
+      in-app notification to the exec (they already get the new-lead email).
+- [x] Platform leads (no broker) shown to dealers and execs once 0027 has run, and closing one invoices the dealer the
+      full commission (decided 28 Nov 2026, see `decision-log.md`). Admin → Payouts lists them as platform sales and
+      has "Mark settled" for when the dealer pays.
 - [ ] `cron/crm-alerts.php`, digest, nudge-check hand-over
 - [ ] Broker status-only view and email
 - [ ] POPIA scrub + Erase buyer data

@@ -49,6 +49,12 @@ decisions win. Undecided items are marked **(undecided)**: ask before building o
   free on every plan, and advanced parts will be Business Pro / Enterprise; click-to-WhatsApp/call/email with
   automatic logging (SalesDesk sends nothing to buyers); alerts at 2 business hours untouched and 5 days stale.
 
+- **Platform sales** (decided 28 Nov 2026): a lead that came in with no broker (platform car page) is worked by the
+  dealership like any other, and closing it still invoices the dealer the **full commission**, all of it to SalesDesk.
+  The commission row has no broker and keeps the usual fee/net split (the database requires net > 0), but it can't
+  enter the payout pipeline: it goes approved → paid when the dealer's invoice is settled (Admin → Payouts →
+  Platform sales). The invoice shows a single "Commission (platform sale)" line. No network bonus applies.
+
 ## Content admin
 - Whether content pages stay open to all admins: **(undecided)**. Most content features were removed in October,
   so this may be moot.

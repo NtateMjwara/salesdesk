@@ -1055,6 +1055,17 @@ function sendDealerCommissionInvoice(
     $salePrice   = isset($lead['car_price'])
         ? 'R ' . number_format((float)$lead['car_price'], 2)
         : '—';
+    // A platform sale (lead with no broker): the full commission is due to
+    // SalesDesk, so there is no broker share and no fee line to show.
+    $isPlatform  = !empty($commission['is_platform']);
+    $grossLabel  = $isPlatform ? 'Commission (platform sale, no broker)' : 'Broker commission (gross)';
+    $feeRow      = $isPlatform ? '' : <<<HTML
+  <tr style="border-bottom:1px solid #e2e8f0;">
+    <td style="padding:10px 16px;font-size:13px;color:#475569;">SalesDesk platform fee</td>
+    <td style="padding:10px 16px;font-size:13px;font-family:monospace;text-align:right;
+               color:#dc2626;">&minus; {$fee}</td>
+  </tr>
+HTML;
 
     $today       = date('d F Y');
 
@@ -1113,16 +1124,12 @@ function sendDealerCommissionInvoice(
     </td>
   </tr>
   <tr style="border-bottom:1px solid #e2e8f0;">
-    <td style="padding:10px 16px;font-size:13px;color:#475569;">Broker commission (gross)</td>
+    <td style="padding:10px 16px;font-size:13px;color:#475569;">{$grossLabel}</td>
     <td style="padding:10px 16px;font-size:13px;font-family:monospace;text-align:right;
                color:#1e293b;">{$gross}</td>
   </tr>
   {$bonusRow}
-  <tr style="border-bottom:1px solid #e2e8f0;">
-    <td style="padding:10px 16px;font-size:13px;color:#475569;">SalesDesk platform fee</td>
-    <td style="padding:10px 16px;font-size:13px;font-family:monospace;text-align:right;
-               color:#dc2626;">&minus; {$fee}</td>
-  </tr>
+  {$feeRow}
   <tr style="background:#f0fdf4;">
     <td style="padding:12px 16px;font-size:14px;font-weight:700;color:#1e293b;">
       Amount due to SalesDesk

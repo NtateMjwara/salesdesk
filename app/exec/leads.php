@@ -148,7 +148,7 @@ $leadsStmt = $pdo->prepare("
         sd.display_name AS desk_name
     FROM leads l
     JOIN cars c ON c.id = l.car_id
-    JOIN users u ON u.id = l.broker_id
+    " . ($crmReady ? 'LEFT JOIN' : 'JOIN') . " users u ON u.id = l.broker_id   -- 0027: platform leads have no broker
     LEFT JOIN salesdesks sd ON sd.id = l.salesdesk_id
     WHERE {$wc}
     ORDER BY l.created_at DESC
@@ -173,7 +173,7 @@ if ($detailId > 0) {
             cm.id AS commission_id, cm.status AS commission_status
         FROM leads l
         JOIN cars c ON c.id = l.car_id
-        JOIN users u ON u.id = l.broker_id
+        " . ($crmReady ? 'LEFT JOIN' : 'JOIN') . " users u ON u.id = l.broker_id   -- 0027: platform leads have no broker
         LEFT JOIN profiles p ON p.user_id = l.broker_id
         LEFT JOIN salesdesks sd ON sd.id = l.salesdesk_id
         LEFT JOIN commissions cm ON cm.lead_id = l.id
@@ -291,7 +291,7 @@ ob_start();
             <?= $crmReady ? sdCrmRowFlags($lead, $untouchedHours) : '' ?>
           </td>
           <td class="d-hide-sm crm-cell-car"><?= htmlspecialchars("{$lead['year']} {$lead['make']} {$lead['model']}") ?></td>
-          <td class="d-hide-sm crm-cell-muted"><?= htmlspecialchars($lead['desk_name'] ?? $lead['broker_email'] ?? '—') ?></td>
+          <td class="d-hide-sm crm-cell-muted"><?= htmlspecialchars($lead['desk_name'] ?? $lead['broker_email'] ?? 'SalesDesk (no broker)') ?></td>
           <td><?= sdLeadIntentBadge($lead['buyer_intent']) ?></td>
           <td><?= sdLeadStatusPill($lead['status']) ?></td>
           <td class="d-hide-sm crm-cell-age"><?= sdLeadAge($lead['created_at']) ?></td>
@@ -395,7 +395,7 @@ ob_start();
             <div class="d-attribution__label"><i class="fa-solid fa-lock" aria-hidden="true"></i> Attribution (locked)</div>
             <div class="d-attribution__content">
               <strong>Broker:</strong>
-              <?= htmlspecialchars(trim(($detailLead['broker_first'] ?? '') . ' ' . ($detailLead['broker_last'] ?? '')) ?: $detailLead['broker_email']) ?>
+              <?= htmlspecialchars(trim(($detailLead['broker_first'] ?? '') . ' ' . ($detailLead['broker_last'] ?? '')) ?: ($detailLead['broker_email'] ?? 'None: came in through SalesDesk directly')) ?>
               <br><strong>Desk:</strong> <?= htmlspecialchars($detailLead['desk_name'] ?? '—') ?>
               <br><strong>Attributed:</strong> <?= date('d M Y H:i', strtotime($detailLead['attributed_at'])) ?>
             </div>

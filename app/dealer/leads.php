@@ -67,6 +67,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($ok && $crmReady && ($crmLead = sdCrmLeadInScope($leadId, $dealerId))) {
                 sdCrmInsertActivity($crmLead, 'system', $action === 'dispute_deal' ? trim((string) ($_POST['reason'] ?? '')) : null,
                     $action === 'confirm_deal' ? 'deal_confirmed' : 'deal_disputed');
+                if ($action === 'dispute_deal') {
+                    sdCrmRecordStatusChange($crmLead, 'closed', 'negotiation');
+                }
             }
         }
         redirect('/app/dealer/leads?id=' . $leadId);
@@ -135,7 +138,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                bp.last_name  AS broker_last
                         FROM leads l
                         JOIN cars c        ON c.id = l.car_id
-                        JOIN users bu      ON bu.id = l.broker_id
+                        LEFT JOIN users bu ON bu.id = l.broker_id
                         LEFT JOIN profiles bp ON bp.user_id = l.broker_id
                         WHERE l.id = ?
                     ");
@@ -143,12 +146,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $carData = $carStmt->fetch();
 
                     if ($carData) {
+                        // Platform sale (no broker): the dealer still pays the full
+                        // commission. The row keeps the usual fee/net split (the DB
+                        // requires net > 0), but with no broker the net is never paid
+                        // out (transitionCommissionStatus), so SalesDesk keeps it all.
+                        $isPlatformSale = $carData['broker_id'] === null;
                         $feePercent = getPlatformConfigInt('platform_fee_percent', 10);
                         $gross      = $carData['commission_type'] === 'fixed'
                             ? (float) $carData['commission_value']
                             : round($carData['price'] * $carData['commission_value'] / 100, 2);
                         // 4a: network bonus locked in on the lead, part of the commission
-                        $bonus      = sdBonusAmount($carData['network_bonus_type'], $carData['network_bonus_value'], $carData['price']);
+                        $bonus      = $isPlatformSale ? 0.0 : sdBonusAmount($carData['network_bonus_type'], $carData['network_bonus_value'], $carData['price']);
                         $gross      = round($gross + $bonus, 2);
                         $fee        = round($gross * $feePercent / 100, 2);
                         $net        = round($gross - $fee, 2);
@@ -213,15 +221,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 }
 
                                 // Notify broker (in-app)
-                                $pdo->prepare("
-                                    INSERT INTO notifications (user_id, type, title, body, meta, created_at)
-                                    VALUES (?, 'deal_closed', ?, ?, ?, NOW())
-                                ")->execute([
-                                    $carData['broker_id'],
-                                    'Deal closed — commission pending',
-                                    "Your lead on {$carData['year']} {$carData['make']} {$carData['model']} has been closed.",
-                                    json_encode(['lead_id' => $leadId, 'commission_id' => $commId]),
-                                ]);
+                                if (!$isPlatformSale) {
+                                    $pdo->prepare("
+                                        INSERT INTO notifications (user_id, type, title, body, meta, created_at)
+                                        VALUES (?, 'deal_closed', ?, ?, ?, NOW())
+                                    ")->execute([
+                                        $carData['broker_id'],
+                                        'Deal closed — commission pending',
+                                        "Your lead on {$carData['year']} {$carData['make']} {$carData['model']} has been closed.",
+                                        json_encode(['lead_id' => $leadId, 'commission_id' => $commId]),
+                                    ]);
+                                }
 
                                 // Send invoice to the dealership's contacts: the
                                 // principal, or (0015) for an admin-run dealership
@@ -249,14 +259,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                         ['email' => $dealerEmail, 'company_name' => $dealer['company_name']],
                                         $invoiceLead,
                                         ['id' => $commId, 'gross_amount' => $gross, 'network_bonus' => $bonus,
-                                         'platform_fee' => $fee, 'net_amount' => $net]
+                                         'platform_fee' => $fee, 'net_amount' => $net, 'is_platform' => $isPlatformSale]
                                     );
                                 }
 
                                 // Email broker -- was in-app only until now.
                                 // Lighter-weight than the dealer invoice: no banking
                                 // details, since the broker is not the invoice payee.
-                                sendDealClosedEmail(
+                                if (!$isPlatformSale) sendDealClosedEmail(
                                     $carData['broker_email'] ?? '',
                                     trim(($carData['broker_first'] ?? '') . ' ' . ($carData['broker_last'] ?? '')),
                                     'broker',
@@ -303,7 +313,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                     }
                                 }
 
-                                $_SESSION['flash_ok'] = "Deal closed. Commission of R " . number_format($net, 0) . " created for the broker.";
+                                $_SESSION['flash_ok'] = $isPlatformSale
+                                    ? "Deal closed. It came in through SalesDesk with no broker, so a commission invoice of R " . number_format($gross, 0) . " goes to your dealership."
+                                    : "Deal closed. Commission of R " . number_format($net, 0) . " created for the broker.";
                             }
                         }
                     }
@@ -427,7 +439,7 @@ $leadsStmt = $pdo->prepare("
         cm.net_amount AS commission_net
     FROM leads l
     JOIN cars c ON c.id = l.car_id
-    JOIN users u ON u.id = l.broker_id
+    " . ($crmReady ? 'LEFT JOIN' : 'JOIN') . " users u ON u.id = l.broker_id   -- 0027: platform leads have no broker
     LEFT JOIN profiles p ON p.user_id = l.broker_id
     LEFT JOIN salesdesks sd ON sd.id = l.salesdesk_id
     LEFT JOIN commissions cm ON cm.lead_id = l.id
@@ -462,7 +474,7 @@ if ($detailId > 0) {
             ep.first_name AS exec_first, ep.last_name AS exec_last
         FROM leads l
         JOIN cars c ON c.id = l.car_id
-        JOIN users u ON u.id = l.broker_id
+        " . ($crmReady ? 'LEFT JOIN' : 'JOIN') . " users u ON u.id = l.broker_id   -- 0027: platform leads have no broker
         LEFT JOIN profiles p ON p.user_id = l.broker_id
         LEFT JOIN salesdesks sd ON sd.id = l.salesdesk_id
         LEFT JOIN organizations o ON o.id = l.organization_id
@@ -608,7 +620,7 @@ ob_start();
             <?= $crmReady ? sdCrmRowFlags($lead, $untouchedHours) : '' ?>
           </td>
           <td class="d-hide-sm crm-cell-car"><?= htmlspecialchars("{$lead['year']} {$lead['make']} {$lead['model']}") ?></td>
-          <td class="d-hide-sm crm-cell-muted"><?= htmlspecialchars($lead['desk_name'] ?? $lead['broker_email']) ?></td>
+          <td class="d-hide-sm crm-cell-muted"><?= htmlspecialchars($lead['desk_name'] ?? $lead['broker_email'] ?? 'SalesDesk (no broker)') ?></td>
           <?php if ($crmReady): ?>
           <td class="d-hide-sm crm-cell-muted">
             <?php if ($lead['assigned_user_id']): ?>
@@ -762,7 +774,7 @@ ob_start();
             <div class="d-attribution__label"><i class="fa-solid fa-lock" aria-hidden="true"></i> Attribution (locked)</div>
             <div class="d-attribution__content">
               <strong>Broker:</strong>
-              <?= htmlspecialchars(trim(($detailLead['broker_first'] ?? '') . ' ' . ($detailLead['broker_last'] ?? '')) ?: $detailLead['broker_email']) ?>
+              <?= htmlspecialchars(trim(($detailLead['broker_first'] ?? '') . ' ' . ($detailLead['broker_last'] ?? '')) ?: ($detailLead['broker_email'] ?? 'None: came in through SalesDesk directly')) ?>
               <br><strong>Desk:</strong> <?= htmlspecialchars($detailLead['desk_name'] ?? '—') ?>
               <?php if ($detailLead['org_name']): ?>
               <br><strong>Org:</strong> <?= htmlspecialchars($detailLead['org_name']) ?>
@@ -786,22 +798,32 @@ ob_start();
       <div class="modal-title crm-modal-title--success" id="closeModalTitle">
         <i class="fa-solid fa-check-circle" aria-hidden="true"></i> Close this deal
       </div>
+      <?php
+        require_once __DIR__ . '/../../includes/vip_network.php';   // 4a
+        $isPlatformLead = $detailLead['broker_id'] === null;
+        $feeP  = getPlatformConfigInt('platform_fee_percent', 10);
+        $gross = $detailLead['commission_type'] === 'fixed'
+          ? (float) $detailLead['commission_value']
+          : round($detailLead['price'] * $detailLead['commission_value'] / 100, 2);
+        $nBonus = $isPlatformLead ? 0.0 : sdBonusAmount($detailLead['network_bonus_type'] ?? null, $detailLead['network_bonus_value'] ?? 0, $detailLead['price']);
+        $gross  = round($gross + $nBonus, 2);
+        $fee   = round($gross * $feeP / 100, 2);
+        $net   = round($gross - $fee, 2);
+      ?>
+      <?php if ($isPlatformLead): ?>
+      <p class="modal-sub">
+        This buyer came in through SalesDesk directly, with no broker. Closing it sends your dealership a commission
+        invoice for the full commission, payable to SalesDesk.
+      </p>
+      <div class="crm-close-sum">
+        <div class="crm-close-sum__total"><span>Commission (platform sale)</span><span>R <?= number_format($gross, 0) ?></span></div>
+      </div>
+      <?php else: ?>
       <p class="modal-sub">
         Closing this lead will generate a commission invoice for
         <strong><?= htmlspecialchars(trim(($detailLead['broker_first'] ?? '') . ' ' . ($detailLead['broker_last'] ?? '')) ?: $detailLead['broker_email']) ?></strong>
         and notify them by email.
       </p>
-      <?php
-        require_once __DIR__ . '/../../includes/vip_network.php';   // 4a
-        $feeP  = getPlatformConfigInt('platform_fee_percent', 10);
-        $gross = $detailLead['commission_type'] === 'fixed'
-          ? (float) $detailLead['commission_value']
-          : round($detailLead['price'] * $detailLead['commission_value'] / 100, 2);
-        $nBonus = sdBonusAmount($detailLead['network_bonus_type'] ?? null, $detailLead['network_bonus_value'] ?? 0, $detailLead['price']);
-        $gross  = round($gross + $nBonus, 2);
-        $fee   = round($gross * $feeP / 100, 2);
-        $net   = round($gross - $fee, 2);
-      ?>
       <div class="crm-close-sum">
         <div class="crm-close-sum__line"><span>Gross commission</span><span>R <?= number_format($gross, 0) ?></span></div>
         <?php if ($nBonus > 0): /* 4a */ ?>
@@ -813,6 +835,7 @@ ob_start();
         <div class="crm-close-sum__line crm-close-sum__line--fee"><span>Platform fee (<?= $feeP ?>%)</span><span>- R <?= number_format($fee, 0) ?></span></div>
         <div class="crm-close-sum__total"><span>Net to broker</span><span>R <?= number_format($net, 0) ?></span></div>
       </div>
+      <?php endif; ?>
       <form method="POST" action="<?= htmlspecialchars($crmPostUrl) ?>">
         <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
         <input type="hidden" name="action" value="update_status">

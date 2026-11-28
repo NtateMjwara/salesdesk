@@ -56,6 +56,7 @@ require_once '../../includes/mailer.php';
 require_once '../../includes/response.php';
 require_once '../../includes/business.php';   // 0020: sdLeadOrgSubquery()
 require_once '../../includes/vip_network.php'; // 4a: network-only cars, network bonus
+require_once '../../includes/crm.php';         // 0027: default owner for the lead
 
 applyCachePolicy('api');
 header('Content-Type: application/json; charset=utf-8');
@@ -418,6 +419,9 @@ try {
             ->execute([$bonus['type'], $bonus['value'], $leadId]);
     }
 
+    // 0027: the exec who uploaded the car works the lead; otherwise it's Unassigned.
+    $assigneeId = sdCrmOnNewLead($leadId);
+
     // ── STEP 5: Increment broker_inventory view counter ────────
     // Platform-attributed leads have no broker_inventory row.
     if (!$isPlatformAttribution && $track['broker_inventory_id']) {
@@ -445,6 +449,7 @@ try {
             'attribution_type' => $isPlatformAttribution ? 'platform' : 'broker',
             'intent'         => $buyerIntent,
             'has_email'      => !empty($buyerEmail),
+            'assigned_user_id' => $assigneeId,
         ]),
         $ip,
     ]);
@@ -483,6 +488,14 @@ try {
             $buyerName . ' submitted an enquiry.',
             json_encode(['lead_id' => $leadId, 'car_id' => $track['car_id'], 'dealer_id' => (int) $track['dealer_id']]),
         ]);
+    }
+
+    // 0027: tell the exec it's theirs to work (they also get the new-lead email below).
+    if ($assigneeId !== null) {
+        $carTitle = $track['year'] . ' ' . $track['make'] . ' ' . $track['model'];
+        sdNotify($assigneeId, 'lead_assigned', 'New lead for you — ' . $carTitle,
+            (strtok(trim($buyerName), ' ') ?: 'A buyer') . " enquired about the {$carTitle}. It's yours to follow up.",
+            ['lead_id' => $leadId, 'link' => '/app/exec/leads?id=' . $leadId]);
     }
 
     // ── Email notifications — supply side (D-03 follow-up) ─────

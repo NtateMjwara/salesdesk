@@ -67,6 +67,11 @@ function sdCrmBackfill(int $adminId): array
     $pdo = Database::getInstance();
     @set_time_limit(600);
 
+    // Only history from before the CRM went live: after that, the timeline is
+    // written as things happen, and re-running 0027 mustn't add it twice.
+    $liveSince = (string) ($pdo->query("SELECT config_value FROM platform_config WHERE config_key = 'crm_live_since'")->fetchColumn()
+        ?: date('Y-m-d H:i:s'));
+
     // 1. Stage history (and the notes typed with each change) from the audit log.
     $insert = $pdo->prepare("
         INSERT IGNORE INTO lead_activities
@@ -77,14 +82,14 @@ function sdCrmBackfill(int $adminId): array
         SELECT a.id, a.entity_id, a.actor_id, a.before_data, a.after_data, a.created_at, l.dealer_id
         FROM audit_logs a
         JOIN leads l ON l.id = a.entity_id
-        WHERE a.action = 'lead.status_changed' AND a.entity_type = 'lead' AND a.id > ?
+        WHERE a.action = 'lead.status_changed' AND a.entity_type = 'lead' AND a.id > ? AND a.created_at < ?
         ORDER BY a.id
         LIMIT 500
     ");
     $history = 0;
     $lastId  = 0;
     do {
-        $batch->execute([$lastId]);
+        $batch->execute([$lastId, $liveSince]);
         $rows = $batch->fetchAll();
         foreach ($rows as $r) {
             $lastId = (int) $r['id'];
@@ -176,14 +181,16 @@ function sdCrmBackfill(int $adminId): array
 
     // 4. Speed-to-lead and staleness clocks. updated_at = updated_at keeps the
     //    lead's own "last updated" date untouched.
-    $firstContact = $pdo->exec("
+    $fc = $pdo->prepare("
         UPDATE leads l
         SET l.first_contact_at = COALESCE(
                 (SELECT MIN(a.created_at) FROM lead_activities a WHERE a.lead_id = l.id AND a.type = 'status_change'),
                 l.status_updated_at),
             l.updated_at = l.updated_at
-        WHERE l.first_contact_at IS NULL AND l.status <> 'new'
+        WHERE l.first_contact_at IS NULL AND l.status <> 'new' AND l.created_at < ?
     ");
+    $fc->execute([$liveSince]);
+    $firstContact = $fc->rowCount();
     $lastActivity = $pdo->exec("
         UPDATE leads l
         SET l.last_activity_at = GREATEST(
@@ -498,6 +505,51 @@ function sdCrmAssign(array $lead, ?int $toUserId): array
         sdCrmNotifyAssigned((int) $lead['id'], $toUserId, $assignees[$toUserId]['role']);
     }
     return [true, $toUserId === null ? 'Lead moved to Unassigned.' : 'Assigned to ' . $assignees[$toUserId]['name'] . '.'];
+}
+
+/**
+ * A buyer's enquiry was just saved (inside the submission transaction): start
+ * its staleness clock and give it to the verified, active exec who uploaded
+ * the car. Logged as SalesDesk, never as whoever happens to be signed in.
+ *
+ * @return int|null the assignee's user id
+ */
+function sdCrmOnNewLead(int $leadId): ?int
+{
+    if (!sdCrmReady()) {
+        return null;
+    }
+    $pdo  = Database::getInstance();
+    $stmt = $pdo->prepare("
+        SELECT l.dealer_id, u.id AS user_id
+        FROM leads l
+        LEFT JOIN cars c              ON c.id = l.car_id
+        LEFT JOIN sales_executives se ON se.id = c.uploaded_by_exec_id
+                                     AND se.dealer_id = l.dealer_id
+                                     AND se.verification_status = 'verified'
+        LEFT JOIN users u             ON u.id = se.user_id AND u.status = 'active'
+        WHERE l.id = ?
+    ");
+    $stmt->execute([$leadId]);
+    $row = $stmt->fetch();
+    if (!$row) {
+        return null;
+    }
+    $assignee = $row['user_id'] !== null ? (int) $row['user_id'] : null;
+
+    $pdo->prepare("
+        UPDATE leads
+        SET last_activity_at = created_at,
+            assigned_user_id = ?, assigned_at = IF(? IS NULL, NULL, NOW()), assigned_by_user_id = NULL
+        WHERE id = ?
+    ")->execute([$assignee, $assignee, $leadId]);
+    if ($assignee !== null) {
+        $pdo->prepare("
+            INSERT INTO lead_activities (lead_id, dealer_id, type, outcome, meta, created_at)
+            VALUES (?, ?, 'assignment', 'auto', ?, NOW())
+        ")->execute([$leadId, (int) $row['dealer_id'], json_encode(['to_user_id' => $assignee])]);
+    }
+    return $assignee;
 }
 
 /**

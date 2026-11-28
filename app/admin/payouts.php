@@ -62,6 +62,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $fourEyesStatus = match ($action) {
         'approve_commission' => 'approved',
         'mark_paid'          => 'paid',
+        'settle_platform'    => 'paid',
         'retry_payout'       => 'scheduled',
         default              => null,
     };
@@ -86,7 +87,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($ok) {
                 // Create a scheduled payout record.
                 $commission = getCommissionById($commissionId);
-                if ($commission) {
+                if ($commission && $commission['broker_id'] === null) {
+                    // Platform sale: nobody to pay out. It's paid once the dealer settles the invoice.
+                    $_SESSION['flash_ok'] = 'Approved. This is a platform sale (no broker): mark it settled under '
+                        . '“Platform sales” once the dealer has paid the invoice.';
+                } elseif ($commission) {
                     $bankAccount = getBrokerBankAccount(
                         (int) $commission['broker_id'],
                         $commission['organization_id'] ? (int) $commission['organization_id'] : null
@@ -110,6 +115,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 $_SESSION['flash_error'] = "Could not approve commission — invalid state transition.";
             }
+        }
+        redirect('/app/admin/payouts.php');
+    }
+
+    // ── Platform sale: the dealer paid the invoice ────────────
+    if ($action === 'settle_platform') {
+        $commissionId = (int) ($_POST['commission_id'] ?? 0);
+        $reference    = mb_substr(trim($_POST['reference_number'] ?? ''), 0, 100);
+        $commission   = $commissionId > 0 ? getCommissionById($commissionId) : false;
+        if (!$commission || $commission['broker_id'] !== null || $reference === '') {
+            $_SESSION['flash_error'] = 'Enter the dealer’s payment reference for a platform sale.';
+        } elseif (transitionCommissionStatus($commissionId, 'paid', $adminId, "Dealer invoice settled: {$reference}")) {
+            $_SESSION['flash_ok'] = 'Platform sale marked as settled.';
+        } else {
+            $_SESSION['flash_error'] = 'Could not mark it settled — it has to be approved first.';
         }
         redirect('/app/admin/payouts.php');
     }
@@ -306,16 +326,35 @@ $pendingCommStmt = $pdo->prepare("
     FROM commissions c
     JOIN leads l    ON l.id = c.lead_id
     JOIN cars       ON cars.id = l.car_id
-    JOIN users bu   ON bu.id = c.broker_id
-    JOIN profiles bp ON bp.user_id = c.broker_id
+    LEFT JOIN users bu   ON bu.id = c.broker_id
+    LEFT JOIN profiles bp ON bp.user_id = c.broker_id
     JOIN dealers d  ON d.id = c.dealer_id
     LEFT JOIN organizations o ON o.id = c.organization_id
     {$closerJoin}
     WHERE c.status = 'pending' AND {$commScope}
+      AND (c.broker_id IS NULL OR bu.id IS NOT NULL)
     ORDER BY c.created_at ASC
 ");
 $pendingCommStmt->execute($commScopeParams);
 $pendingCommissions = $pendingCommStmt->fetchAll();
+
+// 1b. Platform sales (no broker), approved and waiting for the dealer's payment.
+$platformDueStmt = $pdo->prepare("
+    SELECT
+        {$closerCols},
+        c.id, c.gross_amount, c.approved_at, c.created_at,
+        cars.make, cars.model, cars.year,
+        d.company_name AS dealer_company
+    FROM commissions c
+    JOIN leads l   ON l.id = c.lead_id
+    JOIN cars      ON cars.id = l.car_id
+    JOIN dealers d ON d.id = c.dealer_id
+    {$closerJoin}
+    WHERE c.status = 'approved' AND c.broker_id IS NULL AND {$commScope}
+    ORDER BY c.approved_at ASC
+");
+$platformDueStmt->execute($commScopeParams);
+$platformDue = $platformDueStmt->fetchAll();
 
 // 2. Scheduled payouts.
 $scheduledStmt = $pdo->prepare("
@@ -396,9 +435,9 @@ $recentPaid = $recentPaidStmt->fetchAll();
 // ── Totals for dashboard header ───────────────────────────────
 $totalsStmt = $pdo->prepare("
     SELECT
-        SUM(CASE WHEN c.status='pending'   THEN c.net_amount ELSE 0 END) AS pending_value,
+        SUM(CASE WHEN c.status='pending'   AND c.broker_id IS NOT NULL THEN c.net_amount ELSE 0 END) AS pending_value,
         SUM(CASE WHEN c.status='scheduled' THEN c.net_amount ELSE 0 END) AS scheduled_value,
-        SUM(CASE WHEN c.status='paid' AND c.paid_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)
+        SUM(CASE WHEN c.status='paid' AND c.broker_id IS NOT NULL AND c.paid_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)
                  THEN c.net_amount ELSE 0 END) AS paid_30d_value,
         COUNT(CASE WHEN c.status='pending'   THEN 1 END) AS pending_count,
         COUNT(CASE WHEN c.status='scheduled' THEN 1 END) AS scheduled_count,
@@ -491,12 +530,15 @@ ob_start();
     <tr>
       <td style="font-weight:500;"><?= htmlspecialchars("{$c['year']} {$c['make']} {$c['model']}") ?>
         <div><?= sdClosedByBadge($c, $adminId) ?></div></td>
-      <td style="font-size:12px;"><?= htmlspecialchars(trim("{$c['broker_first']} {$c['broker_last']}") ?: $c['broker_email']) ?></td>
+      <td style="font-size:12px;"><?= $c['broker_email'] === null
+          ? '<strong>Platform sale</strong><div class="adm-sub">No broker: the full commission is SalesDesk’s</div>'
+          : htmlspecialchars(trim("{$c['broker_first']} {$c['broker_last']}") ?: $c['broker_email']) ?></td>
       <td style="font-size:11px;color:var(--muted);"><?= $c['org_name'] ? htmlspecialchars($c['org_name']) : '—' ?></td>
       <td style="font-size:12px;"><?= htmlspecialchars($c['dealer_company']) ?></td>
       <td style="font-family:var(--mono);font-size:12px;"><?= formatZAR((float)$c['gross_amount']) ?></td>
       <td style="font-family:var(--mono);font-size:12px;color:var(--red);"><?= formatZAR((float)$c['platform_fee']) ?></td>
-      <td style="font-family:var(--mono);font-size:13px;font-weight:600;color:var(--green);"><?= formatZAR((float)$c['net_amount']) ?></td>
+      <td style="font-family:var(--mono);font-size:13px;font-weight:600;color:var(--green);"><?= $c['broker_email'] === null
+          ? '<span class="adm-sub">Not paid out</span>' : formatZAR((float)$c['net_amount']) ?></td>
       <td style="font-size:11px;color:var(--faint);"><?= date('d M Y', strtotime($c['created_at'])) ?></td>
       <td>
         <?php $iClosedIt = (int) ($c['closed_by_user_id'] ?? 0) === $adminId; ?>
@@ -514,6 +556,50 @@ ob_start();
                   onclick="return confirm('Approve this commission and schedule payout?')">
             Approve
           </button>
+        </form>
+        <?php else: ?><span class="adm-sub">Superadmin</span><?php endif; ?>
+      </td>
+    </tr>
+    <?php endforeach; ?>
+    </tbody>
+  </table>
+</div>
+<?php endif; ?>
+
+<!-- ══════════════════════════════════
+     SECTION 1b: Platform sales awaiting the dealer's payment
+     ══════════════════════════════════ -->
+<?php if (!empty($platformDue)): ?>
+<div class="section-head adm-gap">
+  <h2 class="section-title">Platform sales: awaiting dealer payment</h2>
+  <span class="section-count"><?= count($platformDue) ?></span>
+</div>
+<p class="adm-sub adm-gap">Approved sales with no broker. Nothing is paid out: mark each one settled when the dealer’s
+  invoice payment comes in.</p>
+<div class="roster-wrap adm-gap">
+  <table class="roster">
+    <thead>
+      <tr><th>Vehicle</th><th>Dealer</th><th>Invoice amount</th><th>Approved</th><th>Payment reference</th></tr>
+    </thead>
+    <tbody>
+    <?php foreach ($platformDue as $pd): ?>
+    <tr>
+      <td><?= htmlspecialchars("{$pd['year']} {$pd['make']} {$pd['model']}") ?><div><?= sdClosedByBadge($pd, $adminId) ?></div></td>
+      <td><?= htmlspecialchars($pd['dealer_company']) ?></td>
+      <td class="adm-mono"><?= formatZAR((float) $pd['gross_amount']) ?></td>
+      <td class="adm-sub"><?= $pd['approved_at'] ? date('d M Y', strtotime($pd['approved_at'])) : '—' ?></td>
+      <td>
+        <?php if ($canAct && (int) ($pd['closed_by_user_id'] ?? 0) === $adminId): ?>
+        <span class="adm-sub" title="Four-eyes rule">You closed this deal — another superadmin settles it</span>
+        <?php elseif ($canAct): ?>
+        <form method="POST">
+          <?= csrf_hidden_field() ?>
+          <input type="hidden" name="action" value="settle_platform">
+          <input type="hidden" name="commission_id" value="<?= (int) $pd['id'] ?>">
+          <label class="sr-only" for="settleRef<?= (int) $pd['id'] ?>">Payment reference</label>
+          <input class="finput adm-mono" id="settleRef<?= (int) $pd['id'] ?>" name="reference_number" maxlength="100"
+                 required placeholder="Dealer's EFT reference">
+          <button class="btn btn-success btn-sm" type="submit">Mark settled</button>
         </form>
         <?php else: ?><span class="adm-sub">Superadmin</span><?php endif; ?>
       </td>

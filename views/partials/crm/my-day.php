@@ -14,11 +14,9 @@ $myDaySections = [
 $myDayTotal = array_sum(array_map(static fn(array $s): int => $s['count'], $myDay));
 ?>
 <section class="crm-myday" aria-labelledby="crmMyDayTitle">
-  <div class="d-section-head">
-    <h2 class="d-section-head__title" id="crmMyDayTitle">My day</h2>
-    <span class="d-section-head__count"><?= (int) $myDayTotal ?></span>
-    <span class="d-section-head__spacer"></span>
-    <a href="<?= $e($myDayLeadsPath) ?>" class="d-section-head__action">All leads →</a>
+  <div class="crm-myday__head">
+    <h2 class="ui-section-title" id="crmMyDayTitle">My day <span class="ui-seg__count"><?= (int) $myDayTotal ?></span></h2>
+    <a href="<?= $e($myDayLeadsPath) ?>" class="crm-myday__all">All leads</a>
   </div>
 
   <?php if ($myDayTotal === 0): ?>

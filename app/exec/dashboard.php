@@ -1,18 +1,8 @@
 <?php
 /**
- * SalesDesk — Sales Exec Dashboard.
- * T3 owns this file.
- *
- * REFACTORED: All inline style= attributes replaced with semantic CSS classes
- * defined in dealer.css §DB (dashboard).
- *
- * Changes from original:
- *   — inline KPI grid → .kpi-strip with .kpi-card classes
- *   — inline main grid → .dash-main-grid
- *   — onmouseover/onmouseout hover → .dash-lead-row CSS :hover
- *   — teal/inline vars for pipeline KPI → standardised .kpi-card__bg-icon--teal
- *   — listing mini-card rows → .dash-listing-row
- *   — section heads → .d-section-head
+ * SalesDesk — Sales exec "Today" (dashboard). UX phase 2 (docs/ux/brief.md §7).
+ * Leads with My day (the exec's own follow-ups, untouched and gone-quiet leads), then tappable
+ * stat cards, their recent leads and cars as shared list rows, and empty states with a next step.
  */
 require_once '../../includes/security.php';
 require_once '../../includes/session.php';
@@ -20,6 +10,7 @@ require_once '../../includes/database.php';
 require_once '../../includes/functions.php';
 require_once '../../includes/exec_guard.php';
 require_once '../../includes/crm.php';   // 0027: My day, assigned leads
+require_once '../../includes/ui.php';    // UX phase 2: shared components
 
 applyCachePolicy('auth');
 
@@ -99,85 +90,22 @@ $carsStmt = $pdo->prepare("
 $carsStmt->execute([$execId]);
 $myCars = $carsStmt->fetchAll();
 
-$execName = trim(($exec['first_name'] ?? '') . ' ' . ($exec['last_name'] ?? ''));
+$firstName = trim((string) ($exec['first_name'] ?? '')) ?: 'there';
 
 // 0027: My day — this exec's follow-ups, untouched and stale leads.
 $myDay = $crmReady ? sdCrmMyDay($dealerId, $execUserId) : null;
 
-$pageTitle  = 'Dashboard';
-$pageStyles = ['/assets/css/crm.css'];
+$hour     = (int) date('H');
+$greeting = $hour < 12 ? 'morning' : ($hour < 18 ? 'afternoon' : 'evening');
+$where    = $exec['dealer_name'] . ($exec['job_title'] ? ' · ' . $exec['job_title'] : '');
+
+$pageTitle  = 'Today';
+$pageStyles = ['/assets/css/crm.css', '/assets/css/today.css'];
 ob_start();
 ?>
 
-<?php /* ── Page header ──────────────────────────────────────── */ ?>
-<div class="dash-header">
-  <div class="dash-header__text">
-    <h1 class="page-header__greeting">
-      Good <?= date('H') < 12 ? 'morning' : (date('H') < 18 ? 'afternoon' : 'evening') ?>,
-      <em><?= htmlspecialchars($execName ?: 'there') ?></em>
-    </h1>
-    <div class="dash-header__sub">
-      <span class="dash-header__dealer-name">
-        <i class="fa-solid fa-building" aria-hidden="true"></i>
-        <?= htmlspecialchars($exec['dealer_name']) ?>
-      </span>
-      <span class="badge badge-verified">
-        <i class="fa-solid fa-circle-check" style="font-size:9px" aria-hidden="true"></i>
-        Verified exec
-      </span>
-      <?php if ($exec['job_title']): ?>
-      <span class="dash-header__city">· <?= htmlspecialchars($exec['job_title']) ?></span>
-      <?php endif; ?>
-    </div>
-  </div>
-  <div class="dash-header__actions">
-    <a href="/app/exec/car-upload.php" class="btn btn-primary" style="text-decoration:none;">
-      <i class="fa-solid fa-plus" aria-hidden="true"></i>
-      <span class="dash-btn-label">List a car</span>
-    </a>
-  </div>
-</div>
-
-<?php /* ── KPI strip ─────────────────────────────────────────── */ ?>
-<div class="kpi-strip" role="list">
-
-  <div class="kpi-card" role="listitem">
-    <div class="kpi-card__bg-icon kpi-card__bg-icon--blue" aria-hidden="true">
-      <i class="fa-solid fa-car"></i>
-    </div>
-    <div class="kpi-card__value" style="color:var(--p);"><?= $stats['active_cars'] ?></div>
-    <div class="kpi-card__label">Active listings</div>
-    <div class="kpi-card__sub"><?= $stats['total_cars'] ?> total</div>
-  </div>
-
-  <div class="kpi-card" role="listitem">
-    <div class="kpi-card__bg-icon kpi-card__bg-icon--amber" aria-hidden="true">
-      <i class="fa-solid fa-user-plus"></i>
-    </div>
-    <div class="kpi-card__value" style="color:var(--amber);"><?= $stats['leads_this_month'] ?></div>
-    <div class="kpi-card__label">Leads this month</div>
-    <div class="kpi-card__sub"><?= $stats['leads_all_time'] ?> all time</div>
-  </div>
-
-  <div class="kpi-card" role="listitem">
-    <div class="kpi-card__bg-icon kpi-card__bg-icon--teal" aria-hidden="true">
-      <i class="fa-solid fa-funnel-dollar"></i>
-    </div>
-    <div class="kpi-card__value" style="color:var(--teal);"><?= $stats['open_pipeline'] ?></div>
-    <div class="kpi-card__label">Open pipeline</div>
-    <div class="kpi-card__sub">in progress</div>
-  </div>
-
-  <div class="kpi-card" role="listitem">
-    <div class="kpi-card__bg-icon kpi-card__bg-icon--green" aria-hidden="true">
-      <i class="fa-solid fa-chart-line"></i>
-    </div>
-    <div class="kpi-card__value" style="color:var(--green);"><?= $convRate ?>%</div>
-    <div class="kpi-card__label">Conversion rate</div>
-    <div class="kpi-card__sub"><?= $stats['deals_closed'] ?> deals closed</div>
-  </div>
-
-</div>
+<?= sdUiPageHeader("Good {$greeting}, *{$firstName}*", $where,
+    sdUiButton('List a car', '/app/exec/car-upload', 'primary', 'fa-solid fa-plus')) ?>
 
 <?php if ($myDay !== null) {
   $myDayLeadsPath    = '/app/exec/leads';
@@ -185,116 +113,62 @@ ob_start();
   require __DIR__ . '/../../views/partials/crm/my-day.php';
 } ?>
 
-<?php /* ── Main content grid ────────────────────────────────── */ ?>
-<div class="dash-main-grid">
+<div class="ui-stats">
+  <?= sdUiStat((string) $stats['active_cars'], 'Active listings', $stats['total_cars'] . ' in total', '/app/exec/inventory', 'blue') ?>
+  <?= sdUiStat((string) $stats['leads_this_month'], 'Leads this month', $stats['leads_all_time'] . ' all time', '/app/exec/leads', 'amber') ?>
+  <?= sdUiStat((string) $stats['open_pipeline'], 'Open pipeline', 'in progress', '/app/exec/leads', 'blue') ?>
+  <?= sdUiStat($convRate . '%', 'Conversion', $stats['deals_closed'] . ' closed', null, 'green') ?>
+</div>
 
-  <?php /* ── Recent leads ──────────────────────────────────── */ ?>
-  <div class="dash-leads-col">
-    <div class="d-section-head">
-      <h2 class="d-section-head__title"><?= $crmReady ? 'My recent leads' : 'Recent leads on my listings' ?></h2>
-      <span class="d-section-head__count"><?= count($recentLeads) ?></span>
-      <span class="d-section-head__spacer"></span>
-      <a href="/app/exec/leads.php" class="d-section-head__action">View all →</a>
+<div class="today-grid">
+  <section aria-labelledby="todayLeads">
+    <div class="today-head">
+      <h2 class="ui-section-title" id="todayLeads"><?= $crmReady ? 'Your recent leads' : 'Recent leads on your cars' ?></h2>
+      <?php if ($recentLeads): ?><a class="today-head__more" href="/app/exec/leads">All leads</a><?php endif; ?>
     </div>
-
-    <?php if (empty($recentLeads)): ?>
-    <div class="empty">
-      <span class="empty-icon"><i class="fa-solid fa-inbox" aria-hidden="true"></i></span>
-      No leads yet — list your first car to start receiving leads.
-      <div style="margin-top:10px;">
-        <a href="/app/exec/car-upload.php" class="btn btn-primary btn-sm" style="text-decoration:none;">
-          <i class="fa-solid fa-plus" aria-hidden="true"></i> List a car
-        </a>
-      </div>
-    </div>
+    <?php if (!$recentLeads): ?>
+    <?= $crmReady
+        ? sdUiEmpty('No leads for you yet', 'When the dealership gives you a lead, or a buyer enquires about a car you listed, it lands here.', [['List a car', '/app/exec/car-upload', 'secondary']], 'fa-solid fa-inbox')
+        : sdUiEmpty('No leads yet', 'List your first car to start getting leads.', [['List a car', '/app/exec/car-upload']], 'fa-solid fa-inbox') ?>
     <?php else: ?>
-    <div class="d-roster-wrap dash-lead-list" role="list">
-      <?php foreach ($recentLeads as $lead):
-        $intentClass = match($lead['buyer_intent']) {
-          'within_30d' => 'dash-intent--hot',
-          'one_to_3mo' => 'dash-intent--warm',
-          default      => 'dash-intent--cool',
-        };
-        $ageHours = (time() - strtotime($lead['created_at'])) / 3600;
-        $ageLabel = $ageHours < 24 ? round($ageHours) . 'h ago' : round($ageHours / 24) . 'd ago';
-      ?>
-      <a href="/app/exec/leads.php?id=<?= $lead['id'] ?>"
-         class="dash-lead-row"
-         role="listitem"
-         aria-label="Lead from <?= htmlspecialchars($lead['buyer_name'] ?? 'a buyer') ?>">
-        <div class="dash-intent-dot <?= $intentClass ?>" aria-hidden="true"></div>
-        <div class="dash-lead-row__info">
-          <div class="dash-lead-row__name"><?= htmlspecialchars($lead['buyer_name'] ?? 'Buyer details removed') ?></div>
-          <div class="dash-lead-row__meta">
-            <?= htmlspecialchars("{$lead['year']} {$lead['make']} {$lead['model']}") ?>
-          </div>
-        </div>
-        <div class="dash-lead-row__right">
-          <div class="dash-lead-status dash-status--<?= $lead['status'] ?>"><?= $lead['status'] ?></div>
-          <div class="dash-lead-row__age"><?= $ageLabel ?></div>
-        </div>
-      </a>
+    <div class="ui-list">
+      <?php foreach ($recentLeads as $lead): ?>
+      <?= sdUiRow([
+          'title' => $lead['buyer_name'] ?? 'Buyer details removed',
+          'muted' => $lead['buyer_name'] === null,
+          'sub'   => "{$lead['year']} {$lead['make']} {$lead['model']}",
+          'meta'  => [$lead['desk_name'] ?? 'SalesDesk (no broker)', sdLeadAge((string) $lead['created_at'])],
+          'pill'  => sdUiPill($lead['status']),
+          'href'  => '/app/exec/leads?id=' . (int) $lead['id'],
+      ]) ?>
       <?php endforeach; ?>
     </div>
     <?php endif; ?>
-  </div>
+  </section>
 
-  <?php /* ── My listings ──────────────────────────────────── */ ?>
-  <div class="dash-listings-col">
-    <div class="d-section-head">
-      <h2 class="d-section-head__title">My listings</h2>
-      <span class="d-section-head__count"><?= $stats['active_cars'] ?></span>
-      <span class="d-section-head__spacer"></span>
-      <a href="/app/exec/inventory.php" class="d-section-head__action">View all →</a>
+  <section aria-labelledby="todayCars">
+    <div class="today-head">
+      <h2 class="ui-section-title" id="todayCars">Your cars</h2>
+      <?php if ($myCars): ?><a class="today-head__more" href="/app/exec/inventory">All cars</a><?php endif; ?>
     </div>
-
-    <?php if (empty($myCars)): ?>
-    <div class="empty">
-      <span class="empty-icon"><i class="fa-solid fa-car" aria-hidden="true"></i></span>
-      No listings yet.
-      <div style="margin-top:8px;">
-        <a href="/app/exec/car-upload.php" class="btn btn-primary btn-sm" style="text-decoration:none;">
-          <i class="fa-solid fa-plus" aria-hidden="true"></i> List first car
-        </a>
-      </div>
-    </div>
+    <?php if (!$myCars): ?>
+    <?= sdUiEmpty('No cars listed yet', 'Brokers can’t send buyers for a car until it’s listed.', [['List a car', '/app/exec/car-upload']], 'fa-solid fa-car') ?>
     <?php else: ?>
-    <div class="card dash-listings-card">
+    <div class="ui-list">
       <?php foreach ($myCars as $car):
-        $commission = $car['commission_type'] === 'fixed'
-          ? 'R ' . number_format($car['commission_value'], 0)
-          : $car['commission_value'] . '%';
-      ?>
-      <div class="dash-listing-row">
-        <div class="dash-listing-row__thumb dash-listing-row__thumb--icon" aria-hidden="true">
-          <i class="fa-solid fa-car-side"></i>
-        </div>
-        <div class="dash-listing-row__info">
-          <div class="dash-listing-row__name">
-            <?= htmlspecialchars("{$car['year']} {$car['make']} {$car['model']}") ?>
-          </div>
-          <div class="dash-listing-row__price-row">
-            R <?= number_format($car['price'], 0) ?>
-            <span class="dash-listing-row__comm">· <?= htmlspecialchars($commission) ?> comm</span>
-          </div>
-        </div>
-        <div class="dash-listing-row__right">
-          <span class="badge badge-<?= $car['status'] ?>"><?= $car['status'] ?></span>
-          <div class="dash-listing-row__leads">
-            <?= $car['lead_count'] ?> lead<?= $car['lead_count'] != 1 ? 's' : '' ?>
-          </div>
-        </div>
-      </div>
+        $comm = $car['commission_type'] === 'fixed' ? 'R ' . number_format((float) $car['commission_value'], 0, '.', ' ') : $car['commission_value'] . '%'; ?>
+      <?= sdUiRow([
+          'icon'  => 'fa-solid fa-car-side',
+          'title' => "{$car['year']} {$car['make']} {$car['model']}",
+          'sub'   => 'R ' . number_format((float) $car['price'], 0, '.', ' ') . ' · ' . $comm . ' commission',
+          'meta'  => [(int) $car['lead_count'] . ' lead' . ((int) $car['lead_count'] === 1 ? '' : 's'), (int) $car['broker_count'] . ' broker' . ((int) $car['broker_count'] === 1 ? '' : 's') . ' sharing'],
+          'pill'  => sdUiPill((string) $car['status']),
+          'href'  => '/app/exec/inventory',
+      ]) ?>
       <?php endforeach; ?>
-      <div class="dash-listing-row dash-listing-row--add">
-        <a href="/app/exec/car-upload.php" class="btn btn-ghost btn-sm" style="text-decoration:none;font-size:12px;">
-          <i class="fa-solid fa-plus" aria-hidden="true"></i> Add listing
-        </a>
-      </div>
     </div>
     <?php endif; ?>
-  </div>
-
+  </section>
 </div>
 
 <?php

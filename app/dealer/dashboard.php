@@ -1,21 +1,8 @@
 <?php
 /**
- * SalesDesk — Dealer Dashboard.
- * T3 owns this file.
- *
- * REFACTORED: All inline style= attributes replaced with semantic CSS classes
- * defined in dealer.css §DB (dashboard). Responsive layout now controlled
- * entirely by CSS media queries — no inline grid/flex overrides remain.
- *
- * Changes from original:
- *   — inline grid/flex → .dash-kpi-strip / .dash-main-grid / .dash-lead-row
- *   — onmouseover/onmouseout hover → CSS :hover on .dash-lead-row
- *   — KPI value font-size inline → .kpi-card__value (CSS)
- *   — corner icon absolute div → .kpi-card__bg-icon + modifier
- *   — settings/action header row → .dash-header
- *   — listing row inside card → .dash-listing-row
- *   — team quick-stat → .dash-team-card
- *   — flash messages → .flash .flash-ok / .flash-error (existing)
+ * SalesDesk — Dealer "Today" (dashboard). UX phase 2 (docs/ux/brief.md §7).
+ * Leads with My day (follow-ups, untouched and gone-quiet leads across the dealership), then
+ * tappable stat cards, recent leads and cars as shared list rows, and empty states with a next step.
  */
 require_once '../../includes/security.php';
 require_once '../../includes/session.php';
@@ -24,6 +11,7 @@ require_once '../../includes/functions.php';
 require_once '../../includes/csrf.php';
 require_once '../../includes/dealer_context.php';
 require_once '../../includes/crm.php';   // 0027: My day
+require_once '../../includes/ui.php';    // UX phase 2: shared components
 
 applyCachePolicy('auth');
 $ws = requireDealerWorkspace();   // 0015: principal, or admin in a dealer workspace
@@ -127,178 +115,98 @@ $recentCars = $recentCarsStmt->fetchAll();
 // Profile display name
 $profileStmt = $pdo->prepare("SELECT first_name, last_name FROM profiles WHERE user_id = ?");
 $profileStmt->execute([$userId]);
-$profile = $profileStmt->fetch();
-$principalName = trim(($profile['first_name'] ?? '') . ' ' . ($profile['last_name'] ?? '')) ?: 'Dealer';
+$profile   = $profileStmt->fetch();
+$firstName = trim((string) ($profile['first_name'] ?? '')) ?: 'there';
 
 // 0027: My day — follow-ups, untouched and stale leads across the dealership.
 $myDay = sdCrmReady() ? sdCrmMyDay($dealerId, null) : null;
 
-$pageTitle  = 'Dashboard';
-$pageStyles = ['/assets/css/crm.css'];
+// Banners: business over its dealership limit (3b), broker network applications (2c).
+require_once __DIR__ . '/../../includes/plan_grace.php';
+require_once __DIR__ . '/../../includes/business.php';
+require_once __DIR__ . '/../../includes/org_membership.php';
+$gOrgId   = sdBusinessReady() ? sdDealerOrgId((int) $ws['dealer_id']) : null;
+$gPaused  = sdDealerListingsPaused((int) $ws['dealer_id']);
+$gWindow  = $gOrgId && sdGraceReady() ? sdGraceOpen('organization', $gOrgId, 'max_dealerships') : null;
+$gIsOwner = false;
+$gPausedN = 0;
+if ($gOrgId) {
+    $ow = $pdo->prepare('SELECT COALESCE(owner_user_id, 0) FROM organizations WHERE id = ?');
+    $ow->execute([(int) $gOrgId]);
+    $gIsOwner = (int) $ow->fetchColumn() === $userId;
+    if ($gIsOwner && !$gPaused) {
+        $gp = $pdo->prepare('SELECT COUNT(*) FROM dealers WHERE organization_id = ? AND listings_paused_at IS NOT NULL');
+        $gp->execute([(int) $gOrgId]);
+        $gPausedN = (int) $gp->fetchColumn();
+    }
+}
+$netOrgId   = sdNetworksReady() ? sdDealerOrgId((int) $ws['dealer_id']) : null;
+$netSummary = $netOrgId ? sdNetworkSummary($netOrgId) : null;
+
+$hour     = (int) date('H');
+$greeting = $hour < 12 ? 'morning' : ($hour < 18 ? 'afternoon' : 'evening');
+$where    = $dealer['company_name'] . ($dealer['city'] ? ' · ' . $dealer['city'] : '');
+$revenue  = (float) $stats['attributed_revenue'];
+$revLabel = $revenue >= 1000000 ? 'R ' . number_format($revenue / 1000000, 1) . 'M' : 'R ' . number_format($revenue, 0, '.', ' ');
+
+$pageTitle  = 'Today';
+$pageStyles = ['/assets/css/crm.css', '/assets/css/today.css'];
 
 ob_start();
 ?>
 
-<?php /* ── Verification banner ─────────────────────────────── */ ?>
+<?= sdUiPageHeader("Good {$greeting}, *{$firstName}*", $where,
+    sdUiButton('List a car', '/app/dealer/car-upload', 'primary', 'fa-solid fa-plus')) ?>
+
 <?php if ($dealer['verification_status'] === 'unverified'): ?>
-<div class="alert alert-warn" style="margin-bottom:1.5rem;">
-  <i class="fa-solid fa-circle-exclamation alert-icon"></i>
-  <div>
-    <strong>Your dealership is not yet verified.</strong>
-    Upload your CIPC certificate to get a verified badge and rank higher in broker search.
-    <a href="/app/dealer/settings.php" style="color:var(--amber);font-weight:600;margin-left:6px;">Upload now →</a>
-  </div>
+<div class="alert alert-warn today-alert">
+  <i class="fa-solid fa-circle-exclamation alert-icon" aria-hidden="true"></i>
+  <div><strong>Your dealership isn’t verified yet.</strong> Upload your CIPC certificate to get the verified badge and rank higher with brokers.
+    <a href="/app/dealer/settings">Upload it now</a></div>
 </div>
 <?php elseif ($dealer['verification_status'] === 'pending'): ?>
-<div class="alert alert-info" style="margin-bottom:1.5rem;">
-  <i class="fa-solid fa-clock alert-icon"></i>
-  <div>Your CIPC document is under review. We'll notify you once verification is complete.</div>
+<div class="alert alert-info today-alert">
+  <i class="fa-solid fa-clock alert-icon" aria-hidden="true"></i>
+  <div>Your CIPC document is being reviewed. We’ll let you know when your dealership is verified.</div>
 </div>
 <?php endif; ?>
 
-<?php /* ── 3b: business over its dealership limit ───────────── */
-  require_once __DIR__ . '/../../includes/plan_grace.php';
-  require_once __DIR__ . '/../../includes/business.php';
-  $gOrgId    = sdBusinessReady() ? sdDealerOrgId((int) $ws['dealer_id']) : null;
-  $gPaused   = sdDealerListingsPaused((int) $ws['dealer_id']);
-  $gWindow   = $gOrgId && sdGraceReady() ? sdGraceOpen('organization', $gOrgId, 'max_dealerships') : null;
-  $gIsOwner  = $gOrgId && (int) Database::getInstance()->query('SELECT COALESCE(owner_user_id, 0) FROM organizations WHERE id = ' . (int) $gOrgId)->fetchColumn()
-               === (int) ($_SESSION['user_id'] ?? 0);
-  $gPausedN  = 0;
-  if ($gIsOwner && !$gPaused) {
-      $gp = Database::getInstance()->prepare('SELECT COUNT(*) FROM dealers WHERE organization_id = ? AND listings_paused_at IS NOT NULL');
-      $gp->execute([(int) $gOrgId]);
-      $gPausedN = (int) $gp->fetchColumn();
-  } ?>
 <?php if ($gPaused): ?>
-<div class="alert alert-warn d-net-alert">
-  <i class="fa-solid fa-pause alert-icon"></i>
-  <div>
-    <strong>New listings are paused for this dealership.</strong>
-    Its business has more dealerships than its plan allows. Existing cars stay live; new uploads and imports wait until the
-    business renews its plan or this dealership is moved out.
-  </div>
+<div class="alert alert-warn today-alert">
+  <i class="fa-solid fa-pause alert-icon" aria-hidden="true"></i>
+  <div><strong>New listings are paused for this dealership.</strong> Its business has more dealerships than its plan allows.
+    Existing cars stay live; new uploads and imports wait until the business renews its plan or this dealership is moved out.</div>
 </div>
 <?php elseif ($gWindow && $gIsOwner): ?>
-<div class="alert alert-warn d-net-alert">
-  <i class="fa-solid fa-hourglass-half alert-icon"></i>
-  <div>
-    <strong>Your business is over its dealership limit</strong> — <?= (int) $gWindow['used_at_start'] ?> dealerships, the plan allows
+<div class="alert alert-warn today-alert">
+  <i class="fa-solid fa-hourglass-half alert-icon" aria-hidden="true"></i>
+  <div><strong>Your business is over its dealership limit</strong>: <?= (int) $gWindow['used_at_start'] ?> dealerships, the plan allows
     <?= (int) $gWindow['limit_value'] ?>. Renew the plan by <strong><?= htmlspecialchars(date('j M Y', strtotime((string) $gWindow['ends_at']))) ?></strong>,
-    or the extra dealerships can't add new cars after that (their existing cars stay live). Contact SalesDesk to renew.
-  </div>
+    or the extra dealerships can’t add new cars after that (their existing cars stay live). Contact SalesDesk to renew.</div>
 </div>
 <?php elseif ($gPausedN > 0): ?>
-<div class="alert alert-warn d-net-alert">
-  <i class="fa-solid fa-pause alert-icon"></i>
-  <div>
-    <strong><?= $gPausedN ?> of your dealerships can't add new cars</strong> — your business has more dealerships than its plan allows.
-    Their existing cars stay live. Renew the plan, or ask SalesDesk to move a dealership out, to lift this.
-  </div>
+<div class="alert alert-warn today-alert">
+  <i class="fa-solid fa-pause alert-icon" aria-hidden="true"></i>
+  <div><strong><?= $gPausedN ?> of your dealerships can’t add new cars</strong>: your business has more dealerships than its plan allows.
+    Their existing cars stay live. Renew the plan, or ask SalesDesk to move a dealership out, to lift this.</div>
 </div>
 <?php endif; ?>
 
-<?php /* ── 2c: broker network applications waiting ───────────── */
-  require_once __DIR__ . '/../../includes/org_membership.php';
-  $netOrgId   = sdNetworksReady() ? sdDealerOrgId((int) $ws['dealer_id']) : null;
-  $netSummary = $netOrgId ? sdNetworkSummary($netOrgId) : null; ?>
 <?php if ($netSummary && $netSummary['pending'] > 0 && sdCanManageNetwork($ws, $netOrgId)): ?>
-<div class="alert alert-info d-net-alert">
-  <i class="fa-solid fa-people-group alert-icon"></i>
-  <div>
-    <strong><?= $netSummary['pending'] ?> broker<?= $netSummary['pending'] === 1 ? '' : 's' ?></strong> want<?= $netSummary['pending'] === 1 ? 's' : '' ?> to join your network.
-    <a href="/app/dealer/network">Review →</a>
-  </div>
+<div class="alert alert-info today-alert">
+  <i class="fa-solid fa-people-group alert-icon" aria-hidden="true"></i>
+  <div><strong><?= $netSummary['pending'] ?> broker<?= $netSummary['pending'] === 1 ? '' : 's' ?></strong> want<?= $netSummary['pending'] === 1 ? 's' : '' ?> to join your network.
+    <a href="/app/dealer/network">Review</a></div>
 </div>
 <?php endif; ?>
 
-<?php /* ── Page header ──────────────────────────────────────── */ ?>
-<div class="dash-header">
-  <div class="dash-header__text">
-    <h1 class="page-header__greeting">
-      Good <?= date('H') < 12 ? 'morning' : (date('H') < 18 ? 'afternoon' : 'evening') ?>,
-      <em><?= htmlspecialchars($principalName) ?></em>
-    </h1>
-    <div class="dash-header__sub">
-      <span class="dash-header__dealer-name">
-        <i class="fa-solid fa-building" aria-hidden="true"></i>
-        <?= htmlspecialchars($dealer['company_name']) ?>
-      </span>
-      <?php if ($dealer['verification_status'] === 'verified'): ?>
-      <span class="badge badge-verified">
-        <i class="fa-solid fa-circle-check" style="font-size:9px" aria-hidden="true"></i>
-        Verified
-      </span>
-      <?php endif; ?>
-      <?php if ($dealer['city']): ?>
-      <span class="dash-header__city">· <?= htmlspecialchars($dealer['city']) ?></span>
-      <?php endif; ?>
-    </div>
-  </div>
-  <div class="dash-header__actions">
-    <?php if ($stats['pending_execs'] > 0): ?>
-    <a href="/app/dealer/team.php" class="btn btn-warn btn-sm" style="text-decoration:none;">
-      <i class="fa-solid fa-clock" aria-hidden="true"></i>
-      <?= $stats['pending_execs'] ?> exec<?= $stats['pending_execs'] > 1 ? 's' : '' ?> pending
-    </a>
-    <?php endif; ?>
-    <a href="/app/dealer/car-upload.php" class="btn btn-primary" style="text-decoration:none;">
-      <i class="fa-solid fa-plus" aria-hidden="true"></i>
-      <span class="dash-btn-label">List a car</span>
-    </a>
-  </div>
+<?php if ($stats['pending_execs'] > 0): ?>
+<div class="alert alert-info today-alert">
+  <i class="fa-solid fa-user-clock alert-icon" aria-hidden="true"></i>
+  <div><strong><?= (int) $stats['pending_execs'] ?> sales exec<?= $stats['pending_execs'] > 1 ? 's are' : ' is' ?> waiting for you to approve them.</strong>
+    <a href="/app/dealer/team">Review on Team</a></div>
 </div>
-
-<?php /* ── KPI strip ─────────────────────────────────────────── */ ?>
-<div class="kpi-strip" role="list">
-
-  <div class="kpi-card" role="listitem">
-    <div class="kpi-card__bg-icon kpi-card__bg-icon--blue" aria-hidden="true">
-      <i class="fa-solid fa-car"></i>
-    </div>
-    <div class="kpi-card__value" style="color:var(--p);"><?= $stats['active_listings'] ?></div>
-    <div class="kpi-card__label">Active listings</div>
-    <div class="kpi-card__sub">
-      <?php if ($stats['paused_listings'] > 0): ?>
-      <?= $stats['paused_listings'] ?> paused
-      <?php else: ?>
-      <?= $stats['sold_listings'] ?> sold all time
-      <?php endif; ?>
-    </div>
-  </div>
-
-  <div class="kpi-card" role="listitem">
-    <div class="kpi-card__bg-icon kpi-card__bg-icon--amber" aria-hidden="true">
-      <i class="fa-solid fa-user-plus"></i>
-    </div>
-    <div class="kpi-card__value" style="color:var(--amber);"><?= $stats['leads_this_month'] ?></div>
-    <div class="kpi-card__label">Leads this month</div>
-    <div class="kpi-card__sub"><?= $stats['leads_all_time'] ?> all time</div>
-  </div>
-
-  <div class="kpi-card" role="listitem">
-    <div class="kpi-card__bg-icon kpi-card__bg-icon--green" aria-hidden="true">
-      <i class="fa-solid fa-chart-line"></i>
-    </div>
-    <div class="kpi-card__value" style="color:var(--green);"><?= $convRate ?>%</div>
-    <div class="kpi-card__label">Conversion rate</div>
-    <div class="kpi-card__sub"><?= $stats['deals_closed'] ?> of <?= $stats['leads_all_time'] ?> closed</div>
-  </div>
-
-  <div class="kpi-card" role="listitem">
-    <div class="kpi-card__bg-icon kpi-card__bg-icon--teal" aria-hidden="true">
-      <i class="fa-solid fa-money-bill-wave"></i>
-    </div>
-    <div class="kpi-card__value" style="color:var(--teal);">
-      <?= $stats['attributed_revenue'] > 0
-        ? 'R ' . number_format($stats['attributed_revenue'] / 1000000, 1) . 'M'
-        : 'R 0' ?>
-    </div>
-    <div class="kpi-card__label">Revenue attributed</div>
-    <div class="kpi-card__sub">from broker-sourced deals</div>
-  </div>
-
-</div>
+<?php endif; ?>
 
 <?php if ($myDay !== null) {
   $myDayLeadsPath    = '/app/dealer/leads';
@@ -306,155 +214,74 @@ ob_start();
   require __DIR__ . '/../../views/partials/crm/my-day.php';
 } ?>
 
-<?php /* ── Main content grid: leads left, listings right ─────── */ ?>
-<div class="dash-main-grid">
+<div class="ui-stats">
+  <?= sdUiStat((string) $stats['active_listings'], 'Active listings',
+      $stats['paused_listings'] > 0 ? $stats['paused_listings'] . ' paused' : $stats['sold_listings'] . ' sold all time', '/app/dealer/inventory', 'blue') ?>
+  <?= sdUiStat((string) $stats['leads_this_month'], 'Leads this month', $stats['leads_all_time'] . ' all time', '/app/dealer/leads', 'amber') ?>
+  <?= sdUiStat($convRate . '%', 'Conversion', $stats['deals_closed'] . ' of ' . $stats['leads_all_time'] . ' closed', null, 'green') ?>
+  <?= sdUiStat($revLabel, 'Revenue attributed', 'from broker-sourced sales') ?>
+</div>
 
-  <?php /* ── Recent leads ──────────────────────────────────── */ ?>
-  <div class="dash-leads-col">
-    <div class="d-section-head">
-      <h2 class="d-section-head__title">Recent leads</h2>
-      <span class="d-section-head__count"><?= count($recentLeads) ?></span>
-      <span class="d-section-head__spacer"></span>
-      <a href="/app/dealer/leads.php" class="d-section-head__action">View all →</a>
+<div class="today-grid">
+  <section aria-labelledby="todayLeads">
+    <div class="today-head">
+      <h2 class="ui-section-title" id="todayLeads">Recent leads</h2>
+      <?php if ($recentLeads): ?><a class="today-head__more" href="/app/dealer/leads">All leads</a><?php endif; ?>
     </div>
-
-    <?php if (empty($recentLeads)): ?>
-    <div class="empty">
-      <span class="empty-icon"><i class="fa-solid fa-inbox" aria-hidden="true"></i></span>
-      No leads yet — brokers will start sending them once you list cars.
-    </div>
+    <?php if (!$recentLeads): ?>
+    <?= $stats['active_listings'] > 0
+        ? sdUiEmpty('No leads yet', 'Leads land here as soon as a buyer enquires. Cars with photos and a commission get more brokers sharing them.', [['See your cars', '/app/dealer/inventory', 'secondary']], 'fa-solid fa-inbox')
+        : sdUiEmpty('List a car to start getting leads', 'Brokers can’t send you buyers until you list a car.', [['List a car', '/app/dealer/car-upload'], ['Import from your website', '/app/dealer/import']], 'fa-solid fa-car') ?>
     <?php else: ?>
-    <div class="d-roster-wrap dash-lead-list" role="list">
-      <?php foreach ($recentLeads as $lead):
-        $intentClass = match($lead['buyer_intent']) {
-          'within_30d' => 'dash-intent--hot',
-          'one_to_3mo' => 'dash-intent--warm',
-          default      => 'dash-intent--cool',
-        };
-        $statusClass = match($lead['status']) {
-          'new'         => 'dash-status--new',
-          'contacted'   => 'dash-status--contacted',
-          'test_drive'  => 'dash-status--testdrive',
-          'negotiation' => 'dash-status--negotiation',
-          'closed'      => 'dash-status--closed',
-          'lost'        => 'dash-status--lost',
-          default       => '',
-        };
-        $ageHours = (time() - strtotime($lead['created_at'])) / 3600;
-        $ageLabel = $ageHours < 24
-          ? round($ageHours) . 'h ago'
-          : round($ageHours / 24) . 'd ago';
-      ?>
-      <a href="/app/dealer/leads.php?id=<?= $lead['id'] ?>"
-         class="dash-lead-row"
-         role="listitem"
-         aria-label="Lead from <?= htmlspecialchars($lead['buyer_name'] ?? 'a buyer') ?>">
-        <div class="dash-intent-dot <?= $intentClass ?>" aria-hidden="true"></div>
-        <div class="dash-lead-row__info">
-          <div class="dash-lead-row__name"><?= htmlspecialchars($lead['buyer_name'] ?? 'Buyer details removed') ?></div>
-          <div class="dash-lead-row__meta">
-            <?= htmlspecialchars("{$lead['year']} {$lead['make']} {$lead['model']}") ?>
-            <span class="dash-lead-row__sep" aria-hidden="true">·</span>
-            <?= htmlspecialchars($lead['desk_name'] ?? $lead['broker_email'] ?? 'SalesDesk (no broker)') ?>
-          </div>
-        </div>
-        <div class="dash-lead-row__right">
-          <div class="dash-lead-status <?= $statusClass ?>"><?= str_replace('_', ' ', $lead['status']) ?></div>
-          <div class="dash-lead-row__age"><?= $ageLabel ?></div>
-        </div>
-      </a>
+    <div class="ui-list">
+      <?php foreach (array_slice($recentLeads, 0, 6) as $lead): ?>
+      <?= sdUiRow([
+          'title' => $lead['buyer_name'] ?? 'Buyer details removed',
+          'muted' => $lead['buyer_name'] === null,
+          'sub'   => "{$lead['year']} {$lead['make']} {$lead['model']}",
+          'meta'  => [$lead['desk_name'] ?? $lead['broker_email'] ?? 'SalesDesk (no broker)', sdLeadAge((string) $lead['created_at'])],
+          'pill'  => sdUiPill($lead['status']),
+          'href'  => '/app/dealer/leads?id=' . (int) $lead['id'],
+      ]) ?>
       <?php endforeach; ?>
-      <?php if (count($recentLeads) === 10): ?>
-      <div class="dash-view-all-row">
-        <a href="/app/dealer/leads.php" class="dash-view-all-link">View all leads →</a>
-      </div>
-      <?php endif; ?>
     </div>
     <?php endif; ?>
-  </div>
+  </section>
 
-  <?php /* ── Recent listings + team card ─────────────────────── */ ?>
-  <div class="dash-listings-col">
-    <div class="d-section-head">
-      <h2 class="d-section-head__title">My listings</h2>
-      <span class="d-section-head__count"><?= $stats['active_listings'] ?></span>
-      <span class="d-section-head__spacer"></span>
-      <a href="/app/dealer/inventory.php" class="d-section-head__action">View all →</a>
+  <section aria-labelledby="todayCars">
+    <div class="today-head">
+      <h2 class="ui-section-title" id="todayCars">Your cars</h2>
+      <?php if ($recentCars): ?><a class="today-head__more" href="/app/dealer/inventory">All cars</a><?php endif; ?>
     </div>
-
-    <?php if (empty($recentCars)): ?>
-    <div class="empty">
-      <span class="empty-icon"><i class="fa-solid fa-car" aria-hidden="true"></i></span>
-      No listings yet.
-      <div style="margin-top:8px;">
-        <a href="/app/dealer/car-upload.php" class="btn btn-primary btn-sm" style="text-decoration:none;">
-          <i class="fa-solid fa-plus" aria-hidden="true"></i> List your first car
-        </a>
-      </div>
-    </div>
+    <?php if (!$recentCars): ?>
+    <?= sdUiEmpty('No cars listed yet', 'Brokers can’t send you buyers until you list a car.', [['List a car', '/app/dealer/car-upload'], ['Import', '/app/dealer/import']], 'fa-solid fa-car') ?>
     <?php else: ?>
-    <div class="card dash-listings-card">
-      <?php foreach ($recentCars as $car):
-        $images = json_decode($car['image_urls'] ?? '[]', true);
-        $thumb  = !empty($images[0]) ? $images[0] : null;
-        $commission = $car['commission_type'] === 'fixed'
-          ? 'R ' . number_format($car['commission_value'], 0)
-          : $car['commission_value'] . '%';
-      ?>
-      <div class="dash-listing-row">
-        <div class="dash-listing-row__thumb" aria-hidden="true">
-          <?php if ($thumb): ?>
-          <img src="<?= htmlspecialchars($thumb) ?>" alt="" loading="lazy">
-          <?php else: ?>
-          <i class="fa-solid fa-car-side"></i>
-          <?php endif; ?>
-        </div>
-        <div class="dash-listing-row__info">
-          <div class="dash-listing-row__name">
-            <?= htmlspecialchars("{$car['year']} {$car['make']} {$car['model']}") ?>
-          </div>
-          <div class="dash-listing-row__price-row">
-            R <?= number_format($car['price'], 0) ?>
-            <span class="dash-listing-row__comm">· <?= htmlspecialchars($commission) ?> comm</span>
-          </div>
-        </div>
-        <div class="dash-listing-row__right">
-          <span class="badge badge-<?= $car['status'] ?>"><?= $car['status'] ?></span>
-          <div class="dash-listing-row__leads">
-            <?= $car['lead_count'] ?> lead<?= $car['lead_count'] != 1 ? 's' : '' ?>
-          </div>
-        </div>
-      </div>
+    <div class="ui-list">
+      <?php foreach (array_slice($recentCars, 0, 5) as $car):
+        $comm = $car['commission_type'] === 'fixed' ? 'R ' . number_format((float) $car['commission_value'], 0, '.', ' ') : $car['commission_value'] . '%'; ?>
+      <?= sdUiRow([
+          'icon'  => 'fa-solid fa-car-side',
+          'title' => "{$car['year']} {$car['make']} {$car['model']}",
+          'sub'   => 'R ' . number_format((float) $car['price'], 0, '.', ' ') . ' · ' . $comm . ' commission',
+          'meta'  => [(int) $car['lead_count'] . ' lead' . ((int) $car['lead_count'] === 1 ? '' : 's'), (int) $car['broker_count'] . ' broker' . ((int) $car['broker_count'] === 1 ? '' : 's') . ' sharing'] + ($car['exec_name'] ? [2 => 'Listed by ' . $car['exec_name']] : []),
+          'pill'  => sdUiPill((string) $car['status']),
+          'href'  => '/app/dealer/inventory',
+      ]) ?>
       <?php endforeach; ?>
-      <div class="dash-listing-row dash-listing-row--add">
-        <a href="/app/dealer/car-upload.php" class="btn btn-ghost btn-sm" style="text-decoration:none;font-size:12px;">
-          <i class="fa-solid fa-plus" aria-hidden="true"></i> Add listing
-        </a>
-      </div>
     </div>
     <?php endif; ?>
 
-    <?php /* ── Team quick-stat ───────────────────────────────── */ ?>
     <?php if ($stats['exec_count'] > 0): ?>
-    <div class="card dash-team-card">
-      <div class="dash-team-card__inner">
-        <div class="dash-team-card__text">
-          <div class="dash-team-card__title">Sales team</div>
-          <div class="dash-team-card__sub">
-            <?= $stats['exec_count'] ?> exec<?= $stats['exec_count'] > 1 ? 's' : '' ?> linked
-            <?php if ($stats['pending_execs'] > 0): ?>
-            <span class="dash-team-card__pending">
-              · <?= $stats['pending_execs'] ?> pending
-            </span>
-            <?php endif; ?>
-          </div>
-        </div>
-        <a href="/app/dealer/team.php" class="btn btn-ghost btn-sm" style="text-decoration:none;font-size:12px;">Manage</a>
-      </div>
+    <div class="ui-list today-team">
+      <?= sdUiRow([
+          'icon'  => 'fa-solid fa-users',
+          'title' => 'Sales team',
+          'sub'   => (int) $stats['exec_count'] . ' exec' . ($stats['exec_count'] > 1 ? 's' : '') . ' linked' . ($stats['pending_execs'] > 0 ? ' · ' . (int) $stats['pending_execs'] . ' waiting for approval' : ''),
+          'href'  => '/app/dealer/team',
+      ]) ?>
     </div>
     <?php endif; ?>
-  </div>
-
+  </section>
 </div>
 
 <?php

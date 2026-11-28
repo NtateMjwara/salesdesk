@@ -205,6 +205,44 @@
     });
   });
 
+  /* ── Toast from script (same look as the layout's): window.sdToast(msg, {error, link:{href,text}}) ── */
+  window.sdToast = function (msg, opts) {
+    opts = opts || {};
+    var box = doc.querySelector('.ui-toasts');
+    if (!box) { box = doc.createElement('div'); box.className = 'ui-toasts'; doc.body.appendChild(box); }
+    var t = doc.createElement('div');
+    t.className = 'ui-toast' + (opts.error ? ' is-error' : '');
+    t.setAttribute('role', opts.error ? 'alert' : 'status');
+    var icon = doc.createElement('i');
+    icon.className = 'fa-solid ' + (opts.error ? 'fa-circle-exclamation' : 'fa-circle-check');
+    icon.setAttribute('aria-hidden', 'true');
+    var text = doc.createElement('span');
+    text.className = 'ui-toast__text';
+    text.textContent = msg;
+    t.appendChild(icon); t.appendChild(text);
+    if (opts.link) {
+      var a = doc.createElement('a'); a.className = 'ui-toast__link'; a.href = opts.link.href; a.textContent = opts.link.text; t.appendChild(a);
+    }
+    box.appendChild(t);
+    setTimeout(function () { if (t.isConnected) { dismiss(t); } }, opts.duration || 4000);
+  };
+
+  /* ── Copy buttons (sdUiCopyButton): shown only where copying works ── */
+  if (navigator.clipboard && window.isSecureContext !== false) {
+    doc.querySelectorAll('[data-ui-copy]').forEach(function (btn) {
+      btn.hidden = false;
+      var label = btn.querySelector('span');
+      var original = label ? label.textContent : '';
+      btn.addEventListener('click', function () {
+        navigator.clipboard.writeText(btn.dataset.uiCopy).then(function () {
+          if (label) { label.textContent = 'Copied'; }
+          btn.classList.add('is-done');
+          setTimeout(function () { if (label) { label.textContent = original; } btn.classList.remove('is-done'); }, 2000);
+        });
+      });
+    });
+  }
+
   /* ── Save buttons: one tap only (no double submits) ──────── */
   doc.querySelectorAll('form[data-ui-once]').forEach(function (form) {
     form.addEventListener('submit', function () {

@@ -435,11 +435,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $flashModel = $wz['model'];
         $flashYear  = $wz['year'];
 
-        $baseSlug = strtolower(preg_replace(
+        // UX phase 3 fix: lowercase BEFORE stripping, or every capital letter was dropped
+        // ("2022 Toyota Corolla" became "2022-oyota-orolla"). Existing cars keep their slugs.
+        $baseSlug = preg_replace(
             '/[^a-z0-9]+/', '-',
-            "{$wz['year']}-{$wz['make']}-{$wz['model']}" .
-            ($wz['colour'] ? "-{$wz['colour']}" : '')
-        ));
+            strtolower("{$wz['year']}-{$wz['make']}-{$wz['model']}" .
+            ($wz['colour'] ? "-{$wz['colour']}" : ''))
+        );
         $baseSlug = trim(substr($baseSlug, 0, 90), '-');
         $slug     = $baseSlug;
         $suffix   = 2;

@@ -571,6 +571,16 @@ function formatZAR(float $amount): string
     return 'R ' . number_format($amount, 2);
 }
 
+/**
+ * CRM (0027): the buyer's first name, which is all a broker sees of the buyer.
+ * Scrubbed or empty names come back as 'Buyer'.
+ */
+function sdBuyerFirstName(?string $name): string
+{
+    $first = strtok(trim((string) $name), " \t");
+    return ($first === false || $first === '' || $first[0] === '[') ? 'Buyer' : $first;
+}
+
 function writeAuditLog(
     string $action,
     string $entityType,

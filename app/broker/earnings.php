@@ -339,7 +339,7 @@ ob_start();
           <?= htmlspecialchars($c['year'].' '.$c['make'].' '.$c['model']) ?>
         </td>
         <td style="font-size:12px;color:var(--muted);"><?= htmlspecialchars($c['dealer_name']) ?></td>
-        <td style="font-size:12px;color:var(--muted);"><?= htmlspecialchars($c['buyer_name']) ?></td>
+        <td style="font-size:12px;color:var(--muted);"><?= htmlspecialchars(sdBuyerFirstName($c['buyer_name'])) ?></td>
         <td style="font-family:var(--mono);font-size:12px;"><?= formatZAR((float)$c['gross_amount']) ?>
           <?php if ((float) $c['network_bonus'] > 0): ?><div class="net-bonus-note">incl. <?= formatZAR((float) $c['network_bonus']) ?> network bonus</div><?php endif; ?>
         </td>

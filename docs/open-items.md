@@ -47,7 +47,10 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
 - [ ] Remove duplicate files such as `app/exec/leads(001).php`. Search for other `(001)` / `1.php` copies.
 - [ ] Rewrite the stale `README.md` setup section.
 - [ ] Confirm `browse-additions.css` and `mobile-hero-nav-fix.css` are merged and deleted, and that nothing references them.
-- [ ] Move inline styles out of portal pages as you touch them (the leads pages are the biggest offenders).
+- [ ] Move inline styles out of portal pages as you touch them. The three leads pages are done (CRM); the broker
+      dashboard and earnings pages still have plenty.
+- [ ] `views/layout-app.php` links `/assets/css/broker.css` on every broker page, but the file isn't in the repo
+      (found 28 Nov 2026). Check whether it exists on the server; if not, drop the link or add the file.
 
 ## Product backlog (not urgent)
 

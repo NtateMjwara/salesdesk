@@ -26,6 +26,15 @@ const SD_CRM_CALL_OUTCOMES = [
     'voicemail'    => 'Left voicemail',
     'wrong_number' => 'Wrong number',
 ];
+/** Reasons a dealer can give for a lost lead. A fixed list, so brokers can be shown the reason safely. */
+const SD_LEAD_LOST_REASONS = [
+    'Bought elsewhere'     => 'Bought a car elsewhere',
+    'Budget issues'        => 'Budget issues / no finance',
+    'No longer interested' => 'No longer in the market',
+    'Price too high'       => 'Price was too high',
+    'Non-responsive'       => 'Buyer stopped responding',
+    'Other'                => 'Other',
+];
 const SD_CRM_TASK_TYPES = [
     'call'       => 'Call',
     'whatsapp'   => 'WhatsApp',
@@ -423,6 +432,36 @@ function sdCrmTimeline(int $leadId): array
     }
     unset($r);
     return $rows;
+}
+
+/**
+ * A lead's stage changes for the broker view: dates and stages only. Never selects the note, the outcome
+ * or who made the change. The lost reason is kept only when it is one of SD_LEAD_LOST_REASONS.
+ * Oldest first.
+ */
+function sdCrmStageHistory(int $leadId): array
+{
+    $stmt = Database::getInstance()->prepare("
+        SELECT meta, created_at FROM lead_activities
+        WHERE lead_id = ? AND type = 'status_change' ORDER BY created_at, id
+    ");
+    $stmt->execute([$leadId]);
+    $out = [];
+    foreach ($stmt->fetchAll() as $r) {
+        $m = $r['meta'] ? (json_decode($r['meta'], true) ?: []) : [];
+        $to = $m['to'] ?? null;
+        if (!in_array($to, SD_LEAD_STATUSES, true)) {
+            continue;
+        }
+        $reason = $m['lost_reason'] ?? null;
+        $out[] = [
+            'at'          => $r['created_at'],
+            'from'        => in_array($m['from'] ?? null, SD_LEAD_STATUSES, true) ? $m['from'] : null,
+            'to'          => $to,
+            'lost_reason' => $to === 'lost' && isset(SD_LEAD_LOST_REASONS[$reason]) ? SD_LEAD_LOST_REASONS[$reason] : null,
+        ];
+    }
+    return $out;
 }
 
 /** One line describing a timeline entry (the body is shown separately). */

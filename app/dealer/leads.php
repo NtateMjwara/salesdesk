@@ -866,12 +866,9 @@ ob_start();
         <div class="fgroup">
           <label class="flabel" for="lostReason">Reason</label>
           <select class="finput" id="lostReason" name="lost_reason">
-            <option value="Bought elsewhere">Bought a car elsewhere</option>
-            <option value="Budget issues">Budget issues / no finance</option>
-            <option value="No longer interested">No longer in the market</option>
-            <option value="Price too high">Price was too high</option>
-            <option value="Non-responsive">Buyer stopped responding</option>
-            <option value="Other">Other</option>
+            <?php foreach (SD_LEAD_LOST_REASONS as $reasonValue => $reasonLabel): ?>
+            <option value="<?= htmlspecialchars($reasonValue) ?>"><?= htmlspecialchars($reasonLabel) ?></option>
+            <?php endforeach; ?>
           </select>
         </div>
         <?php if ($crmReady && $openTasks > 0): ?>

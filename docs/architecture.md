@@ -109,8 +109,8 @@ CRM (0027, `includes/crm.php`, guard `sdCrmReady()`): `leads.assigned_user_id`, 
 `crm/spec.md`.
 
 Lead screens: `app/dealer/leads.php` (full pipeline, close → commission modal, confirm/dispute),
-`app/exec/leads.php` (exec moves pre-close stages only), `app/broker/leads.php` (read-only pipeline for the broker's
-desk). Every status change writes `lead.status_changed` to the audit log.
+`app/exec/leads.php` (exec moves pre-close stages only), `app/broker/leads.php` (status only for the broker's desk: first
+name, stage, dates, stage history, commission; never buyer contact details). Every status change writes `lead.status_changed` to the audit log.
 
 ## Migrations
 

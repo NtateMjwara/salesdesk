@@ -23,6 +23,7 @@ require_once '../../includes/database.php';
 require_once '../../includes/functions.php';
 require_once '../../includes/csrf.php';
 require_once '../../includes/dealer_context.php';
+require_once '../../includes/crm.php';   // 0027: My day
 
 applyCachePolicy('auth');
 $ws = requireDealerWorkspace();   // 0015: principal, or admin in a dealer workspace
@@ -91,7 +92,7 @@ $recentLeadsStmt = $pdo->prepare("
         sd.display_name AS desk_name
     FROM leads l
     JOIN cars c ON c.id = l.car_id
-    JOIN users u ON u.id = l.broker_id
+    LEFT JOIN users u ON u.id = l.broker_id   -- 0027: platform leads have no broker
     LEFT JOIN profiles p ON p.user_id = l.broker_id
     LEFT JOIN salesdesks sd ON sd.id = l.salesdesk_id
     WHERE l.dealer_id = ?
@@ -129,7 +130,11 @@ $profileStmt->execute([$userId]);
 $profile = $profileStmt->fetch();
 $principalName = trim(($profile['first_name'] ?? '') . ' ' . ($profile['last_name'] ?? '')) ?: 'Dealer';
 
-$pageTitle = 'Dashboard';
+// 0027: My day — follow-ups, untouched and stale leads across the dealership.
+$myDay = sdCrmReady() ? sdCrmMyDay($dealerId, null) : null;
+
+$pageTitle  = 'Dashboard';
+$pageStyles = ['/assets/css/crm.css'];
 
 ob_start();
 ?>
@@ -295,6 +300,12 @@ ob_start();
 
 </div>
 
+<?php if ($myDay !== null) {
+  $myDayLeadsPath    = '/app/dealer/leads';
+  $myDayShowAssignee = true;
+  require __DIR__ . '/../../views/partials/crm/my-day.php';
+} ?>
+
 <?php /* ── Main content grid: leads left, listings right ─────── */ ?>
 <div class="dash-main-grid">
 
@@ -337,14 +348,14 @@ ob_start();
       <a href="/app/dealer/leads.php?id=<?= $lead['id'] ?>"
          class="dash-lead-row"
          role="listitem"
-         aria-label="Lead from <?= htmlspecialchars($lead['buyer_name']) ?>">
+         aria-label="Lead from <?= htmlspecialchars($lead['buyer_name'] ?? 'a buyer') ?>">
         <div class="dash-intent-dot <?= $intentClass ?>" aria-hidden="true"></div>
         <div class="dash-lead-row__info">
-          <div class="dash-lead-row__name"><?= htmlspecialchars($lead['buyer_name']) ?></div>
+          <div class="dash-lead-row__name"><?= htmlspecialchars($lead['buyer_name'] ?? 'Buyer details removed') ?></div>
           <div class="dash-lead-row__meta">
             <?= htmlspecialchars("{$lead['year']} {$lead['make']} {$lead['model']}") ?>
             <span class="dash-lead-row__sep" aria-hidden="true">·</span>
-            <?= htmlspecialchars($lead['desk_name'] ?? $lead['broker_email']) ?>
+            <?= htmlspecialchars($lead['desk_name'] ?? $lead['broker_email'] ?? 'SalesDesk (no broker)') ?>
           </div>
         </div>
         <div class="dash-lead-row__right">

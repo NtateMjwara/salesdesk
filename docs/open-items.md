@@ -34,7 +34,9 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
 - [x] Platform leads: 0027 makes `commissions.broker_id` and `leads.source_tracking_code` nullable, the leads pages
       show platform leads, and closing one invoices the full commission (see `decision-log.md`).
 - [ ] Other screens still join `users` on the broker with an inner join and so leave platform leads/commissions out
-      (dealer dashboard and analytics counts, admin scheduled/paid payout lists, which only hold broker payouts anyway).
+      (dealer analytics counts, admin scheduled/paid payout lists, which only hold broker payouts anyway). The dealer
+      and exec dashboards' recent leads were fixed with My day. The dashboards' KPI cards still count from the old
+      scope (the exec's KPIs count leads on cars they uploaded, not leads assigned to them).
       Review when those screens are next touched.
 - [ ] `commissions.dealer_notes` isn't in the repo schema (`suspendDealer()` now skips it). Decide: add it by migration
       or remove the references.

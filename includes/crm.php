@@ -954,6 +954,94 @@ function sdCrmListSql(): array
     ];
 }
 
+/**
+ * "My day" on the dashboards (spec 3.2): overdue follow-ups, follow-ups due later today,
+ * untouched leads and stale leads. $assigneeId null = the whole dealership (principal or an
+ * admin in the workspace); otherwise one person's work (a sales exec: only leads assigned to them).
+ * Uses the same rules as the leads page tabs, so the counts match.
+ *
+ * @return array{overdue: array, today: array, untouched: array, stale: array} each ['count' => int, 'items' => list]
+ *         Item: lead_id, buyer, car, detail, assignee (name, or null when unassigned).
+ */
+function sdCrmMyDay(int $dealerId, ?int $assigneeId, int $limit = 5): array
+{
+    $pdo = Database::getInstance();
+    $sql = sdCrmListSql();
+    $car = static fn(array $r): string => trim("{$r['year']} {$r['make']} {$r['model']}");
+    $buyer = static fn(array $r): string => $r['buyer_name'] !== null && trim((string) $r['buyer_name']) !== ''
+        ? (string) $r['buyer_name'] : 'Buyer details removed';
+    $mine   = $assigneeId !== null ? ' AND l.assigned_user_id = ?' : '';
+    $params = static fn(array $p): array => $assigneeId !== null ? array_merge($p, [$assigneeId]) : $p;
+
+    // Follow-ups. An exec sees the open follow-ups on their own leads; the dealership sees all of them.
+    $endOfToday = (new DateTimeImmutable('tomorrow', new DateTimeZone(SD_CRM_TZ)))
+        ->setTimezone(new DateTimeZone(date_default_timezone_get()))->format('Y-m-d H:i:s');
+    $tasks = $pdo->prepare("
+        SELECT t.lead_id, t.title, t.due_at, t.assignee_user_id, t.due_at < NOW() AS is_overdue,
+               l.buyer_name, c.year, c.make, c.model
+        FROM lead_tasks t
+        JOIN leads l ON l.id = t.lead_id
+        JOIN cars c  ON c.id = l.car_id
+        WHERE t.dealer_id = ? AND l.dealer_id = ? AND t.done_at IS NULL AND t.cancelled_at IS NULL
+          AND t.due_at < ?{$mine}
+        ORDER BY t.due_at, t.id
+    ");
+    $tasks->execute($params([$dealerId, $dealerId, $endOfToday]));
+    $taskRows = $tasks->fetchAll();
+
+    // Untouched: the business-hours check runs in PHP, as on the leads page.
+    $ut = $pdo->prepare("
+        SELECT l.id, l.status, l.first_contact_at, l.created_at, l.assigned_user_id, l.buyer_name, c.year, c.make, c.model
+        FROM leads l JOIN cars c ON c.id = l.car_id
+        WHERE l.dealer_id = ? AND {$sql['untouched_pre']}{$mine}
+        ORDER BY l.created_at, l.id
+    ");
+    $ut->execute($params([$dealerId]));
+    $hours     = sdCrmConfigInt('crm_untouched_business_hours', 2);
+    $untouched = array_values(array_filter($ut->fetchAll(), static fn(array $r): bool => sdCrmIsUntouched($r, $hours)));
+
+    $st = $pdo->prepare("
+        SELECT l.id, l.last_activity_at, l.assigned_user_id, l.buyer_name, c.year, c.make, c.model
+        FROM leads l JOIN cars c ON c.id = l.car_id
+        WHERE l.dealer_id = ? AND {$sql['stale']}{$mine}
+        ORDER BY l.last_activity_at, l.id
+    ");
+    $st->execute($params([$dealerId]));
+    $stale = $st->fetchAll();
+
+    $names = sdCrmUserNames(array_merge(
+        array_column($taskRows, 'assignee_user_id'),
+        array_column($untouched, 'assigned_user_id'),
+        array_column($stale, 'assigned_user_id')
+    ));
+    $who  = static fn($id): ?string => $id !== null ? ($names[(int) $id] ?? 'Former user') : null;
+    $days = static fn(string $at): int => max(1, intdiv(time() - strtotime($at), 86400));
+
+    $overdue = array_values(array_filter($taskRows, static fn(array $r): bool => (bool) $r['is_overdue']));
+    $today   = array_values(array_filter($taskRows, static fn(array $r): bool => !$r['is_overdue']));
+    $section = static fn(array $rows, callable $map): array
+        => ['count' => count($rows), 'items' => array_map($map, array_slice($rows, 0, $limit))];
+
+    return [
+        'overdue' => $section($overdue, static fn(array $r): array => [
+            'lead_id' => (int) $r['lead_id'], 'buyer' => $buyer($r), 'car' => $car($r), 'assignee' => $who($r['assignee_user_id']),
+            'detail' => $r['title'] . ' · due ' . date('D j M, H:i', strtotime($r['due_at'])),
+        ]),
+        'today' => $section($today, static fn(array $r): array => [
+            'lead_id' => (int) $r['lead_id'], 'buyer' => $buyer($r), 'car' => $car($r), 'assignee' => $who($r['assignee_user_id']),
+            'detail' => $r['title'] . ' · ' . date('H:i', strtotime($r['due_at'])),
+        ]),
+        'untouched' => $section($untouched, static fn(array $r): array => [
+            'lead_id' => (int) $r['id'], 'buyer' => $buyer($r), 'car' => $car($r), 'assignee' => $who($r['assigned_user_id']),
+            'detail' => 'Enquired ' . sdLeadAge((string) $r['created_at']) . ', not contacted yet',
+        ]),
+        'stale' => $section($stale, static fn(array $r): array => [
+            'lead_id' => (int) $r['id'], 'buyer' => $buyer($r), 'car' => $car($r), 'assignee' => $who($r['assigned_user_id']),
+            'detail' => 'Nothing logged in ' . $days((string) $r['last_activity_at']) . ' days',
+        ]),
+    ];
+}
+
 // ============================================================
 // Display helpers shared by the dealer and exec leads pages
 // ============================================================

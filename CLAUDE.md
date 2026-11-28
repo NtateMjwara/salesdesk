@@ -129,7 +129,7 @@ Built and shipped through migration 0026: dealer workspace (0015–0018), plans 
 networks (0020–0021), PayFast billing for brokers and Business Pro (0022, 0026), downgrade grace (0023), all four VIP
 perks (0024–0025), Enterprise invoicing (0026), and the dynamic /pricing page.
 
-In build: the **CRM in the portal** (spec approved, `docs/crm/spec.md`, branch `claude/crm`). Its build progress list
-is at the top of the spec.
+Built, not yet live: the **CRM in the portal** v1 (`docs/crm/spec.md`, merged to `main` from `claude/crm`). Go-live
+needs migration 0027 and the `cron/crm-alerts.php` cron line; open questions are in spec section 11.
 Before going live, see `docs/open-items.md`. The PayFast sandbox round trips and a credentials rotation are still
 outstanding.

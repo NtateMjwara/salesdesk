@@ -1,6 +1,6 @@
 # Logged-in platform UX campaign — brief
 
-**Status: direction agreed with Sfiso (28 Nov 2026, see section 9). Nothing is built yet.** Covers everything behind login: admins, dealers
+**Status: direction agreed with Sfiso (28 Nov 2026, see section 9). Phase 1 (foundation) built and merged 28 Nov 2026.** Covers everything behind login: admins, dealers
 (principal and workspace modes), sales execs and brokers. The public website comes later.
 
 ## 0. How this was put together
@@ -95,7 +95,8 @@ Problems they share:
 One stylesheet set for every logged-in page: `tokens.css` (colours, type, spacing, radius, shadow), `app.css`
 (the components below) and role CSS only where a role truly differs. The four dealer patch files, the 692-line inline
 layout CSS and the inline `style=` attributes are folded in and deleted as each page moves over. Each component is a
-PHP partial in `views/components/` with a fixed set of options, so a page calls it instead of writing its own markup.
+`sdUi*` PHP function in `includes/ui.php` (built in phase 1) that returns escaped HTML, with a fixed set of options, so a
+page calls it instead of writing its own markup.
 
 **Type scale (6 sizes instead of 38):** 12 caption · 14 body (desktop) / 15 body (phone) · 16 emphasis · 18 section
 title · 22 page title · 28 big number. One page-title style for every role: the serif italic the dealer pages use today
@@ -198,8 +199,10 @@ before any page moves over, and for checking new work against later.
 
 Each phase ships on its own, is tested on a phone and a laptop for each role, and is merged with a zip as usual.
 
-1. **Foundation.**
-   - `tokens.css`, the type scale and the components in section 3, built as partials.
+1. **Foundation.** ✅ Built 28 Nov 2026: `tokens.css`, `app-shell.css`, `ui.css`, `assets/js/app.js`,
+   `includes/ui.php`, `includes/app_nav.php`, the new `views/layout-app.php`, `/app/admin/ui-kit`, and the cleanup of
+   unlinked pages. Body text is 15 px on desktop too, so nothing on unchanged pages gets smaller.
+   - `tokens.css`, the type scale and the components in section 3.
    - The UI kit page.
    - The new app shell: sidebar on desktop, bottom tab bar on phones.
    - Every existing page keeps working inside the new shell.
@@ -221,10 +224,11 @@ Decided by Sfiso (28 Nov 2026):
 3. **Page titles:** the serif italic for every role.
 4. **Order:** foundation, then dealer/exec → broker → admin.
 
-Still open:
-5. **Text size:** a 15 px body text minimum on phones (recommended). Busy pages get a little longer, but readable.
-6. **Cleanup:** delete the unlinked admin pages (blog, careers, newsletter, outreach, import, listing-check)?
-   Their database tables stay.
+5. **Text size:** body text at least 15 px on phones (decided 28 Nov 2026; kept at 15 px on desktop too).
+6. **Cleanup:** delete anything nothing links to (decided 28 Nov 2026). Done in phase 1: the admin blog, careers,
+   newsletter, outreach, import and listing-check pages, the `(001)`/`1.php`/`002` copies, the two debug scripts and
+   their logs, and `includes/listing_consistency.php`. Kept on purpose: the small redirect files for old URLs
+   (`desk-orgs`, `exec-approvals`, broker `org-*`/`create-org`/`desk-org`), the cache helpers and the importer example.
 
 ## 10. Not in this campaign
 

@@ -56,6 +56,14 @@ ob_start();
 `Database::getInstance()` returns a PDO singleton (exceptions on, assoc fetch, real prepares, collation pinned to
 utf8mb4_unicode_ci).
 
+## Logged-in UI (UX campaign, `ux/brief.md`)
+
+`views/layout-app.php` is the shell: a left sidebar on desktop (≥ 1024 px), a top bar plus a bottom tab bar and a
+"More" sheet below that. Navigation per role: `includes/app_nav.php` (`sdAppNav()`, `sdNavItemActive()`). Design
+system: `assets/css/tokens.css` (type scale, tap size, shell sizes), `assets/css/app-shell.css`, `assets/css/ui.css`,
+`includes/ui.php` (`sdUi*` components) and `assets/js/app.js` (sheets, filters, confirm, toasts; everything works without
+JavaScript). Success messages show as a toast, errors inline. Live reference: `/app/admin/ui-kit`.
+
 ## includes/ modules (main ones)
 
 | Module | Responsibility |

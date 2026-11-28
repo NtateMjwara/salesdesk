@@ -278,3 +278,18 @@ select.ui-input { appearance: none; -webkit-appearance: none; padding-right: 40p
 @media (prefers-reduced-motion: reduce) {
   .ui-sheet, .ui-confirm__box, .ui-more__sheet, .ui-toast { animation: none !important; }
 }
+
+/* ── Floating action button (phones) ─────────────────────── */
+.ui-fab { display: none; }
+@media (max-width: 1023px) {
+  .ui-fab {
+    display: inline-flex; align-items: center; gap: 10px; position: fixed; z-index: calc(var(--z-sticky) - 1);
+    right: max(16px, env(safe-area-inset-right)); bottom: calc(var(--ui-tabbar-h) + var(--ui-safe-b) + 16px);
+    height: 56px; padding: 0 22px; border-radius: var(--r-full); background: var(--p); color: #fff;
+    font: 600 var(--ui-fs-emph)/1 var(--sans); text-decoration: none; box-shadow: var(--shadow-lg);
+  }
+  .ui-fab:hover { background: var(--p-dark); color: #fff; text-decoration: none; }
+  .ui-fab i { font-size: 18px; }
+  body:has(.ui-fab) .ui-page-head__actions .ui-btn--primary { display: none; }
+  body.ui-app:has(.ui-fab) .app-body { padding-bottom: calc(32px + 80px); }
+}

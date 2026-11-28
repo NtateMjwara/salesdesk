@@ -20,7 +20,7 @@
   function lockScroll(on) { doc.documentElement.style.overflow = on ? 'hidden' : ''; }
 
   /* ── Account menus ───────────────────────────────────────── */
-  var accounts = Array.prototype.slice.call(doc.querySelectorAll('details.ui-account'));
+  var accounts = Array.prototype.slice.call(doc.querySelectorAll('details.ui-account, details[data-ui-menu]'));   // menus close on outside tap
   doc.addEventListener('click', function (e) {
     accounts.forEach(function (d) { if (d.open && !d.contains(e.target)) { d.open = false; } });
   });

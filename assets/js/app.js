@@ -178,4 +178,39 @@
       track.scrollLeft = Math.max(0, a.offsetLeft - (track.clientWidth - a.offsetWidth) / 2);
     }
   });
+  /* ── Photo picker: preview the chosen picture before saving ── */
+  doc.querySelectorAll('[data-photo-input]').forEach(function (input) {
+    input.addEventListener('change', function () {
+      var file = input.files && input.files[0];
+      var box = doc.querySelector('[data-photo-preview="' + input.dataset.photoInput + '"]');
+      if (!file || !box || !window.URL) { return; }
+      var img = doc.createElement('img');
+      img.alt = '';
+      img.src = URL.createObjectURL(file);
+      box.textContent = '';
+      box.appendChild(img);
+    });
+  });
+
+  /* ── File fields: show the chosen file's name in their label ── */
+  doc.querySelectorAll('input[type="file"][data-ui-filename]').forEach(function (input) {
+    var label = input.closest('label');
+    var text = label && label.querySelector('[data-ui-filename-text]');
+    if (!text) { return; }
+    var original = text.textContent;
+    input.addEventListener('change', function () {
+      var f = input.files && input.files[0];
+      text.textContent = f ? f.name : original;
+      label.classList.toggle('has-file', !!f);
+    });
+  });
+
+  /* ── Save buttons: one tap only (no double submits) ──────── */
+  doc.querySelectorAll('form[data-ui-once]').forEach(function (form) {
+    form.addEventListener('submit', function () {
+      var btns = Array.prototype.slice.call(form.querySelectorAll('button[type="submit"]'));
+      if (form.id) { btns = btns.concat(Array.prototype.slice.call(doc.querySelectorAll('button[form="' + form.id + '"]'))); }
+      setTimeout(function () { btns.forEach(function (b) { b.disabled = true; b.classList.add('is-busy'); }); }, 0);
+    });
+  });
 })();

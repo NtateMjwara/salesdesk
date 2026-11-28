@@ -72,14 +72,12 @@ $dataStmt = $pdo->prepare("
 ");
 $dataStmt->execute([$ws['dealer_id']]);
 $data = $dataStmt->fetch();
-if (!$data) redirect('/auth/register.php');
+if (!$data) redirect('/auth/register');
 
 $dealerId = (int) $data['dealer_id'];
 
-$flash      = $_SESSION['flash_ok']    ?? '';
-$flashError = $_SESSION['flash_error'] ?? '';
-unset($_SESSION['flash_ok'], $_SESSION['flash_error']);
-
+// UX phase 2: messages show as the app's toast (saved) or inline banner (problem) — layout-app.php.
+$explicitSection = isset($_GET['section']);
 $section = $_GET['section'] ?? 'company';
 if ($staffWorkspace && in_array($section, ['profile', 'access'], true)) {
     $section = 'company';
@@ -97,7 +95,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if (!$companyName) {
             $_SESSION['flash_error'] = 'Dealership name is required.';
-            redirect('/app/dealer/settings.php?section=company');
+            redirect('/app/dealer/settings?section=company');
         }
 
         $brandJson = null;
@@ -125,11 +123,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
                 } else {
                     $_SESSION['flash_error'] = 'Logo must be JPG, PNG, or WebP.';
-                    redirect('/app/dealer/settings.php?section=company');
+                    redirect('/app/dealer/settings?section=company');
                 }
             } else {
                 $_SESSION['flash_error'] = 'Logo must be under 2MB.';
-                redirect('/app/dealer/settings.php?section=company');
+                redirect('/app/dealer/settings?section=company');
             }
         }
 
@@ -144,14 +142,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ['company_name' => $companyName]);
 
         $_SESSION['flash_ok'] = 'Company profile updated.';
-        redirect('/app/dealer/settings.php?section=company');
+        redirect('/app/dealer/settings?section=company');
     }
 
     // ── CIPC upload ───────────────────────────────────────────
     if ($action === 'upload_cipc') {
         if (empty($_FILES['cipc_doc']['tmp_name']) || $_FILES['cipc_doc']['error'] !== UPLOAD_ERR_OK) {
             $_SESSION['flash_error'] = 'Please select a PDF file to upload.';
-            redirect('/app/dealer/settings.php?section=verification');
+            redirect('/app/dealer/settings?section=verification');
         }
 
         $maxBytes  = defined('MAX_PDF_SIZE_BYTES') ? MAX_PDF_SIZE_BYTES : 5242880;
@@ -160,7 +158,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($_FILES['cipc_doc']['size'] > $maxBytes) {
             $_SESSION['flash_error'] = 'Document must be under 5MB.';
-            redirect('/app/dealer/settings.php?section=verification');
+            redirect('/app/dealer/settings?section=verification');
         }
 
         $finfo = finfo_open(FILEINFO_MIME_TYPE);
@@ -169,7 +167,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($mime !== 'application/pdf') {
             $_SESSION['flash_error'] = 'Only PDF files are accepted.';
-            redirect('/app/dealer/settings.php?section=verification');
+            redirect('/app/dealer/settings?section=verification');
         }
 
         $filename = generateUuidV4() . '.pdf';
@@ -187,7 +185,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             $_SESSION['flash_error'] = 'Upload failed — please try again.';
         }
-        redirect('/app/dealer/settings.php?section=verification');
+        redirect('/app/dealer/settings?section=verification');
     }
 
     // ── Address ───────────────────────────────────────────────
@@ -220,7 +218,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         sdSyncOrgFromDealer($dealerId);   // 0020
 
         $_SESSION['flash_ok'] = 'Address updated.';
-        redirect('/app/dealer/settings.php?section=address');
+        redirect('/app/dealer/settings?section=address');
     }
 
     // ── 0017: SalesDesk access (principal only) ───────────────
@@ -233,14 +231,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 : sdRevokeDelegation($dealerId, $userId);
             $_SESSION[$ok ? 'flash_ok' : 'flash_error'] = $msg;
         }
-        redirect('/app/dealer/settings.php?section=access');
+        redirect('/app/dealer/settings?section=access');
     }
 
     // ── Account holder profile ────────────────────────────────
     // 0015: the principal's personal profile is theirs alone.
     if ($action === 'save_profile' && $staffWorkspace) {
         $_SESSION['flash_error'] = 'The account holder profile can only be changed by the dealer principal.';
-        redirect('/app/dealer/settings.php?section=company');
+        redirect('/app/dealer/settings?section=company');
     }
     if ($action === 'save_profile') {
         $firstName = trim($_POST['first_name'] ?? '');
@@ -249,7 +247,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if (!$firstName || !$lastName) {
             $_SESSION['flash_error'] = 'First and last name are required.';
-            redirect('/app/dealer/settings.php?section=profile');
+            redirect('/app/dealer/settings?section=profile');
         }
 
         $pdo->prepare("
@@ -259,7 +257,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ")->execute([$firstName, $lastName, $phone ?: null, $userId]);
 
         $_SESSION['flash_ok'] = 'Profile updated.';
-        redirect('/app/dealer/settings.php?section=profile');
+        redirect('/app/dealer/settings?section=profile');
     }
 }
 
@@ -273,466 +271,199 @@ if ($data['brand_focus']) {
 }
 
 $pageTitle = 'Settings';
+require_once __DIR__ . '/../../includes/ui.php';   // UX phase 2: shared components
+$pageStyles = ['/assets/css/settings.css'];
+$e = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+
+$vstatus = $data['verification_status'];
+[$vIcon, $vTone, $vLabel, $vMsg] = match ($vstatus) {
+    'verified' => ['fa-circle-check', 'green', 'Verified',     'Your dealership is verified and shows a badge in broker search.'],
+    'pending'  => ['fa-clock',        'amber', 'Under review', 'We’re checking your CIPC document and will email you when it’s done.'],
+    'rejected' => ['fa-circle-xmark', 'red',   'Not accepted', 'We couldn’t accept the document you sent. Please upload a clear copy.'],
+    default    => ['fa-circle-info',  'grey',  'Not verified', 'Upload your CIPC certificate to get verified and rank higher in broker search.'],
+};
+$place = trim(implode(', ', array_filter([$data['city'] ?? '', $data['province'] ?? ''])));
+
+$navItems = [
+    'company'      => ['label' => 'Company',      'icon' => 'fa-solid fa-building',      'sub' => $data['company_name']],
+    'verification' => ['label' => 'Verification', 'icon' => 'fa-solid fa-shield-halved', 'sub' => $vLabel,
+                       'pill' => $vstatus === 'pending' ? sdUiPill('pending', 'In review') : ($vstatus === 'verified' ? '' : sdUiPill('grey', 'To do', 'amber'))],
+    'address'      => ['label' => 'Address',      'icon' => 'fa-solid fa-location-dot',  'sub' => $place !== '' ? $place : 'Not set yet'],
+];
+if (!$staffWorkspace) {
+    $navItems['profile'] = ['label' => 'You', 'icon' => 'fa-solid fa-user', 'sub' => 'Name, number and password'];
+    if (sdPhase3Ready()) {
+        $navItems['access'] = ['label' => 'SalesDesk access', 'icon' => 'fa-solid fa-handshake', 'sub' => 'Let SalesDesk help for a while'];   // 0017
+    }
+}
+foreach ($navItems as $k => &$it) {
+    $it['href'] = '/app/dealer/settings?section=' . $k;
+}
+unset($it);
+if (!isset($navItems[$section])) {
+    $section = 'company';
+}
+
+$saveBar = static fn(string $formId, string $label = 'Save changes'): string => sdUiActionBar(
+    '<button class="ui-btn ui-btn--primary" type="submit" form="' . $formId . '"><i class="fa-solid fa-check" aria-hidden="true"></i><span>' . $label . '</span></button>'
+);
+$csrfField = '<input type="hidden" name="csrf_token" value="' . $e($csrf) . '">';
+
 ob_start();
-?>
-
-<?php /* ── Page header ──────────────────────────────────────── */ ?>
-<div class="dash-header">
-  <div class="dash-header__text">
-    <h1 class="page-header__title">Dealership <em>settings</em></h1>
-    <p class="dash-header__sub-plain">Manage your dealership profile, verification, and account.</p>
-  </div>
-</div>
-
-<?php /* ── Settings shell: nav + content ─────────────────────── */ ?>
-<div class="d-settings-shell">
-
-  <?php /* ── Nav: sidebar on desktop, scrollable tab strip on mobile ── */ ?>
-  <nav class="settings-nav" aria-label="Settings sections">
-    <?php
-    $navItems = [
-      'company'      => ['fa-building',         'Company'],
-      'verification' => ['fa-shield-halved',     'Verification'],
-      'address'      => ['fa-location-dot',      'Address'],
-      'profile'      => ['fa-user',              'Account holder'],
-    ];
-    if (!$staffWorkspace && sdPhase3Ready()) {
-        $navItems['access'] = ['fa-handshake', 'SalesDesk access'];   // 0017
-    }
-    if ($staffWorkspace) {
-        unset($navItems['profile']);
-    }
-    foreach ($navItems as $key => [$icon, $label]):
-    ?>
-    <a href="?section=<?= $key ?>"
-       class="settings-nav-link <?= $section === $key ? 'active' : '' ?>">
-      <span class="snl-icon"><i class="fa-solid <?= $icon ?>" aria-hidden="true"></i></span>
-      <?= $label ?>
-      <?php if ($key === 'verification' && $data['verification_status'] === 'pending'): ?>
-      <span class="snl-dot" aria-label="Pending review"></span>
-      <?php endif; ?>
-    </a>
-    <?php endforeach; ?>
-  </nav>
-
-  <?php /* ── Content area ────────────────────────────────────── */ ?>
-  <div class="d-settings-content">
-
-    <?php if ($flash): ?>
-    <div class="alert alert-success" id="settings-flash" style="margin-bottom:1.25rem">
-      <i class="fa-solid fa-circle-check alert-icon" aria-hidden="true"></i> <?= htmlspecialchars($flash) ?>
-    </div>
-    <?php endif; ?>
-    <?php if ($flashError): ?>
-    <div class="alert alert-error" id="settings-flash" style="margin-bottom:1.25rem">
-      <i class="fa-solid fa-circle-exclamation alert-icon" aria-hidden="true"></i> <?= htmlspecialchars($flashError) ?>
-    </div>
-    <?php endif; ?>
-
-    <?php if ($section === 'company'): ?>
-    <!-- ══════════════════════════════
-         COMPANY PROFILE
-         ══════════════════════════════ -->
-    <div class="card card-body">
-      <h2 class="d-card-heading">
-        Company <em>profile</em>
-      </h2>
-
-      <form method="POST" enctype="multipart/form-data" id="companyForm" novalidate>
-        <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
-        <input type="hidden" name="action"     value="save_company">
-
-        <!-- Logo -->
-        <div class="d-avatar-row d-avatar-row--bordered">
-          <div class="d-avatar-preview d-avatar-preview--square" id="logoPreview">
-            <?php if ($data['logo_url']): ?>
-            <img src="<?= htmlspecialchars($data['logo_url']) ?>" alt="Dealership logo" id="logoImg">
-            <?php else: ?>
-            <i class="fa-solid fa-building" aria-hidden="true"></i>
-            <?php endif; ?>
-          </div>
-          <div class="d-avatar-upload-info">
-            <label for="logo" class="btn btn-ghost btn-sm" style="cursor:pointer;width:fit-content;">
-              <i class="fa-solid fa-camera" aria-hidden="true"></i> Upload logo
-            </label>
-            <input type="file" id="logo" name="logo"
-                   accept="image/jpeg,image/png,image/webp"
-                   class="d-avatar-file-input"
-                   onchange="previewLogo(this)">
-            <div class="d-avatar-upload-info__hint">JPG, PNG, WebP · max 2MB</div>
-          </div>
-        </div>
-
-        <div class="fgroup">
-          <label class="flabel" for="company_name">Dealership name *</label>
-          <input class="finput" type="text" id="company_name" name="company_name"
-                 required maxlength="120"
-                 value="<?= htmlspecialchars($data['company_name']) ?>">
-        </div>
-
-        <div class="fgroup">
-          <label class="flabel" for="brand_focus">
-            Brands you sell <span class="flabel-opt">(comma-separated)</span>
-          </label>
-          <input class="finput" type="text" id="brand_focus" name="brand_focus"
-                 maxlength="255" placeholder="e.g. Toyota, Ford, Volkswagen"
-                 value="<?= htmlspecialchars($brandFocusDisplay) ?>">
-          <div class="d-readonly-note">
-            Shown to brokers when searching for dealerships to partner with.
-          </div>
-        </div>
-
-        <!-- Read-only slug -->
-        <div class="fgroup">
-          <label class="flabel">Dealer URL slug</label>
-          <div class="d-readonly-field">
-            salesdesk.co.za/dealers/<?= htmlspecialchars($data['slug']) ?>
-          </div>
-          <div class="d-readonly-note">
-            Contact support to change your dealership URL.
-          </div>
-        </div>
-
-        <button class="btn btn-primary" type="submit" id="companySaveBtn">
-          <i class="fa-solid fa-check" aria-hidden="true"></i> Save changes
-        </button>
+if ($section === 'company'):
+    ob_start(); ?>
+      <form method="POST" enctype="multipart/form-data" id="companyForm" data-ui-once>
+        <?= $csrfField ?><input type="hidden" name="action" value="save_company">
+        <?= sdUiPhotoField('logo', $data['logo_url'] ? 'Change logo' : 'Add logo', $data['logo_url'],
+              '<i class="fa-solid fa-building" aria-hidden="true"></i>', 'JPG, PNG or WebP, up to 2 MB.', true) ?>
+        <?= sdUiField('Dealership name', '<input class="ui-input" type="text" id="company_name" name="company_name" required maxlength="120" value="' . $e($data['company_name']) . '">', 'company_name') ?>
+        <?= sdUiField('Brands you sell', '<input class="ui-input" type="text" id="brand_focus" name="brand_focus" maxlength="255" placeholder="e.g. Toyota, Ford, Volkswagen" value="' . $e($brandFocusDisplay) . '">',
+              'brand_focus', 'Separate them with commas. Brokers see this when looking for dealerships to work with.') ?>
+        <?= sdUiReadonly('Your page on SalesDesk', 'salesdesk.co.za/dealers/' . $data['slug'], 'Contact SalesDesk to change this address.') ?>
       </form>
-    </div>
+    <?php
+    echo sdUiCard('Company *profile*', ob_get_clean()) . $saveBar('companyForm');
 
-    <?php elseif ($section === 'verification'): ?>
-    <!-- ══════════════════════════════
-         CIPC VERIFICATION
-         ══════════════════════════════ -->
-    <div class="card card-body">
-      <h2 class="d-card-heading">
-        CIPC <em>verification</em>
-      </h2>
-
-      <!-- Status block -->
-      <?php
-      $vstatus = $data['verification_status'];
-      $vConfig = match($vstatus) {
-        'verified'   => ['fa-circle-check', 'gr',  'Verified',         'Your dealership is verified and displays a badge in broker search.'],
-        'pending'    => ['fa-clock',         'amb', 'Under review',     'Your CIPC document is being reviewed. We\'ll notify you by email.'],
-        'rejected'   => ['fa-circle-xmark',  'red', 'Rejected',         'Your verification was rejected. Please re-upload a clear document.'],
-        default      => ['fa-circle-info',   'neu', 'Not verified',     'Upload your CIPC certificate to get verified and rank higher in broker search.'],
-      };
-      [$vIcon, $vTone, $vLabel, $vMsg] = $vConfig;
-      ?>
-      <div class="cipc-block cipc-block--<?= $vTone ?>">
-        <div class="cipc-block-icon">
-          <i class="fa-solid <?= $vIcon ?>" aria-hidden="true"></i>
-        </div>
-        <div class="cipc-block-info">
-          <div class="cipc-block-title"><?= $vLabel ?></div>
-          <div class="cipc-block-sub"><?= $vMsg ?></div>
-          <?php if ($vstatus === 'verified' && $data['verified_at']): ?>
-          <div class="cipc-block-date">
-            Verified on <?= date('d F Y', strtotime($data['verified_at'])) ?>
-          </div>
-          <?php endif; ?>
+elseif ($section === 'verification'):
+    ob_start(); ?>
+      <div class="set-status set-status--<?= $vTone ?>">
+        <i class="fa-solid <?= $vIcon ?>" aria-hidden="true"></i>
+        <div class="set-status__text">
+          <strong><?= $e($vLabel) ?></strong>
+          <span><?= $e($vMsg) ?></span>
+          <?php if ($vstatus === 'verified' && $data['verified_at']): ?><span>Verified on <?= $e(date('j F Y', strtotime($data['verified_at']))) ?>.</span><?php endif; ?>
         </div>
         <?php if ($data['cipc_doc_url']): ?>
-        <a href="<?= htmlspecialchars($data['cipc_doc_url']) ?>" target="_blank" rel="noopener"
-           class="btn btn-ghost btn-sm cipc-block-action">
-          View doc ↗
-        </a>
+        <a class="ui-btn ui-btn--ghost" href="<?= $e($data['cipc_doc_url']) ?>" target="_blank" rel="noopener">View document <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
         <?php endif; ?>
       </div>
-
       <?php if ($vstatus !== 'verified'): ?>
-      <form method="POST" enctype="multipart/form-data" id="cipcForm" novalidate>
-        <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
-        <input type="hidden" name="action" value="upload_cipc">
-
-        <div class="fgroup">
-          <label class="flabel" for="cipc_doc">
-            <?= $vstatus === 'rejected' ? 'Re-upload CIPC certificate' : 'Upload CIPC certificate' ?>
-          </label>
-          <input class="finput" type="file" id="cipc_doc" name="cipc_doc"
-                 accept="application/pdf" style="padding:8px 13px;cursor:pointer;" required>
-          <div class="d-readonly-note">
-            PDF only · max 5MB · Company registration certificate from CIPC.co.za
-          </div>
-        </div>
-
-        <button class="btn btn-primary" type="submit" id="cipcSaveBtn">
-          <i class="fa-solid fa-upload" aria-hidden="true"></i> Submit for verification
-        </button>
+      <form method="POST" enctype="multipart/form-data" id="cipcForm" data-ui-once>
+        <?= $csrfField ?><input type="hidden" name="action" value="upload_cipc">
+        <label class="set-file" for="cipc_doc">
+          <i class="fa-solid fa-file-pdf" aria-hidden="true"></i>
+          <span class="set-file__title" data-ui-filename-text><?= $vstatus === 'rejected' ? 'Choose a new CIPC certificate' : 'Choose your CIPC certificate' ?></span>
+          <span class="set-file__hint">Your company registration certificate from cipc.co.za · PDF, up to 5 MB</span>
+          <input class="sr-only" type="file" id="cipc_doc" name="cipc_doc" accept="application/pdf" required data-ui-filename>
+        </label>
       </form>
       <?php else: ?>
-      <div class="alert alert-info">
-        <i class="fa-solid fa-circle-info alert-icon" aria-hidden="true"></i>
-        Your dealership is verified. Contact support if you need to update your CIPC certificate.
-      </div>
+      <p class="set-note">Need to update your certificate? Contact SalesDesk.</p>
       <?php endif; ?>
-    </div>
-
-    <?php elseif ($section === 'address'): ?>
-    <!-- ══════════════════════════════
-         DEALERSHIP ADDRESS
-         ══════════════════════════════ -->
-    <div class="card card-body">
-      <h2 class="d-card-heading">
-        Dealership <em>address</em>
-      </h2>
-      <p class="d-card-sub">
-        Your location is shown to brokers when they search for dealerships and to buyers on your listings.
-      </p>
-
-      <form method="POST" id="addressForm" novalidate>
-        <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
-        <input type="hidden" name="action" value="save_address">
-
-        <div class="frow">
-          <div class="fgroup">
-            <label class="flabel" for="province">Province *</label>
-            <select class="finput" id="province" name="province" required>
-              <option value="">— Select —</option>
-              <?php foreach (['Eastern Cape','Free State','Gauteng','KwaZulu-Natal','Limpopo','Mpumalanga','North West','Northern Cape','Western Cape'] as $p): ?>
-              <option value="<?= htmlspecialchars($p) ?>"
-                      <?= $data['province'] === $p ? 'selected' : '' ?>>
-                <?= htmlspecialchars($p) ?>
-              </option>
-              <?php endforeach; ?>
-            </select>
-          </div>
-          <div class="fgroup">
-            <label class="flabel" for="city">City / Town</label>
-            <input class="finput" type="text" id="city" name="city"
-                   maxlength="80" placeholder="e.g. Boksburg"
-                   value="<?= htmlspecialchars($data['city'] ?? '') ?>">
-          </div>
-        </div>
-
-        <div class="frow">
-          <div class="fgroup">
-            <label class="flabel" for="suburb">Suburb</label>
-            <input class="finput" type="text" id="suburb" name="suburb"
-                   maxlength="80" placeholder="e.g. Boksburg North"
-                   value="<?= htmlspecialchars($data['suburb'] ?? '') ?>">
-          </div>
-          <div class="fgroup">
-            <label class="flabel" for="municipality">Municipality</label>
-            <input class="finput" type="text" id="municipality" name="municipality"
-                   maxlength="80" placeholder="e.g. Ekurhuleni"
-                   value="<?= htmlspecialchars($data['municipality'] ?? '') ?>">
-          </div>
-        </div>
-
-        <div class="frow">
-          <div class="fgroup">
-            <label class="flabel" for="street_line1">Street address</label>
-            <input class="finput" type="text" id="street_line1" name="street_line1"
-                   maxlength="120" placeholder="e.g. 20 Commissioner Street"
-                   value="<?= htmlspecialchars($data['street_line1'] ?? '') ?>">
-          </div>
-          <div class="fgroup">
-            <label class="flabel" for="postal_code">Postal code</label>
-            <input class="finput" type="text" id="postal_code" name="postal_code"
-                   maxlength="10" placeholder="e.g. 1459"
-                   value="<?= htmlspecialchars($data['postal_code'] ?? '') ?>">
-          </div>
-        </div>
-
-        <button class="btn btn-primary" type="submit" id="addressSaveBtn">
-          <i class="fa-solid fa-check" aria-hidden="true"></i> Save address
-        </button>
-      </form>
-    </div>
-
-    <?php elseif ($section === 'profile'): ?>
-    <!-- ══════════════════════════════
-         ACCOUNT HOLDER PROFILE
-         ══════════════════════════════ -->
-    <div class="card card-body">
-      <h2 class="d-card-heading">
-        Account <em>holder</em>
-      </h2>
-
-      <form method="POST" id="profileForm" novalidate>
-        <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
-        <input type="hidden" name="action" value="save_profile">
-
-        <div class="frow">
-          <div class="fgroup">
-            <label class="flabel" for="first_name">First name *</label>
-            <input class="finput" type="text" id="first_name" name="first_name"
-                   required maxlength="60" autocomplete="given-name"
-                   value="<?= htmlspecialchars($data['first_name'] ?? '') ?>">
-          </div>
-          <div class="fgroup">
-            <label class="flabel" for="last_name">Last name *</label>
-            <input class="finput" type="text" id="last_name" name="last_name"
-                   required maxlength="60" autocomplete="family-name"
-                   value="<?= htmlspecialchars($data['last_name'] ?? '') ?>">
-          </div>
-        </div>
-
-        <div class="fgroup">
-          <label class="flabel" for="phone">Mobile number</label>
-          <input class="finput" type="tel" id="phone" name="phone"
-                 maxlength="20" autocomplete="tel" placeholder="011 000 0000"
-                 value="<?= htmlspecialchars($data['phone'] ?? '') ?>">
-        </div>
-
-        <!-- Email — read only -->
-        <div class="fgroup">
-          <label class="flabel">Email address</label>
-          <div class="d-readonly-field">
-            <?= htmlspecialchars($data['email']) ?>
-          </div>
-          <div class="d-readonly-note">
-            Contact support to change your email address.
-          </div>
-        </div>
-
-        <div class="d-profile-actions">
-          <button class="btn btn-primary" type="submit" id="profileSaveBtn">
-            <i class="fa-solid fa-check" aria-hidden="true"></i> Save changes
-          </button>
-          <a href="/auth/reset_password.php" class="btn btn-ghost">
-            <i class="fa-solid fa-key" aria-hidden="true"></i> Change password
-          </a>
-        </div>
-      </form>
-    </div>
-
-    <?php elseif ($section === 'access'): ?>
-    <!-- ══════════════════════════════
-         0017: SALESDESK ACCESS (principal only)
-         ══════════════════════════════ -->
     <?php
-      $activeDeleg = sdActiveDelegation($dealerId);
-      $delegHist   = sdDelegationHistory($dealerId, 5);
-      $staffFeed   = sdStaffChangesFeed($dealerId, 25);
-    ?>
-    <div class="card card-body">
-      <h2 class="d-card-heading">SalesDesk <em>access</em></h2>
-      <p class="sd-access__lead">
-        SalesDesk staff can always <strong>view</strong> your dealership to support you. If you'd like them to do work for
-        you — upload stock, run imports, work your leads — let them in for a while. They can't change these settings,
-        every change they make is listed below, and any sale they close needs your confirmation before it's invoiced.
-      </p>
+    echo sdUiCard('CIPC *verification*', ob_get_clean())
+        . ($vstatus !== 'verified' ? sdUiActionBar('<button class="ui-btn ui-btn--primary" type="submit" form="cipcForm"><i class="fa-solid fa-upload" aria-hidden="true"></i><span>Send for verification</span></button>') : '');
 
-      <?php if ($activeDeleg): ?>
-      <div class="sd-access__state sd-access__state--on">
-        <i class="fa-solid fa-handshake" aria-hidden="true"></i>
-        <div>
-          <strong>SalesDesk can help run your dealership</strong> until
-          <?= htmlspecialchars(date('j M Y, H:i', strtotime($activeDeleg['expires_at']))) ?>.
-          <?php if ($activeDeleg['note']): ?><div class="sd-access__note">Your request: “<?= htmlspecialchars($activeDeleg['note']) ?>”</div><?php endif; ?>
+elseif ($section === 'address'):
+    $provinces = ['Eastern Cape','Free State','Gauteng','KwaZulu-Natal','Limpopo','Mpumalanga','North West','Northern Cape','Western Cape'];
+    $provOpts = '<option value="">Choose a province</option>';
+    foreach ($provinces as $p) {
+        $provOpts .= '<option value="' . $e($p) . '"' . ($data['province'] === $p ? ' selected' : '') . '>' . $e($p) . '</option>';
+    }
+    $text = static fn(string $id, int $max, string $ph, string $auto = ''): string => '<input class="ui-input" type="text" id="' . $id . '" name="' . $id . '" maxlength="' . $max . '" placeholder="' . $ph . '"'
+        . ($auto !== '' ? ' autocomplete="' . $auto . '"' : '') . ' value="' . $e($data[$id] ?? '') . '">';
+    ob_start(); ?>
+      <form method="POST" id="addressForm" data-ui-once>
+        <?= $csrfField ?><input type="hidden" name="action" value="save_address">
+        <?= sdUiField('Street address', $text('street_line1', 120, 'e.g. 20 Commissioner Street', 'address-line1'), 'street_line1') ?>
+        <div class="ui-fields-2">
+          <?= sdUiField('Suburb', $text('suburb', 80, 'e.g. Boksburg North'), 'suburb') ?>
+          <?= sdUiField('City or town', $text('city', 80, 'e.g. Boksburg', 'address-level2'), 'city') ?>
         </div>
-        <form method="POST" class="sd-access__revoke">
-          <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
-          <input type="hidden" name="action" value="revoke_access">
-          <button class="btn btn-ghost btn-sm" type="submit">Switch off now</button>
+        <div class="ui-fields-2">
+          <?= sdUiField('Province', '<select class="ui-input" id="province" name="province" required>' . $provOpts . '</select>', 'province') ?>
+          <?= sdUiField('Postal code', $text('postal_code', 10, 'e.g. 1459', 'postal-code'), 'postal_code') ?>
+        </div>
+        <?= sdUiField('Municipality', $text('municipality', 80, 'e.g. Ekurhuleni'), 'municipality') ?>
+      </form>
+    <?php
+    echo sdUiCard('Dealership *address*', ob_get_clean(), 'Brokers see your area when they look for dealerships, and buyers see it on your cars.')
+        . $saveBar('addressForm', 'Save address');
+
+elseif ($section === 'profile'):
+    ob_start(); ?>
+      <form method="POST" id="profileForm" data-ui-once>
+        <?= $csrfField ?><input type="hidden" name="action" value="save_profile">
+        <div class="ui-fields-2">
+          <?= sdUiField('First name', '<input class="ui-input" type="text" id="first_name" name="first_name" required maxlength="60" autocomplete="given-name" value="' . $e($data['first_name'] ?? '') . '">', 'first_name') ?>
+          <?= sdUiField('Last name', '<input class="ui-input" type="text" id="last_name" name="last_name" required maxlength="60" autocomplete="family-name" value="' . $e($data['last_name'] ?? '') . '">', 'last_name') ?>
+        </div>
+        <?= sdUiField('Mobile number', '<input class="ui-input" type="tel" id="phone" name="phone" maxlength="20" autocomplete="tel" placeholder="082 000 0000" value="' . $e($data['phone'] ?? '') . '">', 'phone') ?>
+        <?= sdUiReadonly('Email address', (string) $data['email'], 'Contact SalesDesk to change your email address.') ?>
+      </form>
+    <?php
+    echo sdUiCard('About *you*', ob_get_clean(), 'The dealership’s account holder.') . $saveBar('profileForm');
+    echo sdUiCard('Password', '<div class="ui-card__actions">' . sdUiButton('Change password', '/auth/reset_password', 'secondary', 'fa-solid fa-key') . '</div>',
+        'We email you a link to set a new one.');
+
+elseif ($section === 'access'):
+    $activeDeleg = sdActiveDelegation($dealerId);
+    $delegHist   = sdDelegationHistory($dealerId, 5);
+    $staffFeed   = sdStaffChangesFeed($dealerId, 25);
+    ob_start(); ?>
+      <?php if ($activeDeleg): ?>
+      <div class="set-status set-status--blue">
+        <i class="fa-solid fa-handshake" aria-hidden="true"></i>
+        <div class="set-status__text">
+          <strong>SalesDesk can help run your dealership</strong>
+          <span>Until <?= $e(date('j M Y, H:i', strtotime($activeDeleg['expires_at']))) ?>.</span>
+          <?php if ($activeDeleg['note']): ?><span>You asked: “<?= $e($activeDeleg['note']) ?>”</span><?php endif; ?>
+        </div>
+        <form method="POST" class="set-inline" <?= sdUiConfirmAttrs('Switch off SalesDesk’s access now?', 'They go back to view only straight away.', 'Switch off', false) ?>>
+          <?= $csrfField ?><input type="hidden" name="action" value="revoke_access">
+          <button class="ui-btn ui-btn--secondary" type="submit">Switch off now</button>
         </form>
       </div>
       <?php else: ?>
-      <div class="sd-access__state">
+      <div class="set-status set-status--grey">
         <i class="fa-regular fa-eye" aria-hidden="true"></i>
-        <div><strong>View only.</strong> SalesDesk can see your dealership but can't change anything.</div>
+        <div class="set-status__text"><strong>View only</strong><span>SalesDesk can see your dealership but can’t change anything.</span></div>
       </div>
       <?php endif; ?>
-
-      <form method="POST" class="sd-access__grant">
-        <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
-        <input type="hidden" name="action" value="grant_access">
-        <label class="flabel" for="accessNote"><?= $activeDeleg ? 'Extend or change' : 'Let SalesDesk help' ?></label>
-        <input class="finput" id="accessNote" name="note" maxlength="255"
-               placeholder="What would you like them to do? e.g. Upload our new stock from the website">
-        <div class="sd-access__days">
-          <label><input type="radio" name="days" value="7" checked> 7 days</label>
-          <label><input type="radio" name="days" value="30"> 30 days</label>
-          <button class="btn btn-primary btn-sm" type="submit">Grant access</button>
-        </div>
+      <form method="POST" id="accessForm" data-ui-once>
+        <?= $csrfField ?><input type="hidden" name="action" value="grant_access">
+        <?= sdUiField($activeDeleg ? 'Extend or change: what should they do?' : 'What would you like them to do?',
+              '<input class="ui-input" id="accessNote" name="note" maxlength="255" placeholder="e.g. Upload our new stock from the website">', 'accessNote') ?>
+        <fieldset class="set-days">
+          <legend class="ui-field__label">For how long</legend>
+          <label class="set-day"><input class="sr-only" type="radio" name="days" value="7" checked><span>7 days</span></label>
+          <label class="set-day"><input class="sr-only" type="radio" name="days" value="30"><span>30 days</span></label>
+        </fieldset>
+        <div class="ui-card__actions"><button class="ui-btn ui-btn--primary" type="submit">Let SalesDesk in</button></div>
       </form>
-    </div>
+    <?php
+    echo sdUiCard('SalesDesk *access*', ob_get_clean(),
+        'SalesDesk staff can always view your dealership to support you. To have them do work for you, like uploading stock, running imports or working your leads, let them in for a while. They can’t change these settings, every change they make is listed below, and any sale they close needs your OK before it’s invoiced.');
 
-    <div class="card card-body sd-access__feed">
-      <h2 class="d-card-heading">Changes by <em>SalesDesk</em></h2>
-      <?php if (!$staffFeed): ?>
-      <p class="sd-access__lead">Nothing yet — SalesDesk staff haven't opened or changed your dealership.</p>
-      <?php else: ?>
-      <ul class="sd-access__list">
+    ob_start();
+    if (!$staffFeed): ?>
+      <p class="set-note">Nothing yet. SalesDesk staff haven’t opened or changed your dealership.</p>
+    <?php else: ?>
+      <ul class="set-log">
         <?php foreach ($staffFeed as $row):
           $who = trim(($row['first_name'] ?? '') . ' ' . ($row['last_name'] ?? '')) ?: (string) ($row['email'] ?? 'SalesDesk'); ?>
-        <li>
-          <span class="sd-access__when"><?= htmlspecialchars(date('j M, H:i', strtotime($row['created_at']))) ?></span>
-          <span><strong><?= htmlspecialchars($who) ?></strong> · <?= htmlspecialchars(sdActionLabel($row['action'])) ?></span>
-        </li>
+        <li><span class="set-log__when"><?= $e(date('j M, H:i', strtotime($row['created_at']))) ?></span>
+          <span><strong><?= $e($who) ?></strong> · <?= $e(sdActionLabel($row['action'])) ?></span></li>
         <?php endforeach; ?>
       </ul>
-      <?php endif; ?>
-
-      <?php if ($delegHist): ?>
-      <h3 class="sd-access__h3">Access you've granted</h3>
-      <ul class="sd-access__list">
+    <?php endif;
+    if ($delegHist): ?>
+      <h3 class="set-subhead">Access you’ve given</h3>
+      <ul class="set-log">
         <?php foreach ($delegHist as $h): ?>
-        <li>
-          <span class="sd-access__when"><?= htmlspecialchars(date('j M Y', strtotime($h['starts_at']))) ?></span>
-          <span>
-            <?= (int) round((strtotime($h['expires_at']) - strtotime($h['starts_at'])) / 86400) ?> days
-            · <?= $h['is_active'] ? 'active' : ($h['revoked_at'] ? 'switched off ' . htmlspecialchars(date('j M', strtotime($h['revoked_at']))) : 'expired') ?>
-            <?= $h['note'] ? ' · “' . htmlspecialchars($h['note']) . '”' : '' ?>
-          </span>
-        </li>
+        <li><span class="set-log__when"><?= $e(date('j M Y', strtotime($h['starts_at']))) ?></span>
+          <span><?= (int) round((strtotime($h['expires_at']) - strtotime($h['starts_at'])) / 86400) ?> days
+            · <?= $h['is_active'] ? 'active' : ($h['revoked_at'] ? 'switched off ' . $e(date('j M', strtotime($h['revoked_at']))) : 'ended') ?>
+            <?= $h['note'] ? ' · “' . $e($h['note']) . '”' : '' ?></span></li>
         <?php endforeach; ?>
       </ul>
-      <?php endif; ?>
-    </div>
-    <?php endif; ?>
+    <?php endif;
+    echo sdUiCard('Changes by *SalesDesk*', ob_get_clean());
+endif;
+$sectionHtml = ob_get_clean();
 
-  </div>
-</div>
-
-<script>
-function previewLogo(input) {
-  if (!input.files || !input.files[0]) return;
-  var reader = new FileReader();
-  reader.onload = function(e) {
-    var preview = document.getElementById('logoPreview');
-    var img = document.getElementById('logoImg');
-    if (!img) {
-      preview.innerHTML = '';
-      img = document.createElement('img');
-      img.id = 'logoImg';
-      img.alt = 'Dealership logo';
-      preview.appendChild(img);
-    }
-    img.src = e.target.result;
-  };
-  reader.readAsDataURL(input.files[0]);
-}
-
-(function () {
-  'use strict';
-
-  /* Prevent double-submit on every settings form */
-  ['companyForm', 'cipcForm', 'addressForm', 'profileForm'].forEach(function (id) {
-    var form = document.getElementById(id);
-    if (!form) return;
-    form.addEventListener('submit', function () {
-      var btn = form.querySelector('button[type="submit"]');
-      if (btn) {
-        btn.disabled = true;
-        btn.dataset.originalText = btn.innerHTML;
-        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Saving…';
-      }
-    });
-  });
-
-  /* Scroll flash message into view */
-  var flash = document.getElementById('settings-flash');
-  if (flash) {
-    flash.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    flash.setAttribute('role', 'alert');
-    flash.setAttribute('aria-live', 'polite');
-  }
-})();
-</script>
-
-<?php
+ob_start();
+echo sdUiPageHeader('Dealership *settings*', $staffWorkspace ? 'You’re working in this dealership as SalesDesk staff.' : 'Your dealership’s details, verification and account.');
+echo sdUiSettings($navItems, $section, $explicitSection, $sectionHtml, '/app/dealer/settings');
 $pageContent = ob_get_clean();
 require_once '../../views/layout-app.php';

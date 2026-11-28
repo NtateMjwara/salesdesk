@@ -145,15 +145,9 @@ $initials   = static function (string $name): string {
 $pageTitle = 'Network';
 ob_start();
 ?>
-<div class="dash-header">
-  <div class="dash-header__text">
-    <h1 class="page-header__title">Your <em>network</em></h1>
-    <p class="dash-header__sub-plain">
-      Brokers who share your cars as part of <?= htmlspecialchars($sum['name'] ?? $ws['company_name']) ?>.
-      They can still share any car on SalesDesk, and their commission is always paid to them.
-    </p>
-  </div>
-</div>
+<?php require_once __DIR__ . '/../../includes/ui.php'; /* UX phase 2: shared page header */ ?>
+<?= sdUiPageHeader('Your *network*', 'Brokers who share your cars as part of ' . ($sum['name'] ?? $ws['company_name'])
+    . '. They can still share any car on SalesDesk, and their commission is always paid to them.') ?>
 
 <?php if (!$ready || !$sum): ?>
   <div class="empty"><span class="empty-icon"><i class="fa-solid fa-people-group" aria-hidden="true"></i></span>

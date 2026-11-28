@@ -1,3 +1,86 @@
+/* SalesDesk: dealer and exec Analytics screens. Loaded only on those two pages ($pageStyles).
+   UX phase 2: was dealer-analytics-patch.css plus the analytics rules from the old dealer patch files
+   (page header, KPI cards, section heads, team roster). To be redone on the shared components in a later phase. */
+
+/* from dealer-dashboard-patch.css */
+.dash-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 1.75rem; flex-wrap: wrap; }
+.dash-header__text { min-width: 0; flex: 1; }
+.page-header__title { font-family: var(--serif); font-size: clamp(1.1rem, 3.5vw, 1.5rem); font-weight: 300; color: var(--text); line-height: 1.2; margin-bottom: 5px; }
+.page-header__title em { font-style: italic; }
+.dash-header__sub { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: var(--muted); margin-top: 2px; min-width: 0; }
+.dash-header__dealer-name { display: flex; align-items: center; gap: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: min(260px, 55vw); }
+.dash-header__dealer-name i { font-size: 11px; color: var(--faint); flex-shrink: 0; }
+.dash-header__city { color: var(--faint); font-size: 12px; }
+.dash-header__sub-plain { font-size: 13px; color: var(--muted); margin-top: 2px; line-height: 1.5; }
+.dash-header__actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex-shrink: 0; margin-top: 2px; }
+.kpi-card__bg-icon--teal { background: #f0fdfa; color: #0d7377; }
+@media (min-width: 1400px) {
+  .dash-header__dealer-name { max-width: 340px; }
+}
+@media (max-width: 1024px) {
+  .kpi-strip { grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 1.5rem; }
+}
+@media (max-width: 767px) {
+  .kpi-strip { grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 1.25rem; }
+  .kpi-card { padding: 14px 14px 12px; }
+  .kpi-card__value { font-size: 24px; }
+  .kpi-card__bg-icon { width: 46px; height: 46px; font-size: 16px; border-radius: 0 var(--r-xl) 0 46px; }
+  .dash-header { gap: 10px; margin-bottom: 1.25rem; }
+  .dash-header__dealer-name { max-width: 180px; }
+}
+@media (max-width: 480px) {
+  .kpi-card { padding: 12px 12px 10px; }
+  .kpi-card__value { font-size: 22px; }
+  .kpi-card__label { font-size: 11px; }
+  .kpi-card__sub { font-size: 10px; }
+  .kpi-card__bg-icon { width: 42px; height: 42px; font-size: 14px; border-radius: 0 var(--r-xl) 0 42px; }
+  .dash-header { margin-bottom: 1rem; }
+  .dash-header__city { display: none; }
+  .d-section-head { margin-bottom: .625rem; padding-bottom: .5rem; }
+  .d-section-head__title { font-size: 13px; }
+}
+@media (max-width: 390px) {
+  .kpi-card { padding: 10px 10px 9px; }
+  .kpi-card__value { font-size: 20px; }
+  .kpi-card__bg-icon { width: 38px; height: 38px; font-size: 13px; }
+  .dash-header__actions { gap: 6px; }
+}
+@media (max-width: 360px) {
+  .kpi-card__bg-icon { display: none; }
+  .kpi-card { padding: 10px 9px 8px; }
+  .kpi-card__value { font-size: 19px; }
+  .kpi-strip { gap: 6px; }
+  .dash-header__dealer-name { max-width: 130px; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .kpi-strip { grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 1rem; }
+  .kpi-card { padding: 10px 12px 8px; }
+  .kpi-card__value { font-size: 20px; }
+  .kpi-card__bg-icon { width: 38px; height: 38px; font-size: 13px; }
+  .kpi-card__sub { display: none; }
+  .dash-header { margin-bottom: 1rem; }
+}
+@media (max-height: 380px) and (orientation: landscape) {
+  .kpi-card__bg-icon { display: none; }
+  .kpi-card { padding: 8px 10px 6px; }
+  .kpi-card__value { font-size: 18px; }
+  .dash-header { margin-bottom: 0.75rem; }
+}
+@media (hover: none) and (pointer: coarse) {
+  .kpi-card:hover { box-shadow: var(--shadow-sm); border-color: var(--border); }
+  .d-section-head__action { padding: 6px 0; min-height: 36px; display: inline-flex; align-items: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dash-lead-row, .kpi-card { transition: none; }
+}
+@media print {
+  .dash-header__actions { display: none !important; }
+  .kpi-strip { grid-template-columns: repeat(4, 1fr) !important; gap: 8px !important; }
+  .kpi-card__bg-icon { display: none !important; }
+  .kpi-card { box-shadow: none !important; border: 1px solid #ccc !important; }
+  .kpi-card, .dash-listing-row, .dash-lead-row { break-inside: avoid; }
+}
+
 /**
  * SalesDesk — dealer-analytics-patch.css
  * T3 owns this file. Load after dealer.css and dealer-dashboard-patch.css
@@ -874,4 +957,40 @@
   .kpi-card { break-inside: avoid; }
 
   .an-chart-legend { display: flex !important; }
+}
+/* from dealer-settings-leads-team-patch.css */
+@media (max-width: 767px) {
+  .d-roster .d-hide-sm, .d-roster th.d-hide-sm { display: none; }
+}
+@media (max-width: 360px) {
+  .d-roster td, .d-roster th { padding: 9px 10px; }
+}
+@media print {
+  .d-roster .d-hide-sm, .d-roster th.d-hide-sm { display: table-cell !important; }
+}
+/* from exec-leads-patch.css */
+.d-split-layout__main .d-roster-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; width: 100%; }
+.d-split-layout__main .d-roster { max-width: none; }
+@media (max-width: 1024px) {
+  .d-split-layout__main .d-roster-wrap { max-width: 100%; }
+  .d-roster .d-hide-sm, .d-roster th.d-hide-sm { display: none; }
+}
+@media (max-width: 767px) {
+  .d-roster td { padding: 11px 12px; }
+  .d-roster th { padding: 9px 12px; }
+}
+@media (max-width: 480px) {
+  .d-roster td { padding: 10px 10px; font-size: 12px; }
+  .d-roster th { padding: 8px 10px; font-size: 9px; }
+}
+@media (max-width: 390px) {
+  .d-roster td { padding: 9px 9px; font-size: 11px; }
+  .d-roster th { padding: 7px 9px; font-size: 9px; letter-spacing: .04em; }
+}
+@media (hover: none) and (pointer: coarse) {
+  .d-roster tr.d-roster__row:hover td { background: transparent; }
+  .d-roster tr.d-roster__row:active td { background: var(--bg); }
+}
+@media (hover: hover) and (pointer: fine) {
+  .d-roster tr.d-roster__row:hover td { background: var(--bg); }
 }

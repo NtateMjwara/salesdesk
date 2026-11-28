@@ -53,7 +53,7 @@ $dealerStmt->execute([$ws['dealer_id']]);
 $dealerRow = $dealerStmt->fetch();
 
 if (!$dealerRow) {
-    redirect('/app/dealer/dashboard.php');
+    redirect('/app/dealer/dashboard');
 }
 
 $dealerId    = (int) $dealerRow['dealer_id'];
@@ -67,7 +67,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $execId = (int) ($_POST['exec_id'] ?? 0);
 
     if (!$execId || !$action) {
-        redirect('/app/dealer/team.php');
+        redirect('/app/dealer/team');
     }
 
     // Fetch exec row — must belong to this dealer.
@@ -84,7 +84,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $exec = $execStmt->fetch();
 
     if (!$exec) {
-        redirect('/app/dealer/team.php');
+        redirect('/app/dealer/team');
     }
 
     $execUserId  = (int) $exec['user_id'];
@@ -100,7 +100,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         default     => null,
     };
 
-    redirect('/app/dealer/team.php');
+    redirect('/app/dealer/team');
 }
 
 
@@ -299,24 +299,15 @@ function _doReinstate(
     $carNote = $restoredCount > 0
         ? " {$restoredCount} listing(s) restored to active."
         : '';
-    $_SESSION['flash_ok'] = "{$execName} has been reinstated.{$carNote}";
+    $_SESSION['flash_ok'] = $prevStatus === 'rejected'
+        ? "{$execName} has been approved and can now list cars."
+        : "{$execName} has been reinstated.{$carNote}";
 }
 
 
 // ═══════════════════════════════════════════════════════════
 // HELPERS
 // ═══════════════════════════════════════════════════════════
-
-function statusBadge(string $status): string
-{
-    return match ($status) {
-        'verified'  => '<span class="badge badge-verified"><i class="fa-solid fa-circle-check" style="font-size:9px"></i> Verified</span>',
-        'pending'   => '<span class="badge badge-pending"><i class="fa-solid fa-clock" style="font-size:9px"></i> Pending</span>',
-        'suspended' => '<span class="badge badge-suspended"><i class="fa-solid fa-pause" style="font-size:9px"></i> Suspended</span>',
-        'rejected'  => '<span class="badge badge-rejected"><i class="fa-solid fa-xmark" style="font-size:9px"></i> Declined</span>',
-        default     => '<span class="badge">' . htmlspecialchars($status) . '</span>',
-    };
-}
 
 function initials(string $name): string
 {
@@ -332,333 +323,139 @@ function initials(string $name): string
 // ═══════════════════════════════════════════════════════════
 
 $pageTitle = 'Team';
+require_once __DIR__ . '/../../includes/ui.php';   // UX phase 2: shared components
+$pageStyles = ['/assets/css/team.css'];
+
+$byStatus = ['pending' => [], 'verified' => [], 'suspended' => [], 'rejected' => []];
+foreach ($roster as $row) {
+    $byStatus[$row['verification_status']][] = $row;
+}
+$e = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+
+/**
+ * Decline / Suspend: a reason sheet (a bottom sheet on phones, a dropdown on desktop) — works without
+ * JavaScript, and the person's name and what will happen are on the sheet itself.
+ */
+$reasonSheet = static function (array $exec, string $name, string $action, string $label, string $icon, string $field,
+                                string $detail, string $help, string $placeholder) use ($csrf, $e): string {
+    $id = $field . '_' . (int) $exec['id'];
+    return '<details class="ui-filter__panel team-sheet" data-ui-sheet>'
+        . '<summary class="ui-btn ui-btn--secondary"><i class="' . $icon . '" aria-hidden="true"></i><span>' . $e($label) . '</span></summary>'
+        . '<div class="ui-sheet" role="group" aria-label="' . $e($label . ' ' . $name) . '">'
+        . '<div class="ui-sheet__grip" aria-hidden="true"></div>'
+        . '<div class="ui-sheet__head"><strong>' . $e($label . ' ' . $name) . '?</strong></div>'
+        . '<form method="POST"><input type="hidden" name="csrf_token" value="' . $e($csrf) . '">'
+        . '<input type="hidden" name="action" value="' . $e($action) . '"><input type="hidden" name="exec_id" value="' . (int) $exec['id'] . '">'
+        . '<div class="ui-sheet__body"><p class="team-sheet__detail">' . $e($detail) . '</p>'
+        . '<div class="ui-field"><label class="ui-field__label" for="' . $id . '">Reason <span class="team-opt">(optional)</span></label>'
+        . '<textarea class="ui-input" id="' . $id . '" name="' . $e($field) . '" maxlength="255" rows="3" placeholder="' . $e($placeholder) . '"></textarea>'
+        . '<p class="ui-field__help">' . $e($help) . '</p></div></div>'
+        . '<div class="ui-sheet__foot"><button class="ui-btn ui-btn--danger-solid" type="submit">' . $e($label) . '</button></div>'
+        . '</form></div></details>';
+};
+
+$simpleAction = static function (array $exec, string $action, string $label, string $icon, string $variant, string $confirm = '') use ($csrf, $e): string {
+    return '<form method="POST" class="team-form"' . ($confirm !== '' ? ' ' . $confirm : '') . '>'
+        . '<input type="hidden" name="csrf_token" value="' . $e($csrf) . '"><input type="hidden" name="action" value="' . $e($action) . '">'
+        . '<input type="hidden" name="exec_id" value="' . (int) $exec['id'] . '">'
+        . '<button class="ui-btn ui-btn--' . $variant . '" type="submit"><i class="' . $icon . '" aria-hidden="true"></i><span>' . $e($label) . '</span></button></form>';
+};
+
+$member = static function (array $exec) use ($e, $reasonSheet, $simpleAction): string {
+    $name   = trim(($exec['first_name'] ?? '') . ' ' . ($exec['last_name'] ?? '')) ?: 'Unnamed';
+    $status = $exec['verification_status'];
+    $meta   = '<a href="mailto:' . $e($exec['email']) . '">' . $e($exec['email']) . '</a>'
+            . ($exec['job_title'] ? '<span>' . $e($exec['job_title']) . '</span>' : '');
+    $facts  = [];
+    if ($status === 'pending' || $status === 'rejected') {
+        $facts[] = 'Asked to join ' . date('j M Y', strtotime($exec['created_at']));
+    }
+    if ($status === 'verified') {
+        $facts[] = (int) $exec['active_cars'] . ' live car' . ((int) $exec['active_cars'] === 1 ? '' : 's');
+        $facts[] = (int) $exec['total_leads'] . ' lead' . ((int) $exec['total_leads'] === 1 ? '' : 's');
+        if ($exec['verified_at']) {
+            $facts[] = 'On the team since ' . date('j M Y', strtotime($exec['verified_at']));
+        }
+    }
+    if ($status === 'suspended') {
+        $facts[] = (int) $exec['total_cars'] . ' car' . ((int) $exec['total_cars'] === 1 ? '' : 's') . ' listed';
+        $facts[] = (int) $exec['total_leads'] . ' lead' . ((int) $exec['total_leads'] === 1 ? '' : 's');
+    }
+    $actions = match ($status) {
+        'pending'   => $simpleAction($exec, 'approve', 'Approve', 'fa-solid fa-check', 'primary')
+                     . $reasonSheet($exec, $name, 'reject', 'Decline', 'fa-solid fa-xmark', 'rejection_reason',
+                         'They get an email saying their request was declined.', 'Included in the email to them.',
+                         'e.g. Position filled, please try again next month'),
+        'verified'  => $reasonSheet($exec, $name, 'suspend', 'Suspend', 'fa-solid fa-pause', 'suspension_reason',
+                         'They can’t list or manage cars until you reinstate them. '
+                         . ((int) $exec['active_cars'] > 0 ? (int) $exec['active_cars'] . ' live car' . ((int) $exec['active_cars'] === 1 ? '' : 's') . ' will be paused' : 'They have no live cars')
+                         . ', and their open leads go back to Unassigned.',
+                         'Only you can see this.', 'e.g. On leave, pending review'),
+        'suspended' => $simpleAction($exec, 'reinstate', 'Reinstate', 'fa-solid fa-rotate-left', 'secondary',
+                         sdUiConfirmAttrs('Reinstate ' . $name . '?', 'They can list cars again, and cars paused by the suspension go live again.', 'Reinstate', false)),
+        'rejected'  => $simpleAction($exec, 'reinstate', 'Approve after all', 'fa-solid fa-rotate-left', 'secondary',
+                         sdUiConfirmAttrs('Approve ' . $name . ' after all?', 'They join your team and get an email saying they’re approved.', 'Approve', false)),
+        default     => '',
+    };
+    return '<article class="team-member team-member--' . $e($status) . '">'
+        . '<span class="team-member__avatar" aria-hidden="true">' . $e(initials($name)) . '</span>'
+        . '<div class="team-member__main">'
+        . '<p class="team-member__name">' . $e($name) . ' ' . sdUiPill($status, $status === 'rejected' ? 'Declined' : ($status === 'verified' ? 'Active' : null)) . '</p>'
+        . '<p class="team-member__meta">' . $meta . '</p>'
+        . ($facts ? '<p class="team-member__facts">' . $e(implode(' · ', $facts)) . '</p>' : '')
+        . (in_array($status, ['suspended', 'rejected'], true) && $exec['rejection_reason']
+            ? '<p class="team-member__reason"><strong>Reason:</strong> ' . $e($exec['rejection_reason']) . '</p>' : '')
+        . '</div>'
+        . ($actions !== '' ? '<div class="team-member__actions">' . $actions . '</div>' : '')
+        . '</article>';
+};
+
+$subParts = [count($byStatus['verified']) . ' on the team'];
+if ($byStatus['pending']) {
+    $subParts[] = count($byStatus['pending']) . ' waiting for you';
+}
+$past = array_merge($byStatus['suspended'], $byStatus['rejected']);
 
 ob_start();
 ?>
 
-<!-- Page header -->
-<div class="dash-header">
-  <div class="dash-header__text">
-    <h1 class="page-header__title">Your <em>team</em></h1>
-    <p class="dash-header__sub-plain"><?= htmlspecialchars($dealerName) ?> — sales executives</p>
-  </div>
-</div>
-
-<!-- Summary strip -->
-<div class="d-team-stat-strip">
-  <div class="d-team-stat-box">
-    <div class="d-team-stat-box__num"><?= $counts['verified'] ?></div>
-    <div class="d-team-stat-box__label">Active execs</div>
-  </div>
-  <div class="d-team-stat-box">
-    <div class="d-team-stat-box__num" style="<?= $counts['pending'] ? 'color:var(--amber)' : '' ?>"><?= $counts['pending'] ?></div>
-    <div class="d-team-stat-box__label">Pending approval</div>
-  </div>
-  <div class="d-team-stat-box">
-    <div class="d-team-stat-box__num"><?= $counts['suspended'] ?></div>
-    <div class="d-team-stat-box__label">Suspended</div>
-  </div>
-  <div class="d-team-stat-box">
-    <div class="d-team-stat-box__num"><?= $counts['rejected'] ?></div>
-    <div class="d-team-stat-box__label">Declined</div>
-  </div>
-</div>
+<?= sdUiPageHeader('Your *team*', $dealerName . ' · ' . implode(' · ', $subParts)) ?>
 
 <?php if (empty($roster)): ?>
-<div class="empty">
-  <span class="empty-icon"><i class="fa-solid fa-user-tie" aria-hidden="true"></i></span>
-  No sales executives have joined yet.<br>
-  When an exec signs up and selects your dealership, they'll appear here for approval.
-</div>
-
+<?= sdUiEmpty(
+    'No sales executives yet',
+    'Ask your sales team to sign up at ' . preg_replace('#^https?://#', '', SITE_URL) . ' as a sales executive and pick ' . $dealerName
+    . '. Each request appears here for you to approve; nobody joins without you.',
+    [],
+    'fa-solid fa-user-tie'
+) ?>
 <?php else: ?>
 
-<!-- ── PENDING ──────────────────────────────────────── -->
-<?php
-$pending = array_filter($roster, fn($r) => $r['verification_status'] === 'pending');
-if ($pending):
-?>
-<div class="d-team-section-head">
-  <span class="d-team-section-label">Pending approval</span>
-  <span class="d-team-section-count d-team-section-count--alert"><?= count($pending) ?></span>
-</div>
-<?php foreach ($pending as $exec):
-  $name = trim(($exec['first_name'] ?? '') . ' ' . ($exec['last_name'] ?? '')) ?: 'Unnamed';
-?>
-<div class="d-exec-card d-exec-card--pending">
-  <div class="avatar"><?= initials($name) ?></div>
-  <div class="d-exec-card__info">
-    <div class="d-exec-card__name">
-      <?= htmlspecialchars($name) ?>
-      <?= statusBadge('pending') ?>
-    </div>
-    <div class="d-exec-card__meta">
-      <a href="mailto:<?= htmlspecialchars($exec['email']) ?>"><?= htmlspecialchars($exec['email']) ?></a>
-      <?php if ($exec['job_title']): ?> · <?= htmlspecialchars($exec['job_title']) ?><?php endif; ?>
-      <br>Requested <?= date('j M Y', strtotime($exec['created_at'])) ?>
-    </div>
-  </div>
-  <div class="d-exec-card__actions">
-    <!-- Approve -->
-    <form method="POST" style="margin:0;">
-      <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
-      <input type="hidden" name="action"  value="approve">
-      <input type="hidden" name="exec_id" value="<?= $exec['id'] ?>">
-      <button class="btn btn-success btn-sm" type="submit">
-        <i class="fa-solid fa-check" aria-hidden="true"></i> Approve
-      </button>
-    </form>
-    <!-- Reject — opens modal -->
-    <button class="btn btn-danger btn-sm" type="button"
-            onclick="openRejectModal(<?= $exec['id'] ?>, '<?= htmlspecialchars(addslashes($name)) ?>')">
-      <i class="fa-solid fa-xmark" aria-hidden="true"></i> Decline
-    </button>
-  </div>
-</div>
-<?php endforeach; ?>
+<?php if ($byStatus['pending']): ?>
+<section class="team-section team-section--pending" aria-labelledby="teamPending">
+  <h2 class="team-section__title" id="teamPending">Waiting for your approval <?= sdUiPill('pending', (string) count($byStatus['pending'])) ?></h2>
+  <p class="team-section__hint">Approve to let them list cars for <?= $e($dealerName) ?>. They get an email either way.</p>
+  <div class="team-list"><?php foreach ($byStatus['pending'] as $exec) { echo $member($exec); } ?></div>
+</section>
 <?php endif; ?>
 
+<section class="team-section" aria-labelledby="teamActive">
+  <h2 class="team-section__title" id="teamActive">On the team</h2>
+  <?php if ($byStatus['verified']): ?>
+  <div class="team-list"><?php foreach ($byStatus['verified'] as $exec) { echo $member($exec); } ?></div>
+  <?php else: ?>
+  <?= sdUiEmpty('Nobody approved yet', $byStatus['pending'] ? 'Approve the requests above to build your team.' : 'Approved sales executives appear here.', [], 'fa-solid fa-users', 'none') ?>
+  <?php endif; ?>
+</section>
 
-<!-- ── VERIFIED ─────────────────────────────────────── -->
-<?php
-$verified = array_filter($roster, fn($r) => $r['verification_status'] === 'verified');
-if ($verified):
-?>
-<div class="d-team-section-head">
-  <span class="d-team-section-label">Active team</span>
-  <span class="d-team-section-count"><?= count($verified) ?></span>
-</div>
-<?php foreach ($verified as $exec):
-  $name = trim(($exec['first_name'] ?? '') . ' ' . ($exec['last_name'] ?? '')) ?: 'Unnamed';
-?>
-<div class="d-exec-card d-exec-card--verified">
-  <div class="avatar"><?= initials($name) ?></div>
-  <div class="d-exec-card__info">
-    <div class="d-exec-card__name">
-      <?= htmlspecialchars($name) ?>
-      <?= statusBadge('verified') ?>
-    </div>
-    <div class="d-exec-card__meta">
-      <a href="mailto:<?= htmlspecialchars($exec['email']) ?>"><?= htmlspecialchars($exec['email']) ?></a>
-      <?php if ($exec['job_title']): ?> · <?= htmlspecialchars($exec['job_title']) ?><?php endif; ?>
-    </div>
-    <div class="d-exec-card__stats">
-      <div class="d-exec-card__stat"><strong><?= (int)$exec['active_cars'] ?></strong> active listings</div>
-      <div class="d-exec-card__stat"><strong><?= (int)$exec['total_leads'] ?></strong> leads</div>
-      <?php if ($exec['verified_at']): ?>
-      <div class="d-exec-card__stat">Active since <?= date('j M Y', strtotime($exec['verified_at'])) ?></div>
-      <?php endif; ?>
-    </div>
-  </div>
-  <div class="d-exec-card__actions">
-    <button class="btn btn-warn btn-sm" type="button"
-            onclick="openSuspendModal(<?= $exec['id'] ?>, '<?= htmlspecialchars(addslashes($name)) ?>', <?= (int)$exec['active_cars'] ?>)">
-      <i class="fa-solid fa-pause" aria-hidden="true"></i> Suspend
-    </button>
-  </div>
-</div>
-<?php endforeach; ?>
+<?php if ($past): ?>
+<details class="team-past">
+  <summary><span>Suspended and declined</span> <?= sdUiPill('grey', (string) count($past), 'grey') ?><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+  <div class="team-list"><?php foreach ($past as $exec) { echo $member($exec); } ?></div>
+</details>
 <?php endif; ?>
 
-
-<!-- ── SUSPENDED ─────────────────────────────────────── -->
-<?php
-$suspended = array_filter($roster, fn($r) => $r['verification_status'] === 'suspended');
-if ($suspended):
-?>
-<div class="d-team-section-head">
-  <span class="d-team-section-label">Suspended</span>
-  <span class="d-team-section-count"><?= count($suspended) ?></span>
-</div>
-<?php foreach ($suspended as $exec):
-  $name = trim(($exec['first_name'] ?? '') . ' ' . ($exec['last_name'] ?? '')) ?: 'Unnamed';
-?>
-<div class="d-exec-card d-exec-card--suspended">
-  <div class="avatar" style="background:var(--bg);color:var(--faint)"><?= initials($name) ?></div>
-  <div class="d-exec-card__info">
-    <div class="d-exec-card__name">
-      <?= htmlspecialchars($name) ?>
-      <?= statusBadge('suspended') ?>
-    </div>
-    <div class="d-exec-card__meta">
-      <a href="mailto:<?= htmlspecialchars($exec['email']) ?>"><?= htmlspecialchars($exec['email']) ?></a>
-      <?php if ($exec['job_title']): ?> · <?= htmlspecialchars($exec['job_title']) ?><?php endif; ?>
-    </div>
-    <?php if ($exec['rejection_reason']): ?>
-    <div class="d-reason-note">
-      <strong>Reason:</strong> <?= htmlspecialchars($exec['rejection_reason']) ?>
-    </div>
-    <?php endif; ?>
-    <div class="d-exec-card__stats">
-      <div class="d-exec-card__stat"><strong><?= (int)$exec['total_cars'] ?></strong> total listings</div>
-      <div class="d-exec-card__stat"><strong><?= (int)$exec['total_leads'] ?></strong> leads</div>
-    </div>
-  </div>
-  <div class="d-exec-card__actions">
-    <!-- Reinstate -->
-    <form method="POST" style="margin:0;">
-      <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
-      <input type="hidden" name="action"  value="reinstate">
-      <input type="hidden" name="exec_id" value="<?= $exec['id'] ?>">
-      <button class="btn btn-info btn-sm" type="submit">
-        <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Reinstate
-      </button>
-    </form>
-  </div>
-</div>
-<?php endforeach; ?>
 <?php endif; ?>
-
-
-<!-- ── REJECTED / DECLINED ───────────────────────────── -->
-<?php
-$rejected = array_filter($roster, fn($r) => $r['verification_status'] === 'rejected');
-if ($rejected):
-?>
-<div class="d-team-section-head">
-  <span class="d-team-section-label">Declined</span>
-  <span class="d-team-section-count"><?= count($rejected) ?></span>
-</div>
-<?php foreach ($rejected as $exec):
-  $name = trim(($exec['first_name'] ?? '') . ' ' . ($exec['last_name'] ?? '')) ?: 'Unnamed';
-?>
-<div class="d-exec-card d-exec-card--rejected">
-  <div class="avatar" style="background:var(--red-bg);color:var(--red)"><?= initials($name) ?></div>
-  <div class="d-exec-card__info">
-    <div class="d-exec-card__name">
-      <?= htmlspecialchars($name) ?>
-      <?= statusBadge('rejected') ?>
-    </div>
-    <div class="d-exec-card__meta">
-      <a href="mailto:<?= htmlspecialchars($exec['email']) ?>"><?= htmlspecialchars($exec['email']) ?></a>
-      <?php if ($exec['job_title']): ?> · <?= htmlspecialchars($exec['job_title']) ?><?php endif; ?>
-      <br>Requested <?= date('j M Y', strtotime($exec['created_at'])) ?>
-    </div>
-    <?php if ($exec['rejection_reason']): ?>
-    <div class="d-reason-note">
-      <strong>Reason:</strong> <?= htmlspecialchars($exec['rejection_reason']) ?>
-    </div>
-    <?php endif; ?>
-  </div>
-  <div class="d-exec-card__actions">
-    <!-- Allow re-approval for declined execs in case of mistake -->
-    <form method="POST" style="margin:0;">
-      <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
-      <input type="hidden" name="action"  value="reinstate">
-      <input type="hidden" name="exec_id" value="<?= $exec['id'] ?>">
-      <button class="btn btn-info btn-sm" type="submit">
-        <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Approve
-      </button>
-    </form>
-  </div>
-</div>
-<?php endforeach; ?>
-<?php endif; ?>
-
-<?php endif; // end roster not empty ?>
-
-
-<!-- ── REJECT MODAL ──────────────────────────────────────── -->
-<div class="modal-bg" id="rejectModal">
-  <div class="modal">
-    <div class="modal-title">Decline join request</div>
-    <div class="modal-sub" id="rejectModalSub">
-      Declining will notify the exec by email. You can optionally provide a reason.
-    </div>
-    <form method="POST" id="rejectForm">
-      <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
-      <input type="hidden" name="action"  value="reject">
-      <input type="hidden" name="exec_id" id="rejectExecId" value="">
-      <div class="fgroup">
-        <label class="flabel" for="rejection_reason">
-          Reason <span class="flabel-opt">(optional — sent to exec)</span>
-        </label>
-        <textarea class="finput" id="rejection_reason" name="rejection_reason"
-                  maxlength="255" rows="3"
-                  placeholder="e.g. Position filled, please try again next month"></textarea>
-      </div>
-      <div class="modal-actions">
-        <button type="button" class="btn btn-ghost btn-sm" onclick="closeModal('rejectModal')">Cancel</button>
-        <button type="submit" class="btn btn-danger btn-sm">
-          <i class="fa-solid fa-xmark" aria-hidden="true"></i> Decline request
-        </button>
-      </div>
-    </form>
-  </div>
-</div>
-
-
-<!-- ── SUSPEND MODAL ─────────────────────────────────────── -->
-<div class="modal-bg" id="suspendModal">
-  <div class="modal">
-    <div class="modal-title">Suspend exec</div>
-    <div class="modal-sub" id="suspendModalSub">
-      Suspending will immediately pause all their active listings.
-      You can reinstate them at any time.
-    </div>
-    <form method="POST" id="suspendForm">
-      <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
-      <input type="hidden" name="action"  value="suspend">
-      <input type="hidden" name="exec_id" id="suspendExecId" value="">
-      <div class="fgroup">
-        <label class="flabel" for="suspension_reason">
-          Reason <span class="flabel-opt">(optional — visible to you only)</span>
-        </label>
-        <textarea class="finput" id="suspension_reason" name="suspension_reason"
-                  maxlength="255" rows="3"
-                  placeholder="e.g. On leave, pending review"></textarea>
-      </div>
-      <div class="modal-actions">
-        <button type="button" class="btn btn-ghost btn-sm" onclick="closeModal('suspendModal')">Cancel</button>
-        <button type="submit" class="btn btn-warn btn-sm">
-          <i class="fa-solid fa-pause" aria-hidden="true"></i> Suspend
-        </button>
-      </div>
-    </form>
-  </div>
-</div>
-
-
-<script>
-function openRejectModal(execId, execName) {
-  document.getElementById('rejectExecId').value = execId;
-  document.getElementById('rejectModalSub').textContent =
-    'Declining ' + execName + '\'s request will notify them by email. You can optionally provide a reason.';
-  document.getElementById('rejection_reason').value = '';
-  document.getElementById('rejectModal').classList.add('open');
-  document.getElementById('rejection_reason').focus();
-}
-
-function openSuspendModal(execId, execName, activeCars) {
-  document.getElementById('suspendExecId').value = execId;
-  const carNote = activeCars > 0
-    ? ' They have ' + activeCars + ' active listing(s) that will be paused.'
-    : ' They have no active listings.';
-  document.getElementById('suspendModalSub').textContent =
-    'Suspending ' + execName + ' will prevent them from uploading or managing cars.' + carNote;
-  document.getElementById('suspension_reason').value = '';
-  document.getElementById('suspendModal').classList.add('open');
-  document.getElementById('suspension_reason').focus();
-}
-
-function closeModal(id) {
-  document.getElementById(id).classList.remove('open');
-}
-
-// Close modals on background click.
-document.querySelectorAll('.modal-bg').forEach(bg => {
-  bg.addEventListener('click', e => {
-    if (e.target === bg) bg.classList.remove('open');
-  });
-});
-
-// Close on Escape.
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') {
-    document.querySelectorAll('.modal-bg.open').forEach(bg => bg.classList.remove('open'));
-  }
-});
-</script>
 
 <?php
 $pageContent = ob_get_clean();

@@ -171,3 +171,34 @@
   .dash-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dash-period { flex-wrap: wrap; }
 }
+
+/* UX phase 2: the network roster cards and stat strip, moved here from the old
+   dealer-settings-leads-team-patch.css (only this page still uses them). */
+/* from dealer-settings-leads-team-patch.css */
+@media (max-width: 480px) {
+  .d-team-stat-strip { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .d-exec-card { grid-template-columns: 38px 1fr; padding: 13px 14px; gap: 10px; }
+  .d-exec-card__actions { grid-column: 1 / -1; justify-content: flex-start; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+  .d-exec-card__actions .btn { flex: 1; min-width: 0; }
+}
+@media (max-width: 390px) {
+  .d-team-stat-strip { gap: 6px; }
+  .d-team-stat-box { padding: 12px 12px; }
+  .d-team-stat-box__num { font-size: 22px; }
+  .d-exec-card { padding: 11px 12px; gap: 8px; }
+  .d-exec-card__name { font-size: 13px; }
+  .d-exec-card__meta { font-size: 11px; }
+}
+@media (max-width: 360px) {
+  .d-team-stat-strip { grid-template-columns: repeat(2, 1fr); gap: 6px; }
+  .d-team-stat-box__num { font-size: 19px; }
+  .d-exec-card__stats { gap: 10px; }
+  .d-exec-card__stat { font-size: 11px; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .d-team-stat-strip { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+}
+@media print {
+  .d-detail-actions, .d-mark-lost-btn, .d-exec-card__actions, .d-search-row, .d-tab-bar { display: none !important; }
+  .d-exec-card, .cipc-block, .d-modal-breakdown { break-inside: avoid; }
+}

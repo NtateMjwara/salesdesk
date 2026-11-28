@@ -1,0 +1,52 @@
+/* SalesDesk: dealer Team screen (UX phase 2). Requests waiting for the principal come first. */
+
+.team-section { margin-bottom: 28px; }
+.team-section__title { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: var(--ui-fs-section); font-weight: 600; color: var(--text); }
+.team-section__hint { margin: 0 0 12px; font-size: var(--ui-fs-body); color: var(--muted); }
+.team-section__title + .team-list, .team-section__title + .ui-empty { margin-top: 12px; }
+
+.team-list { background: var(--white); border: 1px solid var(--border); border-radius: var(--r-lg); }
+.team-section--pending .team-list { border-color: var(--amb-b); box-shadow: 0 0 0 3px var(--amb-bg); }
+
+.team-member { display: grid; grid-template-columns: auto 1fr; gap: 12px 14px; padding: 16px; border-top: 1px solid var(--border); }
+.team-member:first-child { border-top: 0; }
+.team-member__avatar {
+  display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: var(--r-full);
+  background: var(--p-light); color: var(--p); font-weight: 700; font-size: var(--ui-fs-body);
+}
+.team-member--suspended .team-member__avatar { background: var(--bg); color: var(--faint); }
+.team-member--rejected .team-member__avatar { background: var(--red-bg); color: var(--red); }
+.team-member--pending .team-member__avatar { background: var(--amb-bg); color: var(--amber); }
+.team-member__main { min-width: 0; }
+.team-member__name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; font-size: var(--ui-fs-emph); font-weight: 600; color: var(--text); }
+.team-member__meta { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 4px 0 0; font-size: var(--ui-fs-body); color: var(--muted); }
+.team-member__meta a { color: var(--text2); overflow-wrap: anywhere; }
+.team-member__facts { margin: 6px 0 0; font-size: 14px; color: var(--text2); }
+.team-member__reason {
+  margin: 8px 0 0; padding: 8px 12px; border-radius: var(--r-sm); background: var(--bg); font-size: 14px; color: var(--text2);
+}
+.team-member__actions { grid-column: 1 / -1; display: flex; gap: 8px; }
+.team-member__actions > * { flex: 1; }
+.team-member__actions .ui-btn, .team-member__actions summary { width: 100%; }
+.team-form { margin: 0; }
+@media (min-width: 768px) {
+  .team-member { grid-template-columns: auto 1fr auto; align-items: center; }
+  .team-member__actions { grid-column: auto; }
+  .team-member__actions > * { flex: 0 0 auto; }
+  .team-member__actions .ui-btn, .team-member__actions summary { width: auto; }
+}
+
+.team-sheet > summary { height: auto; }
+.team-sheet__detail { margin: 0; font-size: var(--ui-fs-body); color: var(--text2); line-height: 1.5; }
+.team-opt { font-weight: 400; color: var(--faint); }
+.team-sheet .ui-sheet { text-align: left; }
+
+.team-past { margin-top: 8px; }
+.team-past > summary {
+  display: flex; align-items: center; gap: 10px; min-height: var(--ui-tap); padding: 8px 0; list-style: none; cursor: pointer;
+  font-size: var(--ui-fs-body); font-weight: 600; color: var(--muted);
+}
+.team-past > summary::-webkit-details-marker { display: none; }
+.team-past > summary > i { color: var(--faint); transition: transform .15s; }
+.team-past[open] > summary > i { transform: rotate(180deg); }
+.team-past > .team-list { margin-top: 8px; }

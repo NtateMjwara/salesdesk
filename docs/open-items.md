@@ -65,7 +65,16 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
       dashboard and earnings pages still have plenty.
 - [x] The missing `broker.css` link was dropped from `views/layout-app.php` (UX phase 1).
 - [ ] Pages not yet redone still show their own message banners or native `confirm()` boxes (e.g. broker inventory);
-      they move to the toast and confirm sheet in phases 2–4.
+      they move to the toast and confirm sheet in phases 3–4. Dealer and exec pages are done (phase 2), except
+      Analytics, Import and the exec Invitations page, which still use their older styles.
+- [x] The four dealer patch stylesheets were deleted (UX phase 2, 28 Nov 2026): `dealer-dashboard-patch.css`,
+      `dealer-analytics-patch.css`, `dealer-settings-leads-team-patch.css`, `exec-leads-patch.css`. **Delete them on
+      the server too.** One of them hid anything wider than the screen; with it gone, two phone layouts that were too
+      wide (Leads, Today) were found and fixed properly.
+- [ ] The broker Settings page (`app/settings.php`) is wider than a phone screen (its old two-column layout). Fix in
+      UX phase 3 (broker).
+- [ ] There's no page to **edit a car** after it's listed (only pause, resume, sold). Worth adding: price and
+      commission changes are common.
 
 ## Product backlog (not urgent)
 

@@ -1,24 +1,26 @@
 <?php
 /**
  * SalesDesk — POPIA Buyer Data Scrub Cron Job
- * T1 owns this file.
  *
  * Run weekly via crontab (Sundays at 02:00):
  *   0 2 * * 0 php /var/www/salesdesk/cron/popia-scrub.php >> /var/log/salesdesk/popia.log 2>&1
  *
  * What this does:
- *   Nullifies personal buyer data from leads older than the
- *   POPIA retention period (platform_config.popia_retention_days,
- *   default 365 days per D-07).
+ *   Clears buyer personal data from leads older than the POPIA retention period
+ *   (platform_config.popia_retention_days, default 365 days per D-07).
+ *   The work is done by sdPopiaRetentionRun() in includes/popia.php, the same routine the
+ *   superadmin "Erase buyer data" action uses (Admin → Buyer data).
  *
- *   Fields nullified (buyer personally identifiable info):
- *     buyer_name, buyer_phone, buyer_email, buyer_message
+ *   Cleared: buyer_name, buyer_phone, buyer_email, buyer_message, dealer_notes; and (0027 CRM)
+ *   timeline notes, follow-up titles, typed-in lost reasons and notifications about the lead.
+ *   Text becomes "[removed]"; open follow-ups are cancelled. audit_logs is never edited.
  *
  *   NOT deleted or changed:
  *     - lead row itself (attribution, financial records preserved)
  *     - broker_id, dealer_id, car_id (immutable attribution)
  *     - consent_given, consent_at (legal record of consent)
  *     - status, commission data (financial audit trail)
+ *     - the type, outcome code and date of each timeline entry
  *
  *   Every run writes to popia_audit with record counts and timestamp.
  *
@@ -30,110 +32,54 @@
  *   the exact retention period before go-live.
  *
  * Idempotency:
- *   Only targets rows where buyer_name IS NOT NULL (i.e., not yet scrubbed).
- *   Safe to re-run — already-scrubbed rows are untouched.
+ *   Only leads that still hold buyer data are touched. Safe to re-run. The first run after
+ *   this version is installed checks every lead past retention once, because leads cleared by
+ *   the older job can still have dealer notes, timeline notes and notifications.
  */
 
 declare(strict_types=1);
 ini_set('display_errors', '0');
 error_reporting(E_ALL);
 
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
+
 $root = dirname(__DIR__);
 require_once $root . '/includes/config.php';
 require_once $root . '/includes/database.php';
 require_once $root . '/includes/functions.php';
+require_once $root . '/includes/popia.php';
 
 $log = function (string $msg): void {
     echo '[' . date('Y-m-d H:i:s') . '] ' . $msg . PHP_EOL;
 };
 
-$log("POPIA scrub started.");
+$log('POPIA scrub started.');
+$status = 0;
 
 try {
-    $pdo = Database::getInstance();
-
-    // ── Read retention period ────────────────────────────────────
     $retentionDays = getPlatformConfigInt('popia_retention_days', DEFAULT_POPIA_RETENTION_DAYS);
+    if ($retentionDays < 30) {
+        // A typo such as "0" would wipe every lead's buyer details. Refuse rather than guess.
+        throw new RuntimeException("popia_retention_days is {$retentionDays}; refusing to run below 30 days.");
+    }
     $log("Retention period: {$retentionDays} days.");
 
-    // ── Dry-run count first (log without touching) ───────────────
-    $countStmt = $pdo->prepare("
-        SELECT COUNT(*) AS due
-        FROM leads
-        WHERE created_at < DATE_SUB(NOW(), INTERVAL ? DAY)
-          AND buyer_name IS NOT NULL
-    ");
-    $countStmt->execute([$retentionDays]);
-    $due = (int) $countStmt->fetchColumn();
-    $log("Records due for scrubbing: {$due}.");
+    $res = sdPopiaRetentionRun($retentionDays, $log);
 
-    if ($due === 0) {
-        // Nothing to scrub — log the run and exit cleanly.
-        $pdo->prepare("
-            INSERT INTO popia_audit (run_at, records_scrubbed, operator, notes)
-            VALUES (NOW(), 0, 'cron', ?)
-        ")->execute(["No records due. Retention: {$retentionDays} days."]);
-
-        $log("Nothing to scrub. Run recorded.");
-        exit(0);
-    }
-
-    // ── Perform scrub in batches to avoid long table locks ───────
-    $batchSize     = 500;
-    $totalScrubbed = 0;
-    $batchNum      = 0;
-
-    do {
-        $scrubStmt = $pdo->prepare("
-            UPDATE leads
-            SET
-                buyer_name    = NULL,
-                buyer_phone   = NULL,
-                buyer_email   = NULL,
-                buyer_message = NULL,
-                updated_at    = NOW()
-            WHERE created_at < DATE_SUB(NOW(), INTERVAL ? DAY)
-              AND buyer_name IS NOT NULL
-            LIMIT ?
-        ");
-        $scrubStmt->execute([$retentionDays, $batchSize]);
-        $rowsAffected = $scrubStmt->rowCount();
-        $totalScrubbed += $rowsAffected;
-        $batchNum++;
-
-        $log("Batch {$batchNum}: scrubbed {$rowsAffected} record(s) (total: {$totalScrubbed}).");
-
-        // Pause briefly between batches to reduce DB pressure.
-        if ($rowsAffected === $batchSize) {
-            usleep(100_000); // 100ms
-        }
-
-    } while ($rowsAffected === $batchSize);
-
-    // ── Write audit record ────────────────────────────────────────
-    $pdo->prepare("
-        INSERT INTO popia_audit (run_at, records_scrubbed, operator, notes)
-        VALUES (NOW(), ?, 'cron', ?)
-    ")->execute([
-        $totalScrubbed,
-        "Retention: {$retentionDays} days. Batches: {$batchNum}.",
-    ]);
-
-    $log("Scrub complete. Total records scrubbed: {$totalScrubbed}.");
+    $summary = sdPopiaCountsText($res['counts']);
+    $notes   = "Retention: {$retentionDays} days. Checked {$res['leads_checked']} lead(s) in {$res['batches']} batch(es)"
+             . ($res['full_pass'] ? ' (first full check of old leads)' : '') . ". {$summary}.";
+    sdPopiaRecordRun($res['leads_changed'], 'cron', $notes);
+    $log("Scrub complete. {$notes}");
 
 } catch (Throwable $e) {
     error_log('[SalesDesk popia-scrub] ' . $e->getMessage());
     echo '[FATAL] ' . $e->getMessage() . PHP_EOL;
-
-    // Still try to record the failed run in popia_audit.
-    try {
-        $pdo->prepare("
-            INSERT INTO popia_audit (run_at, records_scrubbed, operator, notes)
-            VALUES (NOW(), 0, 'cron', ?)
-        ")->execute(['FAILED: ' . substr($e->getMessage(), 0, 200)]);
-    } catch (Throwable) {
-        // Audit write failed too — already logged above.
-    }
-
-    exit(1);
+    sdPopiaRecordRun(0, 'cron', 'FAILED: ' . mb_substr($e->getMessage(), 0, 200));
+    $status = 1;
 }
+
+exit($status);

@@ -110,9 +110,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     WHERE id = ?
                 ")->execute([$newStatus, $crmReady ? null : ($notes ?: null), $leadId]);
 
+                // 0027: the note lives on the timeline (where the POPIA scrub can clear it), so the
+                // append-only audit log only records that there was one.
                 writeAuditLog('lead.status_changed', 'lead', $leadId,
                     ['status' => $leadRow['status']],
-                    ['status' => $newStatus, 'notes' => $notes ?: null]);
+                    $crmReady ? ['status' => $newStatus, 'has_note' => $notes !== '']
+                              : ['status' => $newStatus, 'notes' => $notes ?: null]);
 
                 // 0027: the change goes on the timeline; the old notes box is read-only.
                 if ($crmReady) {
@@ -615,7 +618,7 @@ ob_start();
         <tr class="d-roster__row <?= $isSelected ? 'd-roster__row--selected' : '' ?>" tabindex="0"
             data-href="<?= htmlspecialchars($listUrl(['id' => (int) $lead['id']])) ?>">
           <td>
-            <div class="d-lead-buyer-name"><?= htmlspecialchars((string) $lead['buyer_name']) ?></div>
+            <div class="d-lead-buyer-name"><?= $lead['buyer_name'] !== null ? htmlspecialchars($lead['buyer_name']) : '<span class="crm-muted">Details removed (POPIA)</span>' ?></div>
             <div class="d-lead-buyer-phone"><?= htmlspecialchars((string) $lead['buyer_phone']) ?></div>
             <?= $crmReady ? sdCrmRowFlags($lead, $untouchedHours) : '' ?>
           </td>
@@ -648,7 +651,7 @@ ob_start();
 
       <div class="d-detail-card__head">
         <div class="crm-head-main">
-          <div class="d-detail-card__head-name"><?= htmlspecialchars((string) $detailLead['buyer_name']) ?></div>
+          <div class="d-detail-card__head-name"><?= $detailLead['buyer_name'] !== null ? htmlspecialchars($detailLead['buyer_name']) : 'Buyer details removed' ?></div>
           <div class="crm-panel__badges">
             <?= sdLeadIntentBadge($detailLead['buyer_intent']) ?>
             <?= sdLeadStatusPill($detailLead['status']) ?>

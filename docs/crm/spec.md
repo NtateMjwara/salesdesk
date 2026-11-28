@@ -26,7 +26,13 @@ Branch `claude/crm`, migration `db/0027_crm.sql`, module `includes/crm.php`.
       deal-closed email; the new-lead email has no phone and says the dealership will contact the buyer. A lead from
       another desk won't open. Tested locally: no buyer contact detail, surname, note or free-text reason on any
       broker page; phone and full name still reach the dealer and exec.
-- [ ] POPIA scrub + Erase buyer data
+- [x] POPIA scrub + Erase buyer data: `includes/popia.php` (`sdPopiaScrubLeads()`, guard `sdPopiaReady()`), used by
+      the weekly `cron/popia-scrub.php` and by superadmin **Admin → Buyer data** (`app/admin/buyer-data.php`, step-up to
+      open; find by phone / email / lead ref / number; shows everything held for an access request; erase with a
+      reason, audited as `lead.buyer_erased` and logged in `popia_audit`). Also clears `dealer_notes`, typed-in lost
+      reasons and notifications about the lead, and cancels open follow-ups; the first weekly run re-checks every old
+      lead once. Outcome codes are kept (fixed list, not personal). `audit_logs` is never edited: from 0027 lead audit
+      entries hold no free text (stage-change notes go to the timeline only). Tested locally.
 - [ ] My day on dashboards
 
 ## 1. Decisions (settled 28 Nov 2026)
@@ -238,15 +244,17 @@ do today.
 - `cron/nudge-check.php` (skip the 48-hour and 5-day dealer nudges when `sdCrmReady()`)
 - `cron/popia-scrub.php` (also scrubs CRM data, see §7)
 - `includes/migrations.php` (register 0027 and its post-step)
-- `app/admin/…` lead view: superadmin "Erase buyer data"
+- `app/admin/buyer-data.php` (built): superadmin "Erase buyer data", plus search and an access-request view
 - Docs: this spec, `brief.md`, `decision-log.md`, `architecture.md`, `open-items.md`
 
 ## 7. POPIA
 
 - Brokers no longer see buyer contact details anywhere (page, email, notification).
 - Activity notes and task titles can contain personal information. The weekly `popia-scrub.php` clears them
-  along with the lead: it replaces `body`, `outcome` and task titles with "[removed]" on leads past
-  `popia_retention_days`, and keeps types and dates for the record.
+  along with the lead: it replaces `body` and task titles with "[removed]" on leads past `popia_retention_days`,
+  and keeps types, outcome codes and dates for the record. (Built: the outcome is a code from a fixed list such as
+  "No answer", so it's kept. The scrub also clears `dealer_notes`, typed-in lost reasons and the notifications about
+  the lead, and cancels open follow-ups.)
 - **Erase buyer data** (superadmin, step-up, reason required): runs the same scrub straight away on one lead, for an
   access or deletion request. It's audited as `lead.buyer_erased`.
 - The lead panel shows the buyer's consent and when they gave it.

@@ -83,6 +83,8 @@ utf8mb4_unicode_ci).
 | `mailer.php` | All outgoing email (PHPMailer) |
 | `encryption.php` | AES-256-CBC for `bank_accounts.account_number` (key from env `BANK_ENCRYPTION_KEY`) |
 | `migrations.php` | In-app migration runner (`SD_MIGRATIONS`, `SD_MIGRATION_POST`) |
+| `crm.php` | CRM (0027): timeline, follow-ups, assignment, alerts (`sdCrmReady()`) |
+| `popia.php` | POPIA buyer-data clean-up and erase (`sdPopiaReady()`) |
 | `importers/` | Stock importers (each `insertCar` calls `sdAssertDealerCanList()`) |
 
 ## Core tables (not exhaustive)
@@ -133,7 +135,11 @@ reminders (`sdCrmAlertsRun`) and the 08:00 morning summary (`sdCrmDigestRun`). E
 (`lead_alerts`, `lead_tasks.reminded_at`); a `GET_LOCK` stops overlapping runs. Once 0027 is installed,
 `cron/nudge-check.php` keeps only its 10-day admin flag.
 
-`cron/nudge-check.php` (daily) and `cron/popia-scrub.php` (weekly) are older jobs, see `README.md` for their crontab lines.
+`cron/popia-scrub.php` (weekly, CLI only): clears buyer personal data on leads past `popia_retention_days` through
+`sdPopiaRetentionRun()` in `includes/popia.php`, the same routine as superadmin Admin → Buyer data → "Erase buyer data".
+Refuses to run if the retention setting is under 30 days. Logs each run in `popia_audit`.
+
+`cron/nudge-check.php` (daily) is an older job, see `README.md` for its crontab line.
 
 ## Legacy and stale things to know about
 

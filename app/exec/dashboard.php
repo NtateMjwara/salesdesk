@@ -31,25 +31,32 @@ $crmReady = sdCrmReady();
 $execUserId = (int) $_SESSION['user_id'];
 
 // ── KPI stats — exec-scoped ───────────────────────────────────
-$statsStmt = $pdo->prepare("
+// Listings: the cars this exec uploaded.
+$carStatsStmt = $pdo->prepare("
     SELECT
-        COUNT(DISTINCT CASE WHEN c.status = 'active' THEN c.id END)    AS active_cars,
-        COUNT(DISTINCT c.id)                                            AS total_cars,
-        COUNT(DISTINCT CASE
-            WHEN l.created_at >= DATE_FORMAT(NOW(),'%Y-%m-01')
-            THEN l.id END)                                              AS leads_this_month,
-        COUNT(DISTINCT l.id)                                            AS leads_all_time,
-        COUNT(DISTINCT CASE
-            WHEN l.status NOT IN ('closed','lost')
-            THEN l.id END)                                              AS open_pipeline,
-        COUNT(DISTINCT CASE WHEN l.status = 'closed' THEN l.id END)    AS deals_closed
-    FROM sales_executives se
-    LEFT JOIN cars c  ON c.uploaded_by_exec_id = se.id
-    LEFT JOIN leads l ON l.car_id = c.id
-    WHERE se.id = ?
+        COUNT(CASE WHEN status = 'active' THEN 1 END) AS active_cars,
+        COUNT(*)                                      AS total_cars
+    FROM cars
+    WHERE uploaded_by_exec_id = ?
 ");
-$statsStmt->execute([$execId]);
-$stats = $statsStmt->fetch();
+$carStatsStmt->execute([$execId]);
+$stats = $carStatsStmt->fetch();
+
+// Leads: once the CRM is live (0027), the leads assigned to this exec, the same scope as their
+// leads page and My day. Before that, leads on the cars they uploaded, as before.
+$leadStatsSql = "
+    SELECT
+        COUNT(CASE WHEN l.created_at >= DATE_FORMAT(NOW(), '%Y-%m-01') THEN 1 END) AS leads_this_month,
+        COUNT(*)                                                                    AS leads_all_time,
+        COUNT(CASE WHEN l.status NOT IN ('closed', 'lost') THEN 1 END)             AS open_pipeline,
+        COUNT(CASE WHEN l.status = 'closed' THEN 1 END)                            AS deals_closed
+    FROM leads l
+";
+$leadStatsStmt = $pdo->prepare($crmReady
+    ? $leadStatsSql . ' WHERE l.dealer_id = ? AND l.assigned_user_id = ?'
+    : $leadStatsSql . ' JOIN cars c ON c.id = l.car_id WHERE c.uploaded_by_exec_id = ?');
+$leadStatsStmt->execute($crmReady ? [$dealerId, $execUserId] : [$execId]);
+$stats += $leadStatsStmt->fetch();
 
 $convRate = ($stats['leads_all_time'] > 0)
     ? round($stats['deals_closed'] / $stats['leads_all_time'] * 100, 1)

@@ -45,3 +45,4 @@
 .kit-swatch--grey span   { background: var(--ui-grey);   border-color: var(--ui-grey-b); }
 
 .kit-form { display: grid; gap: 16px; max-width: 520px; }
+.kit-gap { height: 16px; }

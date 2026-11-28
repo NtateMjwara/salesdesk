@@ -158,6 +158,7 @@ $execsStmt->execute([$dealerId]);
 $execBreakdown = $execsStmt->fetchAll();
 
 $pageTitle = 'Analytics';
+$pageStyles = ['/assets/css/analytics.css'];   // UX phase 2: analytics-only styles (were global patch files)
 ob_start();
 ?>
 

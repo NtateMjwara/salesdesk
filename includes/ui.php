@@ -298,3 +298,58 @@ function sdUiFab(string $label, string $href, string $icon = 'fa-solid fa-plus')
 {
     return '<a class="ui-fab" href="' . sdUiE($href) . '"><i class="' . sdUiE($icon) . '" aria-hidden="true"></i><span>' . sdUiE($label) . '</span></a>';
 }
+
+/**
+ * Settings screen, iPhone-style: a list of sections and the open section. On phones the list is the
+ * first screen and a section opens on its own with a Back link (?section= in the address); on desktop
+ * the list sits on the left beside the section. $items: key => ['label', 'icon', 'href', 'sub' => ?,
+ * 'pill' => ? (trusted HTML)]. $explicit: whether the address named a section (phones then show it).
+ */
+function sdUiSettings(array $items, string $active, bool $explicit, string $contentHtml, string $backHref): string
+{
+    $rows = '';
+    foreach ($items as $key => $it) {
+        $rows .= sdUiRow([
+            'title'  => $it['label'],
+            'sub'    => $it['sub'] ?? '',
+            'icon'   => $it['icon'],
+            'pill'   => $it['pill'] ?? '',
+            'href'   => $it['href'],
+            'active' => (string) $key === $active,
+        ]);
+    }
+    return '<div class="ui-settings' . ($explicit ? ' has-section' : '') . '">'
+        . '<nav class="ui-settings__nav ui-list" aria-label="Settings sections">' . $rows . '</nav>'
+        . '<div class="ui-settings__content"><a class="ui-back ui-settings__back" href="' . sdUiE($backHref) . '">'
+        . '<i class="fa-solid fa-chevron-left" aria-hidden="true"></i> All settings</a>' . $contentHtml . '</div></div>';
+}
+
+/** Card: a titled group of related fields or facts. $bodyHtml is trusted HTML. */
+function sdUiCard(string $title, string $bodyHtml, string $sub = '', string $class = ''): string
+{
+    return '<section class="ui-card' . ($class !== '' ? ' ' . sdUiE($class) : '') . '"><h2 class="ui-card__title">' . sdUiTitleText($title) . '</h2>'
+        . ($sub !== '' ? '<p class="ui-card__sub">' . sdUiE($sub) . '</p>' : '') . $bodyHtml . '</section>';
+}
+
+/** A value people can see but not change here, with who to ask. */
+function sdUiReadonly(string $label, string $value, string $help = ''): string
+{
+    return '<div class="ui-field"><span class="ui-field__label">' . sdUiE($label) . '</span>'
+        . '<span class="ui-readonly">' . sdUiE($value) . '</span>'
+        . ($help !== '' ? '<p class="ui-field__help">' . sdUiE($help) . '</p>' : '') . '</div>';
+}
+
+/**
+ * Photo picker: the current picture (or initials / an icon) and a "Choose photo" button that opens the
+ * file picker; assets/js/app.js previews the new picture before saving. Works without JavaScript.
+ */
+function sdUiPhotoField(string $name, string $label, ?string $currentUrl, string $fallbackHtml, string $help, bool $square = false): string
+{
+    $id = 'photo_' . preg_replace('/\W/', '', $name);
+    return '<div class="ui-photo' . ($square ? ' ui-photo--square' : '') . '">'
+        . '<span class="ui-photo__preview" data-photo-preview="' . $id . '">'
+        . ($currentUrl ? '<img src="' . sdUiE($currentUrl) . '" alt="">' : $fallbackHtml) . '</span>'
+        . '<span class="ui-photo__text"><label class="ui-btn ui-btn--secondary" for="' . $id . '"><i class="fa-solid fa-camera" aria-hidden="true"></i><span>' . sdUiE($label) . '</span></label>'
+        . '<input class="sr-only" type="file" id="' . $id . '" name="' . sdUiE($name) . '" accept="image/jpeg,image/png,image/webp" data-photo-input="' . $id . '">'
+        . '<span class="ui-field__help">' . sdUiE($help) . '</span></span></div>';
+}

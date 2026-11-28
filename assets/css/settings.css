@@ -1,0 +1,60 @@
+/* SalesDesk: dealer and exec Settings (UX phase 2). Layout and cards come from ui.css
+   (.ui-settings, .ui-card, .ui-field); this file holds the few Settings-only pieces. */
+
+/* A status line at the top of a card: verification state, SalesDesk access. */
+.set-status {
+  display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; padding: 14px 16px; margin-bottom: 16px;
+  border-radius: var(--r-md); border: 1px solid var(--border); background: var(--bg);
+}
+.set-status > i { font-size: 20px; margin-top: 2px; color: var(--faint); }
+.set-status__text { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 2px; font-size: var(--ui-fs-body); color: var(--text2); line-height: 1.5; }
+.set-status__text strong { color: var(--text); font-size: var(--ui-fs-emph); }
+.set-status--green { background: var(--gr-bg); border-color: var(--gr-b); }
+.set-status--green > i { color: var(--green); }
+.set-status--amber { background: var(--amb-bg); border-color: var(--amb-b); }
+.set-status--amber > i { color: var(--amber); }
+.set-status--red { background: var(--red-bg); border-color: var(--red-b); }
+.set-status--red > i { color: var(--red); }
+.set-status--blue { background: var(--p-light); border-color: var(--p-b); }
+.set-status--blue > i { color: var(--p); }
+.set-inline { margin: 0; }
+
+/* Upload a document */
+.set-file {
+  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 24px 16px; text-align: center; cursor: pointer;
+  border: 2px dashed var(--border); border-radius: var(--r-lg); background: var(--bg); transition: border-color .15s, background .15s;
+}
+.set-file:hover, .set-file:has(:focus-visible), .set-file.has-file { border-color: var(--p); background: var(--p-light); }
+.set-file > i { font-size: 28px; color: var(--p); }
+.set-file__title { font-size: var(--ui-fs-emph); font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.set-file__hint { font-size: 14px; color: var(--muted); }
+
+.set-note { margin: 0; font-size: var(--ui-fs-body); color: var(--muted); }
+.set-subhead { margin: 20px 0 8px; font-size: var(--ui-fs-emph); font-weight: 600; color: var(--text); }
+
+/* 7 / 30 days */
+.set-days { display: flex; gap: 8px; flex-wrap: wrap; border: 0; margin: 0; padding: 0; }
+.set-days legend { width: 100%; margin-bottom: 6px; padding: 0; }
+.set-day span {
+  display: inline-flex; align-items: center; min-height: var(--ui-tap); padding: 0 18px; border-radius: var(--r-full);
+  border: 1px solid var(--border2); background: var(--white); color: var(--text2); font-size: var(--ui-fs-body); cursor: pointer;
+}
+.set-day:has(:checked) span { border-color: var(--p); background: var(--p-light); color: var(--p-dark); font-weight: 600; }
+.set-day:has(:focus-visible) span { outline: 2px solid var(--p); outline-offset: 2px; }
+
+/* Activity list */
+.set-log { list-style: none; margin: 0; padding: 0; }
+.set-log li { display: flex; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); font-size: var(--ui-fs-body); color: var(--text2); }
+.set-log li:first-child { border-top: 0; }
+.set-log__when { flex: 0 0 96px; color: var(--muted); font-size: 14px; padding-top: 1px; }
+@media (max-width: 479px) { .set-log li { flex-direction: column; gap: 2px; } .set-log__when { flex: none; } }
+
+/* Exec: dealership facts */
+.set-facts { margin: 0; }
+.set-facts div { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-top: 1px solid var(--border); font-size: var(--ui-fs-body); }
+.set-facts div:first-child { border-top: 0; }
+.set-facts dt { color: var(--muted); }
+.set-facts dd { margin: 0; color: var(--text); font-weight: 500; text-align: right; overflow-wrap: anywhere; }
+.set-two { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 20px; align-items: start; }
+@media (min-width: 1024px) { .set-two { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); } }
+.set-gap { margin-top: 16px; }

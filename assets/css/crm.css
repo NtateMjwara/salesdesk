@@ -286,7 +286,7 @@
 /* ── Leads screen (UX phase 2) ────────────────────────────────
    Phones and tablets: the list or the open lead, never both (Back returns to the
    filtered list). Desktop: the list and the open lead side by side. */
-.lead-screen { display: grid; gap: 24px; align-items: start; }
+.lead-screen { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
 .lead-screen.has-detail .lead-screen__list { display: none; }
 .lead-screen__detail { min-width: 0; }
 .lead-list__cap { margin-top: 10px; }

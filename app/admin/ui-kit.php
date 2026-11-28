@@ -184,6 +184,28 @@ echo sdUiPageHeader('UI *kit*', 'Every shared component, live. New screens use t
   <?= $code("sdUiField('Phone', '<input class=\"ui-input\" id=\"phone\" name=\"phone\">', 'phone', 'Help text', \$error)") ?>
 </section>
 
+<section class="kit-section" id="cards">
+  <h2 class="ui-section-title">Cards, read-only values and photo picker (phase 2)</h2>
+  <?= sdUiCard('Company *profile*',
+      sdUiPhotoField('kitLogo', 'Add logo', null, '<i class="fa-solid fa-building" aria-hidden="true"></i>', 'JPG, PNG or WebP, up to 2 MB.', true)
+      . '<div class="kit-gap"></div>'
+      . sdUiReadonly('Your page on SalesDesk', 'salesdesk.co.za/dealers/cars-and-more', 'Contact SalesDesk to change this address.'),
+      'A titled group of related fields or facts.') ?>
+  <?= $code("sdUiCard('Company *profile*', \$bodyHtml, 'One-line explanation')") ?>
+  <?= $code("sdUiReadonly('Email address', \$email, 'Contact SalesDesk to change it.')") ?>
+  <?= $code("sdUiPhotoField('logo', 'Add logo', \$currentUrl, \$fallbackHtml, 'JPG, PNG or WebP, up to 2 MB.', true)") ?>
+</section>
+
+<section class="kit-section" id="settings">
+  <h2 class="ui-section-title">Settings screen (phase 2)</h2>
+  <p class="kit-note">iPhone-style: on phones the list of sections is the first screen and a section opens on its own; on desktop the list sits on the left. The open section comes from <code>?section=</code>.</p>
+  <?= sdUiSettings([
+      'company' => ['label' => 'Company', 'icon' => 'fa-solid fa-building', 'sub' => 'Cars & More Boksburg', 'href' => '#settings'],
+      'address' => ['label' => 'Address', 'icon' => 'fa-solid fa-location-dot', 'sub' => 'Boksburg, Gauteng', 'href' => '#settings'],
+  ], 'company', false, sdUiCard('Company *profile*', '<p class="kit-note">The open section’s cards go here.</p>'), '#settings') ?>
+  <?= $code("sdUiSettings(\$items, \$active, \$explicit, \$sectionHtml, '/app/dealer/settings')") ?>
+</section>
+
 <section class="kit-section" id="confirm">
   <h2 class="ui-section-title">Confirm sheet</h2>
   <form class="kit-card kit-row" action="#confirm" method="get" <?= sdUiConfirmAttrs('Mark this lead as lost?', 'It leaves the pipeline and its open follow-ups are cancelled. You can reopen it later.', 'Mark lost') ?>>

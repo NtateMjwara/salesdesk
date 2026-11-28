@@ -93,12 +93,8 @@ $pct         = static fn (int $used, ?int $limit): int => $limit === null || $li
 $pageTitle = 'Business plan';
 ob_start();
 ?>
-<div class="dash-header">
-  <div class="dash-header__text">
-    <h1 class="page-header__title">Your <em>plan</em></h1>
-    <p class="dash-header__sub-plain"><?= htmlspecialchars($orgName) ?>’s SalesDesk business plan. Prices exclude VAT.</p>
-  </div>
-</div>
+<?php require_once __DIR__ . '/../../includes/ui.php'; /* UX phase 2: shared page header */ ?>
+<?= sdUiPageHeader('Your *plan*', $orgName . '’s SalesDesk business plan. Prices exclude VAT.') ?>
 
 <?php if (!$ready): ?>
 <div class="alert alert-warn"><span class="alert-icon">!</span><div>Business plans are being switched on. Everything works as usual in the meantime.</div></div>

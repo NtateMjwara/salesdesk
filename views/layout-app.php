@@ -174,10 +174,6 @@ $bodyClass   = 'ui-app' . ($showNav ? ' has-nav' : '') . ($inStaffWs ? ' sd-ws s
   <!-- Role-specific CSS (to be folded into ui.css as each role's pages are redone) -->
   <?php if (in_array($navRole, ['dealer', 'sales_exec'], true)): ?>
   <link rel="stylesheet" href="<?= sdAsset('/assets/css/dealer.css') ?>">
-  <link rel="stylesheet" href="<?= sdAsset('/assets/css/dealer-dashboard-patch.css') ?>">
-  <link rel="stylesheet" href="<?= sdAsset('/assets/css/dealer-analytics-patch.css') ?>">
-  <link rel="stylesheet" href="<?= sdAsset('/assets/css/dealer-settings-leads-team-patch.css') ?>">
-  <link rel="stylesheet" href="<?= sdAsset('/assets/css/exec-leads-patch.css') ?>">
   <?php endif; ?>
 
   <?php if ($inStaffWs): ?>

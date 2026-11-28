@@ -207,3 +207,7 @@ body.ui-app.has-nav { padding-bottom: calc(var(--ui-tabbar-h) + var(--ui-safe-b)
   body.ui-app.has-nav { padding: 0; }
   .app-body { max-width: none; padding: 0; }
 }
+
+/* Older two-column form rows (.frow, components.css) stack on phones. Moved here from the old
+   dealer-dashboard-patch.css (UX phase 2), so it now applies to every logged-in role. */
+@media (max-width: 540px) { .frow { grid-template-columns: 1fr; gap: 0; } }

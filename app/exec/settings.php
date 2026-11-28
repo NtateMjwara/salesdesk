@@ -41,9 +41,8 @@ $profileStmt = $pdo->prepare("
 ");
 $profileStmt->execute([$userId, $execId]);
 $profile = $profileStmt->fetch();
-if (!$profile) redirect('/app/exec/dashboard.php');
+if (!$profile) redirect('/app/exec/dashboard');
 
-$flashOk    = '';
 $flashError = '';
 
 // ── Handle POST ───────────────────────────────────────────────
@@ -111,7 +110,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $profile['avatar_url'] = $avatarUrl;
                 $profile['job_title']  = $jobTitle;
 
-                $flashOk = 'Profile updated successfully.';
+                // UX phase 2: redirect after saving, so a refresh can't send the form twice; the layout shows the toast.
+                $_SESSION['flash_ok'] = 'Profile saved.';
+                redirect('/app/exec/settings');
             }
         }
     }
@@ -123,261 +124,52 @@ $initials    = strtoupper(
     substr($profile['last_name']  ?? '',  0, 1)
 );
 
-$pageTitle = 'Settings';
+$pageTitle  = 'Settings';
+require_once __DIR__ . '/../../includes/ui.php';   // UX phase 2: shared components
+$pageStyles = ['/assets/css/settings.css'];
+$e = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+$input = static fn(string $id, string $type, int $max, string $ph, string $auto = '', bool $req = false): string =>
+    '<input class="ui-input" type="' . $type . '" id="' . $id . '" name="' . $id . '" maxlength="' . $max . '"'
+    . ($ph !== '' ? ' placeholder="' . $ph . '"' : '') . ($auto !== '' ? ' autocomplete="' . $auto . '"' : '') . ($req ? ' required' : '')
+    . ' value="' . $e($profile[$id] ?? '') . '">';
+
 ob_start();
+echo sdUiPageHeader('Your *settings*', 'Your profile, as brokers and buyers see it.');
 ?>
-
-<?php /* ── Page header ──────────────────────────────────────── */ ?>
-<div class="dash-header" id="settings-top">
-  <div class="dash-header__text">
-    <h1 class="page-header__title">Account <em>settings</em></h1>
-    <p class="dash-header__sub-plain">Manage your profile. Your dealership assignment is read-only.</p>
-  </div>
-</div>
-
-<?php /* ── Flash alerts (scroll into view via JS) ──────────── */ ?>
-<?php if ($flashOk): ?>
-<div class="alert alert-success" id="settings-flash" style="margin-bottom:1.25rem;">
-  <i class="fa-solid fa-circle-check alert-icon" aria-hidden="true"></i>
-  <?= htmlspecialchars($flashOk) ?>
-</div>
-<?php endif; ?>
-<?php if ($flashError): ?>
-<div class="alert alert-error" id="settings-flash" style="margin-bottom:1.25rem;">
-  <i class="fa-solid fa-circle-exclamation alert-icon" aria-hidden="true"></i>
-  <?= htmlspecialchars($flashError) ?>
-</div>
-<?php endif; ?>
-
-<?php /* ── 2-col settings layout ──────────────────────────── */ ?>
-<div class="d-settings-layout">
-
-  <?php /* ── Left: profile form ─────────────────────────────── */ ?>
-  <div class="d-settings-card">
-    <div class="d-settings-section">
-      <h2 class="d-settings-section__title">
-        <i class="fa-solid fa-user" aria-hidden="true"></i>
-        Profile details
-      </h2>
-
-      <form method="POST" enctype="multipart/form-data" id="profileForm" novalidate>
-        <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
+<div class="set-two">
+  <div>
+    <?php ob_start(); ?>
+      <form method="POST" enctype="multipart/form-data" id="profileForm" data-ui-once>
+        <input type="hidden" name="csrf_token" value="<?= $e($csrf) ?>">
         <input type="hidden" name="action" value="update_profile">
-
-        <?php /* ── Avatar upload ─────────────────────────────── */ ?>
-        <div class="d-avatar-row">
-          <div class="d-avatar-preview" id="avatarPreview" aria-label="Profile photo">
-            <?php if ($profile['avatar_url']): ?>
-            <img src="<?= htmlspecialchars($profile['avatar_url']) ?>"
-                 alt="Profile photo"
-                 id="avatarImg">
-            <?php else: ?>
-            <span id="avatarInitials" aria-hidden="true"><?= htmlspecialchars($initials) ?></span>
-            <?php endif; ?>
-          </div>
-          <div class="d-avatar-upload-info">
-            <label for="avatar" class="btn btn-ghost btn-sm" style="cursor:pointer;">
-              <i class="fa-solid fa-camera" aria-hidden="true"></i>
-              Change photo
-            </label>
-            <input type="file"
-                   id="avatar"
-                   name="avatar"
-                   accept="image/jpeg,image/png,image/webp"
-                   class="d-avatar-file-input"
-                   aria-label="Upload profile photo">
-            <div class="d-avatar-upload-info__hint">JPG, PNG, WebP · max 2 MB</div>
-          </div>
+        <?= sdUiPhotoField('avatar', $profile['avatar_url'] ? 'Change photo' : 'Add a photo', $profile['avatar_url'],
+              $e($initials), 'JPG, PNG or WebP, up to 2 MB.') ?>
+        <div class="ui-fields-2">
+          <?= sdUiField('First name', $input('first_name', 'text', 60, '', 'given-name', true), 'first_name') ?>
+          <?= sdUiField('Last name', $input('last_name', 'text', 60, '', 'family-name', true), 'last_name') ?>
         </div>
-
-        <?php /* ── Name row ──────────────────────────────────── */ ?>
-        <div class="frow">
-          <div class="fgroup">
-            <label class="flabel" for="first_name">First name <span aria-hidden="true">*</span></label>
-            <input class="finput"
-                   type="text"
-                   id="first_name"
-                   name="first_name"
-                   required
-                   maxlength="60"
-                   autocomplete="given-name"
-                   value="<?= htmlspecialchars($profile['first_name'] ?? '') ?>">
-          </div>
-          <div class="fgroup">
-            <label class="flabel" for="last_name">Last name <span aria-hidden="true">*</span></label>
-            <input class="finput"
-                   type="text"
-                   id="last_name"
-                   name="last_name"
-                   required
-                   maxlength="60"
-                   autocomplete="family-name"
-                   value="<?= htmlspecialchars($profile['last_name'] ?? '') ?>">
-          </div>
+        <div class="ui-fields-2">
+          <?= sdUiField('Mobile number', $input('phone', 'tel', 20, '082 000 0000', 'tel'), 'phone') ?>
+          <?= sdUiField('Job title', $input('job_title', 'text', 100, 'e.g. Senior Sales Executive', 'organization-title'), 'job_title') ?>
         </div>
-
-        <?php /* ── Phone + job title ───────────────────────── */ ?>
-        <div class="frow">
-          <div class="fgroup">
-            <label class="flabel" for="phone">Mobile number</label>
-            <input class="finput"
-                   type="tel"
-                   id="phone"
-                   name="phone"
-                   maxlength="20"
-                   autocomplete="tel"
-                   placeholder="082 000 0000"
-                   value="<?= htmlspecialchars($profile['phone'] ?? '') ?>">
-          </div>
-          <div class="fgroup">
-            <label class="flabel" for="job_title">Job title</label>
-            <input class="finput"
-                   type="text"
-                   id="job_title"
-                   name="job_title"
-                   maxlength="100"
-                   placeholder="e.g. Senior Sales Executive"
-                   value="<?= htmlspecialchars($profile['job_title'] ?? '') ?>">
-          </div>
-        </div>
-
-        <?php /* ── Bio ───────────────────────────────────────── */ ?>
-        <div class="fgroup">
-          <label class="flabel" for="bio">
-            Bio <span class="flabel-opt">(optional)</span>
-          </label>
-          <textarea class="finput"
-                    id="bio"
-                    name="bio"
-                    maxlength="400"
-                    rows="3"
-                    placeholder="Short intro shown to brokers and buyers…"><?= htmlspecialchars($profile['bio'] ?? '') ?></textarea>
-        </div>
-
-        <?php /* ── Email (read-only) ─────────────────────────── */ ?>
-        <div class="fgroup">
-          <label class="flabel">Email address</label>
-          <div class="d-readonly-field" role="textbox" aria-readonly="true" tabindex="0">
-            <?= htmlspecialchars($profile['email']) ?>
-          </div>
-          <p class="d-readonly-note">Email cannot be changed here. Contact support if needed.</p>
-        </div>
-
-        <?php /* ── Save ─────────────────────────────────────── */ ?>
-        <button class="btn btn-primary btn-full"
-                type="submit"
-                id="saveBtn">
-          <i class="fa-solid fa-check" aria-hidden="true"></i>
-          Save changes
-        </button>
-
+        <?= sdUiField('About you',
+              '<textarea class="ui-input" id="bio" name="bio" maxlength="400" rows="3" placeholder="A short intro brokers and buyers see">' . $e($profile['bio'] ?? '') . '</textarea>',
+              'bio', 'Optional, up to 400 characters.') ?>
       </form>
-    </div>
+    <?php echo sdUiCard('Your *profile*', ob_get_clean()); ?>
+    <?= sdUiActionBar('<button class="ui-btn ui-btn--primary" type="submit" form="profileForm"><i class="fa-solid fa-check" aria-hidden="true"></i><span>Save changes</span></button>') ?>
   </div>
-
-  <?php /* ── Right: sidebar cards ──────────────────────────── */ ?>
-  <div class="d-settings-sidebar">
-
-    <?php /* ── Dealership card ─────────────────────────────── */ ?>
-    <div class="d-settings-info-card">
-      <h3 class="d-settings-info-card__title">
-        <i class="fa-solid fa-building" aria-hidden="true"></i>
-        Dealership
-      </h3>
-      <div class="d-dealer-info-name"><?= htmlspecialchars($exec['dealer_name']) ?></div>
-      <span class="badge badge-verified">
-        <i class="fa-solid fa-circle-check" style="font-size:9px" aria-hidden="true"></i>
-        Verified exec
-      </span>
-      <?php if ($exec['job_title']): ?>
-      <div class="d-dealer-info-meta" style="margin-top:8px;">
-        <?= htmlspecialchars($exec['job_title']) ?>
-      </div>
-      <?php endif; ?>
-      <p class="d-dealer-info-note">
-        Your dealership is set during onboarding. Contact support to change it.
-      </p>
-    </div>
-
-    <?php /* ── Account card ──────────────────────────────────── */ ?>
-    <div class="d-settings-info-card">
-      <h3 class="d-settings-info-card__title">
-        <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
-        Account
-      </h3>
-      <div class="d-account-detail-row">
-        <span class="d-account-detail-row__key">Role</span>
-        <span class="d-account-detail-row__val">Sales Executive</span>
-      </div>
-      <div class="d-account-detail-row">
-        <span class="d-account-detail-row__key">Status</span>
-        <span class="d-account-detail-row__val" style="color:var(--green);">Verified</span>
-      </div>
-      <div class="d-account-detail-row">
-        <span class="d-account-detail-row__key">Email</span>
-        <span class="d-account-detail-row__val"><?= htmlspecialchars($profile['email']) ?></span>
-      </div>
-      <a href="/auth/reset_password.php"
-         class="btn btn-ghost btn-sm"
-         style="text-decoration:none;margin-top:14px;width:100%;">
-        <i class="fa-solid fa-key" aria-hidden="true"></i>
-        Change password
-      </a>
-    </div>
-
+  <div>
+    <?= sdUiCard('Your *dealership*',
+        '<dl class="set-facts">'
+        . '<div><dt>Dealership</dt><dd>' . $e($exec['dealer_name']) . '</dd></div>'
+        . '<div><dt>Status</dt><dd>' . sdUiPill('verified', 'Approved') . '</dd></div>'
+        . '</dl><p class="set-note">To move to another dealership, contact SalesDesk.</p>') ?>
+    <?= sdUiCard('Sign-in',
+        sdUiReadonly('Email address', (string) $profile['email'], 'Contact SalesDesk to change your email address.')
+        . '<div class="ui-card__actions set-gap">' . sdUiButton('Change password', '/auth/reset_password', 'secondary', 'fa-solid fa-key') . '</div>') ?>
   </div>
-
 </div>
-
-<script>
-(function () {
-  'use strict';
-
-  /* ── Avatar preview ──────────────────────────────────────── */
-  var fileInput = document.getElementById('avatar');
-  if (fileInput) {
-    fileInput.addEventListener('change', function () {
-      var file = this.files && this.files[0];
-      if (!file) return;
-      var reader = new FileReader();
-      reader.onload = function (e) {
-        var preview  = document.getElementById('avatarPreview');
-        var initials = document.getElementById('avatarInitials');
-        var img      = document.getElementById('avatarImg');
-        if (initials) initials.style.display = 'none';
-        if (!img) {
-          img = document.createElement('img');
-          img.id = 'avatarImg';
-          img.alt = 'Profile photo';
-          preview.appendChild(img);
-        }
-        img.src = e.target.result;
-        img.style.display = 'block';
-      };
-      reader.readAsDataURL(file);
-    });
-  }
-
-  /* ── Prevent double-submit ───────────────────────────────── */
-  var form    = document.getElementById('profileForm');
-  var saveBtn = document.getElementById('saveBtn');
-  if (form && saveBtn) {
-    form.addEventListener('submit', function () {
-      saveBtn.disabled = true;
-      saveBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Saving…';
-    });
-  }
-
-  /* ── Scroll flash message into view on load ──────────────── */
-  var flash = document.getElementById('settings-flash');
-  if (flash) {
-    flash.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    flash.setAttribute('role', 'alert');
-    flash.setAttribute('aria-live', 'polite');
-  }
-})();
-</script>
-
 <?php
 $pageContent = ob_get_clean();
 require_once '../../views/layout-app.php';

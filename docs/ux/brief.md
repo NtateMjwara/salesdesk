@@ -1,6 +1,6 @@
 # Logged-in platform UX campaign — brief
 
-**Status: direction agreed with Sfiso (28 Nov 2026, see section 9). Phase 1 (foundation) built and merged 28 Nov 2026.** Covers everything behind login: admins, dealers
+**Status: direction agreed with Sfiso (28 Nov 2026, see section 9). Phase 1 (foundation) built and merged 28 Nov 2026. Phase 2 (dealer and exec) built and merged 28 Nov 2026.** Covers everything behind login: admins, dealers
 (principal and workspace modes), sales execs and brokers. The public website comes later.
 
 ## 0. How this was put together
@@ -120,6 +120,9 @@ its existing tokens become the only colours allowed.
 | **Form field** | Label above, help text below, inline error; the same height everywhere; 16 px input text on phones (stops iOS zooming in). |
 | **Toast** | Replaces the flash banners for "Saved"-type messages. Errors that need action stay inline. |
 | **Confirm sheet** | For destructive actions (mark lost, suspend, erase): a bottom sheet on phones, a dialog on desktop, saying what will happen. |
+| **Card** (phase 2) | `sdUiCard()`: a titled group of fields or facts, serif italic title. Settings and forms are built from cards. |
+| **Settings screen** (phase 2) | `sdUiSettings()`: iPhone-style. On phones the list of sections is the first screen and a section opens on its own with "All settings" to go back; on desktop the list sits on the left. |
+| **Read-only value / photo picker** (phase 2) | `sdUiReadonly()` for things people see but can't change here (and who to ask); `sdUiPhotoField()` for a logo or profile photo, previewed before saving. |
 
 A **UI kit page** (`/app/admin/ui-kit`, superadmin only) shows every component live, in every state, for review
 before any page moves over, and for checking new work against later.
@@ -206,8 +209,21 @@ Each phase ships on its own, is tested on a phone and a laptop for each role, an
    - The UI kit page.
    - The new app shell: sidebar on desktop, bottom tab bar on phones.
    - Every existing page keeps working inside the new shell.
-2. **Dealer and exec.** Today, Leads (filters, list/detail, focused lead screen), Cars, Car upload (step form),
+2. **Dealer and exec.** ✅ Built 28 Nov 2026. Today, Leads (filters, list/detail, focused lead screen), Cars, Car upload (step form),
    Team, Settings. Their patch CSS files are deleted.
+   - **Today:** greeting header, My day, tappable number cards, recent leads and cars as list rows (`today.css`).
+   - **Leads:** segmented views and the filter bar; on phones the list and the lead are separate screens; "Log
+     update" and "Move stage" in the action bar; close/lost dialogs from the stage sheet (`crm.css`).
+   - **Cars:** status tabs, search and "Listed by", card grid with actions in a "⋯" menu (Mark as sold asks first),
+     an add button in thumb reach on phones (`cars.css`, `views/partials/cars/car-grid.php`).
+   - **List a car:** "Step N of 6" with a progress bar, Back/Continue in the action bar, real tap-friendly choices,
+     an Upload button that stays on the photos step, live commission preview, tap a thumbnail to pick the cover, and
+     a review that only lists what was filled in (`car-upload.css`, `car-upload.js`).
+   - **Team:** requests waiting for approval first, then the team, then suspended/declined folded away; Decline and
+     Suspend ask for an optional reason in a sheet (`team.css`).
+   - **Settings:** the settings screen component for the dealer; one page of cards for the exec (`settings.css`).
+   - The four patch files are gone: Analytics keeps its own stylesheet (`analytics.css`, loaded only there), the
+     network roster cards moved into `dealer-network.css`, and Network and Plan use the shared page header.
 3. **Broker.** Today, Marketplace, My desk, Leads, Earnings, Networks, Plan.
 4. **Admin.** Sidebar groups, data tables, Users, Dealerships, Payouts, Audit and the rest; the orphaned pages
    removed.

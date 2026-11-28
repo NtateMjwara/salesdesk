@@ -19,6 +19,7 @@ require_once '../../includes/session.php';
 require_once '../../includes/database.php';
 require_once '../../includes/functions.php';
 require_once '../../includes/exec_guard.php';
+require_once '../../includes/crm.php';   // 0027: My day, assigned leads
 
 applyCachePolicy('auth');
 
@@ -26,6 +27,8 @@ $exec     = requireExecVerified();
 $execId   = (int) $exec['id'];
 $dealerId = (int) $exec['dealer_id'];
 $pdo      = Database::getInstance();
+$crmReady = sdCrmReady();
+$execUserId = (int) $_SESSION['user_id'];
 
 // ── KPI stats — exec-scoped ───────────────────────────────────
 $statsStmt = $pdo->prepare("
@@ -61,14 +64,15 @@ $recentLeadsStmt = $pdo->prepare("
         sd.display_name AS desk_name
     FROM leads l
     JOIN cars c ON c.id = l.car_id
-    JOIN users u ON u.id = l.broker_id
+    LEFT JOIN users u ON u.id = l.broker_id
     LEFT JOIN profiles p ON p.user_id = l.broker_id
     LEFT JOIN salesdesks sd ON sd.id = l.salesdesk_id
-    WHERE c.uploaded_by_exec_id = ?
+    WHERE " . ($crmReady ? 'l.dealer_id = ? AND l.assigned_user_id = ?' : 'c.uploaded_by_exec_id = ?') . "
     ORDER BY l.created_at DESC
     LIMIT 8
 ");
-$recentLeadsStmt->execute([$execId]);
+// 0027: once the CRM is live an exec works the leads assigned to them (the same scope as their leads page).
+$recentLeadsStmt->execute($crmReady ? [$dealerId, $execUserId] : [$execId]);
 $recentLeads = $recentLeadsStmt->fetchAll();
 
 // ── My active listings ────────────────────────────────────────
@@ -90,7 +94,11 @@ $myCars = $carsStmt->fetchAll();
 
 $execName = trim(($exec['first_name'] ?? '') . ' ' . ($exec['last_name'] ?? ''));
 
-$pageTitle = 'Dashboard';
+// 0027: My day — this exec's follow-ups, untouched and stale leads.
+$myDay = $crmReady ? sdCrmMyDay($dealerId, $execUserId) : null;
+
+$pageTitle  = 'Dashboard';
+$pageStyles = ['/assets/css/crm.css'];
 ob_start();
 ?>
 
@@ -164,13 +172,19 @@ ob_start();
 
 </div>
 
+<?php if ($myDay !== null) {
+  $myDayLeadsPath    = '/app/exec/leads';
+  $myDayShowAssignee = false;
+  require __DIR__ . '/../../views/partials/crm/my-day.php';
+} ?>
+
 <?php /* ── Main content grid ────────────────────────────────── */ ?>
 <div class="dash-main-grid">
 
   <?php /* ── Recent leads ──────────────────────────────────── */ ?>
   <div class="dash-leads-col">
     <div class="d-section-head">
-      <h2 class="d-section-head__title">Recent leads on my listings</h2>
+      <h2 class="d-section-head__title"><?= $crmReady ? 'My recent leads' : 'Recent leads on my listings' ?></h2>
       <span class="d-section-head__count"><?= count($recentLeads) ?></span>
       <span class="d-section-head__spacer"></span>
       <a href="/app/exec/leads.php" class="d-section-head__action">View all →</a>
@@ -200,10 +214,10 @@ ob_start();
       <a href="/app/exec/leads.php?id=<?= $lead['id'] ?>"
          class="dash-lead-row"
          role="listitem"
-         aria-label="Lead from <?= htmlspecialchars($lead['buyer_name']) ?>">
+         aria-label="Lead from <?= htmlspecialchars($lead['buyer_name'] ?? 'a buyer') ?>">
         <div class="dash-intent-dot <?= $intentClass ?>" aria-hidden="true"></div>
         <div class="dash-lead-row__info">
-          <div class="dash-lead-row__name"><?= htmlspecialchars($lead['buyer_name']) ?></div>
+          <div class="dash-lead-row__name"><?= htmlspecialchars($lead['buyer_name'] ?? 'Buyer details removed') ?></div>
           <div class="dash-lead-row__meta">
             <?= htmlspecialchars("{$lead['year']} {$lead['make']} {$lead['model']}") ?>
           </div>

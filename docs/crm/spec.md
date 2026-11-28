@@ -1,6 +1,6 @@
 # CRM in the portal — spec (v1)
 
-**Status: approved by Sfiso (28 Nov 2026). In build.** Built from `docs/crm/brief.md` and the decisions below.
+**Status: approved by Sfiso (28 Nov 2026). v1 built and merged (28 Nov 2026); not yet live on the server.** Built from `docs/crm/brief.md` and the decisions below.
 Branch `claude/crm`, migration `db/0027_crm.sql`, module `includes/crm.php`.
 
 **Build progress**
@@ -33,7 +33,11 @@ Branch `claude/crm`, migration `db/0027_crm.sql`, module `includes/crm.php`.
       reasons and notifications about the lead, and cancels open follow-ups; the first weekly run re-checks every old
       lead once. Outcome codes are kept (fixed list, not personal). `audit_logs` is never edited: from 0027 lead audit
       entries hold no free text (stage-change notes go to the timeline only). Tested locally.
-- [ ] My day on dashboards
+- [x] My day on dashboards: `sdCrmMyDay()` + `views/partials/crm/my-day.php` on `app/dealer/dashboard.php` (whole
+      dealership, with who's on each item) and `app/exec/dashboard.php` (the exec's own leads): overdue follow-ups,
+      follow-ups due later today (Johannesburg day), untouched and gone-quiet leads, each linking to the lead. Same rules
+      as the leads page tabs, so the counts match. Hidden until 0027 has run. Both dashboards' recent leads now include
+      platform leads, and the exec's recent leads use the assigned scope. Tested locally.
 
 ## 1. Decisions (settled 28 Nov 2026)
 

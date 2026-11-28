@@ -225,3 +225,48 @@
   .crm-grid { grid-template-columns: 1fr; }
   .crm-filters .finput, .crm-filters__assignee { max-width: none; flex: 1 1 100%; }
 }
+
+/* ── My day (dealer and exec dashboards) ─────────────────────── */
+.crm-myday { margin-bottom: 1.5rem; }
+.crm-myday__clear {
+  display: flex; align-items: center; gap: 10px;
+  padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--r-md);
+  background: var(--white); font-size: 13px; color: var(--muted);
+}
+.crm-myday__clear i { color: var(--green); }
+.crm-myday__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.crm-myday__group {
+  background: var(--white); border: 1px solid var(--border); border-radius: var(--r-md);
+  padding: 12px 14px; border-top: 3px solid var(--border);
+}
+.crm-myday__group--overdue   { border-top-color: var(--red); }
+.crm-myday__group--today     { border-top-color: var(--p); }
+.crm-myday__group--untouched { border-top-color: var(--amber); }
+.crm-myday__group--stale     { border-top-color: var(--faint); }
+.crm-myday__label {
+  display: flex; align-items: center; gap: 6px; margin: 0 0 6px;
+  font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
+}
+.crm-myday__group--overdue .crm-myday__label i   { color: var(--red); }
+.crm-myday__group--today .crm-myday__label i     { color: var(--p); }
+.crm-myday__group--untouched .crm-myday__label i { color: var(--amber); }
+.crm-myday__n {
+  margin-left: auto; font-family: var(--mono); font-size: 11px; letter-spacing: 0;
+  padding: 0 7px; border-radius: var(--r-full); background: var(--bg); border: 1px solid var(--border); color: var(--text);
+}
+.crm-myday__list { list-style: none; margin: 0; padding: 0; }
+.crm-myday__item {
+  display: flex; flex-direction: column; gap: 1px; padding: 7px 6px; margin: 0 -6px;
+  border-radius: var(--r-sm, 6px); text-decoration: none;
+}
+.crm-myday__item:hover, .crm-myday__item:focus-visible { background: var(--p-light); }
+.crm-myday__who    { font-size: 13px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.crm-myday__car    { font-weight: 400; color: var(--muted); }
+.crm-myday__detail { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.crm-myday__unassigned { color: var(--amber); font-weight: 600; }
+.crm-myday__more { display: inline-block; margin-top: 4px; font-size: 12px; color: var(--p); text-decoration: none; }
+.crm-myday__more:hover { text-decoration: underline; }
+
+@media (max-width: 720px) {
+  .crm-myday__grid { grid-template-columns: 1fr; }
+}

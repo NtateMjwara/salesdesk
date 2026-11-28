@@ -1,14 +1,8 @@
 <?php
 /**
- * SalesDesk — Sales Exec Inventory.
- * T3 owns this file.
- *
- * Task sep2: WHERE uploaded_by_exec_id = se.id only.
- * Suspension banner shown if exec is suspended (handled by exec_guard
- * before this page is reached, but guard re-checks on every load).
- *
- * Exec cannot change status to sold — only view/upload.
- * Status change actions are limited to pause/resume (own listings only).
+ * SalesDesk — Sales exec Cars (the cars they listed). UX phase 2 (docs/ux/brief.md §7).
+ * Views by status, search, car cards with Pause / Resume in a "⋯" menu (marking a car sold stays with
+ * the dealership), and "List a car" as the header button on desktop and a floating button on phones.
  */
 require_once '../../includes/security.php';
 require_once '../../includes/session.php';
@@ -16,6 +10,7 @@ require_once '../../includes/database.php';
 require_once '../../includes/functions.php';
 require_once '../../includes/csrf.php';
 require_once '../../includes/exec_guard.php';
+require_once '../../includes/ui.php';   // UX phase 2: shared components
 
 applyCachePolicy('auth');
 
@@ -56,11 +51,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
     }
-    redirect('/app/exec/inventory.php' . ($_SERVER['QUERY_STRING'] ? '?' . $_SERVER['QUERY_STRING'] : ''));
+    redirect('/app/exec/inventory' . ($_SERVER['QUERY_STRING'] ? '?' . $_SERVER['QUERY_STRING'] : ''));
 }
 
 // ── Filters ───────────────────────────────────────────────────
-$filterStatus = $_GET['status'] ?? '';
+$filterStatus = in_array($_GET['status'] ?? '', ['active', 'paused', 'sold'], true) ? $_GET['status'] : '';
 $search       = trim($_GET['q'] ?? '');
 
 // ── Status counts ─────────────────────────────────────────────
@@ -89,7 +84,8 @@ $carsStmt = $pdo->prepare("
         c.id, c.make, c.model, c.year, c.price, c.mileage,
         c.condition_type, c.colour, c.transmission, c.fuel_type,
         c.commission_type, c.commission_value,
-        c.image_urls, c.status, c.created_at,
+        c.image_urls, c.status, c.created_at, c.sold_at,
+        " . (sdPhase3Ready() ? "c.hold_reason," : "NULL AS hold_reason,") . "   -- 0017: SalesDesk hold
         COUNT(DISTINCT bi.id)  AS broker_count,
         COUNT(DISTINCT l.id)   AS lead_count
     FROM cars c
@@ -103,158 +99,52 @@ $carsStmt = $pdo->prepare("
 $carsStmt->execute($params);
 $cars = $carsStmt->fetchAll();
 
-$pageTitle = 'My Listings';
+$totalCars = array_sum($statusCounts);
+$viewUrl   = static fn(string $st): string => '/app/exec/inventory' . (($q = array_filter(['status' => $st, 'q' => $search], fn($v) => $v !== '')) ? '?' . http_build_query($q) : '');
+$segItems  = ['all' => ['label' => 'All', 'href' => $viewUrl(''), 'count' => $totalCars]];
+foreach (['active' => 'Active', 'paused' => 'Paused', 'sold' => 'Sold'] as $k => $label) {
+    $segItems[$k] = ['label' => $label, 'href' => $viewUrl($k), 'count' => $statusCounts[$k]];
+}
+if ($totalCars === 0) {
+    $emptyHtml = sdUiEmpty('No cars listed yet', 'Brokers can’t send buyers for a car until it’s listed.', [['List a car', '/app/exec/car-upload']], 'fa-solid fa-car');
+} elseif ($search !== '') {
+    $emptyHtml = sdUiEmpty('Nothing matches “' . $search . '”', 'Try a make or model.', [['Clear search', '/app/exec/inventory' . ($filterStatus ? '?status=' . $filterStatus : ''), 'secondary']], 'fa-solid fa-magnifying-glass', 'no-results');
+} else {
+    $emptyHtml = match ($filterStatus) {
+        'paused' => sdUiEmpty('No paused cars', 'Every listing is live.', [], 'fa-solid fa-check', 'done'),
+        'sold'   => sdUiEmpty('No sold cars yet', 'Cars the dealership marks as sold show here.', [], 'fa-regular fa-folder-open', 'no-results'),
+        default  => sdUiEmpty('No active cars', 'Resume a paused car or list a new one.', [['List a car', '/app/exec/car-upload']], 'fa-solid fa-car'),
+    };
+}
+
+$pageTitle  = 'Cars';
+$pageStyles = ['/assets/css/cars.css'];
 ob_start();
 ?>
 
-<!-- ── Header ─────────────────────────────────────────────── -->
-<div style="display:flex;align-items:center;justify-content:space-between;
-            margin-bottom:1.5rem;flex-wrap:wrap;gap:10px;">
-  <div>
-    <h1 style="font-family:var(--serif);font-size:1.5rem;font-weight:300;margin-bottom:2px;">
-      My <em style="font-style:italic;">listings</em>
-    </h1>
-    <p style="font-size:13px;color:var(--muted);">
-      <?= htmlspecialchars($exec['dealer_name']) ?> ·
-      <?= $statusCounts['active'] ?> active ·
-      <?= $statusCounts['paused'] ?> paused ·
-      <?= $statusCounts['sold'] ?> sold
-    </p>
-  </div>
-  <a href="/app/exec/car-upload.php" class="btn btn-primary" style="text-decoration:none;">
-    <i class="fa-solid fa-plus"></i> List a car
-  </a>
-</div>
+<?= sdUiPageHeader('Your *cars*', $statusCounts['active'] . ' active · ' . $statusCounts['paused'] . ' paused · ' . $statusCounts['sold'] . ' sold',
+    sdUiButton('List a car', '/app/exec/car-upload', 'primary', 'fa-solid fa-plus')) ?>
 
-<!-- ── Filters ───────────────────────────────────────────────── -->
-<form method="GET" style="display:flex;gap:8px;margin-bottom:1.25rem;flex-wrap:wrap;">
-  <div style="display:flex;gap:4px;">
-    <?php foreach ([''=>'All', 'active'=>'Active', 'paused'=>'Paused', 'sold'=>'Sold'] as $val => $lbl): ?>
-    <a href="?status=<?= urlencode($val) ?><?= $search ? '&q=' . urlencode($search) : '' ?>"
-       class="btn btn-sm <?= $filterStatus === $val ? 'btn-primary' : 'btn-ghost' ?>"
-       style="text-decoration:none;">
-      <?= $lbl ?>
-      <span style="font-size:10px;font-family:var(--mono);">
-        (<?= $val ? $statusCounts[$val] : array_sum($statusCounts) ?>)
-      </span>
-    </a>
-    <?php endforeach; ?>
-  </div>
-  <input type="hidden" name="status" value="<?= htmlspecialchars($filterStatus) ?>">
-  <input type="text" name="q" class="finput" placeholder="Search make, model…"
-         value="<?= htmlspecialchars($search) ?>" style="max-width:200px;">
-  <button class="btn btn-ghost btn-sm" type="submit">Search</button>
-  <?php if ($search): ?>
-  <a href="?status=<?= urlencode($filterStatus) ?>" class="btn btn-ghost btn-sm"
-     style="text-decoration:none;">Clear</a>
-  <?php endif; ?>
-</form>
+<?= sdUiSegmented($segItems, $filterStatus ?: 'all', 'Cars by status') ?>
+<?= sdUiFilterBar([
+    'action' => '/app/exec/inventory',
+    'params' => ['status' => $filterStatus, 'q' => $search],
+    'search' => ['name' => 'q', 'placeholder' => 'Search make, model or colour'],
+    'keep'   => ['status'],
+    'count'  => count($cars),
+    'noun'   => ['car', 'cars'],
+]) ?>
 
-<!-- ── Car grid ───────────────────────────────────────────────── -->
-<?php if (empty($cars)): ?>
-<div class="empty">
-  <span class="empty-icon"><i class="fa-solid fa-car"></i></span>
-  No listings match your filters.
-  <?php if (!$search && !$filterStatus): ?>
-  <div style="margin-top:12px;">
-    <a href="/app/exec/car-upload.php" class="btn btn-primary btn-sm" style="text-decoration:none;">
-      <i class="fa-solid fa-plus"></i> List your first car
-    </a>
-  </div>
-  <?php endif; ?>
-</div>
-<?php else: ?>
-<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;">
-  <?php foreach ($cars as $car):
-    $images     = json_decode($car['image_urls'] ?? '[]', true);
-    $thumb      = !empty($images[0]) ? $images[0] : null;
-    $commission = $car['commission_type'] === 'fixed'
-      ? 'R ' . number_format($car['commission_value'], 0)
-      : $car['commission_value'] . '%';
-  ?>
-  <div class="card" style="overflow:hidden;display:flex;flex-direction:column;">
-    <!-- Image -->
-    <div style="height:150px;background:var(--bg);position:relative;flex-shrink:0;">
-      <?php if ($thumb): ?>
-      <img src="<?= htmlspecialchars($thumb) ?>" alt=""
-           style="width:100%;height:100%;object-fit:cover;">
-      <?php else: ?>
-      <div style="width:100%;height:100%;display:flex;align-items:center;
-                  justify-content:center;font-size:28px;color:var(--faint);">
-        <i class="fa-solid fa-car-side"></i>
-      </div>
-      <?php endif; ?>
-      <div style="position:absolute;top:8px;left:8px;">
-        <span class="badge badge-<?= $car['status'] ?>"><?= $car['status'] ?></span>
-      </div>
-    </div>
+<?php if (!$cars): ?>
+<?= $emptyHtml ?>
+<?php else:
+  $carActions  = ['pause', 'resume'];
+  $carShowExec = false;
+  $carHoldWho  = 'Ask your dealer principal to contact SalesDesk.';
+  require __DIR__ . '/../../views/partials/cars/car-grid.php';
+endif; ?>
 
-    <!-- Content -->
-    <div style="padding:12px 14px;flex:1;display:flex;flex-direction:column;gap:8px;">
-      <div>
-        <div style="font-size:14px;font-weight:600;color:var(--text);margin-bottom:2px;">
-          <?= htmlspecialchars("{$car['year']} {$car['make']} {$car['model']}") ?>
-        </div>
-        <div style="font-size:13px;color:var(--p);font-weight:600;">
-          R <?= number_format($car['price'], 0) ?>
-        </div>
-        <div style="font-size:11px;color:var(--faint);margin-top:2px;">
-          <?php $parts = array_filter([$car['colour'], $car['transmission'],
-            $car['mileage'] ? number_format($car['mileage']) . ' km' : null]);
-          ?>
-          <?= htmlspecialchars(implode(' · ', $parts)) ?: '—' ?>
-        </div>
-      </div>
-
-      <!-- Stats -->
-      <div style="display:flex;gap:12px;">
-        <div style="font-size:11px;color:var(--muted);">
-          <i class="fa-solid fa-users" style="font-size:10px;margin-right:3px;color:var(--faint)"></i>
-          <?= $car['broker_count'] ?> broker<?= $car['broker_count'] != 1 ? 's' : '' ?>
-        </div>
-        <div style="font-size:11px;color:var(--muted);">
-          <i class="fa-solid fa-user-plus" style="font-size:10px;margin-right:3px;color:var(--faint)"></i>
-          <?= $car['lead_count'] ?> lead<?= $car['lead_count'] != 1 ? 's' : '' ?>
-        </div>
-      </div>
-
-      <div style="font-size:11px;background:var(--gr-bg);border:1px solid var(--gr-b);
-                  border-radius:var(--r-sm);padding:5px 9px;color:var(--green);">
-        <i class="fa-solid fa-money-bill-wave" style="font-size:10px;margin-right:4px;"></i>
-        <?= htmlspecialchars($commission) ?> commission
-      </div>
-
-      <!-- Actions -->
-      <div style="display:flex;gap:6px;margin-top:auto;">
-        <?php if ($car['status'] === 'active'): ?>
-        <form method="POST" style="margin:0;flex:1;">
-          <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
-          <input type="hidden" name="action" value="pause">
-          <input type="hidden" name="car_id" value="<?= $car['id'] ?>">
-          <button class="btn btn-warn btn-sm btn-full" type="submit">
-            <i class="fa-solid fa-pause"></i> Pause
-          </button>
-        </form>
-        <?php elseif ($car['status'] === 'paused'): ?>
-        <form method="POST" style="margin:0;flex:1;">
-          <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
-          <input type="hidden" name="action" value="resume">
-          <input type="hidden" name="car_id" value="<?= $car['id'] ?>">
-          <button class="btn btn-success btn-sm btn-full" type="submit">
-            <i class="fa-solid fa-play"></i> Resume
-          </button>
-        </form>
-        <?php else: ?>
-        <div style="font-size:11px;color:var(--faint);padding:6px 0;">
-          Sold — managed by dealer
-        </div>
-        <?php endif; ?>
-      </div>
-    </div>
-  </div>
-  <?php endforeach; ?>
-</div>
-<?php endif; ?>
+<?= sdUiFab('List a car', '/app/exec/car-upload') ?>
 
 <?php
 $pageContent = ob_get_clean();

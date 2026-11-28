@@ -1,0 +1,50 @@
+/* SalesDesk: dealer and exec Cars screens (UX phase 2). Card grid; components come from ui.css. */
+
+.car-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.car-card {
+  display: flex; flex-direction: column; background: var(--white); border: 1px solid var(--border);
+  border-radius: var(--r-lg); overflow: visible;
+}
+.car-card__media {
+  position: relative; aspect-ratio: 16 / 10; background: var(--bg); border-radius: var(--r-lg) var(--r-lg) 0 0; overflow: hidden;
+}
+.car-card__media img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.car-card__noimg {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  color: var(--faint); font-size: 14px;
+}
+.car-card__noimg i { font-size: 32px; }
+.car-card__status { position: absolute; top: 10px; left: 10px; }
+.car-card__net {
+  position: absolute; top: 10px; right: 10px; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px;
+  border-radius: var(--r-full); background: rgba(10, 22, 40, .78); color: #fff; font-size: 12px; font-weight: 600; text-decoration: none;
+}
+.car-card__body { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 14px 16px 16px; }
+.car-card__top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.car-card__title { margin: 0; font-size: var(--ui-fs-emph); font-weight: 600; color: var(--text); line-height: 1.3; padding-top: 4px; }
+.car-card__price { margin: 0; font-size: var(--ui-fs-section); font-weight: 600; color: var(--p); }
+.car-card__specs { margin: 0; font-size: 14px; color: var(--muted); }
+.car-card__meta { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 2px 0 0; font-size: 14px; color: var(--text2); }
+.car-card__meta i { color: var(--faint); margin-right: 3px; }
+.car-card__comm {
+  margin: 6px 0 0; padding: 8px 12px; border-radius: var(--r-sm); background: var(--gr-bg); border: 1px solid var(--gr-b);
+  color: var(--green); font-size: 14px; font-weight: 500;
+}
+.car-card__comm i { margin-right: 4px; }
+.car-card__hold {
+  margin: 4px 0 0; padding: 8px 12px; border-radius: var(--r-sm); background: var(--amb-bg); border: 1px solid var(--amb-b);
+  color: var(--amber); font-size: 14px;
+}
+.car-card__sold { margin: 4px 0 0; font-size: 14px; color: var(--muted); }
+
+.car-menu { position: relative; flex-shrink: 0; margin: -6px -10px 0 0; }
+.car-menu > summary { list-style: none; cursor: pointer; }
+.car-menu > summary::-webkit-details-marker { display: none; }
+.car-menu[open] > summary { background: var(--bg); }
+.car-menu__list {
+  position: absolute; right: 0; top: calc(100% + 4px); z-index: var(--z-dropdown); min-width: 200px; padding: 6px;
+  background: var(--white); border: 1px solid var(--border); border-radius: var(--r-md); box-shadow: var(--shadow-lg);
+}
+.car-menu__list form { margin: 0; }
+.car-menu__list .ui-menu__item { width: 100%; border: 0; background: none; cursor: pointer; font-family: var(--sans); text-align: left; }
+.car-card__media:has(.car-card__noimg) { aspect-ratio: 16 / 6; }

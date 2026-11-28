@@ -288,3 +288,13 @@ function sdUiConfirmAttrs(string $question, string $detail = '', string $okLabel
     return 'data-ui-confirm="' . sdUiE($question) . '" data-ui-confirm-detail="' . sdUiE($detail) . '" data-ui-confirm-ok="' . sdUiE($okLabel) . '"'
         . ($danger ? ' data-ui-confirm-danger' : '');
 }
+
+/**
+ * Floating action button: the screen's "add" action in thumb reach on phones (e.g. List a car).
+ * Hidden on desktop, where the page header's primary button does the job; on phones the header's
+ * primary button is hidden instead, so there's only ever one.
+ */
+function sdUiFab(string $label, string $href, string $icon = 'fa-solid fa-plus'): string
+{
+    return '<a class="ui-fab" href="' . sdUiE($href) . '"><i class="' . sdUiE($icon) . '" aria-hidden="true"></i><span>' . sdUiE($label) . '</span></a>';
+}

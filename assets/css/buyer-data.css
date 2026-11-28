@@ -1,0 +1,34 @@
+/* SalesDesk: Admin → Buyer data (POPIA requests). Loaded by app/admin/buyer-data.php. */
+
+.bd-search .finput { max-width: 380px; flex: 1 1 260px; }
+.bd-empty { text-align: center; color: var(--muted); font-size: 13px; }
+
+.bd-lead-head  { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 1rem; }
+.bd-lead-title { margin: 0 0 2px; }
+.bd-h3 {
+  font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em;
+  color: var(--muted); margin: 1.25rem 0 .5rem;
+}
+.bd-grid { display: grid; grid-template-columns: 150px 1fr; gap: 6px 12px; margin: 0; font-size: 13px; }
+.bd-grid dt { color: var(--faint); font-size: 12px; }
+.bd-grid dd { margin: 0; color: var(--text); overflow-wrap: anywhere; }
+.bd-pre { white-space: pre-line; }
+
+.bd-list { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+.bd-list li { display: flex; gap: 10px; flex-wrap: wrap; padding: 6px 0; border-top: 1px solid var(--border); }
+.bd-list li:first-child { border-top: 0; }
+
+.bd-note { margin-top: 1rem; }
+
+.bd-erase {
+  margin-top: 1.25rem; padding: 1rem; border: 1px solid var(--red-b); border-radius: var(--r-md); background: var(--red-bg);
+  display: flex; flex-direction: column; gap: 8px; align-items: flex-start;
+}
+.bd-erase .finput { width: 100%; max-width: 520px; }
+.bd-danger { color: var(--red); margin-top: 0; }
+.bd-check  { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text); }
+
+@media (max-width: 720px) {
+  .bd-grid { grid-template-columns: 1fr; }
+  .bd-grid dt { margin-top: 6px; }
+}

@@ -42,6 +42,13 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
 - [ ] Build a reproducible local database: the migration chain is confirmed (see `architecture.md` → Migrations).
       Still needed: a dev seed that matches the current model (`db/seed.sql` fails partway).
 
+- [ ] **Decide (Sfiso):** older `lead.status_changed` audit entries (before the CRM went live) hold the dealer's note
+      text, which can include buyer details. The audit log is append-only, so the POPIA scrub leaves them. Options:
+      leave them (audit record wins), or allow the scrub to blank just the `notes` field in those entries. From 0027
+      on, new entries only record that a note was written.
+- [ ] Emails already sent (new-lead, follow-up reminders) can't be recalled by the POPIA scrub. Keep this in mind for
+      the privacy policy wording.
+
 ## Cleanup
 
 - [ ] Remove duplicate files such as `app/exec/leads(001).php`. Search for other `(001)` / `1.php` copies.

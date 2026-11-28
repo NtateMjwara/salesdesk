@@ -55,6 +55,13 @@ decisions win. Undecided items are marked **(undecided)**: ask before building o
   enter the payout pipeline: it goes approved → paid when the dealer's invoice is settled (Admin → Payouts →
   Platform sales). The invoice shows a single "Commission (platform sale)" line. No network bonus applies.
 
+- **CRM go-live answers** (28 Nov 2026): business hours Mon–Fri 08:00–17:00 and Sat 08:00–13:00; only the principal
+  assigns leads; no explanation on the broker leads page about the missing contact details; the POPIA clean-up may
+  blank the buyer `notes` in old `lead.status_changed` audit entries (the only change ever made to audit entries;
+  nothing is deleted).
+- **Scheduled jobs page** (28 Nov 2026): the server's cron still starts every job, and Admin → Scheduled jobs (0028)
+  shows each job's runs, warns when cron stops, gives the crontab lines and has "Run now" (superadmin, step-up).
+
 ## Content admin
 - Whether content pages stay open to all admins: **(undecided)**. Most content features were removed in October,
   so this may be moot.

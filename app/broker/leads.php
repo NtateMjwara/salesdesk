@@ -127,11 +127,6 @@ ob_start();
       <span class="section-count"><?= $totalLeads ?></span>
     </div>
 
-    <p class="bl-intro">
-      <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
-      The dealership contacts your buyer directly. You'll see every stage here, and your commission when it closes.
-    </p>
-
     <!-- Status filter tabs -->
     <nav class="bl-tabs" aria-label="Filter by stage">
       <a href="?" class="bl-tab <?= $statusFilter === '' ? 'is-active' : '' ?>">
@@ -262,11 +257,6 @@ ob_start();
           on top of the commission if this sale closes — locked in when the lead came in.</p>
       </section>
       <?php endif; ?>
-
-      <p class="bl-footnote">
-        <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
-        The buyer's contact details stay with the dealership, under POPIA.
-      </p>
     </div>
     <?php endif; ?>
   </div>

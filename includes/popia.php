@@ -7,12 +7,13 @@
  *
  * Cleared:   leads.buyer_name / buyer_phone / buyer_email / buyer_message / dealer_notes,
  *            CRM timeline notes (lead_activities.body), follow-up titles (lead_tasks.title),
- *            a typed-in lost reason, and the body of notifications about the lead (they name
- *            the buyer). Open follow-ups are cancelled.
+ *            a typed-in lost reason, the body of notifications about the lead (they name the
+ *            buyer), and the free-text `notes` field of the lead's lead.status_changed audit
+ *            entries (decided by Sfiso, 28 Nov 2026). Open follow-ups are cancelled.
  * Kept:      the lead row, attribution, stage, dates, consent record, commission, the type,
  *            outcome code (a fixed list such as "No answer") and date of every timeline entry.
- *            audit_logs is append-only and is never edited here. Since 0027 lead audit entries
- *            hold no free text; notes in older lead.status_changed entries are an open item.
+ *            Audit entries are never deleted: only that one notes field becomes "[removed]";
+ *            who did what, and when, stays. Since 0027 new entries hold no note text anyway.
  *
  * Mutators return [bool, string]; the erase is audited as lead.buyer_erased.
  */
@@ -27,8 +28,11 @@ require_once __DIR__ . '/superadmin.php';   // isSuperadmin()
 const SD_POPIA_REMOVED = '[removed]';
 const SD_POPIA_NOTIFICATION_TEXT = 'Buyer details removed under POPIA.';
 const SD_POPIA_BATCH = 500;
-/** Set once the weekly job has re-checked every lead past retention for CRM data (first run of this version). */
-const SD_POPIA_FULL_PASS_KEY = 'popia_crm_full_pass_done';
+/** Set once the weekly job has re-checked every lead past retention (first run of this version). Bump the
+ *  key when the scrub learns to clear something new, so old leads are checked once more. v2: audit notes. */
+const SD_POPIA_FULL_PASS_KEY = 'popia_full_pass_v2_done';
+/** Audit actions whose after_data may carry a free-text `notes` field about the lead. */
+const SD_POPIA_AUDIT_NOTE_ACTIONS = ['lead.status_changed'];
 
 /** The popia_audit table (0002) is there. */
 function sdPopiaReady(): bool
@@ -49,12 +53,12 @@ function sdPopiaReady(): bool
 
 /**
  * Clear buyer personal data on the given leads. Runs in one transaction.
- * Returns counts: leads, activities, tasks, notifications.
+ * Returns counts: leads, activities, tasks, notifications, audit.
  */
 function sdPopiaScrubLeads(array $leadIds): array
 {
     $ids = array_values(array_unique(array_filter(array_map('intval', $leadIds), static fn(int $i): bool => $i > 0)));
-    $counts = ['leads' => 0, 'activities' => 0, 'tasks' => 0, 'notifications' => 0];
+    $counts = ['leads' => 0, 'activities' => 0, 'tasks' => 0, 'notifications' => 0, 'audit' => 0];
     if (!$ids) {
         return $counts;
     }
@@ -112,6 +116,17 @@ function sdPopiaScrubLeads(array $leadIds): array
                    OR (type = 'lead_task_due' AND title <> 'Follow-up due'))
         ", array_merge([SD_POPIA_NOTIFICATION_TEXT], $ids, [SD_POPIA_NOTIFICATION_TEXT]));
 
+        // Old stage-change audit entries copied the dealer's note, which can name the buyer.
+        // Only that field is blanked: the entry, its actor, stages and date stay.
+        $aIn = implode(',', array_fill(0, count(SD_POPIA_AUDIT_NOTE_ACTIONS), '?'));
+        $counts['audit'] = $run("
+            UPDATE audit_logs SET after_data = JSON_SET(after_data, '$.notes', ?)
+            WHERE entity_type = 'lead' AND entity_id IN ($in) AND action IN ($aIn)
+              AND JSON_VALID(after_data)
+              AND JSON_TYPE(JSON_EXTRACT(after_data, '$.notes')) = 'STRING'
+              AND JSON_UNQUOTE(JSON_EXTRACT(after_data, '$.notes')) <> ?
+        ", array_merge([SD_POPIA_REMOVED], $ids, SD_POPIA_AUDIT_NOTE_ACTIONS, [SD_POPIA_REMOVED]));
+
         $pdo->commit();
     } catch (Throwable $e) {
         $pdo->rollBack();
@@ -122,8 +137,9 @@ function sdPopiaScrubLeads(array $leadIds): array
 
 /**
  * The weekly retention run. Clears leads created more than $retentionDays ago that still hold
- * buyer data. The first run of this version re-checks every old lead once (leads scrubbed by the
- * older job can still have dealer notes, timeline notes and notifications), then only leads with data left.
+ * buyer data. The first run of this version re-checks every old lead once (leads scrubbed by an
+ * older version can still have dealer notes, timeline notes, notifications or audit notes), then only
+ * leads with data left.
  * Returns ['leads_checked' => n, 'leads_changed' => n, 'counts' => [...], 'batches' => n].
  */
 function sdPopiaRetentionRun(int $retentionDays, ?callable $log = null): array
@@ -135,14 +151,19 @@ function sdPopiaRetentionRun(int $retentionDays, ?callable $log = null): array
                  OR l.buyer_message IS NOT NULL OR l.dealer_notes IS NOT NULL"
               . ($crm ? "
                  OR EXISTS (SELECT 1 FROM lead_activities a WHERE a.lead_id = l.id AND a.body IS NOT NULL AND a.body <> '" . SD_POPIA_REMOVED . "')
-                 OR EXISTS (SELECT 1 FROM lead_tasks t WHERE t.lead_id = l.id AND t.title <> '" . SD_POPIA_REMOVED . "')" : '');
+                 OR EXISTS (SELECT 1 FROM lead_tasks t WHERE t.lead_id = l.id AND t.title <> '" . SD_POPIA_REMOVED . "')" : '')
+              . "
+                 OR EXISTS (SELECT 1 FROM audit_logs al WHERE al.entity_type = 'lead' AND al.entity_id = l.id
+                            AND al.action = 'lead.status_changed' AND JSON_VALID(al.after_data)
+                            AND JSON_TYPE(JSON_EXTRACT(al.after_data, '$.notes')) = 'STRING'
+                            AND JSON_UNQUOTE(JSON_EXTRACT(al.after_data, '$.notes')) <> '" . SD_POPIA_REMOVED . "')";
     $select = $pdo->prepare("
         SELECT l.id FROM leads l
         WHERE l.id > ? AND l.created_at < DATE_SUB(NOW(), INTERVAL ? DAY)
           " . ($fullPass ? '' : "AND ($hasData)") . "
         ORDER BY l.id LIMIT " . SD_POPIA_BATCH);
 
-    $total   = ['leads' => 0, 'activities' => 0, 'tasks' => 0, 'notifications' => 0];
+    $total   = ['leads' => 0, 'activities' => 0, 'tasks' => 0, 'notifications' => 0, 'audit' => 0];
     $checked = 0;
     $changed = 0;
     $batches = 0;
@@ -179,12 +200,13 @@ function sdPopiaRetentionRun(int $retentionDays, ?callable $log = null): array
             'batches' => $batches, 'full_pass' => $fullPass];
 }
 
-/** "2 leads, 5 timeline notes, 1 follow-up, 3 notifications cleared" (zeros left out). */
+/** "2 leads, 5 timeline notes, 1 follow-up, 3 notifications, 1 audit note cleared" (zeros left out). */
 function sdPopiaCountsText(array $c): string
 {
     $parts = [];
     foreach (['leads' => ['lead', 'leads'], 'activities' => ['timeline note', 'timeline notes'],
-              'tasks' => ['follow-up', 'follow-ups'], 'notifications' => ['notification', 'notifications']] as $k => [$one, $many]) {
+              'tasks' => ['follow-up', 'follow-ups'], 'notifications' => ['notification', 'notifications'],
+              'audit' => ['audit note', 'audit notes']] as $k => [$one, $many]) {
         if (!empty($c[$k])) {
             $parts[] = $c[$k] . ' ' . ($c[$k] === 1 ? $one : $many);
         }
@@ -280,10 +302,21 @@ function sdPopiaLeadData(int $leadId): ?array
         $t->execute([$leadId]);
         $lead['tasks'] = $t->fetchAll();
     }
+    // Free-text notes copied into older stage-change audit entries.
+    $aIn = implode(',', array_fill(0, count(SD_POPIA_AUDIT_NOTE_ACTIONS), '?'));
+    $au  = $pdo->prepare("
+        SELECT created_at, JSON_UNQUOTE(JSON_EXTRACT(after_data, '$.notes')) AS note
+        FROM audit_logs
+        WHERE entity_type = 'lead' AND entity_id = ? AND action IN ($aIn) AND JSON_VALID(after_data)
+          AND JSON_TYPE(JSON_EXTRACT(after_data, '$.notes')) = 'STRING'
+        ORDER BY created_at, id
+    ");
+    $au->execute(array_merge([$leadId], SD_POPIA_AUDIT_NOTE_ACTIONS));
+    $lead['audit_notes'] = $au->fetchAll();
     return $lead;
 }
 
-/** Has this lead's buyer data already been cleared? (Nothing personal left on the lead row or the timeline.) */
+/** Has this lead's buyer data already been cleared? (Nothing personal left on the lead row, the timeline or its audit notes.) */
 function sdPopiaIsErased(array $lead): bool
 {
     foreach (['buyer_name', 'buyer_phone', 'buyer_email', 'buyer_message', 'dealer_notes'] as $f) {
@@ -298,6 +331,11 @@ function sdPopiaIsErased(array $lead): bool
     }
     foreach ($lead['tasks'] ?? [] as $t) {
         if ($t['title'] !== SD_POPIA_REMOVED) {
+            return false;
+        }
+    }
+    foreach ($lead['audit_notes'] ?? [] as $a) {
+        if ($a['note'] !== SD_POPIA_REMOVED) {
             return false;
         }
     }
@@ -333,4 +371,29 @@ function sdPopiaEraseLead(int $leadId, string $reason, int $actorId): array
     writeAuditLog('lead.buyer_erased', 'lead', $leadId, null, ['reason' => $reason, 'cleared' => $counts], $actorId);
     sdPopiaRecordRun($counts['leads'], 'superadmin:' . $actorId, "Erase buyer data, lead #{$leadId}. " . sdPopiaCountsText($counts) . '.');
     return [true, 'Buyer data erased on lead #' . $leadId . ': ' . sdPopiaCountsText($counts) . '.'];
+}
+
+/**
+ * The weekly job (cron/popia-scrub.php or Admin → Scheduled jobs). Returns log lines; throws on
+ * failure. Refuses a retention under 30 days: a typo such as "0" would wipe every lead's buyer details.
+ */
+function sdPopiaWeeklyJob(string $operator = 'cron'): array
+{
+    $retentionDays = getPlatformConfigInt('popia_retention_days', DEFAULT_POPIA_RETENTION_DAYS);
+    if ($retentionDays < 30) {
+        sdPopiaRecordRun(0, $operator, "FAILED: popia_retention_days is {$retentionDays}; refusing to run below 30 days.");
+        throw new RuntimeException("popia_retention_days is {$retentionDays}; refusing to run below 30 days.");
+    }
+    $lines = ["Retention period: {$retentionDays} days."];
+    try {
+        $res = sdPopiaRetentionRun($retentionDays, static function (string $m) use (&$lines): void { $lines[] = $m; });
+    } catch (Throwable $e) {
+        sdPopiaRecordRun(0, $operator, 'FAILED: ' . mb_substr($e->getMessage(), 0, 200));
+        throw $e;
+    }
+    $notes = "Retention: {$retentionDays} days. Checked {$res['leads_checked']} lead(s) in {$res['batches']} batch(es)"
+           . ($res['full_pass'] ? ' (first full check of old leads)' : '') . '. ' . sdPopiaCountsText($res['counts']) . '.';
+    sdPopiaRecordRun($res['leads_changed'], $operator, $notes);
+    $lines[] = $notes;
+    return $lines;
 }

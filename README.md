@@ -94,7 +94,13 @@ All passwords: `Password1!`
 
 ## Cron setup
 
+Admin → Scheduled jobs (superadmin) shows these lines with this server's real paths, when each job last ran, and
+warns when one stops running. Set them up in the hosting control panel (cPanel → Cron Jobs).
+
 ```cron
+# Billing housekeeping — daily at 02:15
+15 2 * * * php /var/www/salesdesk/cron/billing-daily.php >> /var/log/salesdesk/billing.log 2>&1
+
 # Nudge check — daily at 08:00
 0 8 * * * php /var/www/salesdesk/cron/nudge-check.php >> /var/log/salesdesk/nudge.log 2>&1
 

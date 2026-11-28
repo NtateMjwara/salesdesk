@@ -25,46 +25,18 @@
  * Plan access already stops at the paid-through date without this job
  * (sdSubscriptionGrants checks the date on every request); the job tidies
  * up and tells people. Safe to run more than once a day.
+ *
+ * The work itself lives in includes/ and runs through sdCronRun() (includes/cron.php), the same
+ * runner as Admin → Scheduled jobs → "Run now". Each run is recorded in cron_runs (0028), and a
+ * run that starts while the previous one is still busy is skipped.
  */
 
 declare(strict_types=1);
-ini_set('display_errors', '0');
-error_reporting(E_ALL);
-
-if (PHP_SAPI !== 'cli') {
-    http_response_code(404);
-    exit;
-}
 
 $root = dirname(__DIR__);
 require_once $root . '/includes/config.php';
 require_once $root . '/includes/database.php';
 require_once $root . '/includes/functions.php';
-require_once $root . '/includes/billing.php';
-require_once $root . '/includes/plan_grace.php';
-require_once $root . '/includes/vip_network.php';   // 4a
-require_once $root . '/includes/invoicing.php';     // 0026
+require_once $root . '/includes/cron.php';
 
-$log = static function (string $msg): void {
-    echo '[' . date('Y-m-d H:i:s') . '] ' . $msg . PHP_EOL;
-};
-
-$log('Billing daily: start');
-try {
-    foreach (sdInvoiceDaily() as $note) {   // 0026: issue next invoices, flag overdue ones (before the lapse)
-        $log('  ' . $note);
-    }
-    foreach (sdBillingLapse() as $note) {
-        $log('  ' . $note);
-    }
-    foreach (sdGraceDaily() as $note) {
-        $log('  ' . $note);
-    }
-    foreach (sdVipDaily() as $note) {   // 4a: network-only cars follow each business's plan
-        $log('  ' . $note);
-    }
-} catch (Throwable $e) {
-    $log('  ERROR: ' . $e->getMessage());
-    exit(1);
-}
-$log('Billing daily: done');
+sdCronCli('billing_daily');

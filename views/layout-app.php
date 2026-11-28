@@ -153,6 +153,7 @@ $navLinks = match ($navRole) {
             '/app/admin/plans'           => 'Plans',   // 0020: Desk orgs retired; orgs live on Dealerships
             '/app/admin/payouts.php'     => 'Payouts',
             '/app/admin/buyer-data'      => 'Buyer data',   // POPIA access and deletion requests
+            '/app/admin/cron'            => 'Jobs',         // 0028: scheduled jobs
             '/app/admin/audit.php'       => 'Audit',
         ] : [
             '/app/admin/dealerships'     => 'Dealerships',

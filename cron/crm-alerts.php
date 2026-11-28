@@ -16,44 +16,18 @@
  * Each alert is sent once per quiet period (lead_alerts / reminded_at), so
  * the job is safe to run as often as you like. Overlapping runs wait their
  * turn on a database lock.
+ *
+ * The work itself lives in includes/ and runs through sdCronRun() (includes/cron.php), the same
+ * runner as Admin → Scheduled jobs → "Run now". Each run is recorded in cron_runs (0028), and a
+ * run that starts while the previous one is still busy is skipped.
  */
 
 declare(strict_types=1);
-ini_set('display_errors', '0');
-error_reporting(E_ALL);
-
-if (PHP_SAPI !== 'cli') {
-    http_response_code(404);
-    exit;
-}
 
 $root = dirname(__DIR__);
 require_once $root . '/includes/config.php';
 require_once $root . '/includes/database.php';
 require_once $root . '/includes/functions.php';
-require_once $root . '/includes/crm.php';
+require_once $root . '/includes/cron.php';
 
-$log = static function (string $msg): void {
-    echo '[' . date('Y-m-d H:i:s') . '] ' . $msg . PHP_EOL;
-};
-
-$pdo = Database::getInstance();
-if (!(int) $pdo->query("SELECT GET_LOCK('sd_crm_alerts', 0)")->fetchColumn()) {
-    $log('CRM alerts: another run is still busy, skipping.');
-    exit(0);
-}
-
-$log('CRM alerts: start');
-$status = 0;
-try {
-    foreach (array_merge(sdCrmAlertsRun(), sdCrmDigestRun()) as $note) {
-        $log('  ' . $note);
-    }
-} catch (Throwable $e) {
-    error_log('[SalesDesk crm-alerts] ' . $e->getMessage());
-    $log('  ERROR: ' . $e->getMessage());
-    $status = 1;
-}
-$pdo->query("SELECT RELEASE_LOCK('sd_crm_alerts')");
-$log('CRM alerts: ' . ($status ? 'failed' : 'done'));
-exit($status);
+sdCronCli('crm_alerts');

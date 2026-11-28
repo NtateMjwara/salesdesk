@@ -53,7 +53,7 @@ c/                    legacy /c/ redirect shims only
 - Local database: `mysql -u salesdesk_user -p salesdesk_db < db/NNNN_name.sql`, in order, or use the in-app runner.
 - `php -S` ignores `.htaccess`, so clean URLs and desk slugs won't route. Test through Apache (or a local
   Apache/MariaDB container) when routing matters.
-- Cron: `php cron/billing-daily.php`.
+- Cron: `php cron/billing-daily.php` (daily), `php cron/crm-alerts.php` (every 15 minutes).
 
 ## Conventions (follow these)
 

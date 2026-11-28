@@ -100,6 +100,9 @@ All passwords: `Password1!`
 
 # POPIA scrub — weekly Sunday 02:00
 0 2 * * 0 php /var/www/salesdesk/cron/popia-scrub.php >> /var/log/salesdesk/popia.log 2>&1
+
+# CRM alerts (untouched / stale leads, follow-up reminders, 08:00 morning summary) — every 15 minutes
+0,15,30,45 * * * * php /var/www/salesdesk/cron/crm-alerts.php >> /var/log/salesdesk/crm-alerts.log 2>&1
 ```
 
 ## Architecture reference

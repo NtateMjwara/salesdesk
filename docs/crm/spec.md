@@ -15,7 +15,10 @@ Branch `claude/crm`, migration `db/0027_crm.sql`, module `includes/crm.php`.
 - [x] Platform leads (no broker) shown to dealers and execs once 0027 has run, and closing one invoices the dealer the
       full commission (decided 28 Nov 2026, see `decision-log.md`). Admin → Payouts lists them as platform sales and
       has "Mark settled" for when the dealer pays.
-- [ ] `cron/crm-alerts.php`, digest, nudge-check hand-over
+- [x] `cron/crm-alerts.php` (every 15 minutes): untouched (2 business hours) and escalated (4) alerts by in-app +
+      email, stale alerts in-app during business hours, follow-up reminders in-app + email, the 08:00 morning summary on
+      business days, and `nudge-check.php` handing over its 48h / 5-day dealer nudges. Tested locally against fixed
+      timestamps across the Saturday close, the go-live cut-off and repeat runs.
 - [ ] Broker status-only view and email
 - [ ] POPIA scrub + Erase buyer data
 - [ ] My day on dashboards
@@ -275,4 +278,5 @@ do today.
 1. **Business hours:** are Mon–Fri 08:00–17:00 and Sat 08:00–13:00 right for most dealerships?
 2. **Can execs claim leads from the Unassigned queue themselves?** The spec says no: only the principal assigns.
 3. **Broker wording:** the copy in 3.6 that explains why contact details are gone.
-4. **Server:** a cron slot every 15 minutes for `cron/crm-alerts.php`. Check the host allows that frequency.
+4. **Server:** a cron slot every 15 minutes for `cron/crm-alerts.php`. Check the host allows that frequency. If it
+   only allows hourly, the job still works: alerts arrive up to an hour late.

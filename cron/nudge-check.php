@@ -91,6 +91,14 @@ try {
     $nudgeSent = 0;
     $flagged   = 0;
 
+    // 0027: once the CRM is installed, cron/crm-alerts.php tells dealers about
+    // untouched and stale leads, so only the 10-day admin flag runs here.
+    require_once $root . '/includes/crm.php';
+    $crmLive = sdCrmReady();
+    if ($crmLive) {
+        $log('CRM is live: 48h / 5-day dealer nudges are handled by crm-alerts.php.');
+    }
+
     foreach ($leads as $lead) {
         $leadId      = (int) $lead['lead_id'];
         $dealerId    = (int) $lead['dealer_id'];
@@ -126,7 +134,7 @@ try {
         }
 
         // ── 5-day nudge ───────────────────────────────────────────
-        if ($hours >= $h5d && !$lead['sent_5d']) {
+        if (!$crmLive && $hours >= $h5d && !$lead['sent_5d']) {
             $pdo->prepare("
                 INSERT IGNORE INTO nudges (lead_id, dealer_id, nudge_type, sent_at)
                 VALUES (?, ?, '5d', NOW())
@@ -145,7 +153,7 @@ try {
         }
 
         // ── 48-hour nudge ─────────────────────────────────────────
-        if ($hours >= $h48 && !$lead['sent_48h']) {
+        if (!$crmLive && $hours >= $h48 && !$lead['sent_48h']) {
             $pdo->prepare("
                 INSERT IGNORE INTO nudges (lead_id, dealer_id, nudge_type, sent_at)
                 VALUES (?, ?, '48h', NOW())

@@ -1,6 +1,6 @@
 # Logged-in platform UX campaign — brief
 
-**Status: direction agreed with Sfiso (28 Nov 2026, see section 9). Phase 1 (foundation) built and merged 28 Nov 2026. Phase 2 (dealer and exec) built and merged 28 Nov 2026.** Covers everything behind login: admins, dealers
+**Status: direction agreed with Sfiso (28 Nov 2026, see section 9). Phase 1 (foundation) built and merged 28 Nov 2026. Phase 2 (dealer and exec) built and merged 28 Nov 2026. Phase 3 (broker) built and merged 28 Nov 2026.** Covers everything behind login: admins, dealers
 (principal and workspace modes), sales execs and brokers. The public website comes later.
 
 ## 0. How this was put together
@@ -122,6 +122,7 @@ its existing tokens become the only colours allowed.
 | **Confirm sheet** | For destructive actions (mark lost, suspend, erase): a bottom sheet on phones, a dialog on desktop, saying what will happen. |
 | **Card** (phase 2) | `sdUiCard()`: a titled group of fields or facts, serif italic title. Settings and forms are built from cards. |
 | **Settings screen** (phase 2) | `sdUiSettings()`: iPhone-style. On phones the list of sections is the first screen and a section opens on its own with "All settings" to go back; on desktop the list sits on the left. |
+| **Copy button / pager** (phase 3) | `sdUiCopyButton()` shows only where copying works; `sdUiPager()` gives Previous · 1 … 4 5 6 … 12 · Next. |
 | **Read-only value / photo picker** (phase 2) | `sdUiReadonly()` for things people see but can't change here (and who to ask); `sdUiPhotoField()` for a logo or profile photo, previewed before saving. |
 
 A **UI kit page** (`/app/admin/ui-kit`, superadmin only) shows every component live, in every state, for review
@@ -224,7 +225,21 @@ Each phase ships on its own, is tested on a phone and a laptop for each role, an
    - **Settings:** the settings screen component for the dealer; one page of cards for the exec (`settings.css`).
    - The four patch files are gone: Analytics keeps its own stylesheet (`analytics.css`, loaded only there), the
      network roster cards moved into `dealer-network.css`, and Network and Plan use the shared page header.
-3. **Broker.** Today, Marketplace, My desk, Leads, Earnings, Networks, Plan.
+3. **Broker.** ✅ Built 28 Nov 2026. Today, Marketplace, My desk, Leads, Earnings, Networks, Plan.
+   - **Today:** the desk link front and centre (copy, WhatsApp, open), number cards, and a "What's new" feed of new
+     leads, stage changes and commission moves (`includes/broker_today.php`, `broker-today.css`).
+   - **Marketplace:** the filter bar; cards lead with what the broker earns and have one button, Add to desk (still in
+     place, with Undo); page numbers (`sdUiPager`). **My desk:** a Share sheet per car; Remove in the "⋯" menu with the
+     confirm sheet (`broker-market.css`, `broker-inventory.js`).
+   - **Leads:** the dealer's list-then-lead screen, still status only (`broker-leads.css` on top of `crm.css`).
+   - **Earnings:** owed to you / paid to you first, then commissions and payouts, then the bank account
+     (`broker-earnings.css`).
+   - **Networks, Plan, Choose cars:** shared header, pills, empty states and the confirm sheet (which can now sit on a
+     single button). Plan is display only: no prices, plan rules or billing wording changed.
+   - **Settings:** the settings screen component (You, Your desk, Password); the phone overflow is gone.
+   - New shared pieces: `sdUiCopyButton`, `sdUiPager`, row icon tones, `window.sdToast`, the card "⋯" menu in `ui.css`.
+   - Removed: `broker-inventory.css`, `desk-org.css` (nothing used them any more). The missing `broker.css` from the
+     audit is resolved: brokers use the shared components plus small page files.
 4. **Admin.** Sidebar groups, data tables, Users, Dealerships, Payouts, Audit and the rest; the orphaned pages
    removed.
 5. **Sweep.** Notifications, Settings, the remaining inline styles, plus an accessibility pass (contrast, focus

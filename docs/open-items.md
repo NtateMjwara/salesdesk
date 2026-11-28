@@ -33,6 +33,9 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
       `buyer_name` / `buyer_phone` nullable, so platform leads and the POPIA scrub work on a repo-built database.
 - [ ] `commissions.broker_id` is `NOT NULL` in the repo schema, but platform leads have no broker. Check how a
       platform-lead close behaves on the live database.
+- [ ] **Platform leads are invisible to dealers.** The dealer and exec lead lists join `users` on `leads.broker_id`
+      with an inner join, so a lead with no broker (platform car page) never shows up to be worked. Showing them is
+      a money question (what does closing one invoice, if anything?): Sfiso to decide.
 - [ ] `commissions.dealer_notes` isn't in the repo schema (`suspendDealer()` now skips it). Decide: add it by migration
       or remove the references.
 - [ ] Drop the unused `organizations.brands` and `organizations.agent_car_limit`.

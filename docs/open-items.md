@@ -71,8 +71,14 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
       `dealer-analytics-patch.css`, `dealer-settings-leads-team-patch.css`, `exec-leads-patch.css`. **Delete them on
       the server too.** One of them hid anything wider than the screen; with it gone, two phone layouts that were too
       wide (Leads, Today) were found and fixed properly.
-- [ ] The broker Settings page (`app/settings.php`) is wider than a phone screen (its old two-column layout). Fix in
-      UX phase 3 (broker).
+- [x] The broker Settings page was wider than a phone screen: rebuilt in UX phase 3.
+- [x] UX phase 3 deleted `assets/css/broker-inventory.css` and `assets/css/desk-org.css`. **Delete them on the server too.**
+- [ ] Broker Settings says the desk link "can only be changed once", but nothing enforces it (the rename can be repeated).
+      Decide: enforce it (e.g. refuse when an audit `salesdesk.slug_renamed` entry exists) or change the wording.
+- [ ] Cars listed through the step form before 28 Nov 2026 have web addresses missing every capital letter
+      (e.g. `2022-oyota-orolla`): the letters were stripped before lowercasing. Fixed for new cars. The old addresses
+      still work, so they're left alone (renaming would break links brokers have shared).
+- [ ] Notifications (every role) still has its old look and small text; it's in the phase 5 sweep.
 - [ ] There's no page to **edit a car** after it's listed (only pause, resume, sold). Worth adding: price and
       commission changes are common.
 

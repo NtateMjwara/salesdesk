@@ -65,7 +65,10 @@ system: `assets/css/tokens.css` (type scale, tap size, shell sizes), `assets/css
 JavaScript). Success messages show as a toast, errors inline. Live reference: `/app/admin/ui-kit`.
 
 Page-specific styles load through `$pageStyles` (and scripts through `$pageScripts`) only on their page: `today.css`,
-`crm.css` (leads), `cars.css`, `car-upload.css` + `car-upload.js`, `team.css`, `settings.css`, `analytics.css`.
+`crm.css` (leads), `cars.css`, `car-upload.css` + `car-upload.js`, `team.css`, `settings.css`, `analytics.css`; for
+brokers `broker-today.css`, `broker-market.css` + `broker-inventory.js`, `broker-leads.css`, `broker-earnings.css`,
+`networks.css`, `plans.css`, `broker-settings.js`. The broker "What's new" feed is `includes/broker_today.php`
+(`sdBrokerFeed()`, read-only).
 `dealer.css` still loads for dealer and exec roles until the remaining older pages (Analytics, Import, Invitations)
 are redone. Grids that hold one-line rows use `minmax(0, 1fr)` columns so long titles shorten with "…" instead of
 widening the page.

@@ -184,6 +184,14 @@ echo sdUiPageHeader('UI *kit*', 'Every shared component, live. New screens use t
   <?= $code("sdUiField('Phone', '<input class=\"ui-input\" id=\"phone\" name=\"phone\">', 'phone', 'Help text', \$error)") ?>
 </section>
 
+<section class="kit-section" id="copy-pager">
+  <h2 class="ui-section-title">Copy button and pager (phase 3)</h2>
+  <p class="kit-note">The copy button only appears where the browser can copy. The pager shows the first, last and nearby pages.</p>
+  <div class="ui-card__actions"><?= sdUiCopyButton('https://salesdesk.co.za/sipho-d/') ?></div>
+  <?= sdUiPager(5, 12, static fn(int $p): string => '#copy-pager') ?>
+  <?= $code("sdUiCopyButton(\$url)  ·  sdUiPager(\$page, \$pages, fn(int \$p) => '/app/broker/inventory?page=' . \$p)") ?>
+</section>
+
 <section class="kit-section" id="cards">
   <h2 class="ui-section-title">Cards, read-only values and photo picker (phase 2)</h2>
   <?= sdUiCard('Company *profile*',

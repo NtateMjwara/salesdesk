@@ -64,8 +64,8 @@ decisions win. Undecided items are marked **(undecided)**: ask before building o
 
 - **Logged-in UX campaign** (28 Nov 2026, `ux/brief.md`): bottom tab bar on phones; left sidebar on desktop for every
   role; the serif italic page title for every role; order: foundation → dealer/exec → broker → admin. The public
-  website comes later. Phase 2 (dealer and exec screens) built 28 Nov 2026 within those decisions; no pricing,
-  visibility or money rules changed.
+  website comes later. Phase 2 (dealer and exec screens) and phase 3 (broker screens) built 28 Nov 2026 within those
+  decisions; no pricing, visibility or money rules changed.
 
 ## Content admin
 - Whether content pages stay open to all admins: **(undecided)**. Most content features were removed in October,

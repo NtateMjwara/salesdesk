@@ -5,8 +5,12 @@ Branch `claude/crm`, migration `db/0027_crm.sql`, module `includes/crm.php`.
 
 **Build progress**
 - [x] Migration 0027 + `sdCrmReady()` + `sdCrmBackfill()` (tested locally on a repo-built and a live-shaped database)
-- [ ] Timeline, tasks and assignment on the dealer and exec leads pages (shared partial, `crm.css` / `crm.js`)
-- [ ] Lead submission: auto-assign and notify
+- [x] Timeline, tasks and assignment on the dealer and exec leads pages (`views/partials/crm/`, `crm.css`, `crm.js`),
+      work lists (Unassigned / Untouched / Overdue / Stale / Mine), contact buttons that log, stage changes and
+      confirm/dispute on the timeline, exec leads released on suspend/decline, assignment email. Inline CSS/JS removed
+      from both pages. Tested locally in a browser: each role, before and after 0027, viewer read-only, forged
+      writes refused, closing still creates the commission.
+- [ ] Lead submission: auto-assign and notify (**needed before 0027 goes live**, or new leads arrive unassigned)
 - [ ] `cron/crm-alerts.php`, digest, nudge-check hand-over
 - [ ] Broker status-only view and email
 - [ ] POPIA scrub + Erase buyer data

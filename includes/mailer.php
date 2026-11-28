@@ -312,6 +312,26 @@ HTML;
     return sendEmail($to, 'Your dealership on SalesDesk: ' . $companyName, $body);
 }
 
+/** CRM 0027: a lead was assigned to this person. Buyer first name only. */
+function sendLeadAssignedEmail(string $to, string $firstName, string $carTitle, string $buyerFirst, string $url): bool
+{
+    if ($to === '') {
+        return false;
+    }
+    $e     = static fn(string $v): string => htmlspecialchars($v, ENT_QUOTES, 'UTF-8');
+    $hello = $firstName !== '' ? 'Hi ' . $e($firstName) . ', ' : '';
+    $body  = <<<HTML
+<h2 style="font-size:20px;font-weight:700;color:#0f4c9e;margin:0 0 8px;">A new lead is yours</h2>
+<p style="font-size:15px;color:#475569;line-height:1.65;margin:0 0 20px;">
+  {$hello}{$e($buyerFirst)} enquired about the <strong>{$e($carTitle)}</strong> and the lead has been assigned to you.
+  Buyers who hear back quickly are far more likely to buy, so reach out as soon as you can.
+</p>
+<a href="{$e($url)}" style="display:inline-block;background:#0f4c9e;color:#fff;font-size:14px;font-weight:600;
+   padding:12px 24px;border-radius:8px;text-decoration:none;">Open the lead</a>
+HTML;
+    return sendEmail($to, 'New lead for you — ' . $carTitle, $body);
+}
+
 /** 0017: SalesDesk staff closed a deal for a principal — please confirm. */
 function sendDealConfirmationRequest(string $to, string $companyName, string $carTitle, float $gross, int $leadId): bool
 {

@@ -34,6 +34,7 @@ require_once '../../includes/database.php';
 require_once '../../includes/functions.php';
 require_once '../../includes/mailer.php';
 require_once '../../includes/dealer_context.php';
+require_once '../../includes/crm.php';   // 0027: release a departing exec's leads
 
 applyCachePolicy('auth');
 $ws = requireDealerWorkspace();   // 0015: principal, or admin in a dealer workspace
@@ -200,8 +201,10 @@ function _doReject(
     );
 
     sendSalesExecRejected($execEmail, $execName, $dealerName, $reason);
+    $released = sdCrmReleaseExecLeads($execUserId);   // 0027
 
-    $_SESSION['flash_ok'] = "{$execName}'s request has been declined.";
+    $_SESSION['flash_ok'] = "{$execName}'s request has been declined."
+        . ($released ? " Their {$released} open lead(s) are back in Unassigned." : '');
 }
 
 /**
@@ -246,6 +249,8 @@ function _doSuspend(
     $carNote = $pausedCount > 0
         ? " {$pausedCount} active listing(s) have been paused."
         : '';
+    $released = sdCrmReleaseExecLeads($execUserId);   // 0027
+    $carNote .= $released ? " Their {$released} open lead(s) are back in Unassigned." : '';
     $_SESSION['flash_ok'] = "{$execName} has been suspended.{$carNote}";
 }
 

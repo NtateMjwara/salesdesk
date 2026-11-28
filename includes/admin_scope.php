@@ -412,7 +412,9 @@ function adminReviewSalesExec(int $adminId, int $execId, string $action, string 
                 ['verification_status' => 'rejected', 'rejection_reason' => $reason,
                  'verified_by' => $adminId, 'via' => 'admin'], $adminId);
             sendSalesExecRejected($exec['email'], $name, $dealer, $reason);
-            return [true, "{$name}'s request to join {$dealer} was declined."];
+            require_once __DIR__ . '/crm.php';
+            $released = sdCrmReleaseExecLeads((int) $exec['user_id']);   // 0027
+            return [true, "{$name}'s request to join {$dealer} was declined." . ($released ? " {$released} open lead(s) went back to Unassigned." : '')];
 
         case 'suspend':
             $pdo->prepare("
@@ -430,7 +432,10 @@ function adminReviewSalesExec(int $adminId, int $execId, string $action, string 
                 ['verification_status' => $prev],
                 ['verification_status' => 'suspended', 'rejection_reason' => $reason,
                  'cars_paused' => $paused, 'via' => 'admin'], $adminId);
-            return [true, "{$name} suspended." . ($paused ? " {$paused} listing(s) paused." : '')];
+            require_once __DIR__ . '/crm.php';
+            $released = sdCrmReleaseExecLeads((int) $exec['user_id']);   // 0027
+            return [true, "{$name} suspended." . ($paused ? " {$paused} listing(s) paused." : '')
+                . ($released ? " {$released} open lead(s) went back to Unassigned." : '')];
 
         case 'reinstate':
             $pdo->prepare("

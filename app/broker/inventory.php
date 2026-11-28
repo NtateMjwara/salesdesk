@@ -42,6 +42,7 @@ require_once '../../includes/org_membership.php';
 require_once '../../includes/entitlements.php';
 require_once '../../includes/plan_grace.php';
 require_once '../../includes/vip_network.php';   // 4a
+require_once '../../includes/ui.php';            // UX phase 3: shared components
 
 applyCachePolicy('auth');
 requireLogin();
@@ -62,7 +63,7 @@ $deskStmt->execute([$userId]);
 $desk = $deskStmt->fetch();
 
 if (!$desk) {
-    redirect('/auth/register.php');
+    redirect('/auth/register');
 }
 
 $salesdeskId  = (int) $desk['id'];
@@ -84,8 +85,6 @@ $csrf         = generateCSRFToken();
 // back, so the broker stays on the same page, filters and scroll position.
 // Without JS the form posts normally and lands back on the same
 // Marketplace page (not "My Desk") via the "back" field.
-$flash      = '';
-$flashType  = 'ok';
 
 /** Marketplace query string to return to (allow-listed keys only). */
 function invBackQs(string $raw): string
@@ -195,12 +194,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $_SESSION[$ok ? 'flash_ok' : 'flash_error'] = $msg;
     // Removing happens on My Desk; adding stays in the Marketplace.
-    redirect('/app/broker/inventory.php?' . ($action === 'remove_from_desk' ? 'tab=desk' : ($backQs !== '' ? $backQs : 'tab=market')));
+    redirect('/app/broker/inventory?' . ($action === 'remove_from_desk' ? 'tab=desk' : ($backQs !== '' ? $backQs : 'tab=market')));
 }
 
-$flash      = $_SESSION['flash_ok']    ?? '';
-$flashError = $_SESSION['flash_error'] ?? '';
-unset($_SESSION['flash_ok'], $_SESSION['flash_error']);
+// UX phase 3: messages show as the app's toast (done) or inline banner (problem), from layout-app.php.
 
 $tab = $_GET['tab'] ?? 'market'; // 'market' | 'desk'
 
@@ -346,438 +343,270 @@ if ($brands) {
 $totalPages = max(1, (int)ceil($totalMkt / $perPage));
 
 // ── Render ────────────────────────────────────────────────────
-$pageTitle = 'Inventory | ' . $desk['display_name'];
+$pageTitle   = $tab === 'desk' ? 'My desk' : 'Marketplace';
+$pageStyles  = ['/assets/css/plans.css', '/assets/css/today.css', '/assets/css/broker-market.css'];
+$pageScripts = ['/assets/js/broker-inventory.js'];
+$e        = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+$rand     = static fn($v): string => 'R ' . number_format((float) $v, 0, '.', ' ');
+$atLimit  = !sdHasRoom($carLimit, $deskCount);
+$slots    = '<span class="mk-slots' . ($atLimit ? ' is-full' : '') . '" data-slot-count aria-live="polite"><span data-slot-used>' . $deskCount
+          . '</span> of <span data-slot-limit>' . $e(sdLimitText($carLimit)) . '</span> desk slots used</span>';
+$planText = $myPlan ? ' · <a class="mk-plan" href="/app/broker/plan">' . $e($myPlan['name']) . ' plan</a>' : '';
+$siteUrl  = rtrim(defined('SITE_URL') ? SITE_URL : 'https://salesdesk.co.za', '/');
+
 ob_start();
 ?>
-
-<!-- Flash messages -->
-<?php if ($flash): ?>
-<div class="alert alert-success" style="margin-bottom:1rem">
-  <i class="fa-solid fa-circle-check alert-icon"></i> <?= htmlspecialchars($flash) ?>
+<?php if ($tab === 'desk'): ?>
+<div class="ui-page-head">
+  <div class="ui-page-head__row">
+    <div class="ui-page-head__text">
+      <h1 class="ui-title">My <em>desk</em></h1>
+      <p class="ui-page-head__sub"><?= $slots . $planText ?></p>
+    </div>
+    <div class="ui-page-head__actions"><?= sdUiButton('Find cars', '/app/broker/inventory', 'primary', 'fa-solid fa-store') ?></div>
+  </div>
 </div>
-<?php endif; ?>
-<?php if ($flashError): ?>
-<div class="alert alert-error" style="margin-bottom:1rem">
-  <i class="fa-solid fa-circle-exclamation alert-icon"></i> <?= htmlspecialchars($flashError) ?>
+<?php else: ?>
+<div class="ui-page-head">
+  <div class="ui-page-head__row">
+    <div class="ui-page-head__text">
+      <h1 class="ui-title">The <em>marketplace</em></h1>
+      <p class="ui-page-head__sub">Cars you can share and earn on · <?= $slots . $planText ?></p>
+    </div>
+    <div class="ui-page-head__actions"><?= sdUiButton('My desk' . ($deskCount ? ' · ' . $deskCount : ''), '/app/broker/inventory?tab=desk', 'secondary', 'fa-solid fa-table-columns') ?></div>
+  </div>
 </div>
 <?php endif; ?>
 
 <?php require __DIR__ . '/../../views/partials/grace-banner.php'; ?>
 
-<!-- Page header with slot counter -->
-<div class="inv-header">
-  <div>
-    <h1 class="inv-title">Inventory</h1>
-    <p class="inv-sub">
-      <span class="slot-count <?= sdHasRoom($carLimit, $deskCount) ? '' : 'at-limit' ?>" data-slot-count aria-live="polite">
-        <span data-slot-used><?= $deskCount ?></span> / <span data-slot-limit><?= sdLimitText($carLimit) ?></span> desk slots used
-      </span>
-      <?php if ($myPlan): ?>
-      · <a class="plan-chip" href="/app/broker/plan"><?= htmlspecialchars($myPlan['name']) ?> plan</a>
-      <?php endif; ?>
-    </p>
-  </div>
-  <div style="display:flex;gap:6px;">
-    <a href="?tab=market<?= $q || $make || $province || $commType ? '&q='.urlencode($q).'&make='.urlencode($make).'&province='.urlencode($province) : '' ?>"
-       class="btn <?= $tab !== 'desk' ? 'btn-primary' : 'btn-ghost' ?> btn-sm">
-      <i class="fa-solid fa-shop"></i> Marketplace
-    </a>
-    <a href="?tab=desk" class="btn <?= $tab === 'desk' ? 'btn-primary' : 'btn-ghost' ?> btn-sm">
-      <i class="fa-solid fa-id-card"></i> My Desk
-      <?php if ($deskCount): ?>
-      <span style="background:rgba(255,255,255,.25);border-radius:9999px;padding:0 6px;font-size:10px;">
-        <?= $deskCount ?>
-      </span>
-      <?php endif; ?>
-    </a>
-  </div>
-</div>
-
 <?php if ($tab === 'desk'): ?>
-<!-- ══════════════════════════════════
-     MY DESK TAB
-     ══════════════════════════════════ -->
+<?php /* ══ MY DESK ══ */ ?>
 <?php if (empty($deskCars)): ?>
-<div class="empty">
-  <span class="empty-icon"><i class="fa-solid fa-id-card"></i></span>
-  Your desk is empty.<br>
-  <a href="?tab=market" style="color:var(--p)">Browse the marketplace</a> to add your first car.
-</div>
+<?= sdUiEmpty('Your desk is empty', 'Add cars from the Marketplace. They appear on your desk link, and you earn the commission when a buyer you sent buys.',
+    [['Find cars', '/app/broker/inventory']], 'fa-solid fa-table-columns') ?>
 <?php else: ?>
-<div class="car-grid">
+<div class="mk-grid">
   <?php foreach ($deskCars as $car):
     $imgs     = json_decode($car['image_urls'] ?? '[]', true) ?: [];
     $img      = $imgs[0] ?? null;
     $commRand = $car['commission_type'] === 'fixed'
-      ? (float)$car['commission_value']
-      : round((float)$car['price'] * ((float)$car['commission_value'] / 100), 2);
-    $publicCarUrl  = (defined('SITE_URL') ? SITE_URL : 'https://salesdesk.co.za')
-                     . '/c/' . htmlspecialchars($car['car_slug']) . '/';
-    $trackedCarUrl = $publicCarUrl . '?ref=' . urlencode($car['tracking_code']);
-    $carLabel      = "{$car['year']} {$car['make']} {$car['model']}";
-    $priceLabel    = 'R ' . number_format((float)$car['price'], 0, '.', ' ');
-    $waText        = "Check out this {$carLabel} for {$priceLabel}: {$trackedCarUrl}";
-    $isSold   = $car['car_status'] === 'sold';
-    $isPaused = $car['car_status'] === 'paused';
+      ? (float) $car['commission_value']
+      : round((float) $car['price'] * ((float) $car['commission_value'] / 100), 2);
+    $trackedCarUrl = $siteUrl . '/c/' . rawurlencode((string) $car['car_slug']) . '/?ref=' . urlencode((string) $car['tracking_code']);
+    $carLabel = "{$car['year']} {$car['make']} {$car['model']}";
+    $waText   = "Check out this {$carLabel} for " . $rand($car['price']) . ": {$trackedCarUrl}";
+    $status   = (string) $car['car_status'];
+    $live     = $status === 'active';
   ?>
-  <div class="car-card <?= $isSold ? 'car-sold' : ($isPaused ? 'car-paused' : '') ?>">
-    <div class="car-card-img">
-      <?php if ($img): ?>
-      <img src="<?= htmlspecialchars($img) ?>" alt="">
+  <article class="mk-card<?= $live ? '' : ' is-off' ?>">
+    <div class="mk-card__media">
+      <?php if ($img): ?><img src="<?= $e($img) ?>" alt="" loading="lazy"><?php else: ?><span class="mk-card__noimg"><i class="fa-solid fa-car-side" aria-hidden="true"></i></span><?php endif; ?>
+      <span class="mk-card__badge"><?= sdUiPill($status) ?></span>
+    </div>
+    <div class="mk-card__body">
+      <div class="mk-card__top">
+        <h3 class="mk-card__title"><?= $e($carLabel) ?></h3>
+        <?php if ($status !== 'sold'): ?>
+        <details class="car-menu mk-menu" data-ui-menu>
+          <summary class="ui-iconbtn" aria-label="More for the <?= $e($carLabel) ?>"><i class="fa-solid fa-ellipsis" aria-hidden="true"></i></summary>
+          <div class="car-menu__list">
+            <form method="POST" <?= sdUiConfirmAttrs('Take the ' . $carLabel . ' off your desk?', 'Its link stops working. You can add it again from the Marketplace.', 'Remove') ?>>
+              <input type="hidden" name="csrf_token" value="<?= $e($csrf) ?>">
+              <input type="hidden" name="action" value="remove_from_desk">
+              <input type="hidden" name="car_id" value="<?= (int) $car['id'] ?>">
+              <button class="ui-menu__item" type="submit"><i class="fa-solid fa-minus" aria-hidden="true"></i>Remove from desk</button>
+            </form>
+          </div>
+        </details>
+        <?php endif; ?>
+      </div>
+      <p class="mk-card__price"><?= $rand($car['price']) ?></p>
+      <p class="mk-card__dealer"><?= $e($car['dealer_name']) ?></p>
+      <p class="mk-card__meta">
+        <span><i class="fa-regular fa-eye" aria-hidden="true"></i> <?= (int) $car['views'] ?> view<?= (int) $car['views'] === 1 ? '' : 's' ?></span>
+        <span><i class="fa-solid fa-user-plus" aria-hidden="true"></i> <?= (int) $car['lead_count'] ?> lead<?= (int) $car['lead_count'] === 1 ? '' : 's' ?></span>
+      </p>
+      <p class="mk-earn"><i class="fa-solid fa-sack-dollar" aria-hidden="true"></i> You earn <strong><?= $rand($commRand) ?></strong> if a buyer you send buys</p>
+      <?php if ($live): ?>
+      <details class="ui-filter__panel mk-share" data-ui-sheet>
+        <summary class="ui-btn ui-btn--primary"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i><span>Share</span></summary>
+        <div class="ui-sheet" role="group" aria-label="Share the <?= $e($carLabel) ?>">
+          <div class="ui-sheet__grip" aria-hidden="true"></div>
+          <div class="ui-sheet__head"><strong>Share the <?= $e($carLabel) ?></strong></div>
+          <div class="ui-sheet__body">
+            <p class="mk-share__note">This link is yours: leads from it come to you.</p>
+            <label class="sr-only" for="shareUrl-<?= (int) $car['id'] ?>">Your link</label>
+            <input class="ui-input mk-share__url" id="shareUrl-<?= (int) $car['id'] ?>" value="<?= $e($trackedCarUrl) ?>" readonly>
+            <div class="mk-share__actions">
+              <a class="ui-btn ui-btn--primary" href="https://wa.me/?text=<?= rawurlencode($waText) ?>" target="_blank" rel="noopener">
+                <i class="fa-brands fa-whatsapp" aria-hidden="true"></i><span>WhatsApp</span></a>
+              <?= sdUiCopyButton($trackedCarUrl) ?>
+              <a class="ui-btn ui-btn--ghost" href="<?= $e($trackedCarUrl) ?>" target="_blank" rel="noopener"><span>Preview</span>
+                <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
+            </div>
+          </div>
+        </div>
+      </details>
       <?php else: ?>
-      <div class="car-img-placeholder"><i class="fa-solid fa-car-side"></i></div>
+      <p class="mk-card__off"><?= $status === 'sold' ? 'Sold by the dealership. It stays here for your records.' : 'Paused by the dealership, so its link is off for now.' ?></p>
       <?php endif; ?>
-      <div class="car-status-badge">
-        <?php if ($isSold): ?>
-        <span class="badge badge-sold">Sold</span>
-        <?php elseif ($isPaused): ?>
-        <span class="badge badge-paused">Paused</span>
-        <?php else: ?>
-        <span class="badge badge-active">Active</span>
-        <?php endif; ?>
-      </div>
     </div>
-    <div class="car-card-body">
-      <div class="car-card-title"><?= htmlspecialchars($car['year'].' '.$car['make'].' '.$car['model']) ?></div>
-      <div class="car-card-price">R <?= number_format((float)$car['price'], 0, '.', ',') ?></div>
-      <div class="car-card-dealer"><?= htmlspecialchars($car['dealer_name']) ?></div>
-      <div class="car-card-stats">
-        <span><i class="fa-solid fa-eye" style="font-size:10px"></i> <?= (int)$car['views'] ?> views</span>
-        <span><i class="fa-solid fa-user" style="font-size:10px"></i> <?= (int)$car['lead_count'] ?> leads</span>
-        <span style="color:var(--green);font-weight:600">
-          <?= $car['commission_type'] === 'fixed'
-            ? 'R '.number_format($commRand, 0, '.', ',').' earn'
-            : number_format((float)$car['commission_value'],1).'% earn' ?>
-        </span>
-      </div>
-
-      <!-- Share sheet (b4) -->
-      <?php if (!$isSold && !$isPaused): ?>
-      <div class="share-sheet" id="share-<?= $car['id'] ?>" style="display:none;margin-bottom:8px;">
-
-        <!-- URL row -->
-        <div class="share-url-row">
-          <input type="text" class="finput"
-                 value="<?= htmlspecialchars($trackedCarUrl) ?>"
-                 id="shareUrl-<?= $car['id'] ?>" readonly
-                 style="font-size:11px;font-family:var(--mono);">
-          <button class="btn btn-ghost btn-sm"
-                  onclick="copyShare(<?= $car['id'] ?>)"
-                  title="Copy link">
-            <i class="fa-solid fa-copy"></i>
-          </button>
-        </div>
-
-        <!-- Share options row -->
-        <div style="display:flex;gap:6px;margin-top:6px;">
-          <!-- WhatsApp -->
-          <a href="https://wa.me/?text=<?= urlencode($waText) ?>"
-             target="_blank" rel="noopener"
-             class="btn btn-sm btn-full"
-             style="background:#25D366;color:#fff;border:none;text-decoration:none;flex:1;">
-            <i class="fa-brands fa-whatsapp"></i> WhatsApp
-          </a>
-
-          <!-- View public listing -->
-          <a href="<?= htmlspecialchars($trackedCarUrl) ?>"
-             target="_blank" rel="noopener"
-             class="btn btn-ghost btn-sm"
-             title="Preview public listing">
-            <i class="fa-solid fa-arrow-up-right-from-square"></i>
-          </a>
-        </div>
-
-        <!-- Commission reminder -->
-        <div style="font-size:10px;color:var(--green);margin-top:6px;text-align:center;
-                    font-family:var(--mono);">
-          You earn <?= htmlspecialchars($commDisp ?? formatZAR($commRand)) ?> if this lead closes
-        </div>
-      </div>
-      <?php endif; ?>
-
-      <!-- Card actions: Share toggle + copy quick action + remove -->
-      <div class="car-card-actions">
-        <?php if (!$isSold && !$isPaused): ?>
-        <button class="btn btn-primary btn-sm" style="flex:1;"
-                onclick="toggleShare(<?= $car['id'] ?>)">
-          <i class="fa-solid fa-share-nodes"></i> Share
-        </button>
-        <button class="btn btn-ghost btn-sm"
-                onclick="copyShare(<?= $car['id'] ?>)"
-                title="Quick copy link">
-          <i class="fa-solid fa-copy"></i>
-        </button>
-        <?php endif; ?>
-        <?php if (!$isSold): ?>
-        <form method="POST" style="display:inline;">
-          <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
-          <input type="hidden" name="action"  value="remove_from_desk">
-          <input type="hidden" name="car_id"  value="<?= $car['id'] ?>">
-          <button class="btn btn-ghost btn-sm" type="submit"
-                  onclick="return confirm('Remove this car from your desk?')">
-            <i class="fa-solid fa-minus"></i>
-          </button>
-        </form>
-        <?php endif; ?>
-      </div><!-- /car-card-actions -->
-    </div>
-  </div>
+  </article>
   <?php endforeach; ?>
 </div>
 <?php endif; ?>
 
 <?php if ($parkedCars): ?>
-<!-- 3b: cars paused by the plan limit -->
-<section class="parked" aria-labelledby="parkedTitle">
-  <h2 class="parked-title" id="parkedTitle">
-    <i class="fa-solid fa-pause"></i> Paused cars <span class="parked-count"><?= count($parkedCars) ?></span>
-  </h2>
-  <p class="parked-sub">Hidden from your desk and links — over your plan's limit, or made network-only by their business. Nothing was deleted: bring one back when you have a free slot.</p>
-  <ul class="parked-list">
+<section class="mk-parked" aria-labelledby="parkedTitle">
+  <h2 class="ui-section-title" id="parkedTitle">Paused cars <?= sdUiPill('paused', (string) count($parkedCars)) ?></h2>
+  <p class="mk-parked__sub">Hidden from your desk and links: over your plan’s limit, or made network-only by their business. Nothing was deleted;
+    bring one back when you have a free slot.</p>
+  <div class="ui-list">
     <?php foreach ($parkedCars as $pc):
       $pImgs = json_decode($pc['image_urls'] ?? '[]', true) ?: [];
       $pImg  = $pImgs[0] ?? null;
       $pGone = $pc['status'] !== 'active';
-    ?>
-    <li class="parked-row<?= $pGone ? ' is-gone' : '' ?>">
-      <span class="parked-thumb">
-        <?php if ($pImg): ?><img src="<?= htmlspecialchars($pImg) ?>" alt="" loading="lazy"><?php else: ?><i class="fa-solid fa-car-side"></i><?php endif; ?>
+      $pName = $pc['year'] . ' ' . $pc['make'] . ' ' . $pc['model']; ?>
+    <div class="mk-parked__row<?= $pGone ? ' is-gone' : '' ?>">
+      <span class="mk-parked__thumb"><?php if ($pImg): ?><img src="<?= $e($pImg) ?>" alt="" loading="lazy"><?php else: ?><i class="fa-solid fa-car-side" aria-hidden="true"></i><?php endif; ?></span>
+      <span class="mk-parked__info">
+        <span class="mk-parked__name"><?= $e($pName) ?></span>
+        <span class="mk-parked__meta"><?= $rand($pc['price']) ?> · <?= (int) $pc['views'] ?> views · <?= (int) $pc['leads'] ?> leads
+          <?php if ($pGone): ?> · <strong><?= $e(ucfirst((string) $pc['status'])) ?> by the dealer</strong><?php endif; ?>
+          <?php if (!$pc['may_list']): ?> · <strong>Network only: <?= $e((string) ($pc['org_name'] ?: 'its business')) ?></strong><?php endif; ?></span>
       </span>
-      <span class="parked-info">
-        <span class="parked-name"><?= htmlspecialchars($pc['year'] . ' ' . $pc['make'] . ' ' . $pc['model']) ?></span>
-        <span class="parked-meta">R <?= number_format((float) $pc['price'], 0, '.', ',') ?>
-          · <?= (int) $pc['views'] ?> views · <?= (int) $pc['leads'] ?> leads
-          <?php if ($pGone): ?>· <strong><?= htmlspecialchars(ucfirst((string) $pc['status'])) ?> by the dealer</strong><?php endif; ?>
-          <?php if (!$pc['may_list']): /* 4a */ ?>· <strong class="parked-net">Network only — <?= htmlspecialchars((string) ($pc['org_name'] ?: 'its business')) ?></strong><?php endif; ?>
-        </span>
-      </span>
-      <span class="parked-actions">
-        <?php if (!$pGone && !$pc['may_list']): /* 4a */ ?>
-        <a class="btn btn-ghost btn-sm" href="/app/broker/networks">Join network</a>
+      <span class="mk-parked__actions">
+        <?php if (!$pGone && !$pc['may_list']): ?>
+        <?= sdUiButton('Join network', '/app/broker/networks', 'secondary') ?>
         <?php elseif (!$pGone): ?>
         <form method="POST">
-          <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
+          <input type="hidden" name="csrf_token" value="<?= $e($csrf) ?>">
           <input type="hidden" name="action" value="resume_parked">
           <input type="hidden" name="inv_id" value="<?= (int) $pc['inv_id'] ?>">
-          <button class="btn btn-ghost btn-sm" type="submit"<?= sdHasRoom($carLimit, $deskCount) ? '' : ' disabled title="Your desk is full"' ?>>
-            <i class="fa-solid fa-play"></i> Bring back
-          </button>
+          <button class="ui-btn ui-btn--secondary" type="submit"<?= $atLimit ? ' disabled title="Your desk is full"' : '' ?>><i class="fa-solid fa-play" aria-hidden="true"></i><span>Bring back</span></button>
         </form>
         <?php endif; ?>
-        <form method="POST" data-confirm="Remove this paused car for good? Its link stops working.">
-          <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
+        <form method="POST" <?= sdUiConfirmAttrs('Remove the ' . $pName . ' for good?', 'Its link stops working. You can still add it again from the Marketplace if it’s there.', 'Remove for good') ?>>
+          <input type="hidden" name="csrf_token" value="<?= $e($csrf) ?>">
           <input type="hidden" name="action" value="drop_parked">
           <input type="hidden" name="inv_id" value="<?= (int) $pc['inv_id'] ?>">
-          <button class="btn btn-ghost btn-sm" type="submit" aria-label="Remove for good"><i class="fa-solid fa-xmark"></i></button>
+          <button class="ui-iconbtn" type="submit" aria-label="Remove the <?= $e($pName) ?> for good"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
         </form>
       </span>
-    </li>
+    </div>
     <?php endforeach; ?>
-  </ul>
+  </div>
 </section>
 <?php endif; ?>
 
 <?php else: ?>
-<!-- ══════════════════════════════════
-     MARKETPLACE TAB
-     ══════════════════════════════════ -->
-
-<!-- 0013: desk organisation catalogue notice -->
+<?php /* ══ MARKETPLACE ══ */ ?>
 <?php if ($rules['mode'] === 'agent' && $brands): ?>
-<div class="dorg-banner">
-  <i class="fa-solid fa-building"></i>
-  <span>Showing <strong><?= htmlspecialchars($rules['org']['org_name']) ?></strong> stock:</span>
-  <span class="dorg-brands"><?php foreach ($brands as $b): ?><span class="dorg-brand"><?= htmlspecialchars($b) ?></span><?php endforeach; ?></span>
+<div class="alert alert-info today-alert">
+  <i class="fa-solid fa-building alert-icon" aria-hidden="true"></i>
+  <div>Showing <strong><?= $e($rules['org']['org_name']) ?></strong> stock: <?= $e(implode(', ', $brands)) ?>.</div>
 </div>
 <?php elseif (!$rules['can_add']): ?>
-<div class="dorg-banner <?= $rules['mode'] === 'pending' ? 'dorg-banner-pending' : 'dorg-banner-suspended' ?>">
-  <i class="fa-solid <?= $rules['mode'] === 'pending' ? 'fa-clock' : 'fa-pause' ?>"></i>
-  <span><?= htmlspecialchars($rules['message']) ?></span>
-  <a href="/app/broker/networks">Details</a>
+<div class="alert <?= $rules['mode'] === 'pending' ? 'alert-warn' : 'alert-error' ?> today-alert">
+  <i class="fa-solid <?= $rules['mode'] === 'pending' ? 'fa-clock' : 'fa-pause' ?> alert-icon" aria-hidden="true"></i>
+  <div><?= $e($rules['message']) ?> <a href="/app/broker/networks">Details</a></div>
 </div>
 <?php endif; ?>
 
-<!-- Filter bar -->
-<form method="GET" action="" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:1rem;align-items:flex-end;">
-  <input type="hidden" name="tab" value="market">
-  <div>
-    <div class="flabel" style="margin-bottom:4px;">Search</div>
-    <input class="finput" name="q" value="<?= htmlspecialchars($q) ?>"
-           placeholder="Make, model…" style="width:180px;">
-  </div>
-  <div>
-    <div class="flabel" style="margin-bottom:4px;">Make</div>
-    <select class="finput" name="make" style="width:140px;">
-      <option value="">All makes</option>
-      <?php foreach ($allMakes as $m): ?>
-      <option value="<?= htmlspecialchars($m) ?>" <?= $make === $m ? 'selected' : '' ?>>
-        <?= htmlspecialchars($m) ?>
-      </option>
-      <?php endforeach; ?>
-    </select>
-  </div>
-  <div>
-    <div class="flabel" style="margin-bottom:4px;">Commission</div>
-    <select class="finput" name="comm_type" style="width:130px;">
-      <option value="">Any type</option>
-      <option value="fixed"      <?= $commType === 'fixed'      ? 'selected' : '' ?>>Fixed (R)</option>
-      <option value="percentage" <?= $commType === 'percentage' ? 'selected' : '' ?>>Percentage (%)</option>
-    </select>
-  </div>
-  <?php if ($myNetworks): /* 4a */ ?>
-  <div>
-    <div class="flabel" style="margin-bottom:4px;">Networks</div>
-    <select class="finput mkt-net-select" name="net">
-      <option value="">All cars</option>
-      <option value="mine" <?= $net === 'mine' ? 'selected' : '' ?>>My networks’ cars</option>
-      <?php foreach ($myNetworks as $nid => $nname): ?>
-      <option value="<?= (int) $nid ?>" <?= $net === (string) $nid ? 'selected' : '' ?>><?= htmlspecialchars($nname) ?></option>
-      <?php endforeach; ?>
-    </select>
-  </div>
-  <?php endif; ?>
-  <div>
-    <div class="flabel" style="margin-bottom:4px;">Sort</div>
-    <select class="finput" name="sort" style="width:160px;">
-      <option value="commission_desc" <?= $sort === 'commission_desc' ? 'selected' : '' ?>>Commission (high→low)</option>
-      <option value="newest"          <?= $sort === 'newest'          ? 'selected' : '' ?>>Newest first</option>
-      <option value="fewest_brokers"  <?= $sort === 'fewest_brokers'  ? 'selected' : '' ?>>Fewest brokers</option>
-      <option value="price_asc"       <?= $sort === 'price_asc'       ? 'selected' : '' ?>>Price (low→high)</option>
-      <option value="price_desc"      <?= $sort === 'price_desc'      ? 'selected' : '' ?>>Price (high→low)</option>
-    </select>
-  </div>
-  <div style="display:flex;gap:6px;align-items:flex-end;">
-    <button class="btn btn-ghost btn-sm" type="submit">Filter</button>
-    <?php if ($q || $make || $province || $commType || $net !== ''): ?>
-    <a href="?tab=market" class="btn btn-ghost btn-sm">Clear</a>
-    <?php endif; ?>
-  </div>
-</form>
-
-<!-- Results count -->
-<p style="font-size:12px;color:var(--muted);margin-bottom:.75rem;">
-  <?= number_format($totalMkt) ?> car<?= $totalMkt !== 1 ? 's' : '' ?> available
-</p>
+<?php
+$makeOpts = ['' => 'All makes'];
+foreach ($allMakes as $m) { $makeOpts[$m] = $m; }
+$fields = [
+    ['name' => 'make', 'label' => 'Make', 'options' => $makeOpts],
+    ['name' => 'comm_type', 'label' => 'Commission', 'options' => ['' => 'Any type', 'fixed' => 'Fixed amount', 'percentage' => 'Percentage']],
+];
+if ($myNetworks) {   // 4a
+    $netOpts = ['' => 'All cars', 'mine' => 'My networks’ cars'];
+    foreach ($myNetworks as $nid => $nname) { $netOpts[(string) $nid] = $nname; }
+    $fields[] = ['name' => 'net', 'label' => 'Networks', 'options' => $netOpts];
+}
+$fields[] = ['name' => 'sort', 'label' => 'Sort by', 'options' => [
+    '' => 'Highest commission', 'newest' => 'Newest first', 'fewest_brokers' => 'Fewest brokers sharing',
+    'price_asc' => 'Price: low to high', 'price_desc' => 'Price: high to low']];
+$filterParams = ['tab' => 'market', 'q' => $q, 'make' => $make, 'comm_type' => $commType, 'net' => $net, 'sort' => $sort === 'commission_desc' ? '' : $sort];
+echo sdUiFilterBar([
+    'action' => '/app/broker/inventory', 'params' => $filterParams,
+    'search' => ['name' => 'q', 'placeholder' => 'Search make or model'],
+    'fields' => $fields, 'keep' => ['tab'], 'count' => $totalMkt, 'noun' => ['car', 'cars'],
+]);
+$filtered = $q !== '' || $make !== '' || $commType !== '' || $net !== '';
+?>
 
 <?php if (empty($mktCars)): ?>
-<div class="empty">
-  <span class="empty-icon"><i class="fa-solid fa-car-on"></i></span>
-  No cars match your filters.
-</div>
+<?= $filtered
+    ? sdUiEmpty('Nothing matches these filters', 'Try another make, or clear the filters to see every car.', [['Clear filters', '/app/broker/inventory', 'secondary']], 'fa-solid fa-magnifying-glass', 'no-results')
+    : sdUiEmpty('No cars to share right now', 'Dealerships are adding cars all the time. Check back soon.', [], 'fa-solid fa-car-on') ?>
 <?php else: ?>
-<div class="car-grid">
+<div class="mk-grid">
   <?php foreach ($mktCars as $car):
     $imgs     = json_decode($car['image_urls'] ?? '[]', true) ?: [];
     $img      = $imgs[0] ?? null;
     $commRand = $car['commission_type'] === 'fixed'
-      ? (float)$car['commission_value']
-      : round((float)$car['price'] * ((float)$car['commission_value'] / 100), 2);
-    $onDesk   = (bool)((int)$car['on_desk']);
-    $atLimit  = !sdHasRoom($carLimit, $deskCount);
+      ? (float) $car['commission_value']
+      : round((float) $car['price'] * ((float) $car['commission_value'] / 100), 2);
+    $onDesk   = (bool) ((int) $car['on_desk']);
+    $carLabel = "{$car['year']} {$car['make']} {$car['model']}";
+    $bonus    = $myBonuses[(int) $car['org_id']] ?? null;
   ?>
-  <div class="car-card">
-    <div class="car-card-img">
-      <?php if ($img): ?>
-      <img src="<?= htmlspecialchars($img) ?>" alt="">
-      <?php else: ?>
-      <div class="car-img-placeholder"><i class="fa-solid fa-car-side"></i></div>
-      <?php endif; ?>
+  <article class="mk-card<?= $onDesk ? ' is-added' : '' ?>">
+    <div class="mk-card__media">
+      <?php if ($img): ?><img src="<?= $e($img) ?>" alt="" loading="lazy"><?php else: ?><span class="mk-card__noimg"><i class="fa-solid fa-car-side" aria-hidden="true"></i></span><?php endif; ?>
       <?php if ($car['dealer_verification'] === 'verified'): ?>
-      <div class="car-status-badge">
-        <span class="badge badge-verified" style="font-size:9px"><i class="fa-solid fa-circle-check" style="font-size:8px"></i> Verified</span>
-      </div>
+      <span class="mk-card__badge"><?= sdUiPill('verified', 'Verified dealer') ?></span>
       <?php endif; ?>
       <?php if ((int) $car['network_exclusive']): /* 4a */ ?>
-      <span class="net-only-badge" title="Only your network’s brokers can list this car"><i class="fa-solid fa-lock" aria-hidden="true"></i> Network only</span>
+      <span class="mk-card__net" title="Only your network’s brokers can list this car"><i class="fa-solid fa-lock" aria-hidden="true"></i> Network only</span>
       <?php endif; ?>
     </div>
-    <div class="car-card-body">
-      <div class="car-card-title"><?= htmlspecialchars($car['year'].' '.$car['make'].' '.$car['model']) ?></div>
-      <div class="car-card-price">R <?= number_format((float)$car['price'], 0, '.', ',') ?></div>
-      <div class="car-card-dealer">
-        <?= htmlspecialchars($car['dealer_name']) ?>
-        <?php if ($car['dealer_city']): ?>
-        · <?= htmlspecialchars($car['dealer_city']) ?>
-        <?php endif; ?>
-      </div>
-
-      <div class="comm-chip">
-        <i class="fa-solid fa-sack-dollar" style="font-size:10px"></i>
-        <?php if ($car['commission_type'] === 'fixed'): ?>
-          Earn <strong>R <?= number_format($commRand, 0, '.', ',') ?></strong>
+    <div class="mk-card__body">
+      <h3 class="mk-card__title"><?= $e($carLabel) ?></h3>
+      <p class="mk-card__price"><?= $rand($car['price']) ?></p>
+      <p class="mk-card__dealer"><?= $e($car['dealer_name']) ?><?= $car['dealer_city'] ? ' · ' . $e($car['dealer_city']) : '' ?></p>
+      <p class="mk-earn"><i class="fa-solid fa-sack-dollar" aria-hidden="true"></i> You earn <strong><?= $rand($commRand) ?></strong>
+        <?php if ($car['commission_type'] !== 'fixed'): ?><span class="mk-earn__pct">(<?= $e(rtrim(rtrim(number_format((float) $car['commission_value'], 2, '.', ''), '0'), '.')) ?>%)</span><?php endif; ?></p>
+      <?php if ($bonus): /* 4a */ ?>
+      <p class="mk-bonus"><i class="fa-solid fa-gift" aria-hidden="true"></i> Network bonus <strong>+<?= $rand(sdBonusAmount($bonus['type'], $bonus['value'], $car['price'])) ?></strong></p>
+      <?php endif; ?>
+      <p class="mk-card__meta">
+        <?php if ($car['mileage']): ?><span><?= number_format((int) $car['mileage'], 0, '.', ' ') ?> km</span><?php endif; ?>
+        <span><?= $e(ucfirst((string) $car['condition_type'])) ?></span>
+        <span><i class="fa-solid fa-users" aria-hidden="true"></i> <?= (int) $car['broker_count'] ?> broker<?= (int) $car['broker_count'] === 1 ? '' : 's' ?> sharing</span>
+      </p>
+      <div class="mk-card__action">
+        <?php if ($onDesk): ?>
+        <a class="ui-btn ui-btn--secondary mk-added" href="/app/broker/inventory?tab=desk"><i class="fa-solid fa-check" aria-hidden="true"></i><span>On your desk</span></a>
+        <?php elseif (!$rules['can_add']): ?>
+        <button class="ui-btn ui-btn--secondary" type="button" disabled><i class="fa-solid fa-lock" aria-hidden="true"></i><span><?= $rules['mode'] === 'pending' ? 'Waiting for approval' : 'Not available' ?></span></button>
         <?php else: ?>
-          Earn <strong><?= number_format((float)$car['commission_value'], 1) ?>%</strong>
-          <span style="color:var(--faint)">(R <?= number_format($commRand, 0, '.', ',') ?>)</span>
+        <form method="POST" data-add-to-desk>
+          <input type="hidden" name="csrf_token" value="<?= $e($csrf) ?>">
+          <input type="hidden" name="action" value="add_to_desk">
+          <input type="hidden" name="car_id" value="<?= (int) $car['id'] ?>">
+          <input type="hidden" name="back" value="<?= $e($mktBackQs) ?>">
+          <?php if ($atLimit): ?>
+          <button class="ui-btn ui-btn--secondary" type="submit" disabled data-full title="Your desk is full (<?= $e(sdLimitText($carLimit)) ?> cars)"><i class="fa-solid fa-lock" aria-hidden="true"></i><span>Desk full</span></button>
+          <?php else: ?>
+          <button class="ui-btn ui-btn--primary" type="submit"><i class="fa-solid fa-plus" aria-hidden="true"></i><span>Add to desk</span></button>
+          <?php endif; ?>
+        </form>
         <?php endif; ?>
       </div>
-      <?php if ($b = $myBonuses[(int) $car['org_id']] ?? null): /* 4a */ ?>
-      <div class="net-bonus-chip" title="Network bonus from <?= htmlspecialchars($myNetworks[(int) $car['org_id']] ?? 'your network', ENT_QUOTES) ?>">
-        <i class="fa-solid fa-gift" aria-hidden="true"></i> Network bonus <strong>+R <?= number_format(sdBonusAmount($b['type'], $b['value'], $car['price']), 0, '.', ',') ?></strong>
-        <?php if ($b['type'] === 'percentage'): ?><span class="net-bonus-chip__rand">(<?= htmlspecialchars(rtrim(rtrim(number_format((float) $b['value'], 2, '.', ''), '0'), '.')) ?>%)</span><?php endif; ?>
-      </div>
-      <?php endif; ?>
-
-      <div class="car-card-stats">
-        <?php if ($car['mileage']): ?>
-        <span><?= number_format((int)$car['mileage']) ?> km</span>
-        <?php endif; ?>
-        <span><?= ucfirst($car['condition_type']) ?></span>
-        <span><i class="fa-solid fa-users" style="font-size:10px"></i> <?= (int)$car['broker_count'] ?> broker<?= $car['broker_count'] !== 1 ? 's' : '' ?></span>
-      </div>
-
-      <?php if ($onDesk): ?>
-      <button class="btn btn-ghost btn-sm" disabled style="width:100%;margin-top:8px;opacity:.6">
-        <i class="fa-solid fa-check"></i> Already on your desk
-      </button>
-      <?php elseif (!$rules['can_add']): ?>
-      <button class="btn btn-ghost btn-sm" disabled style="width:100%;margin-top:8px">
-        <i class="fa-solid fa-lock"></i> <?= $rules['mode'] === 'pending' ? 'Awaiting approval' : 'Unavailable' ?>
-      </button>
-      <?php elseif ($atLimit): ?>
-      <button class="btn btn-ghost btn-sm" disabled style="width:100%;margin-top:8px"
-              title="Desk full (<?= sdLimitText($carLimit) ?> cars max)">
-        <i class="fa-solid fa-lock"></i> Desk full
-      </button>
-      <?php else: ?>
-      <form method="POST" class="inv-add-form" data-add-to-desk>
-        <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
-        <input type="hidden" name="action" value="add_to_desk">
-        <input type="hidden" name="car_id" value="<?= $car['id'] ?>">
-        <input type="hidden" name="back" value="<?= htmlspecialchars($mktBackQs) ?>">
-        <button class="btn btn-primary btn-sm inv-add-btn" type="submit">
-          <i class="fa-solid fa-plus"></i> Add to Desk
-        </button>
-      </form>
-      <?php endif; ?>
     </div>
-  </div>
+  </article>
   <?php endforeach; ?>
 </div>
-
-<!-- Pagination -->
-<?php if ($totalPages > 1): ?>
-<div style="display:flex;gap:6px;justify-content:center;margin-top:1.5rem;flex-wrap:wrap;">
-  <?php for ($p = 1; $p <= $totalPages; $p++): ?>
-  <?php $pqs = http_build_query(array_filter(['tab'=>'market','q'=>$q,'make'=>$make,'province'=>$province,'comm_type'=>$commType,'sort'=>$sort,'page'=>$p])); ?>
-  <a href="?<?= $pqs ?>"
-     style="padding:5px 11px;border-radius:6px;font-size:12px;font-family:var(--mono);
-            border:1px solid <?= $p === $page ? 'var(--p)' : 'var(--border)' ?>;
-            background:<?= $p === $page ? 'var(--p)' : 'transparent' ?>;
-            color:<?= $p === $page ? '#fff' : 'var(--muted)' ?>;
-            text-decoration:none;">
-    <?= $p ?>
-  </a>
-  <?php endfor; ?>
-</div>
-<?php endif; ?>
+<?= sdUiPager($page, $totalPages, static fn(int $p): string => '/app/broker/inventory?' . http_build_query(array_filter(
+    ['q' => $q, 'make' => $make, 'comm_type' => $commType, 'net' => $net, 'sort' => $sort === 'commission_desc' ? '' : $sort, 'page' => $p > 1 ? $p : ''],
+    static fn($v) => $v !== '' && $v !== null))) ?>
 <?php endif; ?>
 <?php endif; /* tab */ ?>
 
-
-
 <?php
 $pageContent = ob_get_clean();
-$pageStyles  = ['/assets/css/desk-org.css', '/assets/css/plans.css', '/assets/css/broker-inventory.css'];
-$pageScripts = ['/assets/js/broker-inventory.js'];
-$flashError  = '';   // already shown above — stop layout-app printing it a second time
 require_once '../../views/layout-app.php';

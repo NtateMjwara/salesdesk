@@ -266,7 +266,7 @@ function handleWizardDesk(): never
     $slug = substr($slug, 0, 60);
 
     if (!$slug) {
-        $slug = strtolower(preg_replace('/[^a-z0-9]/', '-', explode('@', $wz['email'] ?? 'desk')[0]));
+        $slug = preg_replace('/[^a-z0-9]/', '-', strtolower(explode('@', $wz['email'] ?? 'desk')[0]));   // lowercase first, or capitals are lost
         $slug = trim(substr($slug, 0, 60), '-') ?: 'my-desk';
     }
 

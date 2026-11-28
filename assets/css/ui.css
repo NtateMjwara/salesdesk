@@ -111,7 +111,7 @@
   font-size: var(--ui-fs-caption); line-height: 20px; text-align: center;
 }
 .ui-filter__applied { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
-.ui-filter__clear { font-size: 14px; color: var(--p); text-decoration: none; padding: 6px 4px; }
+.ui-filter__clear { display: inline-flex; align-items: center; min-height: 40px; font-size: 14px; color: var(--p); text-decoration: none; padding: 0 4px; }
 .ui-filter__count { margin-left: auto; font-size: 14px; color: var(--muted); }
 .ui-filter__go { margin-top: 8px; }
 
@@ -343,3 +343,37 @@ select.ui-input { appearance: none; padding-right: 36px; cursor: pointer;
   .ui-settings__back { display: none; }
   .ui-settings__nav .ui-row__go { display: none; }
 }
+
+/* List-row icon colours (sdUiRow 'tone') */
+.ui-row__lead--green { background: var(--gr-bg); color: var(--green); }
+.ui-row__lead--amber { background: var(--amb-bg); color: var(--amber); }
+.ui-row__lead--red   { background: var(--red-bg); color: var(--red); }
+.ui-row__lead--grey  { background: var(--bg); color: var(--faint); }
+.ui-btn.is-done { border-color: var(--gr-b); color: var(--green); background: var(--gr-bg); }   /* copy button after copying */
+
+/* Toasts raised from script (window.sdToast) */
+.ui-toast.is-error > i { color: #fca5a5; }
+.ui-toast__link { color: #fff; font-weight: 600; text-decoration: underline; white-space: nowrap; }
+
+/* ── Pager (page numbers) ─────────────────────────────────── */
+.ui-pager { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; margin-top: 24px; }
+.ui-pager a, .ui-pager span {
+  display: inline-flex; align-items: center; justify-content: center; min-width: var(--ui-tap); height: var(--ui-tap); padding: 0 12px;
+  border-radius: var(--r-sm); border: 1px solid var(--border); background: var(--white); color: var(--text2);
+  font-size: var(--ui-fs-body); text-decoration: none;
+}
+.ui-pager a:hover { border-color: var(--p-b); color: var(--p); }
+.ui-pager .is-current { background: var(--p); border-color: var(--p); color: #fff; font-weight: 600; }
+.ui-pager .is-gap { border: 0; background: none; min-width: 20px; padding: 0; }
+
+/* ── Card "⋯" menu (<details class="car-menu" data-ui-menu>): dealer Cars, broker My desk ── */
+.car-menu { position: relative; flex-shrink: 0; margin: -6px -10px 0 0; }
+.car-menu > summary { list-style: none; cursor: pointer; }
+.car-menu > summary::-webkit-details-marker { display: none; }
+.car-menu[open] > summary { background: var(--bg); }
+.car-menu__list {
+  position: absolute; right: 0; top: calc(100% + 4px); z-index: var(--z-dropdown); min-width: 200px; padding: 6px;
+  background: var(--white); border: 1px solid var(--border); border-radius: var(--r-md); box-shadow: var(--shadow-lg);
+}
+.car-menu__list form { margin: 0; }
+.car-menu__list .ui-menu__item { width: 100%; border: 0; background: none; cursor: pointer; font-family: var(--sans); text-align: left; }

@@ -35,9 +35,9 @@ $gbOnKeepPage = str_starts_with((string) parse_url($_SERVER['REQUEST_URI'] ?? ''
   </div>
   <div class="grace-banner__actions">
     <?php if (!$gbOnKeepPage): ?>
-    <a class="btn btn-warn btn-sm" href="/app/broker/keep-cars">Choose cars</a>
+    <a class="ui-btn ui-btn--primary" href="/app/broker/keep-cars">Choose cars</a>
     <?php endif; ?>
-    <a class="btn btn-ghost btn-sm" href="/app/broker/plan">Upgrade</a>
+    <a class="ui-btn ui-btn--secondary" href="/app/broker/plan">Upgrade</a>
   </div>
 </div>
 <?php else: ?>
@@ -51,8 +51,8 @@ $gbOnKeepPage = str_starts_with((string) parse_url($_SERVER['REQUEST_URI'] ?? ''
     </span>
   </div>
   <div class="grace-banner__actions">
-    <a class="btn btn-ghost btn-sm" href="/app/broker/inventory.php?tab=desk#parkedTitle">See paused cars</a>
-    <a class="btn btn-ghost btn-sm" href="/app/broker/plan">Upgrade</a>
+    <a class="ui-btn ui-btn--secondary" href="/app/broker/inventory?tab=desk#parkedTitle">See paused cars</a>
+    <a class="ui-btn ui-btn--secondary" href="/app/broker/plan">Upgrade</a>
   </div>
 </div>
 <?php endif; ?>

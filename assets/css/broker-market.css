@@ -1,0 +1,77 @@
+/* SalesDesk: broker Marketplace and My desk (UX phase 3). Header, filters, pills, sheets, menus and the
+   pager come from ui.css; this file is the car cards, the earnings line, sharing and paused cars. */
+
+.mk-slots { white-space: nowrap; }
+.mk-slots.is-full { color: var(--red); font-weight: 600; }
+.mk-plan { font-weight: 600; text-decoration: none; }
+
+.mk-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); }
+.mk-card { display: flex; flex-direction: column; background: var(--white); border: 1px solid var(--border); border-radius: var(--r-lg); }
+.mk-card.is-off .mk-card__media img { filter: grayscale(.6); opacity: .8; }
+.mk-card__media { position: relative; aspect-ratio: 16 / 10; background: var(--bg); border-radius: var(--r-lg) var(--r-lg) 0 0; overflow: hidden; }
+.mk-card__media img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mk-card__noimg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--faint); font-size: 32px; }
+.mk-card__media:has(.mk-card__noimg) { aspect-ratio: 16 / 6; }
+.mk-card__badge { position: absolute; top: 10px; left: 10px; }
+.mk-card__net {
+  position: absolute; top: 10px; right: 10px; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px;
+  border-radius: var(--r-full); background: rgba(10, 22, 40, .78); color: #fff; font-size: var(--ui-fs-caption); font-weight: 600;
+}
+.mk-card__body { display: flex; flex-direction: column; gap: 6px; flex: 1; padding: 14px 16px 16px; }
+.mk-card__top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.mk-card__title { margin: 0; font-size: var(--ui-fs-emph); font-weight: 600; color: var(--text); line-height: 1.3; padding-top: 4px; }
+.mk-card__price { margin: 0; font-size: var(--ui-fs-section); font-weight: 600; color: var(--p); }
+.mk-card__dealer { margin: 0; font-size: 14px; color: var(--text2); }
+.mk-card__meta { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; font-size: 14px; color: var(--muted); }
+.mk-card__meta i { color: var(--faint); margin-right: 3px; }
+.mk-card__off { margin: auto 0 0; padding-top: 8px; font-size: 14px; color: var(--muted); }
+.mk-card__action { margin-top: auto; padding-top: 8px; }
+.mk-card__action .ui-btn, .mk-card__action form, .mk-share, .mk-share > summary { width: 100%; }
+.mk-card__action form { margin: 0; }
+.mk-menu { margin: -6px -10px 0 0; }
+
+/* What the broker earns: the reason to share a car */
+.mk-earn {
+  margin: 4px 0 0; padding: 8px 12px; border-radius: var(--r-sm); background: var(--gr-bg); border: 1px solid var(--gr-b);
+  color: var(--green); font-size: 14px;
+}
+.mk-earn i { margin-right: 4px; }
+.mk-earn__pct { color: var(--text2); }
+.mk-bonus { margin: 0; font-size: 14px; color: var(--purple, #6d28d9); }
+.mk-bonus i { margin-right: 4px; }
+
+/* Added in place (assets/js/broker-inventory.js) */
+.mk-added-row { display: flex; gap: 8px; }
+.mk-added-row .mk-added { flex: 1; }
+.mk-added { color: var(--green); border-color: var(--gr-b); background: var(--gr-bg); }
+
+/* Share sheet (My desk) */
+.mk-share { margin-top: auto; padding-top: 8px; }
+.mk-share__note { margin: 0; font-size: var(--ui-fs-body); color: var(--text2); }
+.mk-share__url { font-size: 14px; color: var(--text2); background: var(--bg); }
+.mk-share__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.mk-share__actions > * { flex: 1 1 auto; }
+
+/* Paused cars */
+.mk-parked { margin-top: 32px; }
+.mk-parked .ui-section-title { display: flex; align-items: center; gap: 8px; }
+.mk-parked__sub { margin: 4px 0 12px; font-size: var(--ui-fs-body); color: var(--muted); }
+.mk-parked__row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--border); }
+.mk-parked__row:first-child { border-top: 0; }
+.mk-parked__row.is-gone { opacity: .7; }
+.mk-parked__thumb {
+  flex-shrink: 0; width: 64px; height: 48px; border-radius: var(--r-sm); overflow: hidden; background: var(--bg);
+  display: flex; align-items: center; justify-content: center; color: var(--faint);
+}
+.mk-parked__thumb img { width: 100%; height: 100%; object-fit: cover; }
+.mk-parked__info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.mk-parked__name { font-size: var(--ui-fs-emph); font-weight: 600; color: var(--text); }
+.mk-parked__meta { font-size: 14px; color: var(--muted); }
+.mk-parked__actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.mk-parked__actions form { margin: 0; }
+@media (max-width: 599px) {
+  .mk-parked__row { flex-wrap: wrap; }
+  .mk-parked__actions { width: 100%; justify-content: flex-end; }
+}
+/* On phones "My desk" is in the tab bar already, so the Marketplace header doesn't repeat it. */
+@media (max-width: 1023px) { .ui-page-head__actions a[href$="tab=desk"] { display: none; } }

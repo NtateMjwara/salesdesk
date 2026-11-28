@@ -37,14 +37,4 @@
 }
 .car-card__sold { margin: 4px 0 0; font-size: 14px; color: var(--muted); }
 
-.car-menu { position: relative; flex-shrink: 0; margin: -6px -10px 0 0; }
-.car-menu > summary { list-style: none; cursor: pointer; }
-.car-menu > summary::-webkit-details-marker { display: none; }
-.car-menu[open] > summary { background: var(--bg); }
-.car-menu__list {
-  position: absolute; right: 0; top: calc(100% + 4px); z-index: var(--z-dropdown); min-width: 200px; padding: 6px;
-  background: var(--white); border: 1px solid var(--border); border-radius: var(--r-md); box-shadow: var(--shadow-lg);
-}
-.car-menu__list form { margin: 0; }
-.car-menu__list .ui-menu__item { width: 100%; border: 0; background: none; cursor: pointer; font-family: var(--sans); text-align: left; }
 .car-card__media:has(.car-card__noimg) { aspect-ratio: 16 / 6; }

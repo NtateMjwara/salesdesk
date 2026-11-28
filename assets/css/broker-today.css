@@ -1,0 +1,19 @@
+/* SalesDesk: broker "Today" (UX phase 3). Header, stats, list rows and empty states come from ui.css;
+   the section heads and alerts from today.css. This file is the desk-link card. */
+
+.bt-desk {
+  display: grid; gap: 16px; margin-bottom: 24px; padding: 20px; border-radius: var(--r-lg);
+  background: linear-gradient(135deg, var(--p-light), var(--white) 70%); border: 1px solid var(--p-b);
+}
+.bt-desk__title { margin: 0; font-size: var(--ui-fs-caption); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--p); }
+.bt-desk__url { margin: 4px 0 0; font-size: var(--ui-fs-section); font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.bt-desk__sub { margin: 4px 0 0; font-size: var(--ui-fs-body); color: var(--text2); }
+.bt-desk__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 599px) {
+  .bt-desk__actions > .ui-btn--primary { flex: 1 1 100%; order: -1; }
+  .bt-desk__actions > * { flex: 1; }
+}
+@media (min-width: 900px) {
+  .bt-desk { grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: 24px 28px; }
+}
+.bt-net { margin-top: 24px; }

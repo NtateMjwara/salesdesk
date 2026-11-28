@@ -241,7 +241,7 @@ function sdUiRow(array $o): string
     $tag  = !empty($o['href']) ? 'a' : 'div';
     $lead = '';
     if (!empty($o['icon'])) {
-        $lead = '<span class="ui-row__lead"><i class="' . sdUiE($o['icon']) . '" aria-hidden="true"></i></span>';
+        $lead = '<span class="ui-row__lead' . (!empty($o['tone']) ? ' ui-row__lead--' . sdUiE($o['tone']) : '') . '"><i class="' . sdUiE($o['icon']) . '" aria-hidden="true"></i></span>';
     } elseif (!empty($o['initials'])) {
         $lead = '<span class="ui-row__lead">' . sdUiE($o['initials']) . '</span>';
     }
@@ -352,4 +352,44 @@ function sdUiPhotoField(string $name, string $label, ?string $currentUrl, string
         . '<span class="ui-photo__text"><label class="ui-btn ui-btn--secondary" for="' . $id . '"><i class="fa-solid fa-camera" aria-hidden="true"></i><span>' . sdUiE($label) . '</span></label>'
         . '<input class="sr-only" type="file" id="' . $id . '" name="' . sdUiE($name) . '" accept="image/jpeg,image/png,image/webp" data-photo-input="' . $id . '">'
         . '<span class="ui-field__help">' . sdUiE($help) . '</span></span></div>';
+}
+
+/**
+ * "Copy" button for a link or code. Hidden until assets/js/app.js shows it (copying needs JavaScript),
+ * so without JavaScript nobody sees a button that does nothing.
+ */
+function sdUiCopyButton(string $text, string $label = 'Copy link'): string
+{
+    return '<button class="ui-btn ui-btn--secondary" type="button" data-ui-copy="' . sdUiE($text) . '" hidden>'
+        . '<i class="fa-regular fa-copy" aria-hidden="true"></i><span>' . sdUiE($label) . '</span></button>';
+}
+
+/**
+ * Page numbers: Previous · 1 … 4 5 6 … 12 · Next. $href(int $page): string builds each link.
+ */
+function sdUiPager(int $page, int $pages, callable $href): string
+{
+    if ($pages <= 1) {
+        return '';
+    }
+    $show = array_unique(array_filter([1, $page - 1, $page, $page + 1, $pages], static fn($p) => $p >= 1 && $p <= $pages));
+    sort($show);
+    $html = '<nav class="ui-pager" aria-label="Pages">';
+    if ($page > 1) {
+        $html .= '<a href="' . sdUiE($href($page - 1)) . '" rel="prev"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i><span class="sr-only">Previous page</span></a>';
+    }
+    $last = 0;
+    foreach ($show as $p) {
+        if ($p > $last + 1) {
+            $html .= '<span class="is-gap" aria-hidden="true">…</span>';
+        }
+        $html .= $p === $page
+            ? '<span class="is-current" aria-current="page">' . $p . '</span>'
+            : '<a href="' . sdUiE($href($p)) . '">' . $p . '</a>';
+        $last = $p;
+    }
+    if ($page < $pages) {
+        $html .= '<a href="' . sdUiE($href($page + 1)) . '" rel="next"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i><span class="sr-only">Next page</span></a>';
+    }
+    return $html . '</nav>';
 }

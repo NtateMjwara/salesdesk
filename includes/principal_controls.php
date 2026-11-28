@@ -368,7 +368,8 @@ function sdConfirmDeal(int $commissionId, int $dealerId, int $principalId): arra
                 $invoiceLead,
                 ['id' => $commissionId, 'gross_amount' => $c['gross_amount'],
                  'network_bonus' => $c['network_bonus'] ?? 0,   // 4a
-                 'platform_fee' => $c['platform_fee'], 'net_amount' => $c['net_amount']]
+                 'platform_fee' => $c['platform_fee'], 'net_amount' => $c['net_amount'],
+                 'is_platform' => $c['broker_id'] === null]   // platform sale: no broker share
             );
         }
     }

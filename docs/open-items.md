@@ -31,11 +31,11 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
 
 - [x] `leads.attribution_type`: 0027 creates it when it's missing, and also makes `broker_id` / `salesdesk_id` and
       `buyer_name` / `buyer_phone` nullable, so platform leads and the POPIA scrub work on a repo-built database.
-- [ ] `commissions.broker_id` is `NOT NULL` in the repo schema, but platform leads have no broker. Check how a
-      platform-lead close behaves on the live database.
-- [ ] **Platform leads are invisible to dealers.** The dealer and exec lead lists join `users` on `leads.broker_id`
-      with an inner join, so a lead with no broker (platform car page) never shows up to be worked. Showing them is
-      a money question (what does closing one invoice, if anything?): Sfiso to decide.
+- [x] Platform leads: 0027 makes `commissions.broker_id` and `leads.source_tracking_code` nullable, the leads pages
+      show platform leads, and closing one invoices the full commission (see `decision-log.md`).
+- [ ] Other screens still join `users` on the broker with an inner join and so leave platform leads/commissions out
+      (dealer dashboard and analytics counts, admin scheduled/paid payout lists, which only hold broker payouts anyway).
+      Review when those screens are next touched.
 - [ ] `commissions.dealer_notes` isn't in the repo schema (`suspendDealer()` now skips it). Decide: add it by migration
       or remove the references.
 - [ ] Drop the unused `organizations.brands` and `organizations.agent_car_limit`.

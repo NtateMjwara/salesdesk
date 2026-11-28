@@ -11,8 +11,10 @@
 --   1. leads: schema brought in line with the code
 --        attribution_type            written by api/leads/submit.php,
 --                                    never created by a migration
---        broker_id / salesdesk_id    NULL on platform leads
+--        broker_id / salesdesk_id /
+--        source_tracking_code        NULL on platform leads
 --        buyer_name / buyer_phone    NULL after the POPIA scrub
+--        commissions.broker_id       NULL on a platform sale (no broker)
 --   2. leads: CRM columns
 --        assigned_user_id / _at / assigned_by_user_id
 --        first_contact_at, last_activity_at
@@ -36,12 +38,21 @@ SET @sd_sql = COALESCE((SELECT IF(IS_NULLABLE = 'NO', CONCAT('ALTER TABLE `leads
     FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'leads' AND COLUMN_NAME = 'salesdesk_id'), 'DO 0');
 PREPARE sd_stmt FROM @sd_sql; EXECUTE sd_stmt; DEALLOCATE PREPARE sd_stmt;
 
+SET @sd_sql = COALESCE((SELECT IF(IS_NULLABLE = 'NO', CONCAT('ALTER TABLE `leads` MODIFY `source_tracking_code` ', COLUMN_TYPE, ' NULL DEFAULT NULL', IF(COLUMN_COMMENT <> '', CONCAT(' COMMENT ', QUOTE(COLUMN_COMMENT)), '')), 'DO 0')
+    FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'leads' AND COLUMN_NAME = 'source_tracking_code'), 'DO 0');
+PREPARE sd_stmt FROM @sd_sql; EXECUTE sd_stmt; DEALLOCATE PREPARE sd_stmt;
+
 SET @sd_sql = COALESCE((SELECT IF(IS_NULLABLE = 'NO', CONCAT('ALTER TABLE `leads` MODIFY `buyer_name` ', COLUMN_TYPE, ' NULL DEFAULT NULL', IF(COLUMN_COMMENT <> '', CONCAT(' COMMENT ', QUOTE(COLUMN_COMMENT)), '')), 'DO 0')
     FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'leads' AND COLUMN_NAME = 'buyer_name'), 'DO 0');
 PREPARE sd_stmt FROM @sd_sql; EXECUTE sd_stmt; DEALLOCATE PREPARE sd_stmt;
 
 SET @sd_sql = COALESCE((SELECT IF(IS_NULLABLE = 'NO', CONCAT('ALTER TABLE `leads` MODIFY `buyer_phone` ', COLUMN_TYPE, ' NULL DEFAULT NULL', IF(COLUMN_COMMENT <> '', CONCAT(' COMMENT ', QUOTE(COLUMN_COMMENT)), '')), 'DO 0')
     FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'leads' AND COLUMN_NAME = 'buyer_phone'), 'DO 0');
+PREPARE sd_stmt FROM @sd_sql; EXECUTE sd_stmt; DEALLOCATE PREPARE sd_stmt;
+
+-- A platform sale (no broker) is invoiced to the dealer in full: its commission has no broker.
+SET @sd_sql = COALESCE((SELECT IF(IS_NULLABLE = 'NO', CONCAT('ALTER TABLE `commissions` MODIFY `broker_id` ', COLUMN_TYPE, ' NULL DEFAULT NULL', IF(COLUMN_COMMENT <> '', CONCAT(' COMMENT ', QUOTE(COLUMN_COMMENT)), '')), 'DO 0')
+    FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'commissions' AND COLUMN_NAME = 'broker_id'), 'DO 0');
 PREPARE sd_stmt FROM @sd_sql; EXECUTE sd_stmt; DEALLOCATE PREPARE sd_stmt;
 
 -- Platform leads that came in before the column existed (updated_at kept as it was).

@@ -106,7 +106,11 @@
   var sheets = Array.prototype.slice.call(doc.querySelectorAll('details[data-ui-sheet]'));
   sheets.forEach(function (d) {
     d.addEventListener('click', function (e) { if (e.target === d) { d.open = false; } });
-    d.addEventListener('toggle', function () { if (!wide.matches) { lockScroll(d.open); } });
+    d.addEventListener('toggle', function () {
+      if (!wide.matches) { lockScroll(d.open); }
+      var bar = d.closest('.ui-actionbar');   // a sheet opened from the action bar sits above the tab bar
+      if (bar) { bar.classList.toggle('is-raised', d.open); }
+    });
   });
   doc.addEventListener('click', function (e) {
     if (!wide.matches) { return; }

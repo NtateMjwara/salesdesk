@@ -20,7 +20,25 @@
   document.querySelectorAll('[data-modal-open]').forEach(function (btn) {
     btn.addEventListener('click', function () {
       var m = document.getElementById(btn.getAttribute('data-modal-open'));
-      if (m) m.classList.add('open');
+      var sheet = btn.closest('details[open]');   // the Move stage sheet makes way for the dialog
+      if (sheet) sheet.open = false;
+      if (m) {
+        m.classList.add('open');
+        var f = m.querySelector('select, input:not([type=hidden]), button[type=submit]');
+        if (f) setTimeout(function () { f.focus(); }, 30);
+      }
+    });
+  });
+
+  // "Log update" jumps to the log form and puts the cursor in the note.
+  document.querySelectorAll('a[href="#crm-log"]').forEach(function (a) {
+    a.addEventListener('click', function (e) {
+      var box = document.getElementById('crm-log');
+      if (!box) return;
+      e.preventDefault();
+      box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      var t = box.querySelector('textarea');
+      if (t) setTimeout(function () { t.focus({ preventScroll: true }); }, 350);
     });
   });
   document.querySelectorAll('[data-modal-close]').forEach(function (btn) {

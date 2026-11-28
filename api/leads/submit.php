@@ -467,7 +467,7 @@ try {
         ")->execute([
             $track['broker_id'],
             'New lead: ' . $track['year'] . ' ' . $track['make'] . ' ' . $track['model'],
-            $buyerName . ' is interested via your SalesDesk.',
+            sdBuyerFirstName($buyerName) . ' is interested via your SalesDesk. The dealership will contact them.',   // 0027: status only
             json_encode(['lead_id' => $leadId, 'car_id' => $track['car_id']]),
         ]);
     }
@@ -519,7 +519,7 @@ try {
             $track['broker_email'] ?? '',
             trim(($track['broker_first'] ?? '') . ' ' . ($track['broker_last'] ?? '')),
             'broker',
-            $leadEmailContext
+            ['buyer_phone' => null] + $leadEmailContext   // 0027: brokers never get the buyer's number
         );
     } else {
         sendNewLeadEmail(

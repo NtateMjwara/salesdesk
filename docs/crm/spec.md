@@ -19,7 +19,13 @@ Branch `claude/crm`, migration `db/0027_crm.sql`, module `includes/crm.php`.
       email, stale alerts in-app during business hours, follow-up reminders in-app + email, the 08:00 morning summary on
       business days, and `nudge-check.php` handing over its 48h / 5-day dealer nudges. Tested locally against fixed
       timestamps across the Saturday close, the go-live cut-off and repeat runs.
-- [ ] Broker status-only view and email
+- [x] Broker status-only view and email: `app/broker/leads.php` no longer selects phone, email, message or dealer
+      notes, shows first name, stage, key dates and a stage history (`sdCrmStageHistory()`: dates and stages only,
+      lost reason only from the fixed list `SD_LEAD_LOST_REASONS`), styles in `assets/css/broker-leads.css`. First
+      name only (`sdBuyerFirstName()`) on the broker dashboard, earnings page, new-lead email and notification, and
+      deal-closed email; the new-lead email has no phone and says the dealership will contact the buyer. A lead from
+      another desk won't open. Tested locally: no buyer contact detail, surname, note or free-text reason on any
+      broker page; phone and full name still reach the dealer and exec.
 - [ ] POPIA scrub + Erase buyer data
 - [ ] My day on dashboards
 

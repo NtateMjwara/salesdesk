@@ -920,8 +920,18 @@ function sendNewLeadEmail(
             ($lead['car_model'] ?? '')
         )
     );
-    $buyerName  = htmlspecialchars($lead['buyer_name']  ?? '—');
+    // CRM (0027): brokers get status only: the buyer's first name, no phone.
+    $isBroker   = !in_array($roleLabel, ['sales_exec', 'dealer', 'platform'], true);
+    $buyerName  = htmlspecialchars($isBroker ? sdBuyerFirstName($lead['buyer_name'] ?? null) : ($lead['buyer_name'] ?? '—'));
     $buyerPhone = htmlspecialchars($lead['buyer_phone'] ?? '—');
+    $contactBlock = $isBroker
+        ? <<<HTML
+  <p style="font-size:13px;color:#475569;margin:0 0 10px;">The dealership contacts {$buyerName} directly. You'll see every stage on your leads page, and your commission when it closes.</p>
+HTML
+        : <<<HTML
+  <p style="font-size:13px;color:#64748b;margin:0 0 4px;">Phone</p>
+  <p style="font-size:15px;font-weight:600;color:#1e293b;font-family:monospace;margin:0 0 10px;">{$buyerPhone}</p>
+HTML;
     $intentCopy = match ($lead['buyer_intent'] ?? 'browsing') {
         'within_30d' => '🔥 Looking to buy within 30 days',
         'one_to_3mo' => '🗓️ Looking to buy in 1–3 months',
@@ -975,8 +985,7 @@ HTML
             padding:14px 18px;margin:0 0 16px;">
   <p style="font-size:13px;color:#64748b;margin:0 0 4px;">Buyer</p>
   <p style="font-size:15px;font-weight:600;color:#1e293b;margin:0 0 10px;">{$buyerName}</p>
-  <p style="font-size:13px;color:#64748b;margin:0 0 4px;">Phone</p>
-  <p style="font-size:15px;font-weight:600;color:#1e293b;font-family:monospace;margin:0 0 10px;">{$buyerPhone}</p>
+{$contactBlock}
   <p style="font-size:13px;color:#475569;margin:0;">{$intentCopy}</p>
 </div>
 {$ctaBlock}
@@ -1015,7 +1024,10 @@ function sendDealClosedEmail(
             ($context['car_model'] ?? '')
         )
     );
-    $buyerName = htmlspecialchars($context['buyer_name'] ?? '—');
+    // CRM (0027): brokers see the buyer's first name only.
+    $buyerName = htmlspecialchars($roleLabel === 'broker'
+        ? sdBuyerFirstName($context['buyer_name'] ?? null)
+        : ($context['buyer_name'] ?? '—'));
 
     $earningsBlock = '';
     if ($roleLabel === 'broker' && isset($context['net_amount'])) {

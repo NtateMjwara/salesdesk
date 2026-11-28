@@ -358,7 +358,7 @@ ob_start();
       <tbody>
       <?php foreach ($recentLeads as $lead): ?>
       <tr>
-        <td style="font-weight:500;"><?= htmlspecialchars($lead['buyer_name']) ?></td>
+        <td style="font-weight:500;"><?= htmlspecialchars(sdBuyerFirstName($lead['buyer_name'])) ?></td>
         <td style="font-size:12px;color:var(--muted);">
           <?= htmlspecialchars($lead['year'] . ' ' . $lead['make'] . ' ' . $lead['model']) ?>
         </td>

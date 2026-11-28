@@ -1,6 +1,6 @@
 # Logged-in platform UX campaign — brief
 
-**Status: proposal for Sfiso (28 Nov 2026). Nothing is built yet.** Covers everything behind login: admins, dealers
+**Status: direction agreed with Sfiso (28 Nov 2026, see section 9). Nothing is built yet.** Covers everything behind login: admins, dealers
 (principal and workspace modes), sales execs and brokers. The public website comes later.
 
 ## 0. How this was put together
@@ -98,8 +98,8 @@ layout CSS and the inline `style=` attributes are folded in and deleted as each 
 PHP partial in `views/components/` with a fixed set of options, so a page calls it instead of writing its own markup.
 
 **Type scale (6 sizes instead of 38):** 12 caption · 14 body (desktop) / 15 body (phone) · 16 emphasis · 18 section
-title · 22 page title · 28 big number. One page-title style for every role: whether that's the serif or the sans is a
-decision for Sfiso (section 9).
+title · 22 page title · 28 big number. One page-title style for every role: the serif italic the dealer pages use today
+(decided 28 Nov 2026); everything else is sans.
 
 **Spacing:** 4-point steps (4, 8, 12, 16, 24, 32). **Tap targets:** at least 44 px. **Colours:** keep today's palette;
 its existing tokens become the only colours allowed.
@@ -213,15 +213,16 @@ Each phase ships on its own, is tested on a phone and a laptop for each role, an
 
 Rough size: Phase 1 is the biggest single step. Phases 2–4 are each about the size of the CRM page work.
 
-## 9. Decisions for Sfiso
+## 9. Decisions
 
-1. **Phone navigation:** replace the hamburger with a bottom tab bar (recommended)?
-2. **Desktop navigation:** a left sidebar for every role (recommended, because admin has outgrown the top bar), or
-   the sidebar for admin only?
-3. **Page titles:** one style for every role. The serif italic the dealer pages use today (more character), or the
-   clean sans the admin and broker pages use?
-4. **Text size:** a 15 px body text minimum on phones (recommended). Busy pages get a little longer, but readable.
-5. **Order:** foundation, then dealer/exec → broker → admin (recommended), or broker first?
+Decided by Sfiso (28 Nov 2026):
+1. **Phone navigation:** a bottom tab bar replaces the hamburger.
+2. **Desktop navigation:** a left sidebar for every role.
+3. **Page titles:** the serif italic for every role.
+4. **Order:** foundation, then dealer/exec → broker → admin.
+
+Still open:
+5. **Text size:** a 15 px body text minimum on phones (recommended). Busy pages get a little longer, but readable.
 6. **Cleanup:** delete the unlinked admin pages (blog, careers, newsletter, outreach, import, listing-check)?
    Their database tables stay.
 

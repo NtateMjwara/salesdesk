@@ -62,6 +62,10 @@ decisions win. Undecided items are marked **(undecided)**: ask before building o
 - **Scheduled jobs page** (28 Nov 2026): the server's cron still starts every job, and Admin → Scheduled jobs (0028)
   shows each job's runs, warns when cron stops, gives the crontab lines and has "Run now" (superadmin, step-up).
 
+- **Logged-in UX campaign** (28 Nov 2026, `ux/brief.md`): bottom tab bar on phones; left sidebar on desktop for every
+  role; the serif italic page title for every role; order: foundation → dealer/exec → broker → admin. The public
+  website comes later.
+
 ## Content admin
 - Whether content pages stay open to all admins: **(undecided)**. Most content features were removed in October,
   so this may be moot.

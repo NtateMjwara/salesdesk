@@ -977,3 +977,260 @@ function sdCrmWhatsappNumber(string $phone): string
     }
     return $d;
 }
+
+// ============================================================
+// Alerts job (cron/crm-alerts.php, every 15 minutes)
+// ============================================================
+
+/**
+ * Who hears about a lead: whoever works it, or the dealership's contacts
+ * (principal, or managing admins) while it's unassigned.
+ * @return array<int, array{user_id:int, email:string, first_name:string, path:string}>
+ */
+function sdCrmLeadRecipients(int $leadId, int $dealerId, ?int $assigneeId): array
+{
+    if ($assigneeId) {
+        $stmt = Database::getInstance()->prepare("
+            SELECT u.id, u.email, u.role, p.first_name FROM users u LEFT JOIN profiles p ON p.user_id = u.id
+            WHERE u.id = ? AND u.status = 'active'
+        ");
+        $stmt->execute([$assigneeId]);
+        if ($u = $stmt->fetch()) {
+            return [[
+                'user_id' => (int) $u['id'], 'email' => (string) $u['email'], 'first_name' => (string) ($u['first_name'] ?? ''),
+                'path' => ($u['role'] === 'sales_exec' ? '/app/exec/leads' : '/app/dealer/leads') . '?id=' . $leadId,
+            ]];
+        }
+    }
+    return sdCrmDealerContacts($dealerId, $leadId);
+}
+
+function sdCrmDealerContacts(int $dealerId, ?int $leadId = null): array
+{
+    $path = '/app/dealer/leads' . ($leadId ? '?id=' . $leadId : '');
+    return array_map(static fn(array $c): array => [
+        'user_id' => (int) $c['user_id'], 'email' => (string) $c['email'],
+        'first_name' => (string) ($c['first_name'] ?? ''), 'path' => $path,
+    ], getDealerContacts($dealerId));
+}
+
+/** Record an alert once per quiet period. True when this run is the first to send it. */
+function sdCrmClaimAlert(int $leadId, string $type, string $anchorAt): bool
+{
+    $stmt = Database::getInstance()->prepare("INSERT IGNORE INTO lead_alerts (lead_id, alert_type, anchor_at) VALUES (?, ?, ?)");
+    $stmt->execute([$leadId, $type, $anchorAt]);
+    return $stmt->rowCount() === 1;
+}
+
+/**
+ * Untouched leads, stale leads and follow-ups that fell due. Leads that went
+ * quiet before the CRM existed (crm_live_since) only show badges and count in
+ * the digest; they don't each send an alert.
+ *
+ * @return string[] log lines
+ */
+function sdCrmAlertsRun(): array
+{
+    if (!sdCrmReady()) {
+        return ['CRM tables not installed yet (run 0027): nothing to do.'];
+    }
+    $pdo       = Database::getInstance();
+    $now       = date('Y-m-d H:i:s');
+    $liveSince = (string) ($pdo->query("SELECT config_value FROM platform_config WHERE config_key = 'crm_live_since'")->fetchColumn() ?: $now);
+    $hours     = sdCrmConfigInt('crm_untouched_business_hours', 2);
+    $escalate  = max($hours, sdCrmConfigInt('crm_untouched_escalate_hours', 4));
+    $openNow   = sdCrmBusinessMinutes(date('Y-m-d H:i:s', time() - 60), $now) > 0;
+    $sent      = ['untouched' => 0, 'escalated' => 0, 'stale' => 0, 'tasks' => 0];
+
+    // 1. Untouched: new and never contacted, counted in business hours.
+    $stmt = $pdo->prepare("
+        SELECT l.id, l.dealer_id, l.created_at, l.assigned_user_id, l.buyer_name,
+               c.year, c.make, c.model, d.user_id AS principal_id
+        FROM leads l
+        JOIN cars c    ON c.id = l.car_id
+        JOIN dealers d ON d.id = l.dealer_id AND d.is_active = 1
+        WHERE l.status = 'new' AND l.first_contact_at IS NULL AND l.created_at >= ?
+    ");
+    $stmt->execute([$liveSince]);
+    foreach ($stmt->fetchAll() as $l) {
+        $mins = sdCrmBusinessMinutes((string) $l['created_at'], $now);
+        if ($mins < $hours * 60) {
+            continue;
+        }
+        $car   = trim("{$l['year']} {$l['make']} {$l['model']}");
+        $buyer = strtok(trim((string) $l['buyer_name']), ' ') ?: 'A buyer';
+        $owner = $l['assigned_user_id'] ? (int) $l['assigned_user_id'] : null;
+        $recipients = sdCrmLeadRecipients((int) $l['id'], (int) $l['dealer_id'], $owner);
+
+        if (sdCrmClaimAlert((int) $l['id'], 'untouched', (string) $l['created_at'])) {
+            $msg = "{$buyer} enquired about the {$car} more than {$hours} business hours ago and hasn't been contacted yet."
+                 . ($owner ? '' : ' It isn’t assigned to anyone yet.');
+            foreach ($recipients as $r) {
+                sdNotify($r['user_id'], 'lead_untouched', 'Untouched lead — ' . $car, $msg, ['lead_id' => (int) $l['id'], 'link' => $r['path']]);
+                sendCrmAlertEmail($r['email'], $r['first_name'], 'Untouched lead — ' . $car, 'This buyer is still waiting',
+                    $msg . ' Buyers who hear back quickly are far more likely to buy.', SITE_URL . $r['path'], 'Contact the buyer');
+            }
+            $sent['untouched']++;
+        }
+
+        // Still untouched later on: the principal hears about it too.
+        if ($mins >= $escalate * 60 && sdCrmClaimAlert((int) $l['id'], 'untouched_escalated', (string) $l['created_at'])) {
+            $already = array_column($recipients, 'user_id');
+            $ownerName = $owner ? (sdCrmUserNames([$owner])[$owner] ?? 'a sales exec') : null;
+            $msg = "{$buyer}'s enquiry about the {$car} is still untouched after {$escalate} business hours"
+                 . ($ownerName ? " (assigned to {$ownerName})." : ' and nobody is assigned to it.');
+            foreach (sdCrmDealerContacts((int) $l['dealer_id'], (int) $l['id']) as $r) {
+                if (in_array($r['user_id'], $already, true)) {
+                    continue;
+                }
+                sdNotify($r['user_id'], 'lead_untouched', 'Still untouched — ' . $car, $msg, ['lead_id' => (int) $l['id'], 'link' => $r['path']]);
+                sendCrmAlertEmail($r['email'], $r['first_name'], 'Still untouched — ' . $car, 'A lead needs someone on it', $msg,
+                    SITE_URL . $r['path'], 'Open the lead');
+            }
+            $sent['escalated']++;
+        }
+    }
+
+    // 2. Stale: open, nothing logged for crm_stale_days. Sent during business hours only.
+    if ($openNow) {
+        $days = sdCrmStaleDays();
+        $stmt = $pdo->prepare("
+            SELECT l.id, l.dealer_id, l.last_activity_at, l.assigned_user_id, l.buyer_name, c.year, c.make, c.model
+            FROM leads l
+            JOIN cars c    ON c.id = l.car_id
+            JOIN dealers d ON d.id = l.dealer_id AND d.is_active = 1
+            WHERE l.status IN ('new', 'contacted', 'test_drive', 'negotiation')
+              AND l.last_activity_at < NOW() - INTERVAL {$days} DAY
+              AND l.last_activity_at >= ?
+        ");
+        $stmt->execute([$liveSince]);
+        foreach ($stmt->fetchAll() as $l) {
+            if (!sdCrmClaimAlert((int) $l['id'], 'stale', (string) $l['last_activity_at'])) {
+                continue;
+            }
+            $car   = trim("{$l['year']} {$l['make']} {$l['model']}");
+            $buyer = strtok(trim((string) $l['buyer_name']), ' ') ?: 'A buyer';
+            foreach (sdCrmLeadRecipients((int) $l['id'], (int) $l['dealer_id'], $l['assigned_user_id'] ? (int) $l['assigned_user_id'] : null) as $r) {
+                sdNotify($r['user_id'], 'lead_stale', 'Gone quiet — ' . $car,
+                    "Nothing has been logged on {$buyer}'s lead in over {$days} days. A quick follow-up keeps it alive.",
+                    ['lead_id' => (int) $l['id'], 'link' => $r['path']]);
+            }
+            $sent['stale']++;
+        }
+    }
+
+    // 3. Follow-ups that fell due.
+    $stmt = $pdo->query("
+        SELECT t.id, t.title, t.due_at, t.assignee_user_id, t.lead_id, l.dealer_id, l.buyer_name, c.year, c.make, c.model
+        FROM lead_tasks t
+        JOIN leads l ON l.id = t.lead_id
+        JOIN cars c  ON c.id = l.car_id
+        WHERE t.done_at IS NULL AND t.cancelled_at IS NULL AND t.reminded_at IS NULL
+          AND t.due_at <= NOW() AND t.assignee_user_id IS NOT NULL
+    ");
+    $claim = $pdo->prepare("UPDATE lead_tasks SET reminded_at = NOW() WHERE id = ? AND reminded_at IS NULL");
+    foreach ($stmt->fetchAll() as $t) {
+        $claim->execute([(int) $t['id']]);
+        if ($claim->rowCount() !== 1) {
+            continue;
+        }
+        $car   = trim("{$t['year']} {$t['make']} {$t['model']}");
+        $buyer = strtok(trim((string) $t['buyer_name']), ' ') ?: 'the buyer';
+        $msg   = "{$car} · {$buyer}. Due " . date('D j M, H:i', strtotime((string) $t['due_at'])) . '.';
+        foreach (sdCrmLeadRecipients((int) $t['lead_id'], (int) $t['dealer_id'], (int) $t['assignee_user_id']) as $r) {
+            sdNotify($r['user_id'], 'lead_task_due', 'Follow-up due: ' . $t['title'], $msg,
+                ['lead_id' => (int) $t['lead_id'], 'task_id' => (int) $t['id'], 'link' => $r['path']]);
+            sendCrmAlertEmail($r['email'], $r['first_name'], 'Follow-up due: ' . $t['title'], 'Time to follow up',
+                '“' . $t['title'] . '” — ' . $msg, SITE_URL . $r['path'], 'Open the lead');
+        }
+        $sent['tasks']++;
+    }
+
+    return [
+        "Untouched alerts: {$sent['untouched']} (escalated to the principal: {$sent['escalated']}).",
+        'Stale alerts: ' . ($openNow ? $sent['stale'] : 'skipped, outside business hours') . '.',
+        "Follow-up reminders: {$sent['tasks']}.",
+    ];
+}
+
+/**
+ * The morning summary for each dealership: once a day, from 08:00 on business
+ * days (South African time), to the principal or managing admins. Dealerships
+ * with nothing to report get nothing.
+ *
+ * @return string[] log lines
+ */
+function sdCrmDigestRun(): array
+{
+    if (!sdCrmReady()) {
+        return [];
+    }
+    $pdo   = Database::getInstance();
+    $local = new DateTimeImmutable('now', new DateTimeZone(SD_CRM_TZ));
+    $today = $local->format('Y-m-d');
+    $open  = isset(sdCrmBusinessHours()[(int) $local->format('N')]) && !isset(sdCrmHolidays((int) $local->format('Y'))[$today]);
+    if (!$open || (int) $local->format('G') < 8) {
+        return [];
+    }
+    $last = (string) ($pdo->query("SELECT config_value FROM platform_config WHERE config_key = 'crm_digest_sent_on'")->fetchColumn() ?: '');
+    if ($last === $today) {
+        return [];
+    }
+    // Claim the day first: a crash part-way through means a missed digest, never a doubled one.
+    $pdo->prepare("
+        INSERT INTO platform_config (config_key, config_value) VALUES ('crm_digest_sent_on', ?)
+        ON DUPLICATE KEY UPDATE config_value = VALUES(config_value)
+    ")->execute([$today]);
+
+    $sql    = sdCrmListSql();
+    $hours  = sdCrmConfigInt('crm_untouched_business_hours', 2);
+    $counts = $pdo->query("
+        SELECT d.id, d.company_name,
+               SUM(l.status IN ('new','contacted','test_drive','negotiation') AND l.assigned_user_id IS NULL) AS unassigned,
+               SUM({$sql['stale']})   AS stale,
+               SUM({$sql['overdue']}) AS overdue
+        FROM dealers d JOIN leads l ON l.dealer_id = d.id
+        WHERE d.is_active = 1
+        GROUP BY d.id, d.company_name
+    ")->fetchAll();
+    $untouched = [];
+    foreach ($pdo->query("SELECT l.dealer_id, l.status, l.first_contact_at, l.created_at FROM leads l WHERE {$sql['untouched_pre']}") as $l) {
+        if (sdCrmIsUntouched($l, $hours)) {
+            $untouched[(int) $l['dealer_id']] = ($untouched[(int) $l['dealer_id']] ?? 0) + 1;
+        }
+    }
+
+    $sentTo = 0;
+    foreach ($counts as $d) {
+        $n = [
+            'untouched'  => $untouched[(int) $d['id']] ?? 0,
+            'overdue'    => (int) $d['overdue'],
+            'stale'      => (int) $d['stale'],
+            'unassigned' => (int) $d['unassigned'],
+        ];
+        if (array_sum($n) === 0) {
+            continue;
+        }
+        $line = sdCrmDigestLine($n);
+        foreach (sdCrmDealerContacts((int) $d['id']) as $r) {
+            sdNotify($r['user_id'], 'lead_digest', 'Your leads this morning', $line, ['link' => $r['path']]);
+            sendCrmDigestEmail($r['email'], $r['first_name'], (string) $d['company_name'], $n, SITE_URL . '/app/dealer/leads');
+            $sentTo++;
+        }
+    }
+    return ["Morning summary sent to {$sentTo} person(s)."];
+}
+
+/** "2 untouched, 1 overdue follow-up, 3 stale" — only the non-zero ones. */
+function sdCrmDigestLine(array $n): string
+{
+    $labels = ['untouched' => ['untouched', 'untouched'], 'overdue' => ['overdue follow-up', 'overdue follow-ups'],
+               'stale' => ['stale lead', 'stale leads'], 'unassigned' => ['unassigned lead', 'unassigned leads']];
+    $parts = [];
+    foreach ($labels as $k => [$one, $many]) {
+        if (($n[$k] ?? 0) > 0) {
+            $parts[] = $n[$k] . ' ' . ($n[$k] === 1 ? $one : $many);
+        }
+    }
+    return ucfirst(implode(', ', $parts)) . '.';
+}

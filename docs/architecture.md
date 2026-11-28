@@ -128,6 +128,13 @@ desk). Every status change writes `lead.status_changed` to the audit log.
 (`sdInvoiceDaily`), VIP repair (`sdVipDaily`). Access to paid features also stops on its own at
 `current_period_end` via `sdSubscriptionGrants()`, even if cron doesn't run.
 
+`cron/crm-alerts.php` (CLI only, **every 15 minutes**, 0027): untouched / escalated / stale lead alerts, follow-up
+reminders (`sdCrmAlertsRun`) and the 08:00 morning summary (`sdCrmDigestRun`). Each alert fires once per quiet period
+(`lead_alerts`, `lead_tasks.reminded_at`); a `GET_LOCK` stops overlapping runs. Once 0027 is installed,
+`cron/nudge-check.php` keeps only its 10-day admin flag.
+
+`cron/nudge-check.php` (daily) and `cron/popia-scrub.php` (weekly) are older jobs, see `README.md` for their crontab lines.
+
 ## Legacy and stale things to know about
 
 - `README.md` (setup) is out of date: old `.htaccess` snippet, "broker (org owner)" seed account. Trust `CLAUDE.md`

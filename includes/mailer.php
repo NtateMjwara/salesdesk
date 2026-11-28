@@ -332,6 +332,56 @@ HTML;
     return sendEmail($to, 'New lead for you — ' . $carTitle, $body);
 }
 
+/** CRM 0027: an untouched lead or a follow-up that fell due. */
+function sendCrmAlertEmail(string $to, string $firstName, string $subject, string $heading, string $message, string $url, string $cta): bool
+{
+    if ($to === '') {
+        return false;
+    }
+    $e     = static fn(string $v): string => htmlspecialchars($v, ENT_QUOTES, 'UTF-8');
+    $hello = $firstName !== '' ? 'Hi ' . $e($firstName) . ', ' : '';
+    $body  = <<<HTML
+<h2 style="font-size:20px;font-weight:700;color:#0f4c9e;margin:0 0 8px;">{$e($heading)}</h2>
+<p style="font-size:15px;color:#475569;line-height:1.65;margin:0 0 20px;">{$hello}{$e($message)}</p>
+<a href="{$e($url)}" style="display:inline-block;background:#0f4c9e;color:#fff;font-size:14px;font-weight:600;
+   padding:12px 24px;border-radius:8px;text-decoration:none;">{$e($cta)}</a>
+HTML;
+    return sendEmail($to, $subject, $body);
+}
+
+/** CRM 0027: the morning summary of a dealership's leads that need attention. */
+function sendCrmDigestEmail(string $to, string $firstName, string $companyName, array $counts, string $url): bool
+{
+    if ($to === '') {
+        return false;
+    }
+    $e     = static fn(string $v): string => htmlspecialchars($v, ENT_QUOTES, 'UTF-8');
+    $hello = $firstName !== '' ? 'Morning ' . $e($firstName) . ', here' : 'Here';
+    $rows  = '';
+    foreach ([
+        'untouched'  => ['Untouched (no contact yet)', '#dc2626'],
+        'overdue'    => ['Overdue follow-ups',         '#dc2626'],
+        'stale'      => ['Stale (nothing logged lately)', '#b45309'],
+        'unassigned' => ['Unassigned',                 '#b45309'],
+    ] as $key => [$label, $colour]) {
+        $n = (int) ($counts[$key] ?? 0);
+        if ($n > 0) {
+            $rows .= '<tr><td style="padding:8px 0;font-size:14px;color:#475569;">' . $label . '</td>'
+                   . '<td style="padding:8px 0;font-size:16px;font-weight:700;text-align:right;color:' . $colour . ';">' . $n . '</td></tr>';
+        }
+    }
+    $body = <<<HTML
+<h2 style="font-size:20px;font-weight:700;color:#0f4c9e;margin:0 0 8px;">Your leads this morning</h2>
+<p style="font-size:15px;color:#475569;line-height:1.65;margin:0 0 16px;">
+  {$hello}’s what needs attention at <strong>{$e($companyName)}</strong> today:
+</p>
+<table cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;margin:0 0 20px;">{$rows}</table>
+<a href="{$e($url)}" style="display:inline-block;background:#0f4c9e;color:#fff;font-size:14px;font-weight:600;
+   padding:12px 24px;border-radius:8px;text-decoration:none;">Open your leads</a>
+HTML;
+    return sendEmail($to, 'Your leads this morning — ' . $companyName, $body);
+}
+
 /** 0017: SalesDesk staff closed a deal for a principal — please confirm. */
 function sendDealConfirmationRequest(string $to, string $companyName, string $carTitle, float $gross, int $leadId): bool
 {

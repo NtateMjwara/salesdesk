@@ -12,6 +12,7 @@
 declare(strict_types=1);
 
 require_once '../../includes/security.php';
+require_once __DIR__ . '/../../includes/ui.php';
 require_once '../../includes/session.php';
 require_once '../../includes/database.php';
 require_once '../../includes/functions.php';
@@ -82,8 +83,8 @@ $pageTitle  = 'Scheduled jobs | Admin';
 $pageStyles = ['/assets/css/admin.css', '/assets/css/cron.css'];
 ob_start();
 ?>
-<div class="section-head">
-  <h1 class="section-title">Scheduled jobs</h1>
+<div class="adm-detail-head">
+  <h1 class="ui-title">Scheduled jobs</h1>
 </div>
 
 <p class="adm-muted adm-gap">
@@ -92,11 +93,8 @@ ob_start();
 </p>
 
 <?php if (!$ready): ?>
-<div class="alert alert-warn adm-gap">
-  <span class="alert-icon">!</span>
-  <div>Run <strong>0028 Scheduled jobs</strong> in <a href="/app/admin/migrations">Database updates</a> so this page can
-  record each run. Until then the jobs still run; they just aren’t shown here.</div>
-</div>
+<div class="adm-viewnote"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><div>Run <strong>0028 Scheduled jobs</strong> in <a href="/app/admin/migrations">Database updates</a> so this page can
+  record each run. Until then the jobs still run; they just aren’t shown here.</div></div>
 <?php endif; ?>
 
 <?php foreach (SD_CRON_JOBS as $key => $job):
@@ -119,7 +117,7 @@ ob_start();
         <?= csrf_hidden_field() ?>
         <input type="hidden" name="action" value="run">
         <input type="hidden" name="job" value="<?= htmlspecialchars($key) ?>">
-        <button class="btn btn-ghost btn-sm" type="submit"><i class="fa-solid fa-play" aria-hidden="true"></i> Run now</button>
+        <button class="ui-btn ui-btn--ghost" type="submit"><i class="fa-solid fa-play" aria-hidden="true"></i> Run now</button>
       </form>
     </div>
   </div>
@@ -132,8 +130,8 @@ ob_start();
   <?php endif; ?>
 
   <?php if ($jobRuns): ?>
-  <div class="roster-wrap">
-    <table class="roster cj-runs">
+  <div class="ui-table-wrap">
+    <table class="ui-table cj-runs">
       <thead><tr><th>Started</th><th>How</th><th>Result</th><th>Took</th><th>Log</th></tr></thead>
       <tbody>
       <?php foreach ($jobRuns as $i => $r): [$sText, $sClass] = $statusLabel($r); ?>
@@ -162,15 +160,15 @@ ob_start();
 <?php endforeach; ?>
 
 <section class="card card-body cj-setup" id="setup">
-  <h2 class="adm-h2">Server set-up</h2>
+  <h2 class="ui-card__title">Server set-up</h2>
   <p class="adm-muted">
     In your hosting control panel (on cPanel: <strong>Cron Jobs</strong>), add one cron job per line below: pick the
     schedule, then paste the command. The paths are where this copy of SalesDesk lives on the server. If your host’s
     PHP isn’t found as <code>php</code>, use the full path it gives (often <code>/usr/local/bin/php</code>), and make
     sure the <code><?= htmlspecialchars($logDir) ?></code> folder exists, or change the log path.
   </p>
-  <div class="roster-wrap">
-    <table class="roster cj-setup__table">
+  <div class="ui-table-wrap">
+    <table class="ui-table cj-setup__table">
       <thead><tr><th>Job</th><th>Schedule</th><th>Command</th></tr></thead>
       <tbody>
       <?php foreach (SD_CRON_JOBS as $job): ?>

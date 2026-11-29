@@ -42,3 +42,12 @@
     --ui-gutter:   32px;
   }
 }
+
+/* UX phase 4 accessibility pass (29 Nov 2026): on logged-in pages the faint grey and the red on its pale
+   background now pass WCAG AA (4.5:1) at the small sizes they're used at. The public site keeps global.css. */
+body.ui-app {
+  --faint: #5f6e84;   /* was #7d8ba1 (3.45:1 on white) */
+  --red:   #c81e1e;   /* was #dc2626 (4.41:1 on --red-bg) */
+}
+/* Links inside grey help text are underlined, so they don't rely on colour alone. */
+body.ui-app .adm-muted a, body.ui-app .adm-sub a, body.ui-app .ui-page-head__sub a, body.ui-app .ui-field__help a { text-decoration: underline; }

@@ -212,44 +212,44 @@ $subLine = count($dealers) . ' ' . (isSuperadmin($adminId) ? 'on the platform' :
       <?= csrf_hidden_field() ?>
       <input type="hidden" name="action" value="create_dealer">
 
-      <div class="fgroup">
-        <label class="flabel" for="dl_name">Dealership name</label>
-        <input class="finput" id="dl_name" name="company_name" required maxlength="120"
+      <div class="ui-field">
+        <label class="ui-field__label" for="dl_name">Dealership name</label>
+        <input class="ui-input" id="dl_name" name="company_name" required maxlength="120"
                value="<?= htmlspecialchars($old['company_name'] ?? '') ?>" placeholder="e.g. Sandton Toyota">
       </div>
 
       <div class="adm-grid-2">
-        <div class="fgroup">
-          <label class="flabel" for="dl_province">Province</label>
-          <select class="finput" id="dl_province" name="province">
+        <div class="ui-field">
+          <label class="ui-field__label" for="dl_province">Province</label>
+          <select class="ui-input" id="dl_province" name="province">
             <option value="">Select…</option>
             <?php foreach (SD_PROVINCES as $prov): ?>
             <option value="<?= $prov ?>" <?= ($old['province'] ?? '') === $prov ? 'selected' : '' ?>><?= $prov ?></option>
             <?php endforeach; ?>
           </select>
         </div>
-        <div class="fgroup">
-          <label class="flabel" for="dl_city">City / town</label>
-          <input class="finput" id="dl_city" name="city" maxlength="80" value="<?= htmlspecialchars($old['city'] ?? '') ?>">
+        <div class="ui-field">
+          <label class="ui-field__label" for="dl_city">City / town</label>
+          <input class="ui-input" id="dl_city" name="city" maxlength="80" value="<?= htmlspecialchars($old['city'] ?? '') ?>">
         </div>
-        <div class="fgroup">
-          <label class="flabel" for="dl_suburb">Suburb <span class="flabel-opt">optional</span></label>
-          <input class="finput" id="dl_suburb" name="suburb" maxlength="80" value="<?= htmlspecialchars($old['suburb'] ?? '') ?>">
+        <div class="ui-field">
+          <label class="ui-field__label" for="dl_suburb">Suburb <span class="ui-reason__opt">optional</span></label>
+          <input class="ui-input" id="dl_suburb" name="suburb" maxlength="80" value="<?= htmlspecialchars($old['suburb'] ?? '') ?>">
         </div>
-        <div class="fgroup">
-          <label class="flabel" for="dl_street">Street address <span class="flabel-opt">optional</span></label>
-          <input class="finput" id="dl_street" name="street_line1" maxlength="120" value="<?= htmlspecialchars($old['street_line1'] ?? '') ?>">
+        <div class="ui-field">
+          <label class="ui-field__label" for="dl_street">Street address <span class="ui-reason__opt">optional</span></label>
+          <input class="ui-input" id="dl_street" name="street_line1" maxlength="120" value="<?= htmlspecialchars($old['street_line1'] ?? '') ?>">
         </div>
       </div>
 
-      <div class="fgroup">
-        <label class="flabel" for="dl_brands">Brand focus <span class="flabel-opt">comma-separated</span></label>
-        <input class="finput" id="dl_brands" name="brand_focus" value="<?= htmlspecialchars($old['brand_focus'] ?? '') ?>" placeholder="Toyota, Lexus">
+      <div class="ui-field">
+        <label class="ui-field__label" for="dl_brands">Brand focus <span class="ui-reason__opt">comma-separated</span></label>
+        <input class="ui-input" id="dl_brands" name="brand_focus" value="<?= htmlspecialchars($old['brand_focus'] ?? '') ?>" placeholder="Toyota, Lexus">
       </div>
 
-      <div class="fgroup">
-        <label class="flabel" for="dl_logo">Logo URL <span class="flabel-opt">optional</span></label>
-        <input class="finput" id="dl_logo" name="logo_url" type="url" value="<?= htmlspecialchars($old['logo_url'] ?? '') ?>" placeholder="https://…">
+      <div class="ui-field">
+        <label class="ui-field__label" for="dl_logo">Logo URL <span class="ui-reason__opt">optional</span></label>
+        <input class="ui-input" id="dl_logo" name="logo_url" type="url" value="<?= htmlspecialchars($old['logo_url'] ?? '') ?>" placeholder="https://…">
       </div>
 
       <div class="adm-checks">
@@ -263,8 +263,8 @@ $subLine = count($dealers) . ' ' . (isSuperadmin($adminId) ? 'on the platform' :
       </div>
 
       <div class="modal-actions">
-        <button type="button" class="btn btn-ghost" data-modal-close>Cancel</button>
-        <button type="submit" class="btn btn-primary">Create dealership</button>
+        <button type="button" class="ui-btn ui-btn--ghost" data-modal-close>Cancel</button>
+        <button type="submit" class="ui-btn ui-btn--primary">Create dealership</button>
       </div>
     </form>
   </div>

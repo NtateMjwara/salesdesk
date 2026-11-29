@@ -167,22 +167,22 @@ endforeach; ?>
       <?= csrf_hidden_field() ?>
       <input type="hidden" name="action" value="invite_admin">
       <div class="adm-grid-2">
-        <div class="fgroup">
-          <label class="flabel" for="ia_first">First name</label>
-          <input class="finput" id="ia_first" name="first_name" required maxlength="60" value="<?= htmlspecialchars($old['first_name'] ?? '') ?>">
+        <div class="ui-field">
+          <label class="ui-field__label" for="ia_first">First name</label>
+          <input class="ui-input" id="ia_first" name="first_name" required maxlength="60" value="<?= htmlspecialchars($old['first_name'] ?? '') ?>">
         </div>
-        <div class="fgroup">
-          <label class="flabel" for="ia_last">Last name <span class="flabel-opt">optional</span></label>
-          <input class="finput" id="ia_last" name="last_name" maxlength="60" value="<?= htmlspecialchars($old['last_name'] ?? '') ?>">
+        <div class="ui-field">
+          <label class="ui-field__label" for="ia_last">Last name <span class="ui-reason__opt">optional</span></label>
+          <input class="ui-input" id="ia_last" name="last_name" maxlength="60" value="<?= htmlspecialchars($old['last_name'] ?? '') ?>">
         </div>
       </div>
-      <div class="fgroup">
-        <label class="flabel" for="ia_email">Email</label>
-        <input class="finput" id="ia_email" name="email" type="email" required value="<?= htmlspecialchars($old['email'] ?? '') ?>" placeholder="name@salesdesk.co.za">
+      <div class="ui-field">
+        <label class="ui-field__label" for="ia_email">Email</label>
+        <input class="ui-input" id="ia_email" name="email" type="email" required value="<?= htmlspecialchars($old['email'] ?? '') ?>" placeholder="name@salesdesk.co.za">
       </div>
       <div class="modal-actions">
-        <button type="button" class="btn btn-ghost" data-modal-close>Cancel</button>
-        <button type="submit" class="btn btn-primary">Create admin &amp; send invite</button>
+        <button type="button" class="ui-btn ui-btn--ghost" data-modal-close>Cancel</button>
+        <button type="submit" class="ui-btn ui-btn--primary">Create admin &amp; send invite</button>
       </div>
     </form>
   </div>

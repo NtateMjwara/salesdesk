@@ -22,6 +22,7 @@
 declare(strict_types=1);
 
 require_once '../../includes/security.php';
+require_once __DIR__ . '/../../includes/ui.php';
 require_once '../../includes/session.php';
 require_once '../../includes/database.php';
 require_once '../../includes/functions.php';
@@ -98,25 +99,23 @@ $changeText = static function (array $c) use ($pName, $kName): string {
 
 ob_start();
 ?>
-<div class="section-head">
-  <h1 class="section-title">Plans</h1>
-  <span class="section-count">Prices exclude VAT</span>
+<div class="adm-detail-head">
+  <h1 class="ui-title">Plans</h1>
+  <span class="adm-detail-sub">Prices exclude VAT</span>
 </div>
 
 <?php if (!$ready): ?>
-<div class="alert alert-warn adm-gap"><span class="alert-icon">!</span>
-  <div>Run <strong>0019 Plans</strong> in <a href="/app/admin/migrations">Migrations</a> to turn plans on.
-    Until then brokers keep their old car limits.</div>
-</div>
+<div class="adm-viewnote"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><div>Run <strong>0019 Plans</strong> in <a href="/app/admin/migrations">Migrations</a> to turn plans on.
+    Until then brokers keep their old car limits.</div></div>
 <?php else: ?>
 
 <div class="adm-stats plans-mrr">
-  <div class="adm-stat"><span class="adm-stat-n"><?= htmlspecialchars(sdPriceText($stats['mrr_cents']) === 'Free' ? 'R0' : sdPriceText($stats['mrr_cents'])) ?></span><span class="adm-stat-l">Monthly recurring revenue</span></div>
-  <div class="adm-stat"><span class="adm-stat-n"><?= (int) $paying ?></span><span class="adm-stat-l">Paying accounts</span></div>
-  <div class="adm-stat"><span class="adm-stat-n"><?= (int) $comped ?></span><span class="adm-stat-l">Comped accounts</span></div>
-  <div class="adm-stat"><span class="adm-stat-n"><?= (int) $stats['brokers_total'] ?></span><span class="adm-stat-l">Brokers</span></div>
+  <div class="ui-stat"><span class="ui-stat__value"><?= htmlspecialchars(sdPriceText($stats['mrr_cents']) === 'Free' ? 'R0' : sdPriceText($stats['mrr_cents'])) ?></span><span class="ui-stat__label">Monthly recurring revenue</span></div>
+  <div class="ui-stat"><span class="ui-stat__value"><?= (int) $paying ?></span><span class="ui-stat__label">Paying accounts</span></div>
+  <div class="ui-stat"><span class="ui-stat__value"><?= (int) $comped ?></span><span class="ui-stat__label">Comped accounts</span></div>
+  <div class="ui-stat"><span class="ui-stat__value"><?= (int) $stats['brokers_total'] ?></span><span class="ui-stat__label">Brokers</span></div>
   <?php if ($bizOn): ?>
-  <div class="adm-stat"><span class="adm-stat-n"><?= (int) $stats['businesses_total'] ?></span><span class="adm-stat-l">Business accounts</span></div>
+  <div class="ui-stat"><span class="ui-stat__value"><?= (int) $stats['businesses_total'] ?></span><span class="ui-stat__label">Business accounts</span></div>
   <?php endif; ?>
 </div>
 
@@ -127,18 +126,18 @@ ob_start();
 </p>
 
 <?php foreach ($groups as $audience => [$title, $blurb]): ?>
-<h2 class="adm-h2 adm-section-gap"><?= htmlspecialchars($title) ?></h2>
+<h2 class="ui-section-title"><?= htmlspecialchars($title) ?></h2>
 <p class="plan-phase-note"><?= htmlspecialchars($blurb) ?></p>
 <div class="plans-grid">
   <?php foreach (sdPlans($audience) as $p):
     $st   = $stats['plans'][$p['id']] ?? ['accounts' => 0, 'paid' => 0, 'comped' => 0, 'mrr_cents' => 0];
     $keys = array_filter(SD_LIMIT_KEYS, static fn ($d) => $d['audience'] === $audience); ?>
-  <div class="card" id="plan-<?= $p['id'] ?>">
+  <div class="ui-card adm-card" id="plan-<?= $p['id'] ?>">
     <div class="card-body">
       <div class="plan-card-head">
         <span class="plan-card-name"><?= htmlspecialchars($p['name']) ?>
-          <?php if ($p['is_default']): ?><span class="badge badge-verified">Default</span><?php endif; ?>
-          <?php if (!$p['is_active']): ?><span class="badge badge-rejected">Hidden</span><?php endif; ?>
+          <?php if ($p['is_default']): ?><span class="ui-pill ui-pill--green">Default</span><?php endif; ?>
+          <?php if (!$p['is_active']): ?><span class="ui-pill ui-pill--red">Hidden</span><?php endif; ?>
         </span>
         <span class="plan-card-price"><?= htmlspecialchars(sdPlanPriceLabel($p)) ?></span>
       </div>
@@ -163,34 +162,34 @@ ob_start();
       <details class="plan-edit">
         <summary>Edit plan</summary>
         <form method="POST" action="<?= $self ?>"
-              data-confirm="Save changes to the <?= htmlspecialchars($p['name'], ENT_QUOTES) ?> plan? Limits apply to every account on it straight away.">
+              data-ui-confirm="Save changes to the <?= htmlspecialchars($p['name'], ENT_QUOTES) ?> plan? Limits apply to every account on it straight away.">
           <?= csrf_hidden_field() ?>
           <input type="hidden" name="action" value="update_plan">
           <input type="hidden" name="plan_id" value="<?= $p['id'] ?>">
-          <div class="fgroup">
-            <label class="flabel" for="pn-<?= $p['id'] ?>">Name</label>
-            <input class="finput" id="pn-<?= $p['id'] ?>" name="name" maxlength="60" required value="<?= htmlspecialchars($p['name']) ?>">
+          <div class="ui-field">
+            <label class="ui-field__label" for="pn-<?= $p['id'] ?>">Name</label>
+            <input class="ui-input" id="pn-<?= $p['id'] ?>" name="name" maxlength="60" required value="<?= htmlspecialchars($p['name']) ?>">
           </div>
-          <div class="fgroup">
-            <label class="flabel" for="pt-<?= $p['id'] ?>">Tagline <span class="flabel-opt">optional</span></label>
-            <input class="finput" id="pt-<?= $p['id'] ?>" name="tagline" maxlength="160" value="<?= htmlspecialchars((string) $p['tagline']) ?>">
+          <div class="ui-field">
+            <label class="ui-field__label" for="pt-<?= $p['id'] ?>">Tagline <span class="ui-reason__opt">optional</span></label>
+            <input class="ui-input" id="pt-<?= $p['id'] ?>" name="tagline" maxlength="160" value="<?= htmlspecialchars((string) $p['tagline']) ?>">
           </div>
-          <div class="fgroup">
-            <label class="flabel" for="pp-<?= $p['id'] ?>">Price per month (R, excl. VAT)</label>
-            <input class="finput" id="pp-<?= $p['id'] ?>" name="price" inputmode="decimal" required
+          <div class="ui-field">
+            <label class="ui-field__label" for="pp-<?= $p['id'] ?>">Price per month (R, excl. VAT)</label>
+            <input class="ui-input" id="pp-<?= $p['id'] ?>" name="price" inputmode="decimal" required
                    value="<?= htmlspecialchars(rtrim(rtrim(number_format($p['price_cents'] / 100, 2, '.', ''), '0'), '.')) ?>"
                    <?= $p['is_default'] ? 'readonly' : '' ?>>
           </div>
           <?php foreach ($keys as $key => $def):
             $val = sdPlanLimit($p, $key); ?>
-          <div class="fgroup">
+          <div class="ui-field">
             <?php if ($def['type'] === 'bool'): ?>
             <label class="plan-unl"><input type="checkbox" name="limit[<?= $key ?>]" value="1" <?= ($val === null || $val > 0) ? 'checked' : '' ?>>
               <?= htmlspecialchars($def['label']) ?></label>
             <?php else: ?>
-            <label class="flabel" for="pl-<?= $p['id'] ?>-<?= $key ?>"><?= htmlspecialchars($def['label']) ?></label>
+            <label class="ui-field__label" for="pl-<?= $p['id'] ?>-<?= $key ?>"><?= htmlspecialchars($def['label']) ?></label>
             <div class="plan-edit-limit">
-              <input class="finput" id="pl-<?= $p['id'] ?>-<?= $key ?>" type="number" min="0" max="999999"
+              <input class="ui-input" id="pl-<?= $p['id'] ?>-<?= $key ?>" type="number" min="0" max="999999"
                      name="limit[<?= $key ?>]" value="<?= $val === null ? '' : (int) $val ?>">
               <label class="plan-unl"><input type="checkbox" name="unlimited[<?= $key ?>]" value="1" <?= $val === null ? 'checked' : '' ?>> Unlimited</label>
             </div>
@@ -198,13 +197,13 @@ ob_start();
           </div>
           <?php endforeach; ?>
           <?php if (!$p['is_default']): ?>
-          <div class="fgroup">
+          <div class="ui-field">
             <label class="plan-unl"><input type="checkbox" name="is_active" value="1" <?= $p['is_active'] ? 'checked' : '' ?>> Offered (untick to hide it from new sign-ups)</label>
           </div>
           <?php else: ?>
           <input type="hidden" name="is_active" value="1">
           <?php endif; ?>
-          <button class="btn btn-primary btn-sm" type="submit">Save plan</button>
+          <button class="ui-btn ui-btn--primary" type="submit">Save plan</button>
         </form>
       </details>
     </div>
@@ -214,16 +213,15 @@ ob_start();
 <?php endforeach; ?>
 
 <!-- Phase 3: online billing -->
-<h2 class="adm-h2 adm-section-gap" id="billing">Billing (PayFast)</h2>
+<h2 class="ui-section-title" id="billing">Billing (PayFast)</h2>
 <?php if (!$billReady): ?>
-<div class="alert alert-warn adm-gap"><span class="alert-icon">!</span>
-  <div>Run <strong>0022 Billing</strong> in <a href="/app/admin/migrations">Migrations</a> to switch on online payments.</div></div>
+<div class="adm-viewnote"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><div>Run <strong>0022 Billing</strong> in <a href="/app/admin/migrations">Migrations</a> to switch on online payments.</div></div>
 <?php else: ?>
-<div class="card adm-card adm-card-wide adm-gap">
+<div class="ui-card adm-card adm-card-wide adm-gap">
   <div class="card-body">
     <div class="bill-status">
-      <span class="badge <?= $billOn ? 'badge-verified' : 'badge-pending' ?>"><?= $billOn ? 'Online payments on' : 'Not set up' ?></span>
-      <?php if ($billOn): ?><span class="badge <?= sdPayfastSandbox() ? 'badge-pending' : 'badge-verified' ?>"><?= sdPayfastSandbox() ? 'Sandbox (test)' : 'Live' ?></span><?php endif; ?>
+      <span class="ui-pill <?= $billOn ? 'ui-pill--green' : 'ui-pill--amber' ?>"><?= $billOn ? 'Online payments on' : 'Not set up' ?></span>
+      <?php if ($billOn): ?><span class="ui-pill <?= sdPayfastSandbox() ? 'ui-pill--amber' : 'ui-pill--green' ?>"><?= sdPayfastSandbox() ? 'Sandbox (test)' : 'Live' ?></span><?php endif; ?>
     </div>
     <?php if (!$billOn): ?>
     <p class="adm-muted">Brokers see “Request Pro” until PayFast is set up. On the server, copy
@@ -242,19 +240,19 @@ ob_start();
 </div>
 
 <div class="adm-stats plans-mrr">
-  <div class="adm-stat"><span class="adm-stat-n"><?= (int) $billSum['online'] ?></span><span class="adm-stat-l">Paying online</span></div>
-  <div class="adm-stat"><span class="adm-stat-n"><?= htmlspecialchars($billSum['mrr_cents'] > 0 ? sdPriceText($billSum['mrr_cents']) : 'R0') ?></span><span class="adm-stat-l">Online MRR</span></div>
-  <div class="adm-stat"><span class="adm-stat-n"><?= htmlspecialchars($billSum['received_30d_cents'] > 0 ? sdPriceText($billSum['received_30d_cents']) : 'R0') ?></span><span class="adm-stat-l">Received, last 30 days</span></div>
-  <div class="adm-stat"><span class="adm-stat-n"><?= (int) $billSum['cancelling'] ?></span><span class="adm-stat-l">Cancelled, still active</span></div>
-  <div class="adm-stat"><span class="adm-stat-n<?= $billSum['past_due'] ? ' adm-text-red' : '' ?>"><?= (int) $billSum['past_due'] ?></span><span class="adm-stat-l">Payment failed</span></div>
+  <div class="ui-stat"><span class="ui-stat__value"><?= (int) $billSum['online'] ?></span><span class="ui-stat__label">Paying online</span></div>
+  <div class="ui-stat"><span class="ui-stat__value"><?= htmlspecialchars($billSum['mrr_cents'] > 0 ? sdPriceText($billSum['mrr_cents']) : 'R0') ?></span><span class="ui-stat__label">Online MRR</span></div>
+  <div class="ui-stat"><span class="ui-stat__value"><?= htmlspecialchars($billSum['received_30d_cents'] > 0 ? sdPriceText($billSum['received_30d_cents']) : 'R0') ?></span><span class="ui-stat__label">Received, last 30 days</span></div>
+  <div class="ui-stat"><span class="ui-stat__value"><?= (int) $billSum['cancelling'] ?></span><span class="ui-stat__label">Cancelled, still active</span></div>
+  <div class="ui-stat"><span class="adm-stat-n<?= $billSum['past_due'] ? ' adm-text-red' : '' ?>"><?= (int) $billSum['past_due'] ?></span><span class="ui-stat__label">Payment failed</span></div>
 </div>
 
-<h3 class="adm-h3">PayFast notifications</h3>
+<h3 class="ui-section-title">PayFast notifications</h3>
 <?php if (!$billEvts): ?>
-<div class="empty adm-gap"><span class="empty-icon">✓</span> None yet. Each payment, renewal, failure and cancellation PayFast reports appears here.</div>
+<?= sdUiEmpty('None yet. Each payment, renewal, failure and cancellation PayFast reports appears here.', '', [], 'fa-solid fa-circle-check', 'done') ?>
 <?php else: ?>
-<div class="roster-wrap adm-card-wide">
-  <table class="roster bill-events">
+<div class="ui-table-wrap adm-card-wide">
+  <table class="ui-table bill-events">
     <thead><tr><th>When</th><th>Account</th><th>Status</th><th>Amount</th><th>Checks</th><th>Outcome</th></tr></thead>
     <tbody>
     <?php foreach ($billEvts as $e):
@@ -272,7 +270,7 @@ ob_start();
         <td class="adm-mono bill-checks" title="signature · source · amount · server confirmation">
           <?= $e['signature_ok'] ? '✓' : '✗' ?> <?= $e['source_ok'] ? '✓' : '✗' ?> <?= $e['amount_ok'] ? '✓' : '✗' ?> <?= $e['server_ok'] ? '✓' : '✗' ?>
         </td>
-        <td><span class="badge <?= $bad ? 'badge-rejected' : ($okAll ? 'badge-verified' : 'badge-new') ?>"><?= htmlspecialchars((string) $e['outcome']) ?></span></td>
+        <td><span class="ui-pill <?= $bad ? 'ui-pill--red' : ($okAll ? 'ui-pill--green' : 'ui-pill--blue') ?>"><?= htmlspecialchars((string) $e['outcome']) ?></span></td>
       </tr>
     <?php endforeach; ?>
     </tbody>
@@ -283,24 +281,23 @@ ob_start();
 <?php endif; ?>
 
 <!-- 0026: business invoices (Enterprise, EFT) -->
-<h2 class="adm-h2 adm-section-gap" id="invoices">Business invoices</h2>
+<h2 class="ui-section-title" id="invoices">Business invoices</h2>
 <?php if (!$invSum): ?>
-<div class="alert alert-warn adm-gap"><span class="alert-icon">!</span>
-  <div>Run <strong>0026 Business billing</strong> in <a href="/app/admin/migrations">Migrations</a> to invoice businesses.</div></div>
+<div class="adm-viewnote"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><div>Run <strong>0026 Business billing</strong> in <a href="/app/admin/migrations">Migrations</a> to invoice businesses.</div></div>
 <?php else: ?>
 <p class="adm-muted adm-gap">Enterprise (and any business you agree to invoice) is billed monthly by EFT. Start invoicing, mark payments and void
   invoices on each business’s <strong>Business</strong> tab. Invoices go out <?= SD_INVOICE_LEAD_DAYS ?> days before each month starts;
   a plan lapses <?= SD_INVOICE_GRACE_DAYS ?> days after an unpaid due date.</p>
 <div class="adm-stats plans-mrr">
-  <div class="adm-stat"><span class="adm-stat-n"><?= (int) $invSum['invoiced'] ?></span><span class="adm-stat-l">Invoiced businesses</span></div>
-  <div class="adm-stat"><span class="adm-stat-n"><?= htmlspecialchars($invSum['mrr_cents'] > 0 ? sdPriceText($invSum['mrr_cents']) : 'R0') ?></span><span class="adm-stat-l">Invoiced MRR</span></div>
-  <div class="adm-stat"><span class="adm-stat-n"><?= (int) $invSum['open'] ?> · <?= htmlspecialchars($invSum['open_cents'] > 0 ? sdPriceText($invSum['open_cents']) : 'R0') ?></span><span class="adm-stat-l">Open invoices</span></div>
-  <div class="adm-stat"><span class="adm-stat-n<?= $invSum['overdue'] ? ' adm-text-red' : '' ?>"><?= (int) $invSum['overdue'] ?></span><span class="adm-stat-l">Overdue</span></div>
-  <div class="adm-stat"><span class="adm-stat-n"><?= htmlspecialchars($invSum['paid_30d_cents'] > 0 ? sdPriceText($invSum['paid_30d_cents']) : 'R0') ?></span><span class="adm-stat-l">Paid, last 30 days</span></div>
+  <div class="ui-stat"><span class="ui-stat__value"><?= (int) $invSum['invoiced'] ?></span><span class="ui-stat__label">Invoiced businesses</span></div>
+  <div class="ui-stat"><span class="ui-stat__value"><?= htmlspecialchars($invSum['mrr_cents'] > 0 ? sdPriceText($invSum['mrr_cents']) : 'R0') ?></span><span class="ui-stat__label">Invoiced MRR</span></div>
+  <div class="ui-stat"><span class="ui-stat__value"><?= (int) $invSum['open'] ?> · <?= htmlspecialchars($invSum['open_cents'] > 0 ? sdPriceText($invSum['open_cents']) : 'R0') ?></span><span class="ui-stat__label">Open invoices</span></div>
+  <div class="ui-stat"><span class="adm-stat-n<?= $invSum['overdue'] ? ' adm-text-red' : '' ?>"><?= (int) $invSum['overdue'] ?></span><span class="ui-stat__label">Overdue</span></div>
+  <div class="ui-stat"><span class="ui-stat__value"><?= htmlspecialchars($invSum['paid_30d_cents'] > 0 ? sdPriceText($invSum['paid_30d_cents']) : 'R0') ?></span><span class="ui-stat__label">Paid, last 30 days</span></div>
 </div>
 <?php if ($invSum['rows']): ?>
-<div class="roster-wrap adm-card-wide">
-  <table class="roster inv-admin-table">
+<div class="ui-table-wrap adm-card-wide">
+  <table class="ui-table inv-admin-table">
     <thead><tr><th>Invoice</th><th>Business</th><th>Period</th><th>Amount</th><th>Due</th><th>Status</th></tr></thead>
     <tbody>
     <?php foreach ($invSum['rows'] as $iv): $ist = sdInvoiceStatusLabel($iv); ?>
@@ -310,20 +307,20 @@ ob_start();
         <td class="adm-muted"><?= htmlspecialchars(date('j M', strtotime((string) $iv['period_start']))) ?> – <?= htmlspecialchars(date('j M Y', strtotime($iv['period_end'] . ' -1 day'))) ?></td>
         <td class="adm-mono"><?= htmlspecialchars(sdPriceText((int) $iv['amount_cents'])) ?></td>
         <td class="adm-muted"><?= htmlspecialchars(date('j M Y', strtotime((string) $iv['due_at']))) ?></td>
-        <td><span class="badge <?= $ist === 'Overdue' ? 'badge-rejected' : 'badge-pending' ?>"><?= $ist ?></span></td>
+        <td><span class="ui-pill <?= $ist === 'Overdue' ? 'ui-pill--red' : 'ui-pill--amber' ?>"><?= $ist ?></span></td>
       </tr>
     <?php endforeach; ?>
     </tbody>
   </table>
 </div>
 <?php else: ?>
-<div class="empty adm-gap"><span class="empty-icon">✓</span> No open invoices.</div>
+<?= sdUiEmpty('No open invoices.', '', [], 'fa-solid fa-circle-check', 'done') ?>
 <?php endif; ?>
 <?php endif; ?>
 
-<h2 class="adm-h2 adm-section-gap">Recent plan changes</h2>
+<h2 class="ui-section-title">Recent plan changes</h2>
 <?php if (!$changes): ?>
-<div class="empty adm-gap"><span class="empty-icon">✓</span> No plan changes yet.</div>
+<?= sdUiEmpty('No plan changes yet.', '', [], 'fa-solid fa-circle-check', 'done') ?>
 <?php else: ?>
 <ul class="adm-list adm-card-wide">
   <?php foreach ($changes as $c): ?>

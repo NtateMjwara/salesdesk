@@ -1,6 +1,6 @@
 # Logged-in platform UX campaign — brief
 
-**Status: direction agreed with Sfiso (28 Nov 2026, see section 9). Phase 1 (foundation) built and merged 28 Nov 2026. Phase 2 (dealer and exec) built and merged 28 Nov 2026. Phase 3 (broker) built and merged 28 Nov 2026. Phase 4 (admin) is split in two (decided 29 Nov 2026): part one (lists and detail pages) built 29 Nov 2026 on `claude/ux-admin`.** Covers everything behind login: admins, dealers
+**Status: direction agreed with Sfiso (28 Nov 2026, see section 9). Phase 1 (foundation) built and merged 28 Nov 2026. Phase 2 (dealer and exec) built and merged 28 Nov 2026. Phase 3 (broker) built and merged 28 Nov 2026. Phase 4 (admin) is split in two (decided 29 Nov 2026): part one (lists and detail pages) built 29 Nov 2026 on `claude/ux-admin`; part two (money, system pages, sweep) built 29 Nov 2026 on `claude/ux-admin-2`.** Covers everything behind login: admins, dealers
 (principal and workspace modes), sales execs and brokers. The public website comes later.
 
 ## 0. How this was put together
@@ -257,10 +257,25 @@ Each phase ships on its own, is tested on a phone and a laptop for each role, an
        `confirm()`. Suspending an exec or a network broker uses the reason sheet.
      - Shared: `adminStatusBadge()` now returns the one status pill; data tables label their cells from the column
        headers on phones (`app.js`); a sheet hides the tab bar on phones while it's open.
-   - **Part two (next).** Payouts and Plans, Dashboard, Audit (filter pattern), Buyer data, Jobs, Database updates and
-     Workspaces; move the remaining inline styles out of the admin pages; the old `.modal` dialogs; a full sweep.
+   - **Part two, money, system pages and sweep.** ✅ Built 29 Nov 2026 (branch `claude/ux-admin-2`, on top of part one).
+     - **Dashboard:** "Needs you" rows (CIPC reviews, failed payouts), tappable number cards, People and Money cards,
+       recent activity and recent leads as list rows. All inline styles gone.
+     - **Payouts:** page header, number cards that jump to their section, data tables. Approve and Retry use the
+       confirm sheet; Mark paid takes the EFT reference in the row and asks before saving; Mark failed is a reason
+       sheet (reason required). The old dialog and the page's inline script are gone. Money rules are unchanged:
+       the four-eyes checks and messages are exactly as before.
+     - **Audit:** the filter pattern (search, Type, When, chips, count), the change shown in place with View, page
+       numbers. `from` / `to` dates in the URL still work. Inline styles and script gone.
+     - **Plans, Buyer data, Jobs, Database updates, Workspaces, step-up confirm:** shared header, cards, pills, buttons,
+       fields, tables and empty states. No plan rules, prices or billing wording changed.
+     - **Accessibility pass:** every admin page passes an automated WCAG 2 AA check (axe) on a laptop. On logged-in
+       pages the faint grey (`--faint`) and the red are a little darker so small text reaches 4.5:1, and links inside
+       grey help text are underlined (`tokens.css`).
+     - **Left as they are:** `app/admin/database.php` (the raw database tool: its own page, not in the menu), the bulk
+       confirmation on Users and the Add dealership / Invite admin forms, which still open as the older dialog (their
+       fields and buttons use the shared styles).
 5. **Sweep.** Notifications, Settings, the remaining inline styles, plus an accessibility pass (contrast, focus
-   order, screen-reader labels).
+   order, screen-reader labels). The admin pages' share was done in phase 4 part two; the rest of the portal is still to do.
 
 Rough size: Phase 1 is the biggest single step. Phases 2–4 are each about the size of the CRM page work.
 

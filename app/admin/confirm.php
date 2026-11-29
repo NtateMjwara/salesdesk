@@ -17,6 +17,7 @@
 declare(strict_types=1);
 
 require_once '../../includes/security.php';
+require_once __DIR__ . '/../../includes/ui.php';
 require_once '../../includes/session.php';
 require_once '../../includes/database.php';
 require_once '../../includes/functions.php';
@@ -88,11 +89,11 @@ $codeSent = isset($_GET['sent']);
 
 ob_start();
 ?>
-<div class="section-head">
-  <h1 class="section-title">Confirm it’s you</h1>
+<div class="adm-detail-head">
+  <h1 class="ui-title">Confirm it’s you</h1>
 </div>
 
-<div class="card adm-card">
+<div class="ui-card adm-card">
   <div class="card-body">
     <p class="adm-muted adm-gap">
       You’re about to change admin accounts, payouts or the database. For your protection we’ll
@@ -105,11 +106,11 @@ ob_start();
       <?= csrf_hidden_field() ?>
       <input type="hidden" name="action" value="verify_code">
       <input type="hidden" name="next" value="<?= htmlspecialchars($next) ?>">
-      <label class="flabel" for="stepupCode">6-digit code</label>
+      <label class="ui-field__label" for="stepupCode">6-digit code</label>
       <div class="adm-inline">
-        <input class="finput adm-code-input" id="stepupCode" name="code" inputmode="numeric"
+        <input class="ui-input" id="stepupCode" name="code" inputmode="numeric"
                pattern="[0-9 ]{6,8}" maxlength="8" required autofocus autocomplete="one-time-code">
-        <button class="btn btn-primary btn-sm" type="submit">Confirm</button>
+        <button class="ui-btn ui-btn--primary" type="submit">Confirm</button>
       </div>
     </form>
     <?php endif; ?>
@@ -118,10 +119,10 @@ ob_start();
       <?= csrf_hidden_field() ?>
       <input type="hidden" name="action" value="send_code">
       <input type="hidden" name="next" value="<?= htmlspecialchars($next) ?>">
-      <button class="btn <?= $codeSent ? 'btn-ghost' : 'btn-primary' ?> btn-sm" type="submit">
+      <button class="ui-btn <?= $codeSent ? 'ui-btn--ghost' : 'ui-btn--primary' ?>" type="submit">
         <?= $codeSent ? 'Send a new code' : 'Email me a code' ?>
       </button>
-      <a class="btn btn-ghost btn-sm" href="<?= htmlspecialchars(adminHomePath()) ?>">Cancel</a>
+      <a class="ui-btn ui-btn--ghost" href="<?= htmlspecialchars(adminHomePath()) ?>">Cancel</a>
     </form>
   </div>
 </div>

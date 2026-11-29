@@ -1,6 +1,6 @@
 # Logged-in platform UX campaign — brief
 
-**Status: direction agreed with Sfiso (28 Nov 2026, see section 9). Phase 1 (foundation) built and merged 28 Nov 2026. Phase 2 (dealer and exec) built and merged 28 Nov 2026. Phase 3 (broker) built and merged 28 Nov 2026.** Covers everything behind login: admins, dealers
+**Status: direction agreed with Sfiso (28 Nov 2026, see section 9). Phase 1 (foundation) built and merged 28 Nov 2026. Phase 2 (dealer and exec) built and merged 28 Nov 2026. Phase 3 (broker) built and merged 28 Nov 2026. Phase 4 (admin) is split in two (decided 29 Nov 2026): part one (lists and detail pages) built 29 Nov 2026 on `claude/ux-admin`.** Covers everything behind login: admins, dealers
 (principal and workspace modes), sales execs and brokers. The public website comes later.
 
 ## 0. How this was put together
@@ -122,6 +122,7 @@ its existing tokens become the only colours allowed.
 | **Confirm sheet** | For destructive actions (mark lost, suspend, erase): a bottom sheet on phones, a dialog on desktop, saying what will happen. |
 | **Card** (phase 2) | `sdUiCard()`: a titled group of fields or facts, serif italic title. Settings and forms are built from cards. |
 | **Settings screen** (phase 2) | `sdUiSettings()`: iPhone-style. On phones the list of sections is the first screen and a section opens on its own with "All settings" to go back; on desktop the list sits on the left. |
+| **Reason sheet / post button** (phase 4) | `sdUiReasonSheet()` for a destructive action that asks why first (reject, decline, suspend): a bottom sheet on phones, a panel on desktop. `sdUiPostButton()` is a one-button POST form, optionally behind the confirm sheet. |
 | **Copy button / pager** (phase 3) | `sdUiCopyButton()` shows only where copying works; `sdUiPager()` gives Previous · 1 … 4 5 6 … 12 · Next. |
 | **Read-only value / photo picker** (phase 2) | `sdUiReadonly()` for things people see but can't change here (and who to ask); `sdUiPhotoField()` for a logo or profile photo, previewed before saving. |
 
@@ -240,8 +241,24 @@ Each phase ships on its own, is tested on a phone and a laptop for each role, an
    - New shared pieces: `sdUiCopyButton`, `sdUiPager`, row icon tones, `window.sdToast`, the card "⋯" menu in `ui.css`.
    - Removed: `broker-inventory.css`, `desk-org.css` (nothing used them any more). The missing `broker.css` from the
      audit is resolved: brokers use the shared components plus small page files.
-4. **Admin.** Sidebar groups, data tables, Users, Dealerships, Payouts, Audit and the rest; the orphaned pages
-   removed.
+4. **Admin.** Split in two merges (decided by Sfiso, 29 Nov 2026).
+   - **Part one, lists and detail pages.** ✅ Built 29 Nov 2026 (branch `claude/ux-admin`).
+     - **Users:** page header, the Users / CIPC verifications switch and the Current / Pending / Suspended views as
+       segmented controls, the filter bar (role, email, signup, joined and sort in Filters, chips, result count),
+       the data table (cards on phones), page numbers. Suspend and Reactivate use the confirm sheet (the dealer
+       warning is on the sheet); the old suspend dialog is gone. Bulk actions are unchanged.
+     - **CIPC verifications, Approvals:** data tables, Approve behind the confirm sheet, Reject / Decline in a reason
+       sheet (`exec-requests-table.php`, `agent-requests-table.php`). The old reason dialog is no longer used on
+       admin pages (the dealer Network page still uses it).
+     - **Dealerships, Admins, Unplaced execs:** page header, filter bar where there's a search, data tables or list
+       rows, pills and empty states.
+     - **User, Dealership and Admin detail pages** (and their partials): back link, header with pills, segmented tabs,
+       cards, stat cards, data tables, shared buttons, fields and the confirm sheet in place of the browser's
+       `confirm()`. Suspending an exec or a network broker uses the reason sheet.
+     - Shared: `adminStatusBadge()` now returns the one status pill; data tables label their cells from the column
+       headers on phones (`app.js`); a sheet hides the tab bar on phones while it's open.
+   - **Part two (next).** Payouts and Plans, Dashboard, Audit (filter pattern), Buyer data, Jobs, Database updates and
+     Workspaces; move the remaining inline styles out of the admin pages; the old `.modal` dialogs; a full sweep.
 5. **Sweep.** Notifications, Settings, the remaining inline styles, plus an accessibility pass (contrast, focus
    order, screen-reader labels).
 

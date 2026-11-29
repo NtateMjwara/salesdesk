@@ -19,9 +19,9 @@ $canManageManagers = isSuperadmin($adminId);
 $isDealerPanel     = ($managerEntityField === 'dealer_id');
 $managerHasPrincipal = $managerHasPrincipal ?? false;
 ?>
-<div class="card adm-card">
+<div class="ui-card adm-card">
   <div class="card-body">
-    <h2 class="adm-h2">Managing admins <span class="section-count"><?= count($managers) ?></span></h2>
+    <h2 class="ui-card__title">Managing admins <span class="adm-detail-sub"><?= count($managers) ?></span></h2>
     <p class="adm-muted">Every admin listed here can see this, edit it and act on its requests. There's always at least one.<?= $canManageManagers ? '' : ' Only a superadmin can change who manages it.' ?></p>
     <?php if ($isDealerPanel): ?>
     <p class="adm-muted"><?= $managerHasPrincipal
@@ -46,19 +46,19 @@ $managerHasPrincipal = $managerHasPrincipal ?? false;
               <input type="hidden" name="action" value="set_access">
               <input type="hidden" name="admin_user_id" value="<?= (int) $m['admin_user_id'] ?>">
               <input type="hidden" name="access" value="<?= ($m['access'] ?? 'view') === 'operate' ? 'view' : 'operate' ?>">
-              <button class="btn btn-ghost btn-sm" type="submit"><?= ($m['access'] ?? 'view') === 'operate' ? 'Make view-only' : 'Allow to operate' ?></button>
+              <button class="ui-btn ui-btn--ghost" type="submit"><?= ($m['access'] ?? 'view') === 'operate' ? 'Make view-only' : 'Allow to operate' ?></button>
             </form>
             <?php endif; ?>
           </div>
           <?php endif; ?>
         </div>
         <?php if ($canManageManagers && count($managers) > 1): ?>
-        <form method="POST" data-confirm="<?= (int) $m['admin_user_id'] === $adminId ? 'Stop managing this? You will lose access to it.' : 'Remove this admin as a manager?' ?>">
+        <form method="POST" data-ui-confirm="<?= (int) $m['admin_user_id'] === $adminId ? 'Stop managing this? You will lose access to it.' : 'Remove this admin as a manager?' ?>">
           <?= csrf_hidden_field() ?>
           <input type="hidden" name="<?= htmlspecialchars($managerEntityField) ?>" value="<?= (int) $managerEntityId ?>">
           <input type="hidden" name="action" value="remove_manager">
           <input type="hidden" name="admin_user_id" value="<?= (int) $m['admin_user_id'] ?>">
-          <button class="btn btn-ghost btn-sm" type="submit"><?= (int) $m['admin_user_id'] === $adminId ? 'Leave' : 'Remove' ?></button>
+          <button class="ui-btn ui-btn--ghost" type="submit"><?= (int) $m['admin_user_id'] === $adminId ? 'Leave' : 'Remove' ?></button>
         </form>
         <?php endif; ?>
       </li>
@@ -70,10 +70,10 @@ $managerHasPrincipal = $managerHasPrincipal ?? false;
       <?= csrf_hidden_field() ?>
       <input type="hidden" name="<?= htmlspecialchars($managerEntityField) ?>" value="<?= (int) $managerEntityId ?>">
       <input type="hidden" name="action" value="add_manager">
-      <label class="flabel" for="addManagerEmail">Add another admin</label>
+      <label class="ui-field__label" for="addManagerEmail">Add another admin</label>
       <div class="adm-inline">
-        <input class="finput" id="addManagerEmail" type="email" name="email" required placeholder="admin@salesdesk.co.za">
-        <button class="btn btn-primary btn-sm" type="submit">Add</button>
+        <input class="ui-input" id="addManagerEmail" type="email" name="email" required placeholder="admin@salesdesk.co.za">
+        <button class="ui-btn ui-btn--primary" type="submit">Add</button>
       </div>
     </form>
     <?php endif; ?>

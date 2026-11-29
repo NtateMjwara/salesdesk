@@ -21,6 +21,7 @@ require_once '../../includes/session.php';
 require_once '../../includes/database.php';
 require_once '../../includes/functions.php';
 require_once '../../includes/csrf.php';
+require_once '../../includes/ui.php';
 require_once '../../includes/admin_scope.php';   // superadmin + dealer workspace helpers
 
 applyCachePolicy('auth');
@@ -53,44 +54,37 @@ $backQs   = http_build_query(array_filter(['q' => $q, 'province' => $province]))
 
 ob_start();
 ?>
-<div class="section-head">
-  <h1 class="section-title">Unplaced sales execs</h1>
-  <span class="section-count"><?= count($execs) ?> without a dealership</span>
-</div>
+<?= sdUiPageHeader('Unplaced *sales execs*', count($execs) . ' without a dealership') ?>
 
 <?php if (!$ready): ?>
-<div class="alert alert-warn adm-gap"><span class="alert-icon">!</span>
-  <div>Run <strong>0018 Unplaced sales execs</strong> in <a href="/app/admin/migrations">Migrations</a> to send invitations.</div>
-</div>
+<p class="adm-viewnote"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+  <span>Run <strong>0018 Unplaced sales execs</strong> in <a href="/app/admin/migrations">Database updates</a> to send invitations.</span></p>
 <?php endif; ?>
 
 <p class="adm-muted adm-gap">
-  These sales execs signed up but aren’t working at a dealership — they skipped choosing one, or their request
-  was declined. Invite one to a dealership you run: they get an email and decide. If they accept they’re verified
+  These sales execs signed up but aren’t working at a dealership. They skipped choosing one, or their request
+  was declined. Invite one to a dealership you run: they get an email and decide. If they accept, they’re verified
   straight away.
-  <?php if (!$targets): ?><br><strong>You can’t send invitations yet</strong> — you need <em>Operate</em> on a
+  <?php if (!$targets): ?><br><strong>You can’t send invitations yet.</strong> You need <em>Operate</em> on a
   dealership SalesDesk runs, or a principal’s delegated access.<?php endif; ?>
 </p>
 
-<form method="GET" class="adm-filter">
-  <input class="finput" name="q" value="<?= htmlspecialchars($q) ?>" placeholder="Search name or email…">
-  <select class="finput adm-select-sm" name="province" data-autosubmit>
-    <option value="">All provinces</option>
-    <?php foreach (SD_PROVINCES as $prov): ?>
-    <option value="<?= $prov ?>" <?= $province === $prov ? 'selected' : '' ?>><?= $prov ?></option>
-    <?php endforeach; ?>
-  </select>
-  <button class="btn btn-ghost btn-sm" type="submit">Search</button>
-  <?php if ($q !== '' || $province !== ''): ?><a class="btn btn-ghost btn-sm" href="<?= $self ?>">Clear</a><?php endif; ?>
-</form>
+<?= sdUiFilterBar([
+    'action' => $self,
+    'params' => ['q' => $q, 'province' => $province],
+    'search' => ['name' => 'q', 'placeholder' => 'Search name or email…'],
+    'fields' => [['name' => 'province', 'label' => 'Province', 'options' => ['' => 'All provinces'] + array_combine(SD_PROVINCES, SD_PROVINCES)]],
+    'count'  => count($execs),
+    'noun'   => ['sales exec', 'sales execs'],
+]) ?>
 
 <?php if (!$execs): ?>
-<div class="empty adm-gap"><span class="empty-icon">✓</span>
-  <?= $q !== '' || $province !== '' ? 'No unplaced sales execs match that search.' : 'Every sales exec is placed at a dealership.' ?>
-</div>
+<?= $q !== '' || $province !== ''
+    ? sdUiEmpty('Nothing matches these filters.', '', [['Clear filters', $self]], 'fa-solid fa-user-clock', 'no-results')
+    : sdUiEmpty('Every sales exec is placed at a dealership.', '', [], 'fa-solid fa-circle-check', 'done') ?>
 <?php else: ?>
-<div class="roster-wrap adm-gap">
-  <table class="roster">
+<div class="ui-table-wrap">
+  <table class="ui-table">
     <thead>
       <tr><th>Sales exec</th><th>Location</th><th>Why unplaced</th><th>Signed up</th><th><?= $targets ? 'Invite to' : '' ?></th></tr>
     </thead>
@@ -98,15 +92,15 @@ ob_start();
     <?php foreach ($execs as $x):
       $name = trim(($x['first_name'] ?? '') . ' ' . ($x['last_name'] ?? '')) ?: $x['email']; ?>
       <tr>
-        <td>
-          <div class="adm-strong"><?= htmlspecialchars($name) ?></div>
+        <td class="is-primary">
+          <div class="adm-stack"><span><?= htmlspecialchars($name) ?></span>
           <div class="adm-sub"><?= htmlspecialchars($x['email']) ?><?= $x['phone'] ? ' · ' . htmlspecialchars($x['phone']) : '' ?></div>
           <?php if ((int) $x['open_invites'] > 0): ?>
-          <span class="badge badge-pending"><?= (int) $x['open_invites'] ?> open invitation<?= (int) $x['open_invites'] === 1 ? '' : 's' ?></span>
-          <?php endif; ?>
+          <?= sdUiPill('pending', (int) $x['open_invites'] . ' open invitation' . ((int) $x['open_invites'] === 1 ? '' : 's')) ?>
+          <?php endif; ?></div>
         </td>
-        <td class="adm-muted"><?= htmlspecialchars(implode(', ', array_filter([$x['city'], $x['province']])) ?: '—') ?></td>
-        <td class="adm-muted">
+        <td data-label="Location"><?= htmlspecialchars(implode(', ', array_filter([$x['city'], $x['province']])) ?: '—') ?></td>
+        <td data-label="Why unplaced">
           <?php if ($x['verification_status'] === 'rejected'): ?>
           Declined by <?= htmlspecialchars($x['declined_by'] ?? 'a dealership') ?>
           <?php if ($x['rejection_reason']): ?><div class="adm-sub">“<?= htmlspecialchars($x['rejection_reason']) ?>”</div><?php endif; ?>
@@ -114,24 +108,24 @@ ob_start();
           Skipped choosing a dealership
           <?php endif; ?>
         </td>
-        <td class="adm-muted"><?= date('d M Y', strtotime($x['created_at'])) ?></td>
-        <td>
+        <td data-label="Signed up"><?= date('d M Y', strtotime($x['created_at'])) ?></td>
+        <td data-label="">
           <?php if ($targets && $ready): ?>
-          <form method="POST" class="adm-invite-form">
+          <form method="POST" class="ui-actions adm-invite">
             <?= csrf_hidden_field() ?>
             <input type="hidden" name="action" value="invite">
             <input type="hidden" name="exec_user_id" value="<?= (int) $x['user_id'] ?>">
             <input type="hidden" name="back" value="<?= htmlspecialchars($backQs) ?>">
             <label class="sr-only" for="inv-d-<?= (int) $x['user_id'] ?>">Dealership</label>
-            <select class="finput adm-select-sm" id="inv-d-<?= (int) $x['user_id'] ?>" name="dealer_id" required>
+            <select class="ui-input" id="inv-d-<?= (int) $x['user_id'] ?>" name="dealer_id" required>
               <?php if (count($targets) > 1): ?><option value="">Choose…</option><?php endif; ?>
               <?php foreach ($targets as $t): ?>
               <option value="<?= (int) $t['id'] ?>"><?= htmlspecialchars($t['company_name']) ?><?= $t['mode'] === 'delegate' ? ' (delegated)' : '' ?></option>
               <?php endforeach; ?>
             </select>
             <label class="sr-only" for="inv-m-<?= (int) $x['user_id'] ?>">Message</label>
-            <input class="finput" id="inv-m-<?= (int) $x['user_id'] ?>" name="message" maxlength="255" placeholder="Short note (optional)">
-            <button class="btn btn-primary btn-sm" type="submit">Invite</button>
+            <input class="ui-input" id="inv-m-<?= (int) $x['user_id'] ?>" name="message" maxlength="255" placeholder="Short note (optional)">
+            <?= sdUiButton('Invite', null, 'secondary', '', ['type' => 'submit']) ?>
           </form>
           <?php endif; ?>
         </td>
@@ -143,37 +137,33 @@ ob_start();
 <?php endif; ?>
 
 <?php if ($sent): ?>
-<h2 class="adm-h2 adm-section-gap"><?= isSuperadmin($adminId) ? 'Invitations' : 'Invitations you’ve sent' ?></h2>
-<div class="roster-wrap">
-  <table class="roster">
-    <thead><tr><th>Sales exec</th><th>Dealership</th><th>Status</th><th>Sent</th><th></th></tr></thead>
+<h2 class="ui-section-title"><?= isSuperadmin($adminId) ? 'Invitations' : 'Invitations you’ve sent' ?></h2>
+<div class="ui-table-wrap">
+  <table class="ui-table">
+    <thead><tr><th>Sales exec</th><th>Dealership</th><th>Status</th><th>Sent</th><th><span class="sr-only">Actions</span></th></tr></thead>
     <tbody>
     <?php foreach ($sent as $s):
       $status = $s['is_expired'] ? 'expired' : $s['status']; ?>
       <tr>
-        <td>
-          <div class="adm-strong"><?= htmlspecialchars(trim(($s['first_name'] ?? '') . ' ' . ($s['last_name'] ?? '')) ?: $s['exec_email']) ?></div>
+        <td class="is-primary">
+          <div><?= htmlspecialchars(trim(($s['first_name'] ?? '') . ' ' . ($s['last_name'] ?? '')) ?: $s['exec_email']) ?></div>
           <div class="adm-sub"><?= htmlspecialchars($s['exec_email']) ?></div>
         </td>
-        <td class="adm-muted"><?= htmlspecialchars($s['company_name']) ?>
+        <td data-label="Dealership"><?= htmlspecialchars($s['company_name']) ?>
           <?php if (isSuperadmin($adminId)): ?><div class="adm-sub">by <?= htmlspecialchars(trim(($s['inviter_first'] ?? '') . ' ' . ($s['inviter_last'] ?? '')) ?: '—') ?></div><?php endif; ?>
         </td>
-        <td><?php [$bCls, $bTxt] = match ($status) {
-              'accepted'  => ['badge-verified',  'Accepted'],
-              'declined'  => ['badge-rejected',  'Declined'],
-              'cancelled' => ['badge-suspended', 'Withdrawn'],
-              'expired'   => ['badge-suspended', 'Expired'],
-              default     => ['badge-pending',   'Waiting'],
-            }; ?><span class="badge <?= $bCls ?>"><?= $bTxt ?></span></td>
-        <td class="adm-muted"><?= date('d M Y', strtotime($s['created_at'])) ?></td>
-        <td>
+        <td data-label="Status"><?= match ($status) {
+              'accepted'  => sdUiPill('verified', 'Accepted'),
+              'declined'  => sdUiPill('rejected', 'Declined'),
+              'cancelled' => sdUiPill('cancelled', 'Withdrawn', 'grey'),
+              'expired'   => sdUiPill('expired', 'Expired', 'grey'),
+              default     => sdUiPill('pending', 'Waiting'),
+            } ?></td>
+        <td data-label="Sent"><?= date('d M Y', strtotime($s['created_at'])) ?></td>
+        <td data-label="">
           <?php if ($status === 'pending'): ?>
-          <form method="POST" data-confirm="Withdraw this invitation?">
-            <?= csrf_hidden_field() ?>
-            <input type="hidden" name="action" value="cancel">
-            <input type="hidden" name="invitation_id" value="<?= (int) $s['id'] ?>">
-            <button class="btn btn-ghost btn-sm" type="submit">Withdraw</button>
-          </form>
+          <?= sdUiPostButton('Withdraw', [CSRF_TOKEN_NAME => generateCSRFToken(), 'action' => 'cancel', 'invitation_id' => (int) $s['id']], 'ghost', '',
+                sdUiConfirmAttrs('Withdraw this invitation?', 'The sales exec can no longer accept it.', 'Withdraw')) ?>
           <?php endif; ?>
         </td>
       </tr>

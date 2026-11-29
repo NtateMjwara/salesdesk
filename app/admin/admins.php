@@ -19,6 +19,7 @@ require_once '../../includes/session.php';
 require_once '../../includes/database.php';
 require_once '../../includes/functions.php';
 require_once '../../includes/csrf.php';
+require_once '../../includes/ui.php';
 require_once '../../includes/admin_scope.php';   // also loads superadmin.php
 
 applyCachePolicy('auth');
@@ -71,105 +72,74 @@ $schemaReady   = sdSuperadminSchemaReady();
 
 ob_start();
 ?>
-<div class="section-head">
-  <h1 class="section-title">Admins</h1>
-  <span class="section-count"><?= count($activeAdmins) ?> active · <?= $superCount ?> superadmin<?= $superCount === 1 ? '' : 's' ?></span>
-  <?php if ($orphanCount > 0): ?>
-  <a class="section-count alert-count adm-link" href="#orphans"><?= $orphanCount ?> unmanaged</a>
-  <?php endif; ?>
-  <button type="button" class="btn btn-primary btn-sm adm-head-action" data-modal-open="inviteAdminModal">
-    <i class="fa-solid fa-user-plus"></i> Invite admin
-  </button>
-</div>
+<?= sdUiPageHeader('Admins', count($activeAdmins) . ' active · ' . $superCount . ' superadmin' . ($superCount === 1 ? '' : 's')
+      . ($orphanCount > 0 ? ' · ' . $orphanCount . ' unmanaged' : ''),
+      sdUiButton('Invite admin', null, 'primary', 'fa-solid fa-user-plus', ['data-modal-open' => 'inviteAdminModal'])) ?>
 
 <?php if (!$schemaReady): ?>
-<div class="alert alert-warn adm-gap">
-  <span class="alert-icon">!</span>
-  <div>
-    <strong>Superadmin isn’t switched on yet.</strong> Every admin still has full access.
-    Run <strong>0014 Superadmin</strong> in <a href="/app/admin/migrations">Migrations</a> to turn it on.
-  </div>
-</div>
+<p class="adm-viewnote"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+  <span><strong>Superadmin isn’t switched on yet.</strong> Every admin still has full access.
+  Run <strong>0014 Superadmin</strong> in <a href="/app/admin/migrations">Database updates</a> to turn it on.</span></p>
 <?php endif; ?>
 
-<div class="roster-wrap adm-gap">
-  <table class="roster">
-    <thead>
-      <tr>
-        <th>Admin</th>
-        <th>Access</th>
-        <th>Status</th>
-        <th>Dealerships</th>
-        <th>Orgs</th>
-        <th>Last sign-in</th>
-        <th></th>
-      </tr>
-    </thead>
-    <tbody>
-    <?php foreach ($admins as $a): ?>
-      <tr>
-        <td>
-          <a class="adm-strong" href="/app/admin/admins-view?id=<?= (int) $a['id'] ?>"><?= htmlspecialchars(saAdminLabel($a)) ?></a>
-          <?= (int) $a['id'] === $adminId ? '<span class="adm-sub">(you)</span>' : '' ?>
-          <div class="adm-sub"><?= htmlspecialchars($a['email']) ?></div>
-        </td>
-        <td>
-          <?php if ((int) $a['is_superadmin'] === 1): ?>
-          <span class="badge badge-superadmin"><i class="fa-solid fa-shield-halved"></i> Superadmin</span>
-          <?php else: ?>
-          <span class="adm-muted">Admin</span>
-          <?php endif; ?>
-        </td>
-        <td><?= adminStatusBadge($a['status']) ?></td>
-        <td class="adm-mono"><?= (int) $a['dealer_count'] ?></td>
-        <td class="adm-mono"><?= (int) $a['org_count'] ?></td>
-        <td class="adm-muted"><?= $a['last_login'] ? date('d M Y', strtotime($a['last_login'])) : 'Never' ?></td>
-        <td><a class="btn btn-ghost btn-sm" href="/app/admin/admins-view?id=<?= (int) $a['id'] ?>">Manage</a></td>
-      </tr>
-    <?php endforeach; ?>
-    </tbody>
-  </table>
+<div class="adm-list">
+<?php foreach ($admins as $a):
+  $isSuper = (int) $a['is_superadmin'] === 1;
+  echo sdUiRow([
+      'href'     => '/app/admin/admins-view?id=' . (int) $a['id'],
+      'initials' => strtoupper(mb_substr(saAdminLabel($a), 0, 1)),
+      'title'    => saAdminLabel($a) . ((int) $a['id'] === $adminId ? ' (you)' : ''),
+      'sub'      => $a['email'],
+      'meta'     => [
+          $isSuper ? 'Superadmin' : 'Admin',
+          (int) $a['dealer_count'] . ' dealership' . ((int) $a['dealer_count'] === 1 ? '' : 's'),
+          (int) $a['org_count'] . ' org' . ((int) $a['org_count'] === 1 ? '' : 's'),
+          'Last in ' . ($a['last_login'] ? date('d M Y', strtotime($a['last_login'])) : 'never'),
+      ],
+      'pill'     => sdUiPill($a['status']),
+  ]);
+endforeach; ?>
 </div>
 
 <!-- ══ Unmanaged dealerships & orgs ══ -->
-<h2 class="adm-h2" id="orphans">Unmanaged <span class="section-count"><?= $orphanCount ?></span></h2>
+<h2 class="ui-section-title" id="orphans">Unmanaged <?= sdUiPill('pending', (string) $orphanCount, $orphanCount ? 'amber' : 'grey') ?></h2>
 <p class="adm-muted adm-gap">
-  No active admin manages these, so their sales exec / agent requests and CIPC reviews only reach
-  superadmins. Includes self-registered dealerships and anything whose admins were suspended.
+  No active admin manages these, so their sales exec and agent requests and CIPC reviews only reach
+  superadmins. This includes self-registered dealerships and anything whose admins were suspended.
 </p>
 
 <?php if ($orphanCount === 0): ?>
-<div class="empty adm-gap"><span class="empty-icon">✓</span>Every dealership and organisation has an active admin.</div>
+<?= sdUiEmpty('Every dealership and organisation has an active admin.', '', [], 'fa-solid fa-circle-check', 'done') ?>
 <?php else: ?>
-<div class="roster-wrap adm-gap">
-  <table class="roster">
+<div class="ui-table-wrap">
+  <table class="ui-table">
     <thead>
       <tr><th>Name</th><th>Type</th><th>Location</th><th>Status</th><th>Assign to</th></tr>
     </thead>
     <tbody>
     <?php foreach (['dealer' => $orphans['dealers'], 'org' => $orphans['orgs']] as $type => $rows): ?>
-      <?php foreach ($rows as $r): ?>
+      <?php foreach ($rows as $r): $fid = 'orphan-' . $type . '-' . (int) $r['id']; ?>
       <tr>
-        <td>
-          <a class="adm-strong" href="<?= $type === 'dealer' ? '/app/admin/dealerships-view?id=' : '/app/admin/desk-orgs-view?id=' ?><?= (int) $r['id'] ?>"><?= htmlspecialchars($r['name']) ?></a>
+        <td class="is-primary">
+          <a href="<?= $type === 'dealer' ? '/app/admin/dealerships-view?id=' : '/app/admin/desk-orgs-view?id=' ?><?= (int) $r['id'] ?>"><?= htmlspecialchars($r['name']) ?></a>
         </td>
-        <td class="adm-muted"><?= $type === 'dealer' ? 'Dealership' . (!empty($r['user_id']) ? ' · self-registered' : '') : 'Desk org' ?></td>
-        <td class="adm-muted"><?= htmlspecialchars(implode(', ', array_filter([$r['city'], $r['province']])) ?: '—') ?></td>
-        <td><?= adminStatusBadge($r['is_active'] ? 'active' : 'inactive') ?></td>
-        <td>
-          <form method="POST" class="adm-inline">
+        <td data-label="Type"><?= $type === 'dealer' ? 'Dealership' . (!empty($r['user_id']) ? ' · self-registered' : '') : 'Desk org' ?></td>
+        <td data-label="Location"><?= htmlspecialchars(implode(', ', array_filter([$r['city'], $r['province']])) ?: '—') ?></td>
+        <td data-label="Status"><?= $r['is_active'] ? sdUiPill('active') : sdUiPill('inactive', 'Inactive', 'grey') ?></td>
+        <td data-label="">
+          <form method="POST" class="ui-actions">
             <?= csrf_hidden_field() ?>
             <input type="hidden" name="action" value="assign_orphan">
             <input type="hidden" name="type" value="<?= $type ?>">
             <input type="hidden" name="entity_id" value="<?= (int) $r['id'] ?>">
-            <label class="sr-only" for="orphan-<?= $type ?>-<?= (int) $r['id'] ?>">Admin</label>
-            <select class="finput adm-select-sm" id="orphan-<?= $type ?>-<?= (int) $r['id'] ?>" name="admin_user_id" required>
+            <label class="sr-only" for="<?= $fid ?>">Admin</label>
+            <select class="ui-input" id="<?= $fid ?>" name="admin_user_id" required>
               <option value="">Choose admin…</option>
               <?php foreach ($activeAdmins as $a): ?>
               <option value="<?= (int) $a['id'] ?>"><?= htmlspecialchars(saAdminLabel($a)) ?></option>
               <?php endforeach; ?>
             </select>
-            <button class="btn btn-primary btn-sm" type="submit">Assign</button>
+            <?= sdUiButton('Assign', null, 'secondary', '', ['type' => 'submit']) ?>
           </form>
         </td>
       </tr>

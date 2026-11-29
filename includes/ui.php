@@ -393,3 +393,47 @@ function sdUiPager(int $page, int $pages, callable $href): string
     }
     return $html . '</nav>';
 }
+
+/**
+ * Reason sheet (phase 4): a destructive action that asks for a reason first (reject, decline, suspend).
+ * A bottom sheet on phones, a dropdown panel on desktop; works without JavaScript.
+ * $hidden: name => value for the form's hidden inputs (csrf_token included by the caller).
+ * $o: title (the sheet's question), detail (what will happen), field (textarea name), help,
+ *     placeholder, required (bool), icon, variant (summary button variant, default secondary).
+ */
+function sdUiReasonSheet(string $label, array $hidden, array $o = []): string
+{
+    static $n = 0;
+    $n++;
+    $field = (string) ($o['field'] ?? 'reason');
+    $id    = 'uirs-' . $n;
+    $req   = !empty($o['required']);
+    $html  = '<details class="ui-filter__panel ui-reason" data-ui-sheet>'
+        . '<summary class="ui-btn ui-btn--' . sdUiE($o['variant'] ?? 'secondary') . '">'
+        . (!empty($o['icon']) ? '<i class="' . sdUiE($o['icon']) . '" aria-hidden="true"></i>' : '') . '<span>' . sdUiE($label) . '</span></summary>'
+        . '<div class="ui-sheet" role="group" aria-label="' . sdUiE($o['title'] ?? $label) . '"><div class="ui-sheet__grip" aria-hidden="true"></div>'
+        . '<div class="ui-sheet__head"><strong>' . sdUiE($o['title'] ?? $label . '?') . '</strong></div>'
+        . '<form method="post"' . (isset($o['action']) ? ' action="' . sdUiE($o['action']) . '"' : '') . '>';
+    foreach ($hidden as $k => $v) {
+        $html .= '<input type="hidden" name="' . sdUiE($k) . '" value="' . sdUiE($v) . '">';
+    }
+    $html .= '<div class="ui-sheet__body">'
+        . (!empty($o['detail']) ? '<p class="ui-reason__detail">' . sdUiE($o['detail']) . '</p>' : '')
+        . '<div class="ui-field"><label class="ui-field__label" for="' . $id . '">Reason' . ($req ? '' : ' <span class="ui-reason__opt">(optional)</span>') . '</label>'
+        . '<textarea class="ui-input" id="' . $id . '" name="' . sdUiE($field) . '" maxlength="500" rows="3"' . ($req ? ' required' : '')
+        . ' placeholder="' . sdUiE($o['placeholder'] ?? '') . '"></textarea>'
+        . (!empty($o['help']) ? '<p class="ui-field__help">' . sdUiE($o['help']) . '</p>' : '') . '</div></div>'
+        . '<div class="ui-sheet__foot"><button class="ui-btn ui-btn--danger-solid" type="submit">' . sdUiE($o['ok'] ?? $label) . '</button></div>'
+        . '</form></div></details>';
+    return $html;
+}
+
+/** A one-button POST form (approve, activate, reactivate). $confirm: sdUiConfirmAttrs() output or ''. */
+function sdUiPostButton(string $label, array $hidden, string $variant = 'secondary', string $icon = '', string $confirm = '', string $action = ''): string
+{
+    $html = '<form method="post" class="ui-inline-form"' . ($action !== '' ? ' action="' . sdUiE($action) . '"' : '') . ($confirm !== '' ? ' ' . $confirm : '') . '>';
+    foreach ($hidden as $k => $v) {
+        $html .= '<input type="hidden" name="' . sdUiE($k) . '" value="' . sdUiE($v) . '">';
+    }
+    return $html . sdUiButton($label, null, $variant, $icon, ['type' => 'submit']) . '</form>';
+}

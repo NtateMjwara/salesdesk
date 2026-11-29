@@ -65,8 +65,10 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
       dashboard and earnings pages still have plenty.
 - [x] The missing `broker.css` link was dropped from `views/layout-app.php` (UX phase 1).
 - [ ] Pages not yet redone still show their own message banners or native `confirm()` boxes (e.g. broker inventory);
-      they move to the toast and confirm sheet in phases 3–4. Admin lists and detail pages are done (phase 4 part one);
-      Payouts, Plans, Dashboard, Audit and the system pages still use `confirm()` and the old dialogs (part two). Dealer and exec pages are done (phase 2), except
+      they move to the toast and confirm sheet in phases 3–4. Admin pages are done (phase 4), except the Users bulk
+      confirmation and the Add dealership / Invite admin forms, which still use the older dialog.
+- [ ] `app/admin/database.php` (the raw database tool) still has its own styling and inline script. Decide: keep it
+      as an emergency tool, restyle it, or delete it now that migrations run from Database updates. Dealer and exec pages are done (phase 2), except
       Analytics, Import and the exec Invitations page, which still use their older styles.
 - [x] The four dealer patch stylesheets were deleted (UX phase 2, 28 Nov 2026): `dealer-dashboard-patch.css`,
       `dealer-analytics-patch.css`, `dealer-settings-leads-team-patch.css`, `exec-leads-patch.css`. **Delete them on

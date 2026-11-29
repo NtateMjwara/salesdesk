@@ -17,6 +17,7 @@
 declare(strict_types=1);
 
 require_once '../../includes/security.php';
+require_once __DIR__ . '/../../includes/ui.php';
 require_once '../../includes/session.php';
 require_once '../../includes/database.php';
 require_once '../../includes/functions.php';
@@ -71,9 +72,9 @@ $current = (int) ($_SESSION[SD_WORKSPACE_SESSION_KEY] ?? 0);
 
 ob_start();
 ?>
-<div class="section-head">
-  <h1 class="section-title">Dealer workspaces</h1>
-  <span class="section-count"><?= count($choices) ?> dealership<?= count($choices) === 1 ? '' : 's' ?></span>
+<div class="adm-detail-head">
+  <h1 class="ui-title">Dealer workspaces</h1>
+  <span class="adm-detail-sub"><?= count($choices) ?> dealership<?= count($choices) === 1 ? '' : 's' ?></span>
 </div>
 
 <p class="adm-muted adm-gap">
@@ -83,10 +84,10 @@ ob_start();
 </p>
 
 <?php if (!$choices): ?>
-<div class="empty"><span class="empty-icon"><i class="fa-solid fa-building"></i></span>You don’t manage any dealerships yet.</div>
+<?= sdUiEmpty('You don’t manage any dealerships yet.', '', [], 'fa-solid fa-circle-check', 'first-use') ?>
 <?php else: ?>
-<div class="roster-wrap">
-  <table class="roster">
+<div class="ui-table-wrap">
+  <table class="ui-table">
     <thead><tr><th>Dealership</th><th>Your access</th><th></th></tr></thead>
     <tbody>
     <?php foreach ($choices as $c): ?>
@@ -101,7 +102,7 @@ ob_start();
             <?= csrf_hidden_field() ?>
             <input type="hidden" name="action" value="enter">
             <input type="hidden" name="dealer_id" value="<?= $c['id'] ?>">
-            <button class="btn <?= in_array($c['mode'], ['operator', 'delegate'], true) ? 'btn-primary' : 'btn-ghost' ?> btn-sm" type="submit">
+            <button class="ui-btn <?= in_array($c['mode'], ['operator', 'delegate'], true) ? 'ui-btn--primary' : 'ui-btn--ghost' ?>" type="submit">
               <?= $current === $c['id'] ? 'Continue' : 'Open' ?> <i class="fa-solid fa-arrow-right"></i>
             </button>
           </form>

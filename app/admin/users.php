@@ -382,7 +382,7 @@ ob_start();
     <button type="button" class="ua-bulk-clear" data-bulk-clear>Clear</button>
   </div>
   <div class="ua-bulk-controls">
-    <select class="finput adm-select-sm" name="bulk_action" required aria-label="Bulk action" data-bulk-action>
+    <select class="ui-input" name="bulk_action" required aria-label="Bulk action" data-bulk-action>
       <option value="">Choose an action…</option>
       <?php foreach ($bulkMenu as $group => $items): ?>
       <optgroup label="<?= htmlspecialchars($group) ?>">
@@ -395,11 +395,11 @@ ob_start();
     </select>
     <label class="ua-bulk-limit" data-bulk-limit hidden>
       <span class="sr-only">Car limit</span>
-      <input class="finput" type="number" name="car_limit" min="1" max="100000" value="<?= (int) $freeLimit ?>"
+      <input class="ui-input" type="number" name="car_limit" min="1" max="100000" value="<?= (int) $freeLimit ?>"
              aria-label="New custom car limit"> <span class="adm-muted">cars (custom limit)</span>
     </label>
     <span class="adm-muted ua-bulk-hint" data-bulk-hint></span>
-    <button class="btn btn-primary btn-sm" type="submit" data-bulk-submit disabled>Apply</button>
+    <button class="ui-btn ui-btn--primary" type="submit" data-bulk-submit disabled>Apply</button>
   </div>
 </form>
 
@@ -413,8 +413,8 @@ ob_start();
       <div data-bulk-warn-text></div>
     </div>
     <div class="modal-actions">
-      <button type="button" class="btn btn-ghost" data-modal-close>Cancel</button>
-      <button type="button" class="btn btn-primary" data-bulk-confirm>Confirm</button>
+      <button type="button" class="ui-btn ui-btn--ghost" data-modal-close>Cancel</button>
+      <button type="button" class="ui-btn ui-btn--primary" data-bulk-confirm>Confirm</button>
     </div>
   </div>
 </div>

@@ -10,6 +10,7 @@
  */
 
 require_once '../../includes/security.php';
+require_once __DIR__ . '/../../includes/ui.php';
 require_once '../../includes/session.php';
 require_once '../../includes/database.php';
 require_once '../../includes/functions.php';
@@ -124,13 +125,13 @@ try {
 
 ob_start();
 ?>
-<div class="section-head">
-  <h1 class="section-title">Database updates</h1>
-  <span class="section-count"><?= $problems ? 'Update needed' : 'Up to date' ?></span>
+<div class="adm-detail-head">
+  <h1 class="ui-title">Database updates</h1>
+  <span class="adm-detail-sub"><?= $problems ? 'Update needed' : 'Up to date' ?></span>
   <form method="POST" class="adm-head-action">
     <?= csrf_hidden_field() ?>
     <input type="hidden" name="action" value="run_all">
-    <button class="btn btn-primary btn-sm" type="submit"><?= $problems ? 'Run all updates' : 'Run again' ?></button>
+    <button class="ui-btn ui-btn--primary" type="submit"><?= $problems ? 'Run all updates' : 'Run again' ?></button>
   </form>
 </div>
 
@@ -141,9 +142,9 @@ ob_start();
 </p>
 
 <?php if ($runLog): ?>
-<div class="card adm-card">
+<div class="ui-card adm-card">
   <div class="card-body">
-    <h2 class="adm-h2">Last run</h2>
+    <h2 class="ui-card__title">Last run</h2>
     <?php foreach ($runLog as $l): ?>
       <div class="adm-list-row">
         <div>
@@ -162,15 +163,15 @@ ob_start();
             </div>
           <?php endif; ?>
         </div>
-        <?= $l['ok'] ? '<span class="badge badge-verified">Done</span>' : '<span class="badge badge-rejected">Failed</span>' ?>
+        <?= $l['ok'] ? '<span class="ui-pill ui-pill--green">Done</span>' : '<span class="ui-pill ui-pill--red">Failed</span>' ?>
       </div>
     <?php endforeach; ?>
   </div>
 </div>
 <?php endif; ?>
 
-<div class="roster-wrap">
-  <table class="roster">
+<div class="ui-table-wrap">
+  <table class="ui-table">
     <thead><tr><th>Update</th><th>Status</th><th>Still missing</th><th></th></tr></thead>
     <tbody>
     <?php foreach (SD_MIGRATIONS as $file => $label):
@@ -182,7 +183,7 @@ ob_start();
           <div class="adm-sub"><?= htmlspecialchars($label) ?></div>
         </td>
         <td>
-          <?= $missing ? '<span class="badge badge-pending">Needed</span>' : '<span class="badge badge-verified">Applied</span>' ?>
+          <?= $missing ? '<span class="ui-pill ui-pill--amber">Needed</span>' : '<span class="ui-pill ui-pill--green">Applied</span>' ?>
           <?php if (isset($applied[$stem])): ?><div class="adm-sub">Applied <?= date('d M Y H:i', strtotime($applied[$stem])) ?></div><?php endif; ?>
         </td>
         <td class="adm-muted"><?= $missing ? htmlspecialchars(implode(', ', $missing)) : '—' ?></td>
@@ -191,7 +192,7 @@ ob_start();
             <?= csrf_hidden_field() ?>
             <input type="hidden" name="action" value="run_one">
             <input type="hidden" name="file" value="<?= htmlspecialchars($file) ?>">
-            <button class="btn btn-ghost btn-sm" type="submit">Run</button>
+            <button class="ui-btn ui-btn--ghost" type="submit">Run</button>
           </form>
         </td>
       </tr>
@@ -201,12 +202,12 @@ ob_start();
 </div>
 
 <?php if (!$bizReady): /* 0020: desk-org tools retire with the old desk orgs */ ?>
-<h2 class="adm-h2 adm-section-gap">Troubleshooting</h2>
+<h2 class="ui-section-title">Troubleshooting</h2>
 
 <div class="adm-tools">
-  <div class="card adm-card">
+  <div class="ui-card adm-card">
     <div class="card-body">
-      <h3 class="adm-h3">Test saving an organisation</h3>
+      <h3 class="ui-section-title">Test saving an organisation</h3>
       <p class="adm-muted">Runs the exact “Save details” an admin does on the organisation page, then undoes it.
          Shows the real database error if it fails.</p>
       <?php if ($testResult): ?>
@@ -221,12 +222,12 @@ ob_start();
       <form method="POST" class="adm-inline">
         <?= csrf_hidden_field() ?>
         <input type="hidden" name="action" value="test_save">
-        <select class="finput" name="org_id" aria-label="Organisation">
+        <select class="ui-input" name="org_id" aria-label="Organisation">
           <?php foreach ($allOrgs as $o): ?>
           <option value="<?= (int) $o['id'] ?>"><?= htmlspecialchars($o['name']) ?></option>
           <?php endforeach; ?>
         </select>
-        <button class="btn btn-ghost btn-sm" type="submit">Test save</button>
+        <button class="ui-btn ui-btn--ghost" type="submit">Test save</button>
       </form>
       <?php else: ?>
         <p class="adm-sub">No organisations yet.</p>
@@ -234,9 +235,9 @@ ob_start();
     </div>
   </div>
 
-  <div class="card adm-card adm-danger">
+  <div class="ui-card adm-card adm-danger">
     <div class="card-body">
-      <h3 class="adm-h3">Reset &amp; reinstall the desk organisation update</h3>
+      <h3 class="ui-section-title">Reset &amp; reinstall the desk organisation update</h3>
       <p class="adm-muted">
         Removes everything <span class="adm-mono">0013</span> added (brands, description, car limit, application
         settings and the agent-approval columns), runs <span class="adm-mono">0012</span> and
@@ -255,11 +256,11 @@ ob_start();
           <pre class="adm-pre"><?= htmlspecialchars($resetLog['error']) ?></pre>
         <?php endif; ?>
       <?php endif; ?>
-      <form method="POST" data-confirm="Reset and reinstall the desk organisation update now?">
+      <form method="POST" data-ui-confirm="Reset and reinstall the desk organisation update now?">
         <?= csrf_hidden_field() ?>
         <input type="hidden" name="action" value="reinstall">
         <label class="adm-checks"><span><input type="checkbox" name="confirm" value="1"> I understand this changes the database structure</span></label>
-        <button class="btn btn-danger btn-sm" type="submit">Reset &amp; reinstall</button>
+        <button class="ui-btn ui-btn--danger" type="submit">Reset &amp; reinstall</button>
       </form>
     </div>
   </div>

@@ -90,6 +90,16 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
 - [ ] There's no page to **edit a car** after it's listed (only pause, resume, sold). Worth adding: price and
       commission changes are common.
 
+- [x] **Motus import failed with "no stock list" (mid-Nov to 29 Nov 2026).** Cause: our request carried a Range header, and
+      Motus started answering it with "206 Partial Content" containing the gzip-compressed page (about 25 KB), which curl
+      didn't unpack. Fixed by dropping the Range header and letting curl negotiate and unpack compression
+      (`CURLOPT_ENCODING`), with a gzdecode fallback. The importer also now reports what each fetch got back.
+- [x] **Motus import: photos/features missing on some cars, progress bar stuck (29 Nov 2026).** Cause: a car only counted
+      as "done" once it had an engine size, and the detail-page queue always started from the lowest car id. Cars whose
+      page failed or showed no engine size stayed at the front of every batch, so the queue never reached the rest.
+      Now a car is done once its detail page is applied, failures go to the back and are set aside after 3 tries, and
+      a re-import keeps each car's progress.
+
 ## Product backlog (not urgent)
 
 - [ ] Broker over the **network** limit: let them pick memberships to keep (today they just can't apply or accept).

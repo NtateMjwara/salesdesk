@@ -24,15 +24,7 @@ require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/functions.php';
 require_once __DIR__ . '/importers/MotusApiImporter.php';
 
-const SD_MOTUS_WEEKLY_PAUSE_S = 5;   // between dealerships (server cron only), to stay gentle on the Motus site
-/**
- * "Run now" runs inside a web request, and the host's gateway gives up after about a minute (504), even though
- * PHP carries on. So a web run stays well under that: it refreshes the stock lists (about 2 seconds per
- * dealership) and spends only what's left on photos and features. Anything unfinished carries on at the next
- * run, the next manual import, or the dealer's own Import page. The server cron has no such limit.
- */
-const SD_MOTUS_WEEKLY_WEB_BUDGET_S = 40;
-const SD_MOTUS_WEEKLY_CLI_BUDGET_S = 3000;
+const SD_MOTUS_WEEKLY_PAUSE_S = 5;   // between dealerships, to stay gentle on the Motus site
 
 /** dealer_importers (0029) is installed. */
 function sdMotusWeeklySwitchTableReady(PDO $pdo): bool
@@ -59,13 +51,10 @@ function sdMotusWeeklyTargets(PDO $pdo): array
         : "AND EXISTS (SELECT 1 FROM vehicle_imports vi WHERE vi.dealer_id = d.id AND vi.source_platform = 'motus'
                         AND vi.status = 'completed')";
 
-    // Least recently refreshed first, so a run that runs out of time picks up where the last one stopped.
     $dealers = $pdo->query("
         SELECT d.id, d.company_name FROM dealers d
         WHERE d.is_active = 1 {$switch}
-        ORDER BY (SELECT MAX(v2.completed_at) FROM vehicle_imports v2
-                  WHERE v2.dealer_id = d.id AND v2.source_platform = 'motus' AND v2.status = 'completed') ASC,
-                 d.id ASC
+        ORDER BY d.id
     ")->fetchAll();
 
     $urlStmt = $pdo->prepare("
@@ -111,33 +100,27 @@ function sdMotusWeeklyTargets(PDO $pdo): array
 }
 
 /**
- * The job. Returns log lines; throws only if every dealership failed. One dealership failing never stops the
- * others. Two passes: first every dealership's stock list (fast), then photos and features with the time left.
- * $budgetSeconds caps the whole run.
+ * The job. Returns log lines; throws only if nothing could run at all. One dealership failing never stops
+ * the others. $budgetSeconds caps the whole run (enrichment is the slow part).
  */
 function sdMotusWeeklyRun(string $operator = 'cron', ?int $budgetSeconds = null): array
 {
     $pdo      = Database::getInstance();
-    $isCli    = PHP_SAPI === 'cli';
-    $budget   = $budgetSeconds ?? ($isCli ? SD_MOTUS_WEEKLY_CLI_BUDGET_S : SD_MOTUS_WEEKLY_WEB_BUDGET_S);
+    $budget   = $budgetSeconds ?? (PHP_SAPI === 'cli' ? 3000 : 540);   // "Run now" lives inside a web request
     $deadline = microtime(true) + $budget;
     $lines    = [];
     $failed   = 0;
-    $done     = [];   // dealer_id => [name, line, pending]
 
     $targets = sdMotusWeeklyTargets($pdo);
     if (!$targets) {
         return ['No dealership has Motus import switched on with a completed import yet. Nothing to do.'];
     }
-    $lines[] = count($targets) . ' dealership(s) to refresh' . ($isCli ? '.' : ' (Run now: quick mode, about '
-             . $budget . ' seconds; photos and features not finished now carry on next time).');
+    $lines[] = count($targets) . ' dealership(s) to refresh.';
 
-    // Pass 1: stock lists.
-    $first = true;
-    foreach ($targets as $t) {
+    foreach ($targets as $i => $t) {
         $name = "{$t['company_name']} (#{$t['dealer_id']})";
-        if (microtime(true) >= $deadline - 3) {
-            $lines[] = "{$name}: not reached, out of time. It goes first next run.";
+        if (microtime(true) >= $deadline) {
+            $lines[] = "{$name}: skipped, this run is out of time. It is first in line next week.";
             continue;
         }
         if ($t['showroom_url'] === null || $t['branch_name'] === null || $t['commission_value'] === null) {
@@ -145,71 +128,59 @@ function sdMotusWeeklyRun(string $operator = 'cron', ?int $budgetSeconds = null)
                      . '(so the showroom page, branch name and commission are known).';
             continue;
         }
-        if (!$first && $isCli) {
+        if ($i > 0) {
             sleep(SD_MOTUS_WEEKLY_PAUSE_S);
         }
-        $first = false;
 
         try {
             $importer = new MotusApiImporter($pdo);
             $r = $importer->discover($t['dealer_id'], $t['showroom_url'], [
-                'initiated_by'             => null,   // NULL = system / scheduled run
+                'initiated_by'             => null,   // NULL = system / cron run
                 'default_commission_type'  => $t['commission_type'] === 'percentage' ? 'percentage' : 'fixed',
                 'default_commission_value' => $t['commission_value'],
                 'time_budget_seconds'      => 25,
                 'motus_dealer_name'        => $t['branch_name'],
             ]);
-            $done[$t['dealer_id']] = [
-                'name'    => $name,
-                'line'    => sprintf('%s: %d new, %d updated, %d marked sold, %d failed.', $name,
-                    (int) $r['imported'], (int) $r['updated'], (int) ($r['marked_sold'] ?? 0), (int) $r['failed']),
-                'pending' => (int) ($r['pending_enrichment'] ?? 0),
-                'result'  => $r,
-                'target'  => $t,
-                'enriched'=> 0,
-            ];
+            $line = sprintf(
+                '%s: %d new, %d updated, %d marked sold, %d failed.',
+                $name, (int) $r['imported'], (int) $r['updated'], (int) ($r['marked_sold'] ?? 0), (int) $r['failed']
+            );
+
+            // Photos, features and specs for the cars that still need them.
+            $remaining = (int) ($r['pending_enrichment'] ?? 0);
+            $enriched  = 0;
+            $guard     = 0;
+            while ($remaining > 0 && microtime(true) < $deadline && $guard++ < 200) {
+                $left  = $deadline - microtime(true);
+                $batch = $importer->enrichNextBatch($t['dealer_id'], 15, max(5.0, min(25.0, $left)));
+                $enriched += (int) $batch['succeeded'];
+                if ((int) $batch['processed'] === 0) {
+                    break;
+                }
+                $remaining = (int) $batch['remaining'];
+            }
+            $line .= " Full details added to {$enriched} car(s)"
+                   . ($remaining > 0 ? ", {$remaining} still to do (carried over)." : '.');
+            $lines[] = $line;
+
+            writeAuditLog('vehicle_import.scheduled', 'dealer', $t['dealer_id'], null, [
+                'source_platform' => 'motus',
+                'source_url'      => $t['showroom_url'],
+                'branch'          => $t['branch_name'],
+                'imported'        => (int) $r['imported'],
+                'updated'         => (int) $r['updated'],
+                'marked_sold'     => (int) ($r['marked_sold'] ?? 0),
+                'enriched'        => $enriched,
+                'operator'        => $operator,
+            ], null);
         } catch (Throwable $e) {
             $failed++;
             $lines[] = "{$name}: FAILED. " . $e->getMessage();
         }
     }
 
-    // Pass 2: photos, features and specs with the time left.
-    foreach ($done as $dealerId => &$d) {
-        $guard = 0;
-        $importer = new MotusApiImporter($pdo);
-        while ($d['pending'] > 0 && $guard++ < 200) {
-            $left = $deadline - microtime(true);
-            if ($left < 8) {
-                break;
-            }
-            $batch = $importer->enrichNextBatch($dealerId, 15, min(25.0, $left - 3));
-            $d['enriched'] += (int) $batch['succeeded'];
-            $d['pending']   = (int) $batch['remaining'];
-            if ((int) $batch['processed'] === 0) {
-                break;
-            }
-        }
-    }
-    unset($d);
-
-    foreach ($done as $dealerId => $d) {
-        $lines[] = $d['line'] . " Full details added to {$d['enriched']} car(s)"
-                 . ($d['pending'] > 0 ? ", {$d['pending']} still to do (carried over)." : '.');
-        writeAuditLog('vehicle_import.scheduled', 'dealer', $dealerId, null, [
-            'source_platform' => 'motus',
-            'source_url'      => $d['target']['showroom_url'],
-            'branch'          => $d['target']['branch_name'],
-            'imported'        => (int) $d['result']['imported'],
-            'updated'         => (int) $d['result']['updated'],
-            'marked_sold'     => (int) ($d['result']['marked_sold'] ?? 0),
-            'enriched'        => $d['enriched'],
-            'operator'        => $operator,
-        ], null);
-    }
-
-    if ($failed > 0 && !$done) {
-        throw new RuntimeException(implode("\n", $lines) . "\nEvery dealership that was tried failed.");
+    if ($failed > 0 && $failed === count($targets)) {
+        throw new RuntimeException(implode("\n", $lines) . "\nEvery dealership failed.");
     }
     return $lines;
 }

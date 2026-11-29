@@ -54,7 +54,7 @@ c/                    legacy /c/ redirect shims only
 - `php -S` ignores `.htaccess`, so clean URLs and desk slugs won't route. Test through Apache (or a local
   Apache/MariaDB container) when routing matters.
 - Cron: `php cron/crm-alerts.php` (every 15 minutes), `billing-daily.php` (daily 02:15), `nudge-check.php` (daily
-  08:00), `popia-scrub.php` (Sundays 02:00). All run through `includes/cron.php`; Admin → Scheduled jobs shows their runs,
+  08:00), `popia-scrub.php` (Sundays 02:00), `motus-weekly.php` (Mondays 04:00). All run through `includes/cron.php`; Admin → Scheduled jobs shows their runs,
   the exact crontab lines, and has "Run now".
 
 ## Conventions (follow these)

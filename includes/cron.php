@@ -58,6 +58,16 @@ const SD_CRON_JOBS = [
         'lock'   => 'sd_cron_popia_scrub',
         'log'    => 'popia.log',
     ],
+    'motus_weekly' => [
+        'label'  => 'Motus stock refresh (weekly)',
+        'what'   => 'Re-imports stock for every dealership with Motus import switched on, using its last import\'s settings: new cars added, prices updated, cars gone from the site marked sold, then photos and features filled in.',
+        'script' => 'cron/motus-weekly.php',
+        'cron'   => '0 4 * * 1',
+        'when'   => 'Mondays at 04:00',
+        'every'  => 10080,
+        'lock'   => 'sd_cron_motus_weekly',
+        'log'    => 'motus-weekly.log',
+    ],
 ];
 const SD_CRON_KEEP_DAYS = 90;
 const SD_CRON_OUTPUT_MAX = 60000;   // characters kept per run
@@ -100,6 +110,9 @@ function sdCronJobWork(string $job, string $operator): array
         case 'popia_scrub':
             require_once $inc . '/popia.php';
             return sdPopiaWeeklyJob($operator);
+        case 'motus_weekly':
+            require_once $inc . '/motus_weekly.php';
+            return sdMotusWeeklyRun($operator);
     }
     throw new InvalidArgumentException("Unknown job: {$job}");
 }

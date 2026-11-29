@@ -165,6 +165,13 @@ through `sdPopiaWeeklyJob()` in `includes/popia.php`, the same clean-up as super
 data", including the `notes` field of old `lead.status_changed` audit entries. Refuses to run if the retention setting
 is under 30 days. Logs each run in `popia_audit`.
 
+`cron/motus-weekly.php` (weekly, Mondays 04:00): `sdMotusWeeklyRun()` in `includes/motus_weekly.php` re-imports every
+active dealership with Motus import switched on (a `dealer_importers` row from 0029; before 0029, any dealership with a
+completed Motus import). It reuses that dealership's last import: showroom URL from `vehicle_imports.source_ref`, branch
+name from its cars' `import_raw_payload.dealer_name`, and commission for new cars from its newest Motus car. Then it
+runs `enrichNextBatch()` until the photos and features are done or the run's time is up. Audited as
+`vehicle_import.scheduled`. A dealership with no completed Motus import is skipped with a note in the log.
+
 ## Legacy and stale things to know about
 
 - `README.md` (setup) is out of date: old `.htaccess` snippet, "broker (org owner)" seed account. Trust `CLAUDE.md`

@@ -183,6 +183,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect($self . '&tab=platform');
     }
 
+    // 0029: brand importers (e.g. Motus) per dealership; superadmin, re-checked in includes/imports.php
+    if ($action === 'importer_on' || $action === 'importer_off') {
+        require_once __DIR__ . '/../../includes/imports.php';
+        [$ok, $msg] = sdSetDealerImporter($dealerId, (string) ($_POST['importer'] ?? ''), $action === 'importer_on', $adminId);
+        $_SESSION[$ok ? 'flash_ok' : 'flash_error'] = $msg;
+        redirect($self . '&tab=platform#importers');
+    }
+
     // 0015: View / Operate for a managing admin (superadmin only)
     if ($action === 'set_access') {
         if (!isSuperadmin($adminId)) {

@@ -231,7 +231,7 @@ ob_start();
     <?php if (!$recentLeads): ?>
     <?= $stats['active_listings'] > 0
         ? sdUiEmpty('No leads yet', 'Leads land here as soon as a buyer enquires. Cars with photos and a commission get more brokers sharing them.', [['See your cars', '/app/dealer/inventory', 'secondary']], 'fa-solid fa-inbox')
-        : sdUiEmpty('List a car to start getting leads', 'Brokers can’t send you buyers until you list a car.', [['List a car', '/app/dealer/car-upload'], ['Import from your website', '/app/dealer/import']], 'fa-solid fa-car') ?>
+        : sdUiEmpty('List a car to start getting leads', 'Brokers can’t send you buyers until you list a car.', [['List a car', '/app/dealer/car-upload'], ['Import cars', '/app/dealer/import']], 'fa-solid fa-car') ?>
     <?php else: ?>
     <div class="ui-list">
       <?php foreach (array_slice($recentLeads, 0, 6) as $lead): ?>

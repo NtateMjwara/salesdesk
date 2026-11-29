@@ -1,0 +1,103 @@
+/* SalesDesk — Import hub and importer pages (UX phase 5). Loaded only on app/dealer/import*.php and
+   app/exec/import-motus.php. Built on tokens.css + ui.css; replaces the pages' old inline styles. */
+
+.imp-gap { margin-bottom: 16px; }
+.imp-ok { color: var(--green); margin-right: 6px; font-size: 0.8em; }
+
+/* ── Hub cards ─────────────────────────────────────────────── */
+.imp-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-bottom: 8px; }
+@media (min-width: 768px) { .imp-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.imp-card {
+  display: flex; align-items: flex-start; gap: 14px; min-height: 88px; padding: 18px 18px 18px 16px;
+  background: var(--white); border: 1px solid var(--border); border-radius: var(--r-lg);
+  color: var(--text); text-decoration: none; transition: border-color .15s ease, box-shadow .15s ease;
+}
+.imp-card:hover { border-color: var(--p-mid); box-shadow: 0 2px 10px rgba(15, 30, 60, .06); }
+.imp-card:focus-visible { outline: none; border-color: var(--p-mid); box-shadow: 0 0 0 3px var(--p-ring); }
+.imp-card__icon {
+  flex-shrink: 0; width: 44px; height: 44px; border-radius: 50%; display: inline-flex; align-items: center;
+  justify-content: center; background: var(--p-light); color: var(--p); font-size: 18px;
+}
+.imp-card--plain .imp-card__icon { background: var(--bg); color: var(--muted); }
+.imp-card__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.imp-card__title { font-size: var(--ui-fs-emph); font-weight: 600; }
+.imp-card__text { font-size: var(--ui-fs-body); color: var(--muted); line-height: var(--ui-lh); }
+.imp-card__source { font-size: var(--ui-fs-caption); color: var(--faint); line-height: var(--ui-lh); }
+.imp-card__go { flex-shrink: 0; align-self: center; color: var(--faint); font-size: 14px; }
+
+.imp-note {
+  display: flex; align-items: flex-start; gap: 10px; margin: 0 0 16px; padding: 14px 16px;
+  background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-md);
+  font-size: var(--ui-fs-body); color: var(--muted); line-height: var(--ui-lh);
+}
+.imp-note > i { margin-top: 4px; color: var(--faint); }
+.imp-note--amber { background: var(--amb-bg); border-color: var(--amb-b); color: var(--text2); }
+.imp-note--amber > i { color: var(--amber); }
+
+/* ── Forms ─────────────────────────────────────────────────── */
+.imp-form .ui-field { margin-bottom: 16px; }
+.imp-grid-2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 16px; }
+@media (min-width: 640px) { .imp-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.imp-file { padding-top: 10px; padding-bottom: 10px; height: auto; }
+.imp-check {
+  display: flex; align-items: flex-start; gap: 12px; min-height: var(--ui-tap); margin: 4px 0 20px; padding: 14px 16px;
+  background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-md); cursor: pointer;
+  font-size: var(--ui-fs-body); color: var(--text2); line-height: var(--ui-lh);
+}
+.imp-check input { flex-shrink: 0; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--p); }
+
+/* ── Results ───────────────────────────────────────────────── */
+.imp-stats { margin: 16px 0; }
+.imp-subhead { margin: 0 0 8px; font-size: var(--ui-fs-body); font-weight: 600; color: var(--red); }
+.imp-errors {
+  list-style: none; margin: 0 0 16px; padding: 0; max-height: 260px; overflow-y: auto;
+  border: 1px solid var(--border); border-radius: var(--r-md);
+}
+.imp-errors li { display: flex; gap: 10px; padding: 10px 14px; font-size: var(--ui-fs-body); color: var(--text2); line-height: var(--ui-lh); }
+.imp-errors li + li { border-top: 1px solid var(--border); }
+.imp-errors__n { flex-shrink: 0; font-family: var(--mono); color: var(--faint); }
+
+/* ── Motus: how it works ───────────────────────────────────── */
+.imp-steps {
+  list-style: none; margin: 0 0 16px; padding: 20px 16px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px;
+  background: var(--white); border: 1px solid var(--border); border-radius: var(--r-lg);
+}
+.imp-step { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; }
+.imp-step__icon {
+  width: 40px; height: 40px; margin-bottom: 4px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--p-light); border: 1.5px solid var(--p-b); color: var(--p);
+}
+.imp-step__icon--done { background: var(--gr-bg); border-color: var(--gr-b); color: var(--green); }
+.imp-step__title { font-size: var(--ui-fs-body); font-weight: 600; color: var(--text); }
+.imp-step__text { font-size: var(--ui-fs-caption); color: var(--muted); line-height: var(--ui-lh); }
+
+/* ── Motus: enrichment progress ────────────────────────────── */
+.imp-enrich { border-top: 1px solid var(--border); padding-top: 16px; }
+.imp-enrich__done { margin: 0; color: var(--green); font-weight: 600; font-size: var(--ui-fs-body); }
+.imp-enrich__head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; font-size: var(--ui-fs-body); font-weight: 600; }
+.imp-enrich__head i { color: var(--p); margin-right: 6px; }
+.imp-enrich__head i.is-done { color: var(--green); }
+.imp-enrich__pct { font-family: var(--mono); color: var(--p); }
+.imp-enrich__pct.is-done { color: var(--green); }
+.imp-enrich__status { margin: 8px 0 0; font-size: var(--ui-fs-body); color: var(--muted); }
+.imp-enrich__help { margin: 8px 0 0; font-size: var(--ui-fs-caption); color: var(--faint); line-height: var(--ui-lh); }
+.imp-bar { height: 10px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-full); overflow: hidden; }
+.imp-bar__fill { display: block; height: 100%; width: 0; background: var(--p); transition: width .4s ease; }
+.imp-bar__fill.is-running {
+  background-image: linear-gradient(90deg, var(--p) 0%, var(--p) 40%, var(--p-mid) 50%, var(--p) 60%, var(--p) 100%);
+  background-size: 200px 100%; animation: impShimmer 1.6s linear infinite;
+}
+.imp-bar__fill.is-done { background: var(--green); animation: none; }
+@keyframes impShimmer { 0% { background-position: -120px 0; } 100% { background-position: 120px 0; } }
+@media (prefers-reduced-motion: reduce) { .imp-bar__fill.is-running { animation: none; } }
+
+/* ── Waiting overlay (the import runs inside the request) ──── */
+.imp-overlay {
+  position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 16px;
+  background: rgba(255, 255, 255, .92);
+}
+.imp-overlay[hidden] { display: none; }
+.imp-overlay__box { max-width: 340px; text-align: center; }
+.imp-overlay__box > i { font-size: 32px; color: var(--p); }
+.imp-overlay__title { margin: 14px 0 6px; font-size: var(--ui-fs-emph); font-weight: 600; color: var(--text); }
+.imp-overlay__text { margin: 0; font-size: var(--ui-fs-body); color: var(--muted); line-height: var(--ui-lh); }

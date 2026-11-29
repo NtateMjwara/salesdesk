@@ -15,8 +15,9 @@ declare(strict_types=1);
  *         Item: href, label, icon (Font Awesome class), tab (bool), match (list of path prefixes),
  *               query (optional ['key' => 'value'] the URL must carry to be active).
  */
-function sdAppNav(string $navRole, bool $superadmin): array
+function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
 {
+    // 0029: $flags['exec_import'] = the import page a verified exec may use (e.g. Motus), or absent.
     $i = static fn(string $href, string $label, string $icon, bool $tab = false, array $match = [], array $query = []): array
         => compact('href', 'label', 'icon', 'tab', 'match', 'query');
 
@@ -46,6 +47,7 @@ function sdAppNav(string $navRole, bool $superadmin): array
                     $i('/app/exec/dashboard', 'Today', 'fa-solid fa-house', true),
                     $i('/app/exec/leads', 'Leads', 'fa-solid fa-user-group', true),
                     $i('/app/exec/inventory', 'Cars', 'fa-solid fa-car', true, ['/app/exec/car-upload']),
+                    ...(!empty($flags['exec_import']) ? [$i((string) $flags['exec_import'], 'Import', 'fa-solid fa-file-import', false, ['/app/exec/import-'])] : []),
                 ]],
                 ['label' => 'You', 'items' => [
                     $i('/app/exec/analytics', 'Analytics', 'fa-solid fa-chart-column'),

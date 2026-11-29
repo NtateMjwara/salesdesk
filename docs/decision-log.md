@@ -67,6 +67,12 @@ decisions win. Undecided items are marked **(undecided)**: ask before building o
   website comes later. Phase 2 (dealer and exec screens) and phase 3 (broker screens) built 28 Nov 2026 within those
   decisions; no pricing, visibility or money rules changed.
 
+- **Importers** (29 Nov 2026, UX phase 5): Import is a hub (`app/dealer/import`) with importers for every dealership
+  (CSV) and brand importers (Motus first). A superadmin switches a brand importer on per dealership in Admin →
+  Dealership → Platform controls (0029); there's no automatic detection. Verified sales execs at that dealership get
+  the brand importer too (Motus only, not CSV); the principal is told about every exec import and every import is
+  audited. **Website import is retired**: hidden from every page and marked for deletion later.
+
 ## Content admin
 - Whether content pages stay open to all admins: **(undecided)**. Most content features were removed in October,
   so this may be moot.

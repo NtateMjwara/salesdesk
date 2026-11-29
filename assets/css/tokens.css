@@ -48,6 +48,8 @@
 body.ui-app {
   --faint: #5f6e84;   /* was #7d8ba1 (3.45:1 on white) */
   --red:   #c81e1e;   /* was #dc2626 (4.41:1 on --red-bg) */
+  --ui-red: #c81e1e;  /* phase 5: --ui-red is worked out on :root, so it needs the darker red too (red pills) */
 }
 /* Links inside grey help text are underlined, so they don't rely on colour alone. */
-body.ui-app .adm-muted a, body.ui-app .adm-sub a, body.ui-app .ui-page-head__sub a, body.ui-app .ui-field__help a { text-decoration: underline; }
+body.ui-app .adm-muted a, body.ui-app .adm-sub a, body.ui-app .ui-page-head__sub a, body.ui-app .ui-field__help a,
+body.ui-app .ui-card__sub a { text-decoration: underline; }

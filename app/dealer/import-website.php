@@ -1,5 +1,10 @@
 <?php
 /**
+ * RETIRED (29 Nov 2026, Sfiso): website import is hidden from every page and marked for deletion
+ * (docs/open-items.md). This page now just sends people to the Import hub. Delete this file,
+ * includes/importers/WebsiteImporter.php and SchemaOrgVehicleParser.php when that's decided (only
+ * website import loads them; keep MotusShowroomParser.php, which Motus import needs).
+ *
  * SalesDesk — Website Inventory Import (dealer-facing).
  * T3 owns this file (mirrors app/dealer/import.php's ownership/pattern).
  *
@@ -97,6 +102,7 @@ require_once __DIR__ . '/../../includes/principal_controls.php';
 // 0015: principal, or admin in a dealer workspace. inventory_refresh: a
 // superadmin may also import here on a principal-owned dealership.
 $ws = requireDealerWorkspace(['inventory_refresh' => true]);
+redirect('/app/dealer/import');   // retired: see the note at the top
 
 $pdo    = Database::getInstance();
 $userId = (int) $_SESSION['user_id'];

@@ -8,6 +8,7 @@
  *   • Handover to a principal (SalesDesk-run dealerships only; step-up)
  *   • Listing holds: pull a listing for a platform reason (the dealer is
  *     told why and can't resume it) / release a hold
+ *   • Brand importers (0029): switch Motus import (and later brands) on or off
  */
 
 if (!sdPhase3Ready()): ?>
@@ -74,6 +75,41 @@ $pcCars = $pcCars->fetchAll();
   </div>
 </div>
 <?php endif; ?>
+
+<?php require_once __DIR__ . '/../../../includes/imports.php'; $pcImpOn = sdDealerBrandImporterKeys($dealerId); ?>
+<div class="ui-card adm-card adm-card-wide" id="importers">
+  <div class="card-body">
+    <h2 class="ui-card__title">Brand importers</h2>
+    <p class="adm-muted adm-gap">
+      Importers that only work for one brand’s dealer platform. When one is on, it shows under Import for this
+      dealership, and its verified sales execs can use it too. The principal is told about every import an exec runs.
+    </p>
+    <?php if (!sdImportersReady()): ?>
+    <p class="adm-muted">Run <strong>0029 Brand importers</strong> in <a href="/app/admin/migrations">Database updates</a> to use these switches.
+      Until then, Motus import stays open to every dealership, as before, and execs can’t use it.</p>
+    <?php else: ?>
+    <ul class="adm-list">
+      <?php foreach (sdBrandImporters() as $pcImp): $pcOn = in_array($pcImp['key'], $pcImpOn, true); ?>
+      <li class="adm-list-row">
+        <div>
+          <div class="adm-strong"><?= htmlspecialchars($pcImp['label']) ?> import
+            <?= $pcOn ? sdUiPill('on', 'On', 'green') : sdUiPill('off', 'Off', 'grey') ?></div>
+          <div class="adm-sub"><?= htmlspecialchars($pcImp['source']) ?></div>
+        </div>
+        <form method="POST" <?= $pcOn
+            ? sdUiConfirmAttrs('Switch ' . $pcImp['label'] . ' import off?', 'It disappears from Import for ' . $dealer['company_name'] . ' and its sales execs. Cars already imported stay listed.', 'Switch off')
+            : sdUiConfirmAttrs('Switch ' . $pcImp['label'] . ' import on?', 'Only do this for a dealership on the ' . $pcImp['label'] . ' platform. The principal is told, and its verified sales execs can use it too.', 'Switch on', false) ?>>
+          <?= csrf_hidden_field() ?>
+          <input type="hidden" name="action" value="<?= $pcOn ? 'importer_off' : 'importer_on' ?>">
+          <input type="hidden" name="importer" value="<?= htmlspecialchars($pcImp['key']) ?>">
+          <button class="ui-btn <?= $pcOn ? 'ui-btn--ghost' : 'ui-btn--secondary' ?>" type="submit"><?= $pcOn ? 'Switch off' : 'Switch on' ?></button>
+        </form>
+      </li>
+      <?php endforeach; ?>
+    </ul>
+    <?php endif; ?>
+  </div>
+</div>
 
 <div class="ui-card adm-card adm-card-wide">
   <div class="card-body">

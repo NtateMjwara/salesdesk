@@ -124,7 +124,18 @@ if ($navRole === 'admin') {
     require_once __DIR__ . '/../includes/superadmin.php';
     $isSuper = isSuperadmin();
 }
-$nav         = sdAppNav($navRole, $isSuper);
+// 0029: a verified exec at a dealership with a brand importer switched on gets Import.
+$navFlags = [];
+if ($navRole === 'sales_exec') {
+    require_once __DIR__ . '/../includes/imports.php';
+    try {
+        $execImport = sdExecImportAccess((int) ($_SESSION['user_id'] ?? 0));
+        if ($execImport && $execImport['importers']) {
+            $navFlags['exec_import'] = $execImport['importers'][0]['exec_page'];
+        }
+    } catch (Throwable) {}
+}
+$nav         = sdAppNav($navRole, $isSuper, $navFlags);
 $currentPath = (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
 $navItems    = array_merge(...array_map(static fn(array $g): array => $g['items'], $nav['groups'] ?: [['items' => []]]));
 $navHref     = static fn(array $it): string => $it['href'] . ($it['query'] ? '?' . http_build_query($it['query']) : '');

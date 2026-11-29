@@ -100,8 +100,8 @@ c/                    legacy /c/ redirect shims only
 
 **Database**
 - New migration = `db/00NN_name.sql`, idempotent (safe to re-run). Register it in `SD_MIGRATIONS` in
-  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0028** (scheduled
-  job runs).
+  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0029** (brand
+  importers per dealership).
 - Never drop tables holding real data without Sfiso's say-so. The October 2026 lean-up removed features but kept their tables.
 - Never run anything against production. Use a local copy.
 
@@ -130,7 +130,7 @@ c/                    legacy /c/ redirect shims only
   in each state (before the migration, plan off/on, each role).
 - When a feature is done, update the matching doc in `docs/` (status, decisions, open items) in the same branch.
 
-## Current state (28 Nov 2026)
+## Current state (29 Nov 2026)
 
 Built and shipped through migration 0026: dealer workspace (0015–0018), plans and entitlements (0019), business orgs and
 networks (0020–0021), PayFast billing for brokers and Business Pro (0022, 0026), downgrade grace (0023), all four VIP
@@ -141,6 +141,7 @@ Admin → Scheduled jobs (0028). Go-live needs migrations 0027 and 0028 and the 
 In progress: the **logged-in UX campaign** (`docs/ux/brief.md`, branch `claude/ux`). Phases 1 (design system, new app
 shell, UI kit), 2 (dealer and exec screens) and 3 (broker screens) are built. Phase 4 (admin) ships in two parts: part one
 (lists and detail pages, branch `claude/ux-admin`) and part two (Payouts, Plans, Dashboard, Audit, system pages and an
-accessibility pass, branch `claude/ux-admin-2`) are built. Next is phase 5, the sweep of the rest of the portal.
+accessibility pass, branch `claude/ux-admin-2`) are built. Phase 5 (the sweep) part one, the Import hub with Motus-only import
+(0029, branch `claude/import-hub`), is built; part two (the rest of the sweep) is next.
 Before going live, see `docs/open-items.md`. The PayFast sandbox round trips and a credentials rotation are still
 outstanding.

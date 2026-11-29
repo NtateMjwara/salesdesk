@@ -125,6 +125,24 @@ class MotusApiImporter implements InventoryImporterInterface
      */
     private const DETAIL_PAGE_DELAY_US = 300_000;
 
+    /**
+     * Which cars still need their detail page (photos, features, specs).
+     * Nov 2026 fix: "done" used to mean only "engine_capacity_cc is set".
+     * A car whose page loaded fine but shows no engine size (EVs, some
+     * listings), or whose page failed to load, stayed "pending" forever, and
+     * because the queue was ORDER BY id those same cars were picked first in
+     * every batch. The queue never moved past them: the progress bar froze
+     * and the cars behind them never got their photos or features. Now a car
+     * is done once its page has been applied (enriched_at), and one that
+     * keeps failing is retried at most MAX_ENRICH_ATTEMPTS times, at the back
+     * of the queue, then set aside.
+     */
+    private const PENDING_ENRICHMENT_SQL =
+        "engine_capacity_cc IS NULL
+         AND JSON_EXTRACT(import_raw_payload, '$.enrichment_blocked') IS NULL
+         AND JSON_EXTRACT(import_raw_payload, '$.enriched_at') IS NULL";
+    private const MAX_ENRICH_ATTEMPTS = 3;
+
     private PDO $pdo;
     private MotusShowroomParser $showroomParser;
 
@@ -1364,9 +1382,8 @@ class MotusApiImporter implements InventoryImporterInterface
         $stmt = $this->pdo->prepare("
             SELECT id, uuid, dealer_stock_no, make, model, year, variant, description, import_raw_payload
             FROM cars
-            WHERE dealer_id = ? AND source_platform = ? AND engine_capacity_cc IS NULL
-              AND JSON_EXTRACT(import_raw_payload, '$.enrichment_blocked') IS NULL
-            ORDER BY id ASC
+            WHERE dealer_id = ? AND source_platform = ? AND " . self::PENDING_ENRICHMENT_SQL . "
+            ORDER BY COALESCE(JSON_EXTRACT(import_raw_payload, '$.enrichment_attempts'), 0) ASC, id ASC
             LIMIT " . max(1, (int) $batchSize) . "
         ");
         $stmt->execute([$dealerId, $this->getSourceName()]);
@@ -1389,6 +1406,7 @@ class MotusApiImporter implements InventoryImporterInterface
 
             if ($sourceUrl === '') {
                 $this->debugLog("[MotusApiImporter] enrichNextBatch(): car id={$carRow['id']} has no stored source_url — cannot enrich, skipping.");
+                $this->flagEnrichmentBlocked((int) $carRow['id'], $payload, 'No detail page address stored for this car.');
                 $failed++;
                 continue;
             }
@@ -1401,13 +1419,15 @@ class MotusApiImporter implements InventoryImporterInterface
             $html = $this->fetchPage($sourceUrl);
             if ($html === null) {
                 $this->debugLog("[MotusApiImporter] enrichNextBatch(): fetch failed for car id={$carRow['id']} ({$sourceUrl}).");
+                $this->recordEnrichmentFailure((int) $carRow['id'], $payload, 'Detail page could not be fetched (' . $this->describeLastFetch() . ').');
                 $failed++;
                 continue;
             }
 
             $nodes = $this->showroomParser->extract($html);
             if (empty($nodes)) {
-                $this->debugLog("[MotusApiImporter] enrichNextBatch(): parser found nothing for car id={$carRow['id']} ({$sourceUrl}).");
+                $this->debugLog("[MotusApiImporter] enrichNextBatch(): parser found nothing for car id={$carRow['id']} ({$sourceUrl}). Got: " . $this->describeLastFetch());
+                $this->recordEnrichmentFailure((int) $carRow['id'], $payload, 'Detail page had no vehicle details (' . $this->describeLastFetch() . ').');
                 $failed++;
                 continue;
             }
@@ -1427,7 +1447,7 @@ class MotusApiImporter implements InventoryImporterInterface
                 continue;
             }
 
-            $this->applyDetailNodeToExistingCar($carRow, $nodes[0]);
+            $this->applyDetailNodeToExistingCar($carRow, $nodes[0], $payload);
             $succeeded++;
             $this->debugLog("[MotusApiImporter] enrichNextBatch(): enriched car id={$carRow['id']} OK.");
         }
@@ -1450,7 +1470,7 @@ class MotusApiImporter implements InventoryImporterInterface
      * values instead. variant/description follow the same "existing value
      * wins, detail page only fills a genuine gap" rule as elsewhere.
      */
-    private function applyDetailNodeToExistingCar(array $carRow, array $node): void
+    private function applyDetailNodeToExistingCar(array $carRow, array $node, array $payload = []): void
     {
         $engineCapacityCc = $this->parseSmallUint((string) ($node['engineCapacityRaw'] ?? ''));
         $cylinders        = $this->parseSmallUint((string) ($node['cylinders'] ?? ''));
@@ -1494,6 +1514,13 @@ class MotusApiImporter implements InventoryImporterInterface
             $params[] = json_encode($images);
         }
 
+        // Mark done even when the page has no engine size, so the car leaves
+        // the queue (see PENDING_ENRICHMENT_SQL).
+        $payload['enriched_at'] = date('Y-m-d H:i:s');
+        unset($payload['enrichment_attempts'], $payload['enrichment_last_error']);
+        $sql .= ", import_raw_payload = ?";
+        $params[] = json_encode($payload);
+
         $sql .= ", updated_at = NOW() WHERE id = ?";
         $params[] = $carRow['id'];
 
@@ -1526,13 +1553,30 @@ class MotusApiImporter implements InventoryImporterInterface
             ->execute([json_encode($payload), $carId]);
     }
 
+    /**
+     * A detail page that failed this time: count the attempt (which moves the
+     * car to the back of the queue) and set it aside after
+     * MAX_ENRICH_ATTEMPTS, so one bad page can't stall the whole run.
+     */
+    private function recordEnrichmentFailure(int $carId, array $payload, string $reason): void
+    {
+        $attempts = (int) ($payload['enrichment_attempts'] ?? 0) + 1;
+        if ($attempts >= self::MAX_ENRICH_ATTEMPTS) {
+            $this->flagEnrichmentBlocked($carId, $payload, "Gave up after {$attempts} tries. Last: {$reason}");
+            return;
+        }
+        $payload['enrichment_attempts']   = $attempts;
+        $payload['enrichment_last_error'] = $reason;
+        $this->pdo->prepare("UPDATE cars SET import_raw_payload = ? WHERE id = ?")
+            ->execute([json_encode($payload), $carId]);
+    }
+
     /** How many of this dealer's Motus cars still need enrichNextBatch(). */
     private function countPendingEnrichment(int $dealerId): int
     {
         $stmt = $this->pdo->prepare("
             SELECT COUNT(*) FROM cars
-            WHERE dealer_id = ? AND source_platform = ? AND engine_capacity_cc IS NULL
-              AND JSON_EXTRACT(import_raw_payload, '$.enrichment_blocked') IS NULL
+            WHERE dealer_id = ? AND source_platform = ? AND " . self::PENDING_ENRICHMENT_SQL . "
         ");
         $stmt->execute([$dealerId, $this->getSourceName()]);
         return (int) $stmt->fetchColumn();
@@ -1650,7 +1694,13 @@ class MotusApiImporter implements InventoryImporterInterface
                 source_platform = ?,
                 source_external_id = COALESCE(?, source_external_id),
                 dealer_stock_no = COALESCE(?, dealer_stock_no),
-                import_id = ?, last_imported_at = NOW(), import_raw_payload = ?,
+                import_id = ?, last_imported_at = NOW(),
+                import_raw_payload = IF(
+                    JSON_VALID(import_raw_payload)
+                      AND JSON_UNQUOTE(JSON_EXTRACT(import_raw_payload, '$.source_url')) <=> ?,
+                    JSON_SET(import_raw_payload, '$.dealer_name', ?),
+                    ?
+                ),
                 updated_at = NOW()
             WHERE id = ? AND dealer_id = ?
         ";
@@ -1679,6 +1729,11 @@ class MotusApiImporter implements InventoryImporterInterface
         $params[] = $v['dealer_stock_no'];
         $params[] = $v['dealer_stock_no'];
         $params[] = $importId;
+        // Same listing address as before: keep the stored enrichment state
+        // (enriched_at, attempts, blocked) so a re-import doesn't send every
+        // car through the detail-page queue again. New address: start fresh.
+        $params[] = $v['source_url'];
+        $params[] = $v['dealer_name'] ?? null;
         $params[] = json_encode(['source_url' => $v['source_url'], 'dealer_name' => $v['dealer_name'] ?? null]);
         $params[] = $carId;
         $params[] = $dealerId;

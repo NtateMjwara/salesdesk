@@ -85,11 +85,10 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
 - [ ] There's no page to **edit a car** after it's listed (only pause, resume, sold). Worth adding: price and
       commission changes are common.
 
-- [ ] **Motus import fails with "no stock list" (since mid-Nov 2026).** Checked 29 Nov 2026 in a browser: Motus showroom
-      pages still embed the `VLPData` stock list in the HTML (no API change), so our server is being sent a different page.
-      The importer now says what came back (HTTP code, size, page title) and logs the first 600 characters to
-      `includes/importers/motus-debug.log`. Next: run one import, read that line, then decide with Sfiso. If Motus is
-      blocking our server, ask Motus to allow it (or for a stock feed) rather than disguising the request.
+- [x] **Motus import failed with "no stock list" (mid-Nov to 29 Nov 2026).** Cause: our request carried a Range header, and
+      Motus started answering it with "206 Partial Content" containing the gzip-compressed page (about 25 KB), which curl
+      didn't unpack. Fixed by dropping the Range header and letting curl negotiate and unpack compression
+      (`CURLOPT_ENCODING`), with a gzdecode fallback. The importer also now reports what each fetch got back.
 
 ## Product backlog (not urgent)
 

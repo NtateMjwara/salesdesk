@@ -426,7 +426,14 @@ class MotusApiImporter implements InventoryImporterInterface
             CURLOPT_USERAGENT      => self::USER_AGENT,
             CURLOPT_SSL_VERIFYPEER => true,
             CURLOPT_PROTOCOLS      => CURLPROTO_HTTP | CURLPROTO_HTTPS,
-            CURLOPT_RANGE          => '0-' . self::MAX_PAGE_BYTES,
+            // Nov 2026 fix: no Range header any more. Motus started answering
+            // our Range request with "206 Partial Content" holding the
+            // GZIP-COMPRESSED page (about 25 KB instead of about 160 KB of
+            // HTML), which curl didn't unpack, so the stock list looked
+            // missing. An empty CURLOPT_ENCODING asks for whatever
+            // compression curl supports and unpacks it automatically.
+            CURLOPT_ENCODING       => '',
+            CURLOPT_MAXFILESIZE    => self::MAX_PAGE_BYTES,
             // A browser making this same request always sends Accept /
             // Accept-Language headers too — a request missing them
             // entirely is itself a small bot-detection signal on top of
@@ -444,6 +451,14 @@ class MotusApiImporter implements InventoryImporterInterface
         $body     = curl_exec($ch);
         $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $err      = curl_error($ch);
+        // Belt and braces: if a server still sends compressed bytes curl
+        // didn't unpack, unpack them here.
+        if (is_string($body) && strncmp($body, "\x1f\x8b", 2) === 0) {
+            $decoded = @gzdecode($body);
+            if ($decoded !== false) {
+                $body = $decoded;
+            }
+        }
         $this->lastFetch = [
             'requested' => $url,
             'url'       => (string) curl_getinfo($ch, CURLINFO_EFFECTIVE_URL),

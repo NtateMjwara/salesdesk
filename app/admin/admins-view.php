@@ -20,6 +20,7 @@ require_once '../../includes/session.php';
 require_once '../../includes/database.php';
 require_once '../../includes/functions.php';
 require_once '../../includes/csrf.php';
+require_once '../../includes/ui.php';
 require_once '../../includes/admin_scope.php';   // also loads superadmin.php
 
 applyCachePolicy('auth');
@@ -95,28 +96,28 @@ $lastSuper    = $isSuper && $isActive && saActiveSuperadminCount() <= 1;
 
 ob_start();
 ?>
-<a class="adm-back" href="/app/admin/admins"><i class="fa-solid fa-arrow-left"></i> All admins</a>
+<a class="ui-back" href="/app/admin/admins"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i> All admins</a>
 
-<div class="section-head">
-  <h1 class="section-title"><?= htmlspecialchars(saAdminLabel($target)) ?></h1>
-  <?php if ($isSuper): ?><span class="badge badge-superadmin"><i class="fa-solid fa-shield-halved"></i> Superadmin</span><?php endif; ?>
+<div class="adm-detail-head">
+  <h1 class="ui-title"><?= htmlspecialchars(saAdminLabel($target)) ?></h1>
+  <?php if ($isSuper): ?><span class="ui-pill ui-pill--purple"><i class="fa-solid fa-shield-halved"></i> Superadmin</span><?php endif; ?>
   <?= adminStatusBadge($target['status']) ?>
-  <span class="section-count"><?= htmlspecialchars($target['email']) ?><?= $isSelf ? ' · you' : '' ?></span>
+  <span class="adm-detail-sub"><?= htmlspecialchars($target['email']) ?><?= $isSelf ? ' · you' : '' ?></span>
 </div>
 
-<div class="adm-stats">
-  <div class="adm-stat"><span class="adm-stat-n"><?= $counts['dealers'] ?></span><span class="adm-stat-l">Dealerships</span></div>
-  <div class="adm-stat"><span class="adm-stat-n"><?= $counts['orgs'] ?></span><span class="adm-stat-l">Desk orgs</span></div>
-  <div class="adm-stat"><span class="adm-stat-n"><?= $soleCount ?></span><span class="adm-stat-l">Only manager of</span></div>
-  <div class="adm-stat"><span class="adm-stat-n"><?= $target['last_login'] ? date('d M', strtotime($target['last_login'])) : '—' ?></span><span class="adm-stat-l">Last sign-in</span></div>
+<div class="ui-stats">
+  <div class="ui-stat"><span class="ui-stat__value"><?= $counts['dealers'] ?></span><span class="ui-stat__label">Dealerships</span></div>
+  <div class="ui-stat"><span class="ui-stat__value"><?= $counts['orgs'] ?></span><span class="ui-stat__label">Desk orgs</span></div>
+  <div class="ui-stat"><span class="ui-stat__value"><?= $soleCount ?></span><span class="ui-stat__label">Only manager of</span></div>
+  <div class="ui-stat"><span class="ui-stat__value"><?= $target['last_login'] ? date('d M', strtotime($target['last_login'])) : '—' ?></span><span class="ui-stat__label">Last sign-in</span></div>
 </div>
 
-<nav class="adm-tabs" aria-label="Admin sections">
+<nav class="ui-seg" aria-label="Admin sections"><div class="ui-seg__track">
   <?php foreach (['portfolio' => 'Portfolio', 'account' => 'Account'] as $key => $label): ?>
-  <a href="<?= $self ?>&amp;tab=<?= $key ?>" class="adm-tab<?= $tab === $key ? ' is-active' : '' ?>"
+  <a href="<?= $self ?>&amp;tab=<?= $key ?>" class="ui-seg__item<?= $tab === $key ? ' is-active' : '' ?>"
      <?= $tab === $key ? 'aria-current="page"' : '' ?>><?= $label ?></a>
   <?php endforeach; ?>
-</nav>
+</div></nav>
 
 <?php if ($tab === 'portfolio'): ?>
 
@@ -128,9 +129,9 @@ ob_start();
 
   <?php foreach (['dealer' => ['Dealerships', $portfolio['dealers'], $assignable['dealers'], '/app/admin/dealerships-view?id='],
                   'org'    => ['Desk organisations', $portfolio['orgs'], $assignable['orgs'], '/app/admin/desk-orgs-view?id=']] as $type => [$heading, $rows, $options, $link]): ?>
-  <div class="card adm-card adm-card-wide">
+  <div class="ui-card adm-card adm-card-wide">
     <div class="card-body">
-      <h2 class="adm-h2"><?= $heading ?> <span class="section-count"><?= count($rows) ?></span></h2>
+      <h2 class="ui-card__title"><?= $heading ?> <span class="adm-detail-sub"><?= count($rows) ?></span></h2>
 
       <?php if (!$rows): ?>
       <p class="adm-muted adm-gap">None yet.</p>
@@ -140,7 +141,7 @@ ob_start();
         <li class="adm-list-row">
           <div>
             <a class="adm-strong" href="<?= $link . (int) $r['id'] ?>"><?= htmlspecialchars($r['name']) ?></a>
-            <?php if ($sole): ?><span class="badge badge-pending">Only manager</span><?php endif; ?>
+            <?php if ($sole): ?><span class="ui-pill ui-pill--amber">Only manager</span><?php endif; ?>
             <?php if ($type === 'dealer'): ?>
             <?= sdWorkspaceAccessBadge(($r['access'] ?? 'view') === 'operate' && $r['principal_user_id'] === null ? 'operator' : 'viewer') ?>
             <?php endif; ?>
@@ -155,16 +156,16 @@ ob_start();
             <input type="hidden" name="action" value="set_access">
             <input type="hidden" name="entity_id" value="<?= (int) $r['id'] ?>">
             <input type="hidden" name="access" value="<?= ($r['access'] ?? 'view') === 'operate' ? 'view' : 'operate' ?>">
-            <button class="btn btn-ghost btn-sm" type="submit"><?= ($r['access'] ?? 'view') === 'operate' ? 'Make view-only' : 'Allow to operate' ?></button>
+            <button class="ui-btn ui-btn--ghost" type="submit"><?= ($r['access'] ?? 'view') === 'operate' ? 'Make view-only' : 'Allow to operate' ?></button>
           </form>
           <?php endif; ?>
           <?php if (!$sole): ?>
-          <form method="POST" data-confirm="Remove <?= htmlspecialchars($r['name'], ENT_QUOTES) ?> from <?= htmlspecialchars(saAdminLabel($target), ENT_QUOTES) ?>’s portfolio?">
+          <form method="POST" data-ui-confirm="Remove <?= htmlspecialchars($r['name'], ENT_QUOTES) ?> from <?= htmlspecialchars(saAdminLabel($target), ENT_QUOTES) ?>’s portfolio?">
             <?= csrf_hidden_field() ?>
             <input type="hidden" name="action" value="unassign">
             <input type="hidden" name="type" value="<?= $type ?>">
             <input type="hidden" name="entity_id" value="<?= (int) $r['id'] ?>">
-            <button class="btn btn-ghost btn-sm" type="submit">Remove</button>
+            <button class="ui-btn ui-btn--ghost" type="submit">Remove</button>
           </form>
           <?php else: ?>
           <span class="adm-sub" title="Assign another admin first so it isn't left unmanaged">Can’t remove</span>
@@ -180,15 +181,15 @@ ob_start();
         <?= csrf_hidden_field() ?>
         <input type="hidden" name="action" value="assign">
         <input type="hidden" name="type" value="<?= $type ?>">
-        <label class="flabel" for="assign-<?= $type ?>">Assign <?= $type === 'dealer' ? 'a dealership' : 'an organisation' ?></label>
+        <label class="ui-field__label" for="assign-<?= $type ?>">Assign <?= $type === 'dealer' ? 'a dealership' : 'an organisation' ?></label>
         <div class="adm-inline">
-          <select class="finput" id="assign-<?= $type ?>" name="entity_id" required>
+          <select class="ui-input" id="assign-<?= $type ?>" name="entity_id" required>
             <option value="">Choose…</option>
             <?php foreach ($options as $o): ?>
             <option value="<?= (int) $o['id'] ?>"><?= htmlspecialchars($o['name'] . ($o['city'] ? ' — ' . $o['city'] : '')) ?></option>
             <?php endforeach; ?>
           </select>
-          <button class="btn btn-primary btn-sm" type="submit">Assign</button>
+          <button class="ui-btn ui-btn--primary" type="submit">Assign</button>
         </div>
       </form>
       <?php endif; ?>
@@ -197,28 +198,28 @@ ob_start();
   <?php endforeach; ?>
 
   <?php if ($counts['dealers'] + $counts['orgs'] > 0 && $otherAdmins): ?>
-  <div class="card adm-card adm-card-wide">
+  <div class="ui-card adm-card adm-card-wide">
     <div class="card-body">
-      <h2 class="adm-h2">Move the whole portfolio</h2>
+      <h2 class="ui-card__title">Move the whole portfolio</h2>
       <p class="adm-muted adm-gap">
         Hand everything over when someone leaves or changes role, or share it while they’re away.
       </p>
-      <form method="POST" class="adm-inline-form" data-confirm="Move this admin’s whole portfolio?">
+      <form method="POST" class="adm-inline-form" data-ui-confirm="Move this admin’s whole portfolio?">
         <?= csrf_hidden_field() ?>
         <input type="hidden" name="action" value="transfer">
         <div class="adm-checks">
           <label><input type="radio" name="mode" value="handover" checked> Hand over — <?= htmlspecialchars(saAdminLabel($target)) ?> stops managing them</label>
           <label><input type="radio" name="mode" value="share"> Share — both manage them</label>
         </div>
-        <label class="flabel" for="transferTo">To</label>
+        <label class="ui-field__label" for="transferTo">To</label>
         <div class="adm-inline">
-          <select class="finput" id="transferTo" name="to_admin_id" required>
+          <select class="ui-input" id="transferTo" name="to_admin_id" required>
             <option value="">Choose admin…</option>
             <?php foreach ($otherAdmins as $a): ?>
             <option value="<?= (int) $a['id'] ?>"><?= htmlspecialchars(saAdminLabel($a)) ?> (<?= (int) $a['dealer_count'] ?> / <?= (int) $a['org_count'] ?>)</option>
             <?php endforeach; ?>
           </select>
-          <button class="btn btn-primary btn-sm" type="submit">Move portfolio</button>
+          <button class="ui-btn ui-btn--primary" type="submit">Move portfolio</button>
         </div>
       </form>
     </div>
@@ -231,9 +232,9 @@ ob_start();
     Changes here ask you to confirm with an emailed code first. Everything is recorded in the audit log.
   </p>
 
-  <div class="card adm-card">
+  <div class="ui-card adm-card">
     <div class="card-body">
-      <h2 class="adm-h2">Superadmin access</h2>
+      <h2 class="ui-card__title">Superadmin access</h2>
       <p class="adm-muted adm-gap">
         Superadmins manage admins and assignments, see every dealership and organisation, approve payouts,
         and use the dashboard, audit log, database and migrations.
@@ -244,17 +245,17 @@ ob_start();
         <?php elseif ($lastSuper): ?>
         <p class="adm-sub">This is the last active superadmin, so it can’t be removed.</p>
         <?php else: ?>
-        <form method="POST" data-confirm="Remove superadmin access from <?= htmlspecialchars(saAdminLabel($target), ENT_QUOTES) ?>?">
+        <form method="POST" data-ui-confirm="Remove superadmin access from <?= htmlspecialchars(saAdminLabel($target), ENT_QUOTES) ?>?">
           <?= csrf_hidden_field() ?>
           <input type="hidden" name="action" value="revoke_super">
-          <button class="btn btn-ghost btn-sm" type="submit">Make regular admin</button>
+          <button class="ui-btn ui-btn--ghost" type="submit">Make regular admin</button>
         </form>
         <?php endif; ?>
       <?php elseif ($isActive): ?>
-      <form method="POST" data-confirm="Make <?= htmlspecialchars(saAdminLabel($target), ENT_QUOTES) ?> a superadmin? They will have full control, including over you.">
+      <form method="POST" data-ui-confirm="Make <?= htmlspecialchars(saAdminLabel($target), ENT_QUOTES) ?> a superadmin? They will have full control, including over you.">
         <?= csrf_hidden_field() ?>
         <input type="hidden" name="action" value="grant_super">
-        <button class="btn btn-primary btn-sm" type="submit"><i class="fa-solid fa-shield-halved"></i> Make superadmin</button>
+        <button class="ui-btn ui-btn--primary" type="submit"><i class="fa-solid fa-shield-halved"></i> Make superadmin</button>
       </form>
       <?php else: ?>
       <p class="adm-sub">Reinstate this admin first.</p>
@@ -263,9 +264,9 @@ ob_start();
   </div>
 
   <?php if (!$isSelf): ?>
-  <div class="card adm-card">
+  <div class="ui-card adm-card">
     <div class="card-body">
-      <h2 class="adm-h2"><?= $isActive ? 'Suspend' : 'Reinstate' ?></h2>
+      <h2 class="ui-card__title"><?= $isActive ? 'Suspend' : 'Reinstate' ?></h2>
       <?php if ($isActive): ?>
       <p class="adm-muted adm-gap">
         Signs them out immediately and blocks access. Their portfolio stays assigned, so reinstating restores
@@ -274,10 +275,10 @@ ob_start();
       <?php if ($lastSuper): ?>
       <p class="adm-sub">This is the last active superadmin, so it can’t be suspended.</p>
       <?php else: ?>
-      <form method="POST" data-confirm="Suspend <?= htmlspecialchars(saAdminLabel($target), ENT_QUOTES) ?>?">
+      <form method="POST" data-ui-confirm="Suspend <?= htmlspecialchars(saAdminLabel($target), ENT_QUOTES) ?>?">
         <?= csrf_hidden_field() ?>
         <input type="hidden" name="action" value="suspend">
-        <button class="btn btn-danger btn-sm" type="submit">Suspend admin</button>
+        <button class="ui-btn ui-btn--danger" type="submit">Suspend admin</button>
       </form>
       <?php endif; ?>
       <?php else: ?>
@@ -285,15 +286,15 @@ ob_start();
       <form method="POST">
         <?= csrf_hidden_field() ?>
         <input type="hidden" name="action" value="reinstate">
-        <button class="btn btn-primary btn-sm" type="submit">Reinstate admin</button>
+        <button class="ui-btn ui-btn--primary" type="submit">Reinstate admin</button>
       </form>
       <?php endif; ?>
     </div>
   </div>
 
-  <div class="card adm-card adm-danger">
+  <div class="ui-card adm-card adm-danger">
     <div class="card-body">
-      <h2 class="adm-h2">Remove admin</h2>
+      <h2 class="ui-card__title">Remove admin</h2>
       <p class="adm-muted adm-gap">
         For someone who’s leaving: their portfolio is handed to the admin you choose, then the account is
         suspended and loses superadmin access. The account itself is kept so the audit log stays complete.
@@ -301,22 +302,22 @@ ob_start();
       <?php if ($lastSuper): ?>
       <p class="adm-sub">This is the last active superadmin, so it can’t be removed.</p>
       <?php else: ?>
-      <form method="POST" class="adm-inline-form" data-confirm="Remove <?= htmlspecialchars(saAdminLabel($target), ENT_QUOTES) ?> as an admin?">
+      <form method="POST" class="adm-inline-form" data-ui-confirm="Remove <?= htmlspecialchars(saAdminLabel($target), ENT_QUOTES) ?> as an admin?">
         <?= csrf_hidden_field() ?>
         <input type="hidden" name="action" value="remove">
         <?php if ($counts['dealers'] + $counts['orgs'] > 0): ?>
-        <label class="flabel" for="removeTo">Hand their <?= $counts['dealers'] + $counts['orgs'] ?> dealership(s) / org(s) to</label>
+        <label class="ui-field__label" for="removeTo">Hand their <?= $counts['dealers'] + $counts['orgs'] ?> dealership(s) / org(s) to</label>
         <div class="adm-inline">
-          <select class="finput" id="removeTo" name="to_admin_id" required>
+          <select class="ui-input" id="removeTo" name="to_admin_id" required>
             <option value="">Choose admin…</option>
             <?php foreach ($otherAdmins as $a): ?>
             <option value="<?= (int) $a['id'] ?>"><?= htmlspecialchars(saAdminLabel($a)) ?></option>
             <?php endforeach; ?>
           </select>
-          <button class="btn btn-danger btn-sm" type="submit">Remove admin</button>
+          <button class="ui-btn ui-btn--danger" type="submit">Remove admin</button>
         </div>
         <?php else: ?>
-        <button class="btn btn-danger btn-sm" type="submit">Remove admin</button>
+        <button class="ui-btn ui-btn--danger" type="submit">Remove admin</button>
         <?php endif; ?>
       </form>
       <?php endif; ?>

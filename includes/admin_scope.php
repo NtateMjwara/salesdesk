@@ -492,15 +492,13 @@ function adminPendingExecApplications(int $adminId, ?int $dealerId = null): arra
 /** Small HTML badge for exec / verification status. */
 function adminStatusBadge(string $status): string
 {
-    $class = match ($status) {
-        'verified', 'active' => 'badge-verified',
-        'pending'            => 'badge-pending',
-        'suspended', 'inactive' => 'badge-suspended',
-        'rejected'           => 'badge-rejected',
-        'invited'            => 'badge-pending',   // 2c: network invitation
-        default              => 'badge-new',
+    // UX phase 4: the one status pill (includes/ui.php).
+    require_once __DIR__ . '/ui.php';
+    return match ($status) {
+        'inactive' => sdUiPill('inactive', 'Inactive', 'grey'),
+        'invited'  => sdUiPill('pending', 'Invited'),   // 2c: network invitation
+        default    => sdUiPill($status),
     };
-    return '<span class="badge ' . $class . '">' . htmlspecialchars(ucfirst($status)) . '</span>';
 }
 
 

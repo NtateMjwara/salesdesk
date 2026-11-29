@@ -14,11 +14,11 @@ $brandIdPrefix  = $brandIdPrefix ?? 'brand';
 $allMakes       = sdCarMakes();
 ?>
 <fieldset class="adm-brands">
-  <legend class="flabel">Brands this organisation sells <span class="flabel-opt">1 required, up to <?= SD_ORG_MAX_BRANDS ?></span></legend>
+  <legend class="ui-field__label">Brands this organisation sells <span class="ui-reason__opt">1 required, up to <?= SD_ORG_MAX_BRANDS ?></span></legend>
   <div class="adm-brands-row">
     <?php for ($i = 0; $i < SD_ORG_MAX_BRANDS; $i++):
       $cur = $selectedBrands[$i] ?? ''; ?>
-    <select class="finput" name="brands[]" id="<?= htmlspecialchars($brandIdPrefix . '_' . $i) ?>"
+    <select class="ui-input" name="brands[]" id="<?= htmlspecialchars($brandIdPrefix . '_' . $i) ?>"
             aria-label="Brand <?= $i + 1 ?>" <?= $i === 0 ? 'required' : '' ?>>
       <option value=""><?= $i === 0 ? 'Choose a brand…' : '— none —' ?></option>
       <?php foreach ($allMakes as $mk): ?>

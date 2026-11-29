@@ -191,7 +191,7 @@ a.ui-row:hover { background: var(--bg2); text-decoration: none; }
   .ui-table td { display: flex; justify-content: space-between; gap: 16px; padding: 4px 0; border: 0; text-align: right; }
   .ui-table td::before { content: attr(data-label); color: var(--muted); font-size: var(--ui-fs-caption); text-align: left; padding-top: 2px; }
   .ui-table td[data-label=""]::before, .ui-table td:not([data-label])::before { content: none; }
-  .ui-table td.is-primary { font-size: var(--ui-fs-emph); font-weight: 600; color: var(--text); text-align: left; }
+  .ui-table td.is-primary { display: block; font-size: var(--ui-fs-emph); font-weight: 600; color: var(--text); text-align: left; }
 }
 
 /* ── Stat cards ──────────────────────────────────────────── */
@@ -377,3 +377,16 @@ select.ui-input { appearance: none; padding-right: 36px; cursor: pointer;
 }
 .car-menu__list form { margin: 0; }
 .car-menu__list .ui-menu__item { width: 100%; border: 0; background: none; cursor: pointer; font-family: var(--sans); text-align: left; }
+
+/* ── Reason sheet and one-button forms (phase 4) ─────────── */
+.ui-reason > summary { height: auto; }
+.ui-reason .ui-sheet { text-align: left; }
+.ui-reason__detail { margin: 0; font-size: var(--ui-fs-body); color: var(--text2); line-height: 1.5; }
+.ui-reason__opt { font-weight: 400; color: var(--faint); }
+.ui-inline-form { display: inline-flex; margin: 0; }
+.ui-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ui-table td .ui-actions { justify-content: flex-end; flex-wrap: nowrap; }
+@media (max-width: 767px) { .ui-table td .ui-actions { justify-content: flex-start; flex-wrap: wrap; } }
+.ui-section-title { font-size: 18px; font-weight: 600; color: var(--text); margin: 24px 0 12px; display: flex; align-items: center; gap: 8px; }
+/* A sheet opened inside a list (a stacking context) must never sit under the tab bar on phones. */
+@media (max-width: 767px) { body:has(details[data-ui-sheet][open]) .ui-tabbar { visibility: hidden; } }

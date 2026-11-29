@@ -254,4 +254,15 @@
       setTimeout(function () { btns.forEach(function (b) { b.disabled = true; b.classList.add('is-busy'); }); }, 0);
     });
   });
+  /* ── Data tables: label each cell from its column header, so rows stack readably on phones ── */
+  Array.prototype.forEach.call(doc.querySelectorAll('table.ui-table'), function (t) {
+    var heads = Array.prototype.map.call(t.querySelectorAll('thead th'), function (th) { return th.textContent.trim(); });
+    if (!heads.length) { return; }
+    Array.prototype.forEach.call(t.querySelectorAll('tbody tr'), function (tr) {
+      Array.prototype.forEach.call(tr.children, function (td, i) {
+        if (td.tagName === 'TD' && !td.hasAttribute('data-label') && i > 0 && heads[i] !== undefined) { td.setAttribute('data-label', heads[i]); }
+        if (td.tagName === 'TD' && i === 0 && !td.hasAttribute('data-label') && !td.classList.contains('is-primary') && !td.classList.contains('adm-col-check')) { td.classList.add('is-primary'); }
+      });
+    });
+  });
 })();

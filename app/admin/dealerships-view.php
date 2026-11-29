@@ -18,6 +18,7 @@ require_once '../../includes/session.php';
 require_once '../../includes/database.php';
 require_once '../../includes/functions.php';
 require_once '../../includes/csrf.php';
+require_once '../../includes/ui.php';
 require_once '../../includes/admin_scope.php';
 require_once '../../includes/business.php';     // 0020: business org + plan card
 require_once '../../includes/entitlements.php'; // 0020: business plan (tab=business)
@@ -347,13 +348,13 @@ $teamSize = count(array_filter($roster, fn($r) => $r['verification_status'] === 
 // ── Render ────────────────────────────────────────────────────
 ob_start();
 ?>
-<a class="adm-back" href="/app/admin/dealerships"><i class="fa-solid fa-arrow-left"></i> All dealerships</a>
+<a class="ui-back" href="/app/admin/dealerships"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i> All dealerships</a>
 
-<div class="section-head">
-  <h1 class="section-title"><?= htmlspecialchars($dealer['company_name']) ?></h1>
+<div class="adm-detail-head">
+  <h1 class="ui-title"><?= htmlspecialchars($dealer['company_name']) ?></h1>
   <?= adminStatusBadge($dealer['is_active'] ? 'active' : 'inactive') ?>
   <?= adminStatusBadge($dealer['verification_status']) ?>
-  <span class="section-count"><?= $dealer['user_id'] ? 'Principal: ' . htmlspecialchars($dealer['principal_email'] ?? '') : 'Admin-managed' ?></span>
+  <span class="adm-detail-sub"><?= $dealer['user_id'] ? 'Principal: ' . htmlspecialchars($dealer['principal_email'] ?? '') : 'Admin-managed' ?></span>
   <?php $wsCtx = sdResolveDealerAccess($adminId, 'admin', $dealerId); ?>
   <?php if ($wsCtx && $dealer['is_active']): ?>
   <form method="POST" action="/app/admin/workspace" class="adm-head-action">
@@ -361,7 +362,7 @@ ob_start();
     <input type="hidden" name="action" value="enter">
     <input type="hidden" name="dealer_id" value="<?= (int) $dealerId ?>">
     <?php $wsCanWrite = in_array($wsCtx['mode'], ['operator', 'delegate'], true); ?>
-    <button class="btn <?= $wsCanWrite ? 'btn-primary' : 'btn-ghost' ?> btn-sm" type="submit">
+    <button class="ui-btn <?= $wsCanWrite ? 'ui-btn--primary' : 'ui-btn--ghost' ?>" type="submit">
       <i class="fa-solid <?= $wsCtx['mode'] === 'delegate' ? 'fa-handshake' : ($wsCanWrite ? 'fa-screwdriver-wrench' : 'fa-eye') ?>"></i>
       <?= $wsCtx['mode'] === 'delegate' ? 'Help run (access granted)' : ($wsCanWrite ? 'Run in dealer portal' : 'View in dealer portal') ?>
     </button>
@@ -369,40 +370,40 @@ ob_start();
   <?php endif; ?>
 </div>
 
-<div class="adm-stats">
-  <div class="adm-stat"><span class="adm-stat-n"><?= count($pending) ?></span><span class="adm-stat-l">Pending requests</span></div>
-  <div class="adm-stat"><span class="adm-stat-n"><?= $teamSize ?></span><span class="adm-stat-l">Sales execs</span></div>
-  <div class="adm-stat"><span class="adm-stat-n"><?= (int) $stats['active_cars'] ?></span><span class="adm-stat-l">Live cars</span></div>
-  <div class="adm-stat"><span class="adm-stat-n"><?= (int) $stats['open_leads'] ?></span><span class="adm-stat-l">Open leads</span></div>
+<div class="ui-stats">
+  <div class="ui-stat"><span class="ui-stat__value"><?= count($pending) ?></span><span class="ui-stat__label">Pending requests</span></div>
+  <div class="ui-stat"><span class="ui-stat__value"><?= $teamSize ?></span><span class="ui-stat__label">Sales execs</span></div>
+  <div class="ui-stat"><span class="ui-stat__value"><?= (int) $stats['active_cars'] ?></span><span class="ui-stat__label">Live cars</span></div>
+  <div class="ui-stat"><span class="ui-stat__value"><?= (int) $stats['open_leads'] ?></span><span class="ui-stat__label">Open leads</span></div>
 </div>
 
-<nav class="adm-tabs" aria-label="Dealership sections">
+<nav class="ui-seg" aria-label="Dealership sections"><div class="ui-seg__track">
   <?php $dvTabs = ['team' => 'Team & requests', 'details' => 'Details', 'business' => 'Business', 'managers' => 'Managers'];
         if (isSuperadmin($adminId)) { $dvTabs['platform'] = 'Platform controls'; } ?>
   <?php foreach ($dvTabs as $key => $label): ?>
-  <a href="<?= $self ?>&amp;tab=<?= $key ?>" class="adm-tab<?= $tab === $key ? ' is-active' : '' ?>"
+  <a href="<?= $self ?>&amp;tab=<?= $key ?>" class="ui-seg__item<?= $tab === $key ? ' is-active' : '' ?>"
      <?= $tab === $key ? 'aria-current="page"' : '' ?>>
     <?= $label ?>
-    <?php if ($key === 'team' && $pending): ?><span class="adm-tab-count"><?= count($pending) ?></span><?php endif; ?>
+    <?php if ($key === 'team' && $pending): ?><span class="ui-seg__count"><?= count($pending) ?></span><?php endif; ?>
   </a>
   <?php endforeach; ?>
-</nav>
+</div></nav>
 
 <?php if ($tab === 'team'): ?>
 
-  <h2 class="adm-h2">Requests to join <span class="section-count"><?= count($pending) ?></span></h2>
+  <h2 class="ui-card__title">Requests to join <span class="adm-detail-sub"><?= count($pending) ?></span></h2>
   <?php if (!$pending): ?>
     <div class="empty adm-gap"><span class="empty-icon">✓</span>No pending requests.</div>
   <?php else: ?>
     <?php $showDealer = false; include __DIR__ . '/../../views/partials/admin/exec-requests-table.php'; ?>
   <?php endif; ?>
 
-  <h2 class="adm-h2">Team <span class="section-count"><?= count($roster) ?></span></h2>
+  <h2 class="ui-card__title">Team <span class="adm-detail-sub"><?= count($roster) ?></span></h2>
   <?php if (!$roster): ?>
     <div class="empty"><span class="empty-icon"><i class="fa-solid fa-users"></i></span>No sales execs yet.</div>
   <?php else: ?>
-  <div class="roster-wrap">
-    <table class="roster">
+  <div class="ui-table-wrap">
+    <table class="ui-table">
       <thead><tr><th>Sales exec</th><th>Job title</th><th>Status</th><th>Live cars</th><th>Since</th><th></th></tr></thead>
       <tbody>
       <?php foreach ($roster as $r):
@@ -421,16 +422,16 @@ ob_start();
           <td class="adm-muted"><?= date('d M Y', strtotime($r['verified_at'] ?? $r['created_at'])) ?></td>
           <td><div class="adm-actions">
             <?php if ($r['verification_status'] === 'verified'): ?>
-              <button type="button" class="btn btn-warn btn-sm"
-                      data-reason-modal="suspend" data-exec-id="<?= (int) $r['id'] ?>"
-                      data-exec-name="<?= htmlspecialchars($rName) ?>">Suspend</button>
+              <?= sdUiReasonSheet('Suspend', [CSRF_TOKEN_NAME => generateCSRFToken(), 'action' => 'suspend', 'exec_id' => (int) $r['id']], [
+                    'title' => 'Suspend ' . $rName . '?', 'detail' => 'They can’t upload cars or get leads for this dealership until they’re reinstated. They’ll be emailed.',
+                    'help' => 'If you add a reason, it goes into the email.']) ?>
             <?php else: ?>
-              <form method="POST" data-confirm="Reinstate <?= htmlspecialchars($rName) ?>? They'll be emailed.">
+              <form method="POST" data-ui-confirm="Reinstate <?= htmlspecialchars($rName) ?>?" data-ui-confirm-detail="They’ll be emailed." data-ui-confirm-ok="Reinstate">
                 <?= csrf_hidden_field() ?>
                 <input type="hidden" name="dealer_id" value="<?= $dealerId ?>">
                 <input type="hidden" name="exec_id" value="<?= (int) $r['id'] ?>">
                 <input type="hidden" name="action" value="reinstate">
-                <button class="btn btn-info btn-sm" type="submit">Reinstate</button>
+                <button class="ui-btn ui-btn--secondary" type="submit">Reinstate</button>
               </form>
             <?php endif; ?>
           </div></td>
@@ -443,77 +444,77 @@ ob_start();
 
 <?php elseif ($tab === 'details'): ?>
 
-  <div class="card adm-card">
+  <div class="ui-card adm-card">
     <form method="POST" class="card-body">
       <?= csrf_hidden_field() ?>
       <input type="hidden" name="action" value="save_details">
       <input type="hidden" name="dealer_id" value="<?= $dealerId ?>">
 
-      <div class="fgroup">
-        <label class="flabel" for="dd_name">Dealership name</label>
-        <input class="finput" id="dd_name" name="company_name" required maxlength="120" value="<?= htmlspecialchars($dealer['company_name']) ?>">
+      <div class="ui-field">
+        <label class="ui-field__label" for="dd_name">Dealership name</label>
+        <input class="ui-input" id="dd_name" name="company_name" required maxlength="120" value="<?= htmlspecialchars($dealer['company_name']) ?>">
       </div>
       <div class="adm-grid-2">
-        <div class="fgroup">
-          <label class="flabel" for="dd_province">Province</label>
-          <select class="finput" id="dd_province" name="province">
+        <div class="ui-field">
+          <label class="ui-field__label" for="dd_province">Province</label>
+          <select class="ui-input" id="dd_province" name="province">
             <option value="">Select…</option>
             <?php foreach (SD_PROVINCES as $prov): ?>
             <option value="<?= $prov ?>" <?= ($dealer['province'] ?? '') === $prov ? 'selected' : '' ?>><?= $prov ?></option>
             <?php endforeach; ?>
           </select>
         </div>
-        <div class="fgroup">
-          <label class="flabel" for="dd_city">City / town</label>
-          <input class="finput" id="dd_city" name="city" maxlength="80" value="<?= htmlspecialchars($dealer['city'] ?? '') ?>">
+        <div class="ui-field">
+          <label class="ui-field__label" for="dd_city">City / town</label>
+          <input class="ui-input" id="dd_city" name="city" maxlength="80" value="<?= htmlspecialchars($dealer['city'] ?? '') ?>">
         </div>
-        <div class="fgroup">
-          <label class="flabel" for="dd_suburb">Suburb</label>
-          <input class="finput" id="dd_suburb" name="suburb" maxlength="80" value="<?= htmlspecialchars($dealer['suburb'] ?? '') ?>">
+        <div class="ui-field">
+          <label class="ui-field__label" for="dd_suburb">Suburb</label>
+          <input class="ui-input" id="dd_suburb" name="suburb" maxlength="80" value="<?= htmlspecialchars($dealer['suburb'] ?? '') ?>">
         </div>
-        <div class="fgroup">
-          <label class="flabel" for="dd_street">Street address</label>
-          <input class="finput" id="dd_street" name="street_line1" maxlength="120" value="<?= htmlspecialchars($dealer['street_line1'] ?? '') ?>">
+        <div class="ui-field">
+          <label class="ui-field__label" for="dd_street">Street address</label>
+          <input class="ui-input" id="dd_street" name="street_line1" maxlength="120" value="<?= htmlspecialchars($dealer['street_line1'] ?? '') ?>">
         </div>
       </div>
-      <div class="fgroup">
-        <label class="flabel" for="dd_brands">Brand focus <span class="flabel-opt">comma-separated</span></label>
-        <input class="finput" id="dd_brands" name="brand_focus" value="<?= htmlspecialchars(adminBrandFocusText($dealer['brand_focus'])) ?>">
+      <div class="ui-field">
+        <label class="ui-field__label" for="dd_brands">Brand focus <span class="ui-reason__opt">comma-separated</span></label>
+        <input class="ui-input" id="dd_brands" name="brand_focus" value="<?= htmlspecialchars(adminBrandFocusText($dealer['brand_focus'])) ?>">
       </div>
-      <div class="fgroup">
-        <label class="flabel" for="dd_logo">Logo URL</label>
-        <input class="finput" id="dd_logo" name="logo_url" type="url" value="<?= htmlspecialchars($dealer['logo_url'] ?? '') ?>">
+      <div class="ui-field">
+        <label class="ui-field__label" for="dd_logo">Logo URL</label>
+        <input class="ui-input" id="dd_logo" name="logo_url" type="url" value="<?= htmlspecialchars($dealer['logo_url'] ?? '') ?>">
       </div>
       <div class="adm-checks">
         <label><input type="checkbox" name="verification_status" value="verified"
                <?= $dealer['verification_status'] === 'verified' ? 'checked' : '' ?>> Verified</label>
       </div>
       <div class="modal-actions">
-        <button type="submit" class="btn btn-primary">Save details</button>
+        <button type="submit" class="ui-btn ui-btn--primary">Save details</button>
       </div>
     </form>
   </div>
 
   <?php if (!$dealer['user_id']): ?>
-  <div class="card adm-card adm-danger">
+  <div class="ui-card adm-card adm-danger">
     <div class="card-body">
       <?php if ($dealer['is_active']): ?>
-        <h2 class="adm-h2">Take offline</h2>
+        <h2 class="ui-card__title">Take offline</h2>
         <p class="adm-muted">Hides the dealership from exec signup and pauses every live listing. Reversible.</p>
-        <form method="POST" data-confirm="Take <?= htmlspecialchars($dealer['company_name']) ?> offline and pause all its listings?">
+        <form method="POST" data-ui-confirm="Take <?= htmlspecialchars($dealer['company_name']) ?> offline and pause all its listings?">
           <?= csrf_hidden_field() ?>
           <input type="hidden" name="dealer_id" value="<?= $dealerId ?>">
           <input type="hidden" name="action" value="deactivate">
-          <button class="btn btn-danger btn-sm" type="submit">Take offline</button>
+          <button class="ui-btn ui-btn--danger" type="submit">Take offline</button>
         </form>
       <?php else: ?>
-        <h2 class="adm-h2">Bring online</h2>
+        <h2 class="ui-card__title">Bring online</h2>
         <p class="adm-muted">Makes the dealership visible again and restores paused listings.</p>
         <form method="POST">
           <?= csrf_hidden_field() ?>
           <input type="hidden" name="dealer_id" value="<?= $dealerId ?>">
           <input type="hidden" name="action" value="activate">
-          <button class="btn btn-success btn-sm" type="submit">Bring online</button>
+          <button class="ui-btn ui-btn--secondary" type="submit">Bring online</button>
         </form>
       <?php endif; ?>
     </div>
@@ -534,7 +535,6 @@ ob_start();
 
 <?php endif; ?>
 
-<?php include __DIR__ . '/../../views/partials/admin/exec-reason-modal.php'; ?>
 <?php
 $pageContent = ob_get_clean();
 $pageTitle   = $dealer['company_name'] . ' | Admin';

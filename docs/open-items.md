@@ -85,6 +85,12 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
 - [ ] There's no page to **edit a car** after it's listed (only pause, resume, sold). Worth adding: price and
       commission changes are common.
 
+- [ ] **Motus import fails with "no stock list" (since mid-Nov 2026).** Checked 29 Nov 2026 in a browser: Motus showroom
+      pages still embed the `VLPData` stock list in the HTML (no API change), so our server is being sent a different page.
+      The importer now says what came back (HTTP code, size, page title) and logs the first 600 characters to
+      `includes/importers/motus-debug.log`. Next: run one import, read that line, then decide with Sfiso. If Motus is
+      blocking our server, ask Motus to allow it (or for a stock feed) rather than disguising the request.
+
 ## Product backlog (not urgent)
 
 - [ ] Broker over the **network** limit: let them pick memberships to keep (today they just can't apply or accept).

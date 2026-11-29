@@ -128,6 +128,16 @@ class MotusApiImporter implements InventoryImporterInterface
     private PDO $pdo;
     private MotusShowroomParser $showroomParser;
 
+    /**
+     * What the most recent fetchPage() call actually got back: HTTP code,
+     * final URL, content type, size and page title. Used to say exactly
+     * what Motus returned when a page has no stock list in it, instead of
+     * guessing (the old message blamed an async API call, which was wrong:
+     * checked 29 Nov 2026, the stock list is still inline in the HTML).
+     * @var array<string, mixed>
+     */
+    private array $lastFetch = [];
+
     public function __construct(?PDO $pdo = null, ?MotusShowroomParser $showroomParser = null)
     {
         $this->pdo            = $pdo ?? Database::getInstance();
@@ -205,16 +215,16 @@ class MotusApiImporter implements InventoryImporterInterface
                 return [$node];
             }
 
+            $got = $this->describeLastFetch();
+            $this->debugLog(
+                "[MotusApiImporter] No VLPData in {$sourceRef}. Got: {$got}. First 600 chars: " .
+                preg_replace('/\s+/', ' ', substr($html, 0, 600))
+            );
             throw new RuntimeException(
-                "No VLPData array found in \"{$sourceRef}\", and it also couldn't be parsed as a single " .
-                "vehicle detail page. If this is meant to be a branch's stock listing, it most likely " .
-                "populates that data via an asynchronous API call after the page loads, rather than " .
-                "embedding it in the initial HTML — in which case this extraction approach cannot work " .
-                "as written. To confirm and fix: open this URL in a browser, DevTools -> Network -> " .
-                "Fetch/XHR, reload, and find the request that returns the vehicle array as JSON. That " .
-                "request's URL and response shape are what crawlDealership() actually needs to target. " .
-                "If this was meant to be a single vehicle's own page instead, double-check the URL is a " .
-                "real, currently-live vehicle permalink."
+                "Motus's website answered, but the page it sent our server has no stock list in it ({$got}). " .
+                "The same page in a normal browser does have the list, so the site most likely sent our " .
+                "server a different page (for example a security check or a block page) instead of the " .
+                "showroom. The first part of that page is saved in includes/importers/motus-debug.log."
             );
         }
 
@@ -240,11 +250,11 @@ class MotusApiImporter implements InventoryImporterInterface
      */
     private function extractVlpData(string $html): array
     {
-        if (!preg_match('/const\s+VLPData\s*=\s*(\[.*?\]);/s', $html, $matches)) {
+        $jsonStr = $this->findVlpDataLiteral($html);
+        if ($jsonStr === null) {
             return [];
         }
-
-        $jsonStr = trim($matches[1]);
+        $jsonStr = trim($jsonStr);
         if ($jsonStr === '' || $jsonStr === '[]') {
             return [];
         }
@@ -270,6 +280,70 @@ class MotusApiImporter implements InventoryImporterInterface
         unset($row);
 
         return $data;
+    }
+
+    /**
+     * Find the `VLPData = [ ... ]` array literal and return it, brackets
+     * included. Walks the brackets (skipping quoted strings) instead of the
+     * old lazy regex, so a "];" inside a vehicle's text can't cut it short
+     * and a big page can't hit PHP's regex backtrack limit (which made
+     * preg_match quietly return false). Accepts const/let/var/window.
+     */
+    private function findVlpDataLiteral(string $html): ?string
+    {
+        if (!preg_match('/(?:const|let|var|window\.)\s*VLPData\s*=\s*\[/', $html, $m, PREG_OFFSET_CAPTURE)) {
+            if (preg_last_error() !== PREG_NO_ERROR) {
+                $this->debugLog('[MotusApiImporter] VLPData search regex error: ' . preg_last_error_msg());
+            }
+            return null;
+        }
+        $start = $m[0][1] + strlen($m[0][0]) - 1; // the opening "["
+        $len   = strlen($html);
+        $depth = 0;
+        $quote = null;
+        for ($i = $start; $i < $len; $i++) {
+            $c = $html[$i];
+            if ($quote !== null) {
+                if ($c === '\\') {
+                    $i++;
+                } elseif ($c === $quote) {
+                    $quote = null;
+                }
+                continue;
+            }
+            if ($c === '"' || $c === "'" || $c === '`') {
+                $quote = $c;
+            } elseif ($c === '[' || $c === '{') {
+                $depth++;
+            } elseif ($c === ']' || $c === '}') {
+                $depth--;
+                if ($depth === 0) {
+                    return substr($html, $start, $i - $start + 1);
+                }
+            }
+        }
+        return null; // unterminated (page cut off)
+    }
+
+    /** One line on what the last fetchPage() got, for messages and the debug log. */
+    private function describeLastFetch(): string
+    {
+        $f = $this->lastFetch;
+        if (!$f) {
+            return 'no response details';
+        }
+        $parts = ['HTTP ' . ($f['code'] ?? '?')];
+        $parts[] = number_format(((int) ($f['bytes'] ?? 0)) / 1024, 1) . ' KB';
+        if (!empty($f['type'])) {
+            $parts[] = (string) $f['type'];
+        }
+        if (!empty($f['title'])) {
+            $parts[] = 'page title "' . $f['title'] . '"';
+        }
+        if (!empty($f['url']) && !empty($f['requested']) && $f['url'] !== $f['requested']) {
+            $parts[] = 'redirected to ' . $f['url'];
+        }
+        return implode(', ', $parts);
     }
 
     private function repairVlpDataLiteral(string $raw): string
@@ -370,6 +444,15 @@ class MotusApiImporter implements InventoryImporterInterface
         $body     = curl_exec($ch);
         $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $err      = curl_error($ch);
+        $this->lastFetch = [
+            'requested' => $url,
+            'url'       => (string) curl_getinfo($ch, CURLINFO_EFFECTIVE_URL),
+            'code'      => $httpCode,
+            'type'      => (string) curl_getinfo($ch, CURLINFO_CONTENT_TYPE),
+            'bytes'     => is_string($body) ? strlen($body) : 0,
+            'title'     => is_string($body) && preg_match('/<title[^>]*>(.*?)<\/title>/is', substr($body, 0, 20000), $t)
+                ? mb_substr(trim(html_entity_decode(strip_tags($t[1]))), 0, 80) : '',
+        ];
         curl_close($ch);
 
         if ($body === false || $err !== '' || $httpCode < 200 || $httpCode >= 300) {

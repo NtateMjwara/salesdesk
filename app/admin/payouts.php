@@ -28,6 +28,7 @@ require_once '../../includes/session.php';
 require_once '../../includes/database.php';
 require_once '../../includes/functions.php';
 require_once '../../includes/csrf.php';
+require_once '../../includes/ui.php';
 require_once '../../includes/mailer.php';
 require_once '../../includes/response.php';
 require_once '../../includes/superadmin.php';
@@ -451,67 +452,37 @@ $totals = $totalsStmt->fetch();
 // ── Render ────────────────────────────────────────────────────
 ob_start();
 ?>
+<?= sdUiPageHeader('Payouts', $canAct ? 'Approve commissions, pay brokers and settle platform sales. Whoever closed a deal can’t approve or pay it.' : 'Commissions and payouts for the dealerships and organisations you manage.') ?>
 
 <?php if (!$canAct): ?>
-<div class="alert alert-info adm-gap">
-  <span class="alert-icon">ℹ</span>
-  <div>
-    <strong>Read-only view.</strong> You're seeing commissions and payouts for the dealerships and
-    organisations you manage. Approving and paying out is done by a SalesDesk superadmin.
-  </div>
-</div>
+<div class="adm-viewnote"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><div><strong>Read-only view.</strong> You're seeing commissions and payouts for the dealerships and
+    organisations you manage. Approving and paying out is done by a SalesDesk superadmin.</div></div>
 <?php endif; ?>
 
 <?php if (!$encryptionEnabled): ?>
-<div class="alert alert-warn" style="margin-bottom:1.5rem;">
-  <span class="alert-icon">🔒</span>
-  <div>
-    <strong>Bank account encryption is not configured.</strong>
+<div class="adm-viewnote"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><div><strong>Bank account encryption is not configured.</strong>
     Live payout execution is disabled until <code>USE_BANK_ENCRYPTION</code> is set to
     <code>true</code> in <code>config.php</code> and the encryption key is set in the environment.
-    You can approve commissions and schedule payouts, but "Mark paid" will be blocked.
-  </div>
-</div>
+    You can approve commissions and schedule payouts, but "Mark paid" will be blocked.</div></div>
 <?php endif; ?>
 
-<!-- ── Dashboard header stats ── -->
-<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:2rem;">
-  <?php
-  $stats = [
-    ['label' => 'Pending approval', 'value' => formatZAR((float)($totals['pending_value'] ?? 0)),   'count' => $totals['pending_count'],   'color' => 'var(--amber)'],
-    ['label' => 'Scheduled payout', 'value' => formatZAR((float)($totals['scheduled_value'] ?? 0)), 'count' => $totals['scheduled_count'], 'color' => 'var(--p)'],
-    ['label' => 'Failed — needs action', 'value' => $totals['failed_count'] . ' payout(s)',         'count' => $totals['failed_count'],    'color' => 'var(--red)'],
-    ['label' => 'Paid (last 30 days)',   'value' => formatZAR((float)($totals['paid_30d_value'] ?? 0)), 'count' => null, 'color' => 'var(--green)'],
-  ];
-  foreach ($stats as $s):
-  ?>
-  <div class="card card-body" style="text-align:center;">
-    <div style="font-size:20px;font-weight:700;color:<?= $s['color'] ?>;font-family:var(--mono);">
-      <?= $s['value'] ?>
-    </div>
-    <?php if ($s['count'] !== null): ?>
-    <div style="font-size:10px;font-family:var(--mono);color:var(--faint);"><?= $s['count'] ?> record(s)</div>
-    <?php endif; ?>
-    <div style="font-size:11px;color:var(--muted);margin-top:4px;"><?= $s['label'] ?></div>
-  </div>
-  <?php endforeach; ?>
+<div class="ui-stats">
+  <?= sdUiStat(formatZAR((float) ($totals['pending_value'] ?? 0)), 'Waiting for approval', (int) $totals['pending_count'] . ' commission' . ((int) $totals['pending_count'] === 1 ? '' : 's'), '#pending') ?>
+  <?= sdUiStat(formatZAR((float) ($totals['scheduled_value'] ?? 0)), 'Scheduled to pay', (int) $totals['scheduled_count'] . ' payout' . ((int) $totals['scheduled_count'] === 1 ? '' : 's'), '#scheduled') ?>
+  <?= sdUiStat((string) (int) $totals['failed_count'], 'Failed payouts', (int) $totals['failed_count'] ? 'Need action' : 'None', (int) $totals['failed_count'] ? '#failed' : null, (int) $totals['failed_count'] ? 'red' : '') ?>
+  <?= sdUiStat(formatZAR((float) ($totals['paid_30d_value'] ?? 0)), 'Paid in 30 days') ?>
 </div>
 
 <!-- ══════════════════════════════════
      SECTION 1: Pending commissions
      ══════════════════════════════════ -->
-<div class="section-head" style="margin-bottom:.75rem;">
-  <h2 class="section-title">Pending commissions</h2>
-  <span class="section-count <?= count($pendingCommissions) > 0 ? 'alert-count' : '' ?>">
-    <?= count($pendingCommissions) ?>
-  </span>
-</div>
+<h2 class="ui-section-title" id="pending">Pending commissions <span class="adm-count"><?= count($pendingCommissions) ?></span></h2>
 
 <?php if (empty($pendingCommissions)): ?>
-<div class="empty" style="margin-bottom:2rem;"><span class="empty-icon">✓</span>No pending commissions.</div>
+<?= sdUiEmpty('No commissions waiting for approval.', '', [], 'fa-solid fa-circle-check', 'done') ?>
 <?php else: ?>
-<div class="roster-wrap" style="margin-bottom:2rem;">
-  <table class="roster">
+<div class="ui-table-wrap">
+  <table class="ui-table">
     <thead>
       <tr>
         <th>Vehicle</th>
@@ -528,23 +499,22 @@ ob_start();
     <tbody>
     <?php foreach ($pendingCommissions as $c): ?>
     <tr>
-      <td style="font-weight:500;"><?= htmlspecialchars("{$c['year']} {$c['make']} {$c['model']}") ?>
+      <td><?= htmlspecialchars("{$c['year']} {$c['make']} {$c['model']}") ?>
         <div><?= sdClosedByBadge($c, $adminId) ?></div></td>
-      <td style="font-size:12px;"><?= $c['broker_email'] === null
+      <td><?= $c['broker_email'] === null
           ? '<strong>Platform sale</strong><div class="adm-sub">No broker: the full commission is SalesDesk’s</div>'
           : htmlspecialchars(trim("{$c['broker_first']} {$c['broker_last']}") ?: $c['broker_email']) ?></td>
-      <td style="font-size:11px;color:var(--muted);"><?= $c['org_name'] ? htmlspecialchars($c['org_name']) : '—' ?></td>
-      <td style="font-size:12px;"><?= htmlspecialchars($c['dealer_company']) ?></td>
-      <td style="font-family:var(--mono);font-size:12px;"><?= formatZAR((float)$c['gross_amount']) ?></td>
-      <td style="font-family:var(--mono);font-size:12px;color:var(--red);"><?= formatZAR((float)$c['platform_fee']) ?></td>
-      <td style="font-family:var(--mono);font-size:13px;font-weight:600;color:var(--green);"><?= $c['broker_email'] === null
+      <td><?= $c['org_name'] ? htmlspecialchars($c['org_name']) : '—' ?></td>
+      <td><?= htmlspecialchars($c['dealer_company']) ?></td>
+      <td class="is-num"><?= formatZAR((float)$c['gross_amount']) ?></td>
+      <td class="is-num"><?= formatZAR((float)$c['platform_fee']) ?></td>
+      <td class="is-num"><?= $c['broker_email'] === null
           ? '<span class="adm-sub">Not paid out</span>' : formatZAR((float)$c['net_amount']) ?></td>
-      <td style="font-size:11px;color:var(--faint);"><?= date('d M Y', strtotime($c['created_at'])) ?></td>
+      <td><?= date('d M Y', strtotime($c['created_at'])) ?></td>
       <td>
         <?php $iClosedIt = (int) ($c['closed_by_user_id'] ?? 0) === $adminId; ?>
         <?php if (($c['dealer_confirmation'] ?? '') === 'pending'): ?>
-        <span class="badge badge-awaiting-dealer" title="SalesDesk closed this deal on a principal's dealership">
-          <i class="fa-solid fa-hourglass-half"></i> Awaiting dealer confirmation</span>
+        <?= sdUiPill('pending', 'Awaiting dealer confirmation') ?>
         <?php elseif ($canAct && $iClosedIt): ?>
         <span class="adm-sub" title="Four-eyes rule">You closed this deal — another superadmin approves it</span>
         <?php elseif ($canAct): ?>
@@ -552,10 +522,7 @@ ob_start();
           <?= csrf_hidden_field() ?>
           <input type="hidden" name="action" value="approve_commission">
           <input type="hidden" name="commission_id" value="<?= $c['id'] ?>">
-          <button class="btn btn-success btn-sm" type="submit"
-                  onclick="return confirm('Approve this commission and schedule payout?')">
-            Approve
-          </button>
+          <button class="ui-btn ui-btn--primary" type="submit" <?= sdUiConfirmAttrs('Approve this commission?', 'A payout to the broker is scheduled.', 'Approve', false) ?>>Approve</button>
         </form>
         <?php else: ?><span class="adm-sub">Superadmin</span><?php endif; ?>
       </td>
@@ -570,14 +537,11 @@ ob_start();
      SECTION 1b: Platform sales awaiting the dealer's payment
      ══════════════════════════════════ -->
 <?php if (!empty($platformDue)): ?>
-<div class="section-head adm-gap">
-  <h2 class="section-title">Platform sales: awaiting dealer payment</h2>
-  <span class="section-count"><?= count($platformDue) ?></span>
-</div>
+<h2 class="ui-section-title">Platform sales: awaiting dealer payment <span class="adm-count"><?= count($platformDue) ?></span></h2>
 <p class="adm-sub adm-gap">Approved sales with no broker. Nothing is paid out: mark each one settled when the dealer’s
   invoice payment comes in.</p>
-<div class="roster-wrap adm-gap">
-  <table class="roster">
+<div class="ui-table-wrap adm-gap">
+  <table class="ui-table">
     <thead>
       <tr><th>Vehicle</th><th>Dealer</th><th>Invoice amount</th><th>Approved</th><th>Payment reference</th></tr>
     </thead>
@@ -597,9 +561,9 @@ ob_start();
           <input type="hidden" name="action" value="settle_platform">
           <input type="hidden" name="commission_id" value="<?= (int) $pd['id'] ?>">
           <label class="sr-only" for="settleRef<?= (int) $pd['id'] ?>">Payment reference</label>
-          <input class="finput adm-mono" id="settleRef<?= (int) $pd['id'] ?>" name="reference_number" maxlength="100"
+          <input class="ui-input" id="settleRef<?= (int) $pd['id'] ?>" name="reference_number" maxlength="100"
                  required placeholder="Dealer's EFT reference">
-          <button class="btn btn-success btn-sm" type="submit">Mark settled</button>
+          <button class="ui-btn ui-btn--secondary" type="submit">Mark settled</button>
         </form>
         <?php else: ?><span class="adm-sub">Superadmin</span><?php endif; ?>
       </td>
@@ -613,16 +577,13 @@ ob_start();
 <!-- ══════════════════════════════════
      SECTION 2: Scheduled payouts
      ══════════════════════════════════ -->
-<div class="section-head" style="margin-bottom:.75rem;">
-  <h2 class="section-title">Scheduled payouts</h2>
-  <span class="section-count"><?= count($scheduledPayouts) ?></span>
-</div>
+<h2 class="ui-section-title" id="scheduled">Scheduled payouts <span class="adm-count"><?= count($scheduledPayouts) ?></span></h2>
 
 <?php if (empty($scheduledPayouts)): ?>
-<div class="empty" style="margin-bottom:2rem;"><span class="empty-icon">✓</span>No scheduled payouts.</div>
+<?= sdUiEmpty('No payouts scheduled.', 'Approved commissions show up here, ready to pay.', [], 'fa-solid fa-circle-check', 'done') ?>
 <?php else: ?>
-<div class="roster-wrap" style="margin-bottom:2rem;">
-  <table class="roster">
+<div class="ui-table-wrap">
+  <table class="ui-table">
     <thead>
       <tr>
         <th>Broker / Org</th>
@@ -630,65 +591,59 @@ ob_start();
         <th>Bank</th>
         <th>Amount</th>
         <th>Scheduled</th>
-        <th>EFT reference</th>
-        <th>Action</th>
+        <th>Pay</th>
+        <th><span class="sr-only">More</span></th>
       </tr>
     </thead>
     <tbody>
     <?php foreach ($scheduledPayouts as $p): ?>
     <tr>
       <td>
-        <div style="font-size:13px;font-weight:500;"><?= htmlspecialchars(trim("{$p['broker_first']} {$p['broker_last']}")) ?></div>
+        <div><?= htmlspecialchars(trim("{$p['broker_first']} {$p['broker_last']}")) ?></div>
         <?php if ($p['org_name']): ?>
-        <div style="font-size:11px;color:var(--muted);">via <?= htmlspecialchars($p['org_name']) ?></div>
+        <div class="adm-sub">via <?= htmlspecialchars($p['org_name']) ?></div>
         <?php endif; ?>
-        <div style="font-size:11px;color:var(--faint);"><?= htmlspecialchars($p['broker_email']) ?></div>
+        <div class="adm-sub"><?= htmlspecialchars($p['broker_email']) ?></div>
         <div><?= sdClosedByBadge($p, $adminId) ?></div>
       </td>
-      <td style="font-size:12px;"><?= htmlspecialchars("{$p['year']} {$p['make']} {$p['model']}") ?></td>
-      <td style="font-size:12px;">
+      <td><?= htmlspecialchars("{$p['year']} {$p['make']} {$p['model']}") ?></td>
+      <td>
         <?= htmlspecialchars($p['bank_name']) ?><br>
-        <span style="font-family:var(--mono);font-size:11px;color:var(--muted);">
+        <span class="adm-sub">
           ···<?= htmlspecialchars(substr($p['account_number'], -4)) ?>
         </span>
       </td>
-      <td style="font-family:var(--mono);font-size:14px;font-weight:700;color:var(--p);">
+      <td class="is-num">
         <?= formatZAR((float)$p['amount']) ?>
       </td>
-      <td style="font-size:11px;color:var(--faint);"><?= date('d M Y', strtotime($p['scheduled_at'])) ?></td>
+      <td><?= date('d M Y', strtotime($p['scheduled_at'])) ?></td>
       <td>
         <?php if ($canAct && (int) ($p['closed_by_user_id'] ?? 0) === $adminId): ?>
         <span class="adm-sub">—</span>
         <?php elseif ($canAct): ?>
-        <input type="text" id="ref-<?= $p['payout_id'] ?>"
-               placeholder="EFT-2025-XXXX"
-               style="padding:5px 8px;border:1px solid var(--border);border-radius:6px;
-                      font-size:12px;font-family:var(--mono);width:140px;">
+        <?php if ($encryptionEnabled): ?>
+        <form method="POST" class="ui-actions" <?= sdUiConfirmAttrs('Mark this payout as paid?', 'Check the EFT reference first: the broker sees it on their earnings.', 'Mark paid', false) ?>>
+          <?= csrf_hidden_field() ?>
+          <input type="hidden" name="action" value="mark_paid">
+          <input type="hidden" name="payout_id" value="<?= $p['payout_id'] ?>">
+          <input type="hidden" name="commission_id" value="<?= $p['commission_id'] ?>">
+          <label class="sr-only" for="ref-<?= $p['payout_id'] ?>">EFT reference</label>
+          <input class="ui-input adm-ref" type="text" id="ref-<?= $p['payout_id'] ?>" name="reference_number" maxlength="100" required placeholder="EFT reference">
+          <button class="ui-btn ui-btn--secondary" type="submit">Mark paid</button>
+        </form>
+        <?php else: ?>
+        <button class="ui-btn ui-btn--ghost" type="button" disabled title="Encryption not configured">Mark paid</button>
+        <?php endif; ?>
         <?php else: ?><span class="adm-sub">—</span><?php endif; ?>
       </td>
       <td>
         <?php if ($canAct && (int) ($p['closed_by_user_id'] ?? 0) === $adminId): ?>
         <span class="adm-sub" title="Four-eyes rule">You closed this deal — another superadmin pays it</span>
         <?php elseif ($canAct): ?>
-        <?php if ($encryptionEnabled): ?>
-        <form method="POST" id="payForm-<?= $p['payout_id'] ?>">
-          <?= csrf_hidden_field() ?>
-          <input type="hidden" name="action" value="mark_paid">
-          <input type="hidden" name="payout_id" value="<?= $p['payout_id'] ?>">
-          <input type="hidden" name="commission_id" value="<?= $p['commission_id'] ?>">
-          <input type="hidden" name="reference_number" id="refHidden-<?= $p['payout_id'] ?>">
-          <button class="btn btn-success btn-sm" type="button"
-                  onclick="submitMarkPaid(<?= $p['payout_id'] ?>)">
-            Mark paid ✓
-          </button>
-        </form>
-        <?php else: ?>
-        <button class="btn btn-ghost btn-sm" disabled title="Encryption not configured">Mark paid</button>
-        <?php endif; ?>
-        <button class="btn btn-danger btn-sm" style="margin-top:4px;"
-                onclick="openMarkFailedModal(<?= $p['payout_id'] ?>, <?= $p['commission_id'] ?>)">
-          Mark failed
-        </button>
+        <?= sdUiReasonSheet('Mark failed', [CSRF_TOKEN_NAME => generateCSRFToken(), 'action' => 'mark_failed', 'payout_id' => (int) $p['payout_id'], 'commission_id' => (int) $p['commission_id']], [
+              'title' => 'Mark this payout as failed?', 'field' => 'error_message', 'required' => true,
+              'detail' => 'The broker is asked to check their bank details, and the payout moves to the retry list.',
+              'placeholder' => 'e.g. EFT returned: invalid account number', 'ok' => 'Mark failed and notify']) ?>
         <?php else: ?><span class="adm-sub">Superadmin</span><?php endif; ?>
       </td>
     </tr>
@@ -702,22 +657,19 @@ ob_start();
      SECTION 3: Failed payouts
      ══════════════════════════════════ -->
 <?php if (!empty($failedPayouts)): ?>
-<div class="section-head" style="margin-bottom:.75rem;">
-  <h2 class="section-title" style="color:var(--red);">Failed payouts</h2>
-  <span class="section-count alert-count"><?= count($failedPayouts) ?></span>
-</div>
-<div class="roster-wrap" style="margin-bottom:2rem;">
-  <table class="roster">
+<h2 class="ui-section-title" id="failed">Failed payouts <span class="adm-count"><?= count($failedPayouts) ?></span></h2>
+<div class="ui-table-wrap">
+  <table class="ui-table">
     <thead><tr><th>Broker</th><th>Vehicle</th><th>Amount</th><th>Error</th><th>Retries</th><th>Action</th></tr></thead>
     <tbody>
     <?php foreach ($failedPayouts as $fp): ?>
     <tr>
-      <td style="font-size:12px;"><?= htmlspecialchars($fp['broker_email']) ?></td>
-      <td style="font-size:12px;"><?= htmlspecialchars("{$fp['year']} {$fp['make']} {$fp['model']}") ?>
+      <td><?= htmlspecialchars($fp['broker_email']) ?></td>
+      <td><?= htmlspecialchars("{$fp['year']} {$fp['make']} {$fp['model']}") ?>
         <div><?= sdClosedByBadge($fp, $adminId) ?></div></td>
-      <td style="font-family:var(--mono);font-size:12px;"><?= formatZAR((float)$fp['amount']) ?></td>
-      <td style="font-size:11px;color:var(--red);"><?= htmlspecialchars($fp['error_message'] ?? 'Unknown error') ?></td>
-      <td style="font-family:var(--mono);font-size:12px;text-align:center;"><?= (int)$fp['retry_count'] ?></td>
+      <td class="is-num"><?= formatZAR((float)$fp['amount']) ?></td>
+      <td><?= htmlspecialchars($fp['error_message'] ?? 'Unknown error') ?></td>
+      <td class="is-num"><?= (int)$fp['retry_count'] ?></td>
       <td>
         <?php if ($canAct && (int) ($fp['closed_by_user_id'] ?? 0) === $adminId): ?>
         <span class="adm-sub" title="Four-eyes rule">You closed this deal — another superadmin pays it</span>
@@ -729,8 +681,7 @@ ob_start();
           <input type="hidden" name="broker_id" value="<?= $fp['broker_id'] ?>">
           <input type="hidden" name="org_id" value="<?= $fp['organization_id'] ?? '' ?>">
           <input type="hidden" name="amount" value="<?= $fp['amount'] ?>">
-          <button class="btn btn-info btn-sm" type="submit"
-                  onclick="return confirm('Schedule a retry payout for this commission?')">Retry</button>
+          <button class="ui-btn ui-btn--secondary" type="submit" <?= sdUiConfirmAttrs('Retry this payout?', 'A new payout is scheduled for the same amount.', 'Retry', false) ?>>Retry</button>
         </form>
         <?php else: ?><span class="adm-sub">Superadmin</span><?php endif; ?>
       </td>
@@ -744,23 +695,21 @@ ob_start();
 <!-- ══════════════════════════════════
      SECTION 4: Recently paid
      ══════════════════════════════════ -->
-<div class="section-head" style="margin-bottom:.75rem;">
-  <h2 class="section-title">Recently paid <span style="font-size:12px;color:var(--faint);font-weight:400;">(last 30 days)</span></h2>
-</div>
+<h2 class="ui-section-title">Recently paid <span class="adm-sub">last 30 days</span></h2>
 <?php if (empty($recentPaid)): ?>
-<div class="empty"><span class="empty-icon">—</span>No payouts in the last 30 days.</div>
+<?= sdUiEmpty('No payouts in the last 30 days.', '', [], 'fa-solid fa-money-bill-transfer') ?>
 <?php else: ?>
-<div class="roster-wrap">
-  <table class="roster">
+<div class="ui-table-wrap">
+  <table class="ui-table">
     <thead><tr><th>Broker</th><th>Vehicle</th><th>Net paid</th><th>EFT reference</th><th>Paid on</th></tr></thead>
     <tbody>
     <?php foreach ($recentPaid as $rp): ?>
     <tr>
-      <td style="font-size:12px;"><?= htmlspecialchars($rp['broker_email']) ?></td>
-      <td style="font-size:12px;"><?= htmlspecialchars("{$rp['year']} {$rp['make']} {$rp['model']}") ?></td>
-      <td style="font-family:var(--mono);font-size:13px;font-weight:600;color:var(--green);"><?= formatZAR((float)$rp['amount']) ?></td>
-      <td style="font-family:var(--mono);font-size:11px;color:var(--muted);"><?= htmlspecialchars($rp['reference_number'] ?? '—') ?></td>
-      <td style="font-size:11px;color:var(--faint);"><?= $rp['processed_at'] ? date('d M Y', strtotime($rp['processed_at'])) : '—' ?></td>
+      <td><?= htmlspecialchars($rp['broker_email']) ?></td>
+      <td><?= htmlspecialchars("{$rp['year']} {$rp['make']} {$rp['model']}") ?></td>
+      <td class="is-num"><?= formatZAR((float)$rp['amount']) ?></td>
+      <td class="is-num"><?= htmlspecialchars($rp['reference_number'] ?? '—') ?></td>
+      <td><?= $rp['processed_at'] ? date('d M Y', strtotime($rp['processed_at'])) : '—' ?></td>
     </tr>
     <?php endforeach; ?>
     </tbody>
@@ -768,66 +717,7 @@ ob_start();
 </div>
 <?php endif; ?>
 
-<!-- ══════════════════════════════════
-     Mark Failed Modal
-     ══════════════════════════════════ -->
-<div class="modal-bg" id="markFailedModal">
-  <div class="modal">
-    <div class="modal-title" style="color:var(--red);">Mark Payout Failed</div>
-    <p class="modal-sub">
-      Record this EFT as returned or failed. The broker will be notified
-      to verify their bank details. The payout will move to the retry queue.
-    </p>
-    <form method="POST" id="markFailedForm">
-      <?= csrf_hidden_field() ?>
-      <input type="hidden" name="action" value="mark_failed">
-      <input type="hidden" name="payout_id" id="failedPayoutId">
-      <input type="hidden" name="commission_id" id="failedCommissionId">
-      <div class="fgroup">
-        <label class="flabel" for="failedErrorMsg">Reason / error</label>
-        <textarea class="finput" id="failedErrorMsg" name="error_message" rows="2"
-                  placeholder="e.g. EFT returned — invalid account number"
-                  style="min-height:60px;">EFT returned — please verify bank details.</textarea>
-      </div>
-      <div class="modal-actions">
-        <button type="button" class="btn btn-ghost"
-                onclick="document.getElementById('markFailedModal').classList.remove('open')">
-          Cancel
-        </button>
-        <button type="submit" class="btn btn-danger">Mark failed &amp; notify broker</button>
-      </div>
-    </form>
-  </div>
-</div>
 
-<script>
-function submitMarkPaid(payoutId) {
-  var refInput = document.getElementById('ref-' + payoutId);
-  var ref = refInput ? refInput.value.trim() : '';
-  if (!ref) {
-    alert('Please enter an EFT reference number before marking as paid.');
-    refInput && refInput.focus();
-    return;
-  }
-  document.getElementById('refHidden-' + payoutId).value = ref;
-  if (confirm('Confirm EFT reference: ' + ref + '\n\nMark this payout as paid?')) {
-    document.getElementById('payForm-' + payoutId).submit();
-  }
-}
-
-function openMarkFailedModal(payoutId, commissionId) {
-  document.getElementById('failedPayoutId').value     = payoutId;
-  document.getElementById('failedCommissionId').value = commissionId;
-  document.getElementById('markFailedModal').classList.add('open');
-}
-
-// Close any modal on backdrop click.
-document.querySelectorAll('.modal-bg').forEach(function (bg) {
-  bg.addEventListener('click', function (e) {
-    if (e.target === bg) bg.classList.remove('open');
-  });
-});
-</script>
 
 <?php
 $pageContent = ob_get_clean();

@@ -140,6 +140,7 @@ Built, going live: the **CRM in the portal** v1 (`docs/crm/spec.md`, merged to `
 Admin → Scheduled jobs (0028). Go-live needs migrations 0027 and 0028 and the cron lines shown on that page.
 In progress: the **logged-in UX campaign** (`docs/ux/brief.md`, branch `claude/ux`). Phases 1 (design system, new app
 shell, UI kit), 2 (dealer and exec screens) and 3 (broker screens) are built. Phase 4 (admin) ships in two parts: part one
-(lists and detail pages, branch `claude/ux-admin`) is built; part two (Payouts, Plans, Dashboard, Audit, system pages) is next.
+(lists and detail pages, branch `claude/ux-admin`) and part two (Payouts, Plans, Dashboard, Audit, system pages and an
+accessibility pass, branch `claude/ux-admin-2`) are built. Next is phase 5, the sweep of the rest of the portal.
 Before going live, see `docs/open-items.md`. The PayFast sandbox round trips and a credentials rotation are still
 outstanding.

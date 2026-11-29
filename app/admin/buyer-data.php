@@ -12,6 +12,7 @@
 declare(strict_types=1);
 
 require_once '../../includes/security.php';
+require_once __DIR__ . '/../../includes/ui.php';
 require_once '../../includes/session.php';
 require_once '../../includes/database.php';
 require_once '../../includes/functions.php';
@@ -61,8 +62,8 @@ $pageTitle  = 'Buyer data | Admin';
 $pageStyles = ['/assets/css/admin.css', '/assets/css/buyer-data.css'];
 ob_start();
 ?>
-<div class="section-head">
-  <h1 class="section-title">Buyer data</h1>
+<div class="adm-detail-head">
+  <h1 class="ui-title">Buyer data</h1>
 </div>
 
 <p class="adm-muted adm-gap">
@@ -73,19 +74,19 @@ ob_start();
 
 <form method="GET" class="adm-filter bd-search" role="search">
   <label class="sr-only" for="bdQuery">Phone, email, lead ref or lead number</label>
-  <input class="finput" id="bdQuery" name="q" value="<?= htmlspecialchars($query) ?>" required
+  <input class="ui-input" id="bdQuery" name="q" value="<?= htmlspecialchars($query) ?>" required
          placeholder="Phone, email, lead ref (8 characters) or #lead number">
-  <button class="btn btn-primary btn-sm" type="submit">Find</button>
-  <?php if ($query !== '' || $lead): ?><a class="btn btn-ghost btn-sm" href="/app/admin/buyer-data">Clear</a><?php endif; ?>
+  <button class="ui-btn ui-btn--primary" type="submit">Find</button>
+  <?php if ($query !== '' || $lead): ?><a class="ui-btn ui-btn--ghost" href="/app/admin/buyer-data">Clear</a><?php endif; ?>
 </form>
 
 <?php if ($query !== ''): ?>
-<h2 class="adm-h2">Matching enquiries <span class="section-count"><?= count($results) ?></span></h2>
+<h2 class="ui-card__title">Matching enquiries <span class="adm-detail-sub"><?= count($results) ?></span></h2>
   <?php if (!$results): ?>
   <div class="card card-body bd-empty adm-gap">No enquiries match “<?= htmlspecialchars($query) ?>”. Phone numbers match on their last 9 digits.</div>
   <?php else: ?>
-  <div class="roster-wrap adm-gap">
-    <table class="roster">
+  <div class="ui-table-wrap adm-gap">
+    <table class="ui-table">
       <thead><tr><th>Lead</th><th>Buyer</th><th>Car and dealership</th><th>Stage</th><th>Enquiry</th><th></th></tr></thead>
       <tbody>
       <?php foreach ($results as $r): ?>
@@ -102,7 +103,7 @@ ob_start();
         <td><?= htmlspecialchars("{$r['year']} {$r['make']} {$r['model']}") ?><div class="adm-sub"><?= htmlspecialchars($r['dealer_name']) ?></div></td>
         <td><?= htmlspecialchars($stageLabel($r['status'])) ?></td>
         <td class="adm-sub"><?= date('d M Y', strtotime($r['created_at'])) ?></td>
-        <td><a class="btn btn-ghost btn-xs" href="/app/admin/buyer-data?lead=<?= (int) $r['id'] ?>">Open</a></td>
+        <td><a class="ui-btn ui-btn--ghost btn-xs" href="/app/admin/buyer-data?lead=<?= (int) $r['id'] ?>">Open</a></td>
       </tr>
       <?php endforeach; ?>
       </tbody>
@@ -121,7 +122,7 @@ ob_start();
       <div class="adm-sub"><?= htmlspecialchars($lead['dealer_name']) ?> · <?= htmlspecialchars($stageLabel($lead['status'])) ?>
         · enquiry <?= date('d M Y', strtotime($lead['created_at'])) ?> · ref <?= htmlspecialchars(strtoupper(substr((string) $lead['uuid'], 0, 8))) ?></div>
     </div>
-    <?php if ($erased): ?><span class="badge badge-suspended">Buyer data erased</span><?php endif; ?>
+    <?php if ($erased): ?><span class="ui-pill ui-pill--red">Buyer data erased</span><?php endif; ?>
   </div>
 
   <h3 class="bd-h3">What SalesDesk holds about this buyer</h3>
@@ -135,7 +136,7 @@ ob_start();
     <dt>Dealer’s old notes</dt> <dd class="bd-pre"><?= $val($lead['dealer_notes']) ?></dd>
   </dl>
 
-  <h3 class="bd-h3">Timeline notes <span class="section-count"><?= count($lead['notes']) ?></span></h3>
+  <h3 class="bd-h3">Timeline notes <span class="adm-detail-sub"><?= count($lead['notes']) ?></span></h3>
   <?php if (!$lead['notes']): ?>
   <p class="adm-sub">None.</p>
   <?php else: ?>
@@ -148,7 +149,7 @@ ob_start();
   </ul>
   <?php endif; ?>
 
-  <h3 class="bd-h3">Follow-ups <span class="section-count"><?= count($lead['tasks']) ?></span></h3>
+  <h3 class="bd-h3">Follow-ups <span class="adm-detail-sub"><?= count($lead['tasks']) ?></span></h3>
   <?php if (!$lead['tasks']): ?>
   <p class="adm-sub">None.</p>
   <?php else: ?>
@@ -161,7 +162,7 @@ ob_start();
   </ul>
   <?php endif; ?>
 
-  <h3 class="bd-h3">Notes in the audit log <span class="section-count"><?= count($lead['audit_notes']) ?></span></h3>
+  <h3 class="bd-h3">Notes in the audit log <span class="adm-detail-sub"><?= count($lead['audit_notes']) ?></span></h3>
   <?php if (!$lead['audit_notes']): ?>
   <p class="adm-sub">None.</p>
   <?php else: ?>
@@ -186,23 +187,23 @@ ob_start();
     <p class="adm-muted">Clears the name, phone, email, message, dealer notes, timeline notes, follow-ups,
       notifications and audit-log notes about this lead, and cancels open follow-ups. The lead, its stage, dates, consent record and any
       commission stay. This can’t be undone.</p>
-    <label class="flabel" for="bdReason">Reason</label>
-    <input class="finput" id="bdReason" name="reason" required minlength="5" maxlength="200"
+    <label class="ui-field__label" for="bdReason">Reason</label>
+    <input class="ui-input" id="bdReason" name="reason" required minlength="5" maxlength="200"
            placeholder="e.g. Deletion request received by email on 3 Dec (don't repeat the buyer's details)">
     <label class="bd-check"><input type="checkbox" name="confirm" value="1" required>
       I’ve checked this is the right buyer</label>
-    <button class="btn btn-danger btn-sm" type="submit">Erase buyer data</button>
+    <button class="ui-btn ui-btn--danger" type="submit">Erase buyer data</button>
   </form>
   <?php endif; ?>
 </div>
 <?php endif; ?>
 
-<h2 class="adm-h2">Recent clean-ups</h2>
+<h2 class="ui-card__title">Recent clean-ups</h2>
 <?php if (!$runs): ?>
 <p class="adm-sub">No runs recorded yet.</p>
 <?php else: ?>
-<div class="roster-wrap">
-  <table class="roster">
+<div class="ui-table-wrap">
+  <table class="ui-table">
     <thead><tr><th>When</th><th>By</th><th>Leads cleared</th><th>Details</th></tr></thead>
     <tbody>
     <?php foreach ($runs as $run): ?>

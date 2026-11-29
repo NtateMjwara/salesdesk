@@ -105,236 +105,79 @@ $recentLeads = $pdo->query("
 ")->fetchAll();
 
 // ── Render ────────────────────────────────────────────────────
+require_once __DIR__ . '/../../includes/ui.php';
+$pendingCount = (int) ($commTotals['pending_count'] ?? 0);
 ob_start();
 ?>
-
-<div class="section-head" style="margin-bottom:1.5rem;">
-  <h1 class="section-title">Dashboard</h1>
-  <span style="margin-left:auto;font-size:12px;color:var(--faint);">
-    <?= date('l, d F Y — H:i') ?>
-  </span>
-</div>
+<?= sdUiPageHeader('Dashboard', date('l, j F Y')) ?>
 
 <?php if ($pendingVerificationsTotal > 0 || $failedPayouts > 0): ?>
-<div class="alert alert-warn" style="margin-bottom:1.5rem;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-  <span class="alert-icon">⚠</span>
-  <div style="flex:1;">
-    <?php if ($pendingVerificationsTotal > 0): ?>
-    <strong><?= $pendingVerificationsTotal ?></strong> CIPC verification<?= $pendingVerificationsTotal !== 1 ? 's' : '' ?> awaiting review.
-    <?php endif; ?>
-    <?php if ($failedPayouts > 0): ?>
-    <strong><?= $failedPayouts ?></strong> payout<?= $failedPayouts !== 1 ? 's' : '' ?> failed and need<?= $failedPayouts === 1 ? 's' : '' ?> attention.
-    <?php endif; ?>
-  </div>
-  <div style="display:flex;gap:8px;">
-    <?php if ($pendingVerificationsTotal > 0): ?>
-    <a href="/app/admin/users.php?tab=verifications" class="btn btn-warn btn-sm">Review verifications</a>
-    <?php endif; ?>
-    <?php if ($failedPayouts > 0): ?>
-    <a href="/app/admin/payouts.php" class="btn btn-danger btn-sm">Review payouts</a>
-    <?php endif; ?>
-  </div>
+<h2 class="ui-section-title">Needs you</h2>
+<div class="adm-list adm-gap">
+  <?php if ($pendingVerificationsTotal > 0): ?>
+  <?= sdUiRow(['href' => '/app/admin/users?tab=verifications', 'icon' => 'fa-solid fa-file-shield', 'tone' => 'amber',
+        'title' => $pendingVerificationsTotal . ' CIPC verification' . ($pendingVerificationsTotal !== 1 ? 's' : '') . ' to review',
+        'sub' => $pendingDealerVerifications . ' dealership' . ($pendingDealerVerifications === 1 ? '' : 's') . ' · ' . $pendingOrgVerifications . ' organisation' . ($pendingOrgVerifications === 1 ? '' : 's')]) ?>
+  <?php endif; ?>
+  <?php if ($failedPayouts > 0): ?>
+  <?= sdUiRow(['href' => '/app/admin/payouts', 'icon' => 'fa-solid fa-triangle-exclamation', 'tone' => 'red',
+        'title' => $failedPayouts . ' payout' . ($failedPayouts !== 1 ? 's' : '') . ' failed', 'sub' => 'Check the bank details and retry']) ?>
+  <?php endif; ?>
 </div>
 <?php endif; ?>
 
-<!-- ── Top stat cards ── -->
-<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:1.75rem;">
-  <a href="/app/admin/users.php" class="card card-body" style="text-align:center;text-decoration:none;">
-    <div style="font-size:22px;font-weight:700;color:var(--p);font-family:var(--mono);">
-      <?= number_format((int)$userStats['total']) ?>
-    </div>
-    <div style="font-size:11px;color:var(--muted);margin-top:4px;">
-      Users
-      <span style="color:var(--faint);">
-        (<?= (int)$userStats['brokers'] ?> brokers · <?= (int)$userStats['dealers'] ?> dealers)
-      </span>
-    </div>
-  </a>
-
-  <a href="/c/" class="card card-body" style="text-align:center;text-decoration:none;">
-    <div style="font-size:22px;font-weight:700;color:var(--green);font-family:var(--mono);">
-      <?= number_format((int)$carStats['active']) ?>
-    </div>
-    <div style="font-size:11px;color:var(--muted);margin-top:4px;">
-      Active listings
-      <span style="color:var(--faint);">(<?= number_format((int)$carStats['total']) ?> total)</span>
-    </div>
-  </a>
-
-  <div class="card card-body" style="text-align:center;">
-    <div style="font-size:22px;font-weight:700;color:var(--teal);font-family:var(--mono);">
-      <?= number_format((int)$leadStats['total']) ?>
-    </div>
-    <div style="font-size:11px;color:var(--muted);margin-top:4px;">
-      Leads
-      <span style="color:var(--faint);">(<?= (int)$leadStats['last_7d'] ?> this week)</span>
-    </div>
-  </div>
-
-  <a href="/app/admin/payouts.php" class="card card-body" style="text-align:center;text-decoration:none;">
-    <div style="font-size:22px;font-weight:700;color:var(--amber);font-family:var(--mono);">
-      <?= formatZAR((float)($commTotals['pending_value'] ?? 0)) ?>
-    </div>
-    <div style="font-size:11px;color:var(--muted);margin-top:4px;">
-      Commissions pending
-      <span style="color:var(--faint);">(<?= (int)($commTotals['pending_count'] ?? 0) ?>)</span>
-    </div>
-  </a>
+<div class="ui-stats">
+  <?= sdUiStat(number_format((int) $userStats['total']), 'Users', (int) $userStats['brokers'] . ' brokers · ' . (int) $userStats['dealers'] . ' dealers', '/app/admin/users') ?>
+  <?= sdUiStat(number_format((int) $carStats['active']), 'Active listings', number_format((int) $carStats['total']) . ' in total') ?>
+  <?= sdUiStat(number_format((int) $leadStats['total']), 'Leads', (int) $leadStats['last_7d'] . ' this week') ?>
+  <?= sdUiStat(formatZAR((float) ($commTotals['pending_value'] ?? 0)), 'Commission pending', $pendingCount . ' to approve', '/app/admin/payouts') ?>
 </div>
 
-<!-- ── Quick-access panels ── -->
-<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-bottom:2rem;">
-
-  <!-- Verifications -->
-  <div class="card card-body">
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-      <div style="font-size:13px;font-weight:600;color:var(--text);">CIPC Verifications</div>
-      <?php if ($pendingVerificationsTotal > 0): ?>
-      <span class="badge badge-pending"><?= $pendingVerificationsTotal ?> pending</span>
-      <?php else: ?>
-      <span class="badge badge-active">All clear</span>
-      <?php endif; ?>
-    </div>
-    <table style="width:100%;font-size:12px;border-collapse:collapse;margin-bottom:14px;">
-      <tr>
-        <td style="color:var(--faint);padding:3px 0;">Dealers pending</td>
-        <td style="text-align:right;font-family:var(--mono);"><?= $pendingDealerVerifications ?></td>
-      </tr>
-      <tr>
-        <td style="color:var(--faint);padding:3px 0;">Organisations pending</td>
-        <td style="text-align:right;font-family:var(--mono);"><?= $pendingOrgVerifications ?></td>
-      </tr>
-      <tr>
-        <td style="color:var(--faint);padding:3px 0;">Suspended users</td>
-        <td style="text-align:right;font-family:var(--mono);"><?= (int)$userStats['suspended'] ?></td>
-      </tr>
-    </table>
-    <a href="/app/admin/users.php" class="btn btn-ghost btn-sm" style="width:100%;">Manage users →</a>
-  </div>
-
-  <!-- Payouts -->
-  <div class="card card-body">
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-      <div style="font-size:13px;font-weight:600;color:var(--text);">Payouts</div>
-      <?php if ($failedPayouts > 0): ?>
-      <span class="badge badge-suspended"><?= $failedPayouts ?> failed</span>
-      <?php else: ?>
-      <span class="badge badge-active">On track</span>
-      <?php endif; ?>
-    </div>
-    <table style="width:100%;font-size:12px;border-collapse:collapse;margin-bottom:14px;">
-      <tr>
-        <td style="color:var(--faint);padding:3px 0;">Pending approval</td>
-        <td style="text-align:right;font-family:var(--mono);"><?= (int)($commTotals['pending_count'] ?? 0) ?></td>
-      </tr>
-      <tr>
-        <td style="color:var(--faint);padding:3px 0;">Paid (30 days)</td>
-        <td style="text-align:right;font-family:var(--mono);color:var(--green);">
-          <?= formatZAR((float)($commTotals['paid_30d_value'] ?? 0)) ?>
-        </td>
-      </tr>
-      <tr>
-        <td style="color:var(--faint);padding:3px 0;">Failed EFTs</td>
-        <td style="text-align:right;font-family:var(--mono);color:<?= $failedPayouts ? 'var(--red)' : 'var(--faint)' ?>;">
-          <?= $failedPayouts ?>
-        </td>
-      </tr>
-    </table>
-    <a href="/app/admin/payouts.php" class="btn btn-ghost btn-sm" style="width:100%;">Open payout dashboard →</a>
-  </div>
-
+<div class="adm-grid-cards">
+  <?= sdUiCard('People', '<dl class="adm-facts">'
+      . '<div><dt>Dealerships to verify</dt><dd>' . $pendingDealerVerifications . '</dd></div>'
+      . '<div><dt>Organisations to verify</dt><dd>' . $pendingOrgVerifications . '</dd></div>'
+      . '<div><dt>Suspended users</dt><dd>' . (int) $userStats['suspended'] . '</dd></div></dl>'
+      . '<div class="adm-card-foot">' . sdUiButton('Manage users', '/app/admin/users', 'secondary') . '</div>') ?>
+  <?= sdUiCard('Money', '<dl class="adm-facts">'
+      . '<div><dt>Waiting for approval</dt><dd>' . $pendingCount . '</dd></div>'
+      . '<div><dt>Paid in the last 30 days</dt><dd>' . sdUiE(formatZAR((float) ($commTotals['paid_30d_value'] ?? 0))) . '</dd></div>'
+      . '<div><dt>Failed EFTs</dt><dd>' . $failedPayouts . '</dd></div></dl>'
+      . '<div class="adm-card-foot">' . sdUiButton('Open payouts', '/app/admin/payouts', 'secondary') . '</div>') ?>
 </div>
 
-<!-- ── Recent activity + recent leads ── -->
-<div style="display:grid;grid-template-columns:1.2fr 1fr;gap:20px;align-items:start;">
-
-  <!-- Recent audit trail -->
-  <div>
-    <div class="section-head" style="margin-bottom:.75rem;">
-      <h2 class="section-title" style="font-size:15px;">Recent activity</h2>
-      <a href="/app/admin/audit.php" style="margin-left:auto;font-size:12px;color:var(--p);">View full audit trail →</a>
-    </div>
+<div class="adm-grid-cards">
+  <section>
+    <h2 class="ui-section-title">Recent activity <a class="adm-more" href="/app/admin/audit">Full audit trail</a></h2>
     <?php if (empty($recentAudit)): ?>
-    <div class="empty"><span class="empty-icon">—</span>No activity yet.</div>
+    <?= sdUiEmpty('No activity yet.', 'Every change an admin or user makes shows up here.', [], 'fa-solid fa-clock-rotate-left') ?>
     <?php else: ?>
-    <div class="roster-wrap">
-      <table class="roster">
-        <thead>
-          <tr><th>When</th><th>Actor</th><th>Action</th><th>Entity</th></tr>
-        </thead>
-        <tbody>
-        <?php foreach ($recentAudit as $log): ?>
-        <tr>
-          <td style="font-size:11px;color:var(--faint);white-space:nowrap;font-family:var(--mono);">
-            <?= date('d M H:i', strtotime($log['created_at'])) ?>
-          </td>
-          <td style="font-size:12px;">
-            <?= $log['actor_email'] ? htmlspecialchars($log['actor_email']) : '<span style="font-style:italic;color:var(--faint);">system</span>' ?>
-          </td>
-          <td>
-            <span style="font-family:var(--mono);font-size:11px;background:var(--bg);
-                         padding:2px 7px;border-radius:4px;color:var(--p);">
-              <?= htmlspecialchars($log['action']) ?>
-            </span>
-          </td>
-          <td style="font-size:12px;color:var(--muted);">
-            <?= htmlspecialchars($log['entity_type']) ?>
-            <span style="font-family:var(--mono);color:var(--faint);">#<?= (int)$log['entity_id'] ?></span>
-          </td>
-        </tr>
-        <?php endforeach; ?>
-        </tbody>
-      </table>
+    <div class="adm-list">
+      <?php foreach ($recentAudit as $log): ?>
+      <?= sdUiRow(['icon' => 'fa-solid fa-shield-halved', 'title' => $log['action'],
+            'sub' => $log['entity_type'] . ' #' . (int) $log['entity_id'],
+            'meta' => [$log['actor_email'] ?: 'System', date('j M, H:i', strtotime($log['created_at']))]]) ?>
+      <?php endforeach; ?>
     </div>
     <?php endif; ?>
-  </div>
-
-  <!-- Recent leads -->
-  <div>
-    <div class="section-head" style="margin-bottom:.75rem;">
-      <h2 class="section-title" style="font-size:15px;">Recent leads</h2>
-    </div>
+  </section>
+  <section>
+    <h2 class="ui-section-title">Recent leads</h2>
     <?php if (empty($recentLeads)): ?>
-    <div class="empty"><span class="empty-icon">—</span>No leads yet.</div>
+    <?= sdUiEmpty('No leads yet.', 'Leads show up here as soon as a buyer enquires.', [], 'fa-regular fa-comments') ?>
     <?php else: ?>
-    <div class="roster-wrap">
-      <table class="roster">
-        <thead>
-          <tr><th>Buyer</th><th>Vehicle</th><th>Status</th><th>When</th></tr>
-        </thead>
-        <tbody>
-        <?php foreach ($recentLeads as $lead): ?>
-        <?php
-          $leadBadge = match($lead['status']) {
-            'new'          => 'badge-new',
-            'contacted'    => 'badge-pending',
-            'test_drive'   => 'badge-pending',
-            'negotiation'  => 'badge-pending',
-            'closed'       => 'badge-active',
-            'lost'         => 'badge-suspended',
-            default        => '',
-          };
-        ?>
-        <tr>
-          <td style="font-size:12px;font-weight:500;"><?= htmlspecialchars($lead['buyer_name']) ?></td>
-          <td style="font-size:12px;color:var(--muted);">
-            <?= htmlspecialchars("{$lead['year']} {$lead['make']} {$lead['model']}") ?>
-          </td>
-          <td><span class="badge <?= $leadBadge ?>"><?= str_replace('_', ' ', $lead['status']) ?></span></td>
-          <td style="font-size:11px;color:var(--faint);white-space:nowrap;">
-            <?= date('d M', strtotime($lead['created_at'])) ?>
-          </td>
-        </tr>
-        <?php endforeach; ?>
-        </tbody>
-      </table>
+    <div class="adm-list">
+      <?php foreach ($recentLeads as $lead): ?>
+      <?= sdUiRow(['initials' => strtoupper(mb_substr((string) $lead['buyer_name'], 0, 1)) ?: '?', 'title' => $lead['buyer_name'],
+            'sub' => "{$lead['year']} {$lead['make']} {$lead['model']}", 'meta' => [$lead['dealer_name'], date('j M', strtotime($lead['created_at']))],
+            'pill' => sdUiPill((string) $lead['status'])]) ?>
+      <?php endforeach; ?>
     </div>
     <?php endif; ?>
-  </div>
-
+  </section>
 </div>
-
 <?php
 $pageContent = ob_get_clean();
 $pageTitle   = 'Dashboard | Admin';
+$pageStyles  = ['/assets/css/admin.css'];
 require_once '../../views/layout-app.php';

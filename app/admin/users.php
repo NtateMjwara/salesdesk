@@ -46,6 +46,7 @@ require_once '../../includes/response.php';
 require_once '../../includes/user_admin.php';   // loads admin_scope.php + superadmin.php
 require_once '../../includes/entitlements.php';   // PLANS-1: plan + car limit column
 require_once '../../includes/business.php';       // 0020: org verification mirrors the dealership
+require_once '../../includes/ui.php';
 
 applyCachePolicy('auth');
 requireRole('admin');
@@ -229,142 +230,77 @@ $link = fn(array $set) => $self . (($qs = uaFilterQuery(array_merge($filters, $s
 $chip = fn(string $key, string $val) => $link([$key => $filters[$key] === $val ? '' : $val]);
 
 // ── Render ────────────────────────────────────────────────────
+$csrfIn = [CSRF_TOKEN_NAME => generateCSRFToken()];
+$exportBtn = ($isSuperadmin && $tab === 'users')
+    ? sdUiButton('Export CSV', $self . '?' . uaFilterQuery($filters, ['export' => 'csv']), 'secondary', 'fa-solid fa-file-arrow-down')
+    : '';
+$sortOptions = ['' => 'Newest first', 'oldest' => 'Oldest first', 'last_login' => 'Last sign-in', 'email' => 'Email A–Z'];
+$filterParams = $filters;
+if ($filterParams['sort'] === 'newest') { $filterParams['sort'] = ''; }
+if ($filterParams['view'] === 'current') { $filterParams['view'] = ''; }
+$viewItems = [];
+foreach (UA_VIEWS as $key => $label) {
+    $viewItems[$key] = ['label' => $label, 'href' => $link(['view' => $key]), 'count' => (int) ($counts[$key] ?? 0)];
+}
+$clearHref = $self . ($view !== 'current' ? '?view=' . $view : '');
 ob_start();
 ?>
-<div class="section-head">
-  <h1 class="section-title">Users &amp; Verifications</h1>
-  <span class="section-count"><?= number_format($counts['current'] ?? 0) ?> current users<?= $isSuperadmin ? '' : ' in your dealerships &amp; orgs' ?></span>
-  <?php if ($isSuperadmin && $tab === 'users'): ?>
-  <a class="btn btn-ghost btn-sm adm-head-action" href="<?= $self . '?' . htmlspecialchars(uaFilterQuery($filters, ['export' => 'csv'])) ?>"
-     title="Download the users in this view and filter as CSV">
-    <i class="fa-solid fa-file-arrow-down"></i> Export CSV
-  </a>
-  <?php endif; ?>
-</div>
+<?= sdUiPageHeader('Users', number_format($counts['current'] ?? 0) . ' current users' . ($isSuperadmin ? '' : ' in your dealerships and organisations'), $exportBtn) ?>
 
-<nav class="adm-tabs" aria-label="Users sections">
-  <a href="<?= $self ?>" class="adm-tab<?= $tab === 'users' ? ' is-active' : '' ?>" <?= $tab === 'users' ? 'aria-current="page"' : '' ?>>
-    <i class="fa-solid fa-users"></i> Users
-  </a>
-  <a href="<?= $self ?>?tab=verifications" class="adm-tab<?= $tab === 'verifications' ? ' is-active' : '' ?>" <?= $tab === 'verifications' ? 'aria-current="page"' : '' ?>>
-    <i class="fa-solid fa-file-shield"></i> CIPC Verifications<?php if ($cipcCount > 0): ?> <span class="adm-tab-count"><?= $cipcCount ?></span><?php endif; ?>
-  </a>
-</nav>
+<?= sdUiSegmented([
+    'users'         => ['label' => 'Users', 'href' => $self],
+    'verifications' => ['label' => 'CIPC verifications', 'href' => $self . '?tab=verifications', 'count' => $cipcCount ?: null, 'alert' => $cipcCount > 0],
+], $tab, 'Users sections') ?>
 
 <?php if ($tab === 'users'): ?>
 
-<!-- ── Toolbar: views + search ── -->
-<div class="ua-toolbar">
-  <nav class="ua-views" aria-label="Account status">
-    <?php foreach (UA_VIEWS as $key => $label):
-      $n = (int) ($counts[$key] ?? 0); ?>
-    <a href="<?= htmlspecialchars($link(['view' => $key])) ?>"
-       class="ua-view ua-view-<?= $key ?><?= $view === $key ? ' is-active' : '' ?>"
-       <?= $view === $key ? 'aria-current="page"' : '' ?>>
-      <?= $label ?> <span class="ua-view-n"><?= number_format($n) ?></span>
-    </a>
-    <?php endforeach; ?>
-  </nav>
+<?= sdUiSegmented($viewItems, $view, 'Account status') ?>
 
-  <form method="GET" action="<?= $self ?>" class="ua-search" role="search">
-    <?php foreach (['view', 'role', 'verified', 'onboarding', 'joined'] as $k):
-      if ($filters[$k] === '' || ($k === 'view' && $filters[$k] === 'current')) continue; ?>
-    <input type="hidden" name="<?= $k ?>" value="<?= htmlspecialchars($filters[$k]) ?>">
-    <?php endforeach; ?>
-    <div class="ua-search-box">
-      <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-      <input class="finput" type="search" name="q" value="<?= htmlspecialchars($filters['q']) ?>"
-             placeholder="Email, name, phone, company or #ID" aria-label="Search users">
-    </div>
-    <select class="finput adm-select-sm" name="sort" aria-label="Sort" data-autosubmit>
-      <option value="newest"     <?= $filters['sort'] === 'newest'     ? 'selected' : '' ?>>Newest first</option>
-      <option value="oldest"     <?= $filters['sort'] === 'oldest'     ? 'selected' : '' ?>>Oldest first</option>
-      <option value="last_login" <?= $filters['sort'] === 'last_login' ? 'selected' : '' ?>>Last sign-in</option>
-      <option value="email"      <?= $filters['sort'] === 'email'      ? 'selected' : '' ?>>Email A–Z</option>
-    </select>
-    <button class="btn btn-primary btn-sm" type="submit">Search</button>
-  </form>
-</div>
-
-<!-- ── Quick filters ── -->
-<div class="ua-chips" aria-label="Filters">
-  <div class="ua-chip-group" role="group" aria-label="Role">
-    <a href="<?= htmlspecialchars($link(['role' => ''])) ?>" class="ua-chip<?= $filters['role'] === '' ? ' is-on' : '' ?>">All roles</a>
-    <?php foreach (UA_ROLES as $r): ?>
-    <a href="<?= htmlspecialchars($link(['role' => $r])) ?>" class="ua-chip<?= $filters['role'] === $r ? ' is-on' : '' ?>"><?= uaRoleLabelPlural($r) ?></a>
-    <?php endforeach; ?>
-  </div>
-  <span class="ua-chip-sep" aria-hidden="true"></span>
-  <div class="ua-chip-group" role="group" aria-label="Quick filters">
-    <a href="<?= htmlspecialchars($chip('verified', 'no')) ?>" class="ua-chip ua-chip-flag<?= $filters['verified'] === 'no' ? ' is-on' : '' ?>">
-      Email unverified <span class="ua-chip-n"><?= (int) ($counts['unverified'] ?? 0) ?></span>
-    </a>
-    <a href="<?= htmlspecialchars($chip('onboarding', 'incomplete')) ?>" class="ua-chip ua-chip-flag<?= $filters['onboarding'] === 'incomplete' ? ' is-on' : '' ?>">
-      Stuck in signup <span class="ua-chip-n"><?= (int) ($counts['incomplete'] ?? 0) ?></span>
-    </a>
-    <a href="<?= htmlspecialchars($chip('joined', 'week')) ?>" class="ua-chip<?= $filters['joined'] === 'week' ? ' is-on' : '' ?>">
-      Joined this week <span class="ua-chip-n"><?= (int) ($counts['new_week'] ?? 0) ?></span>
-    </a>
-    <?php if ($filters['verified'] === 'yes'): ?>
-    <a href="<?= htmlspecialchars($link(['verified' => ''])) ?>" class="ua-chip is-on">Email verified ×</a>
-    <?php endif; ?>
-    <?php if ($filters['onboarding'] === 'complete'): ?>
-    <a href="<?= htmlspecialchars($link(['onboarding' => ''])) ?>" class="ua-chip is-on">Onboarded ×</a>
-    <?php endif; ?>
-  </div>
-</div>
-
-<!-- ── Result line ── -->
-<div class="ua-resultline">
-  <span class="adm-muted">
-    <?php if ($total): ?>
-    Showing <strong><?= number_format($firstRow) ?>–<?= number_format($lastRow) ?></strong> of <strong><?= number_format($total) ?></strong> <?= $viewNoun ?>
-    <?php else: ?>
-    No <?= $viewNoun ?> to show
-    <?php endif; ?>
-    <?php if ($filters['q'] !== ''): ?> matching “<?= htmlspecialchars($filters['q']) ?>”<?php endif; ?>
-  </span>
-  <?php if ($hasFilters): ?>
-  <a class="ua-clear" href="<?= htmlspecialchars($self . ($view !== 'current' ? '?view=' . $view : '')) ?>"><i class="fa-solid fa-xmark"></i> Clear filters</a>
-  <?php endif; ?>
-</div>
+<?= sdUiFilterBar([
+    'action' => $self,
+    'params' => $filterParams,
+    'search' => ['name' => 'q', 'placeholder' => 'Email, name, phone, company or #ID'],
+    'fields' => [
+        ['name' => 'role', 'label' => 'Role', 'options' => ['' => 'All roles'] + array_combine(UA_ROLES, array_map('uaRoleLabelPlural', UA_ROLES))],
+        ['name' => 'verified', 'label' => 'Email', 'options' => ['' => 'Any', 'no' => 'Unverified (' . (int) ($counts['unverified'] ?? 0) . ')', 'yes' => 'Verified']],
+        ['name' => 'onboarding', 'label' => 'Signup', 'options' => ['' => 'Any', 'incomplete' => 'Unfinished (' . (int) ($counts['incomplete'] ?? 0) . ')', 'complete' => 'Finished']],
+        ['name' => 'joined', 'label' => 'Joined', 'options' => ['' => 'Any time', 'week' => 'This week (' . (int) ($counts['new_week'] ?? 0) . ')']],
+        ['name' => 'sort', 'label' => 'Sort', 'options' => $sortOptions],
+    ],
+    'keep'   => ['view'],
+    'count'  => $total,
+    'noun'   => ['user', 'users'],
+]) ?>
 
 <?php if ($view === 'suspended' && $total): ?>
-<div class="ua-viewnote">
-  <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
-  Suspended users can’t sign in. Suspended dealers’ listings stay paused and their pending commissions stay frozen until they’re reactivated.
-</div>
+<p class="adm-viewnote"><i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+  Suspended users can’t sign in. Suspended dealers’ listings stay paused and their pending commissions stay frozen until they’re reactivated.</p>
 <?php endif; ?>
 
-<!-- ── Users table ── -->
-<div class="roster-wrap ua-table-wrap">
-  <table class="roster ua-table<?= $view === 'suspended' ? ' ua-table-suspended' : '' ?>">
+<?php if (!$users): ?>
+  <?php if ($view === 'current' && ($counts['suspended'] ?? 0) > 0 && $filters['q'] !== ''): ?>
+  <?= sdUiEmpty('No current users match.', (int) $counts['suspended'] . ' suspended account' . ($counts['suspended'] === 1 ? '' : 's') . ' match your search.',
+        [['Show suspended', $link(['view' => 'suspended'])]], 'fa-solid fa-user-slash', 'no-results') ?>
+  <?php elseif ($hasFilters): ?>
+  <?= sdUiEmpty('Nothing matches these filters.', '', [['Clear filters', $clearHref]], 'fa-solid fa-user-slash', 'no-results') ?>
+  <?php else: ?>
+  <?= sdUiEmpty('No ' . $viewNoun . '.', $view === 'pending' ? 'Everyone who signed up has been activated.' : '', [], 'fa-solid fa-user-check', 'done') ?>
+  <?php endif; ?>
+<?php else: ?>
+<div class="ui-table-wrap">
+  <table class="ui-table adm-users">
     <thead>
       <tr>
-        <th class="ua-col-check"><input type="checkbox" data-check-all aria-label="Select all on this page"<?= $users ? '' : ' disabled' ?>></th>
+        <th class="adm-col-check"><input type="checkbox" data-check-all aria-label="Select all on this page"></th>
         <th>User</th>
         <th>Role</th>
         <th>Status</th>
         <th>Activity</th>
-        <th class="ua-col-num">Plan · cars</th>
-        <th class="ua-col-actions"><span class="sr-only">Actions</span></th>
+        <th class="is-num">Plan · cars</th>
+        <th><span class="sr-only">Actions</span></th>
       </tr>
     </thead>
     <tbody>
-    <?php if (!$users): ?>
-      <tr class="ua-empty-row"><td colspan="7">
-        <div class="ua-empty">
-          <span class="empty-icon"><i class="fa-solid fa-user-slash"></i></span>
-          <p>No <?= $viewNoun ?><?= $hasFilters ? ' match these filters' : '' ?>.</p>
-          <?php if ($view === 'current' && ($counts['suspended'] ?? 0) > 0 && $filters['q'] !== ''): ?>
-          <p class="adm-muted"><?= (int) $counts['suspended'] ?> suspended account<?= $counts['suspended'] === 1 ? '' : 's' ?> match<?= $counts['suspended'] === 1 ? 'es' : '' ?> your search.</p>
-          <a class="btn btn-ghost btn-sm" href="<?= htmlspecialchars($link(['view' => 'suspended'])) ?>">Show suspended</a>
-          <?php elseif ($hasFilters): ?>
-          <a class="btn btn-ghost btn-sm" href="<?= htmlspecialchars($self . ($view !== 'current' ? '?view=' . $view : '')) ?>">Clear filters</a>
-          <?php endif; ?>
-        </div>
-      </td></tr>
-    <?php endif; ?>
     <?php foreach ($users as $u):
       $uid         = (int) $u['id'];
       $displayName = uaDisplayName($u);
@@ -373,77 +309,56 @@ ob_start();
                    : ($u['org_name'] ? 'Network · ' . $u['org_name'] . ($u['org_status'] !== 'verified' ? ' (' . $u['org_status'] . ')' : '')
                        . ((int) $u['net_count'] > 1 ? ' +' . ((int) $u['net_count'] - 1) : '') : '');   // 2b: several networks
       $nameLine    = implode(' · ', array_filter([$displayName, $context]));
-      $isDealer    = $u['role'] === 'dealer' ? '1' : '0';
+      $isDealer    = $u['role'] === 'dealer';
+      $who         = $displayName ?: $u['email'];
+      $rowIn       = $csrfIn + ['user_id' => $uid, 'return_to' => $back];
     ?>
-    <tr class="ua-row ua-row-<?= htmlspecialchars($u['status']) ?>" data-row>
-      <td class="ua-col-check">
+    <tr data-row>
+      <td class="adm-col-check">
         <input type="checkbox" name="ids[]" value="<?= $uid ?>" form="bulkForm" data-check-row
-               data-bulk-ok="<?= uaBulkEligibleKeys($u, $isSuperadmin) ?>" data-dealer="<?= $isDealer ?>"
+               data-bulk-ok="<?= uaBulkEligibleKeys($u, $isSuperadmin) ?>" data-dealer="<?= $isDealer ? '1' : '0' ?>"
                aria-label="Select <?= htmlspecialchars($u['email']) ?>">
       </td>
-      <td class="ua-col-user">
-        <div class="ua-user">
-          <span class="ua-avatar ua-avatar-<?= htmlspecialchars($u['role']) ?>" aria-hidden="true"><?= htmlspecialchars(uaInitials($u)) ?></span>
-          <div class="ua-user-text">
-            <a class="adm-strong ua-email" href="<?= $userLink ?>" title="<?= htmlspecialchars($u['email']) ?>"><?= htmlspecialchars($u['email']) ?></a>
-            <?php if ($nameLine !== ''): ?><div class="adm-sub"><?= htmlspecialchars($nameLine) ?></div><?php endif; ?>
-          </div>
-        </div>
+      <td class="is-primary">
+        <a class="adm-user" href="<?= $userLink ?>">
+          <span class="ui-row__lead" aria-hidden="true"><?= htmlspecialchars(uaInitials($u)) ?></span>
+          <span class="adm-user__text"><span class="adm-user__email"><?= htmlspecialchars($u['email']) ?></span>
+          <?php if ($nameLine !== ''): ?><span class="adm-sub"><?= htmlspecialchars($nameLine) ?></span><?php endif; ?></span>
+        </a>
       </td>
-      <td data-label="Role"><span class="badge <?= uaRoleBadgeClass($u['role']) ?>"><?= uaRoleLabel($u['role']) ?></span></td>
+      <td data-label="Role"><?= sdUiPill($u['role'], uaRoleLabel($u['role']), 'blue') ?></td>
       <td data-label="Status">
-        <?= adminStatusBadge($u['status']) ?>
-        <?php if (!$u['email_verified'] || !$u['onboarding_completed']): ?>
-        <div class="ua-flags">
-          <?php if (!$u['email_verified']): ?><span class="ua-flag"><i class="fa-regular fa-envelope"></i> Email unverified</span><?php endif; ?>
-          <?php if (!$u['onboarding_completed']): ?><span class="ua-flag"><i class="fa-solid fa-hourglass-half"></i> Signup unfinished</span><?php endif; ?>
-        </div>
-        <?php endif; ?>
+        <span class="adm-stack"><?= sdUiPill($u['status']) ?>
+        <?php if (!$u['email_verified']): ?><span class="adm-sub">Email unverified</span><?php endif; ?>
+        <?php if (!$u['onboarding_completed']): ?><span class="adm-sub">Signup unfinished</span><?php endif; ?></span>
       </td>
-      <td class="ua-activity" data-label="Activity">
-        <div><span class="ua-activity-k">Joined</span> <?= date('d M Y', strtotime($u['created_at'])) ?></div>
-        <div><span class="ua-activity-k">Last in</span> <?= $u['last_login'] ? date('d M Y', strtotime($u['last_login'])) : 'Never' ?></div>
+      <td data-label="Activity">
+        <span class="adm-stack"><span>Joined <?= date('d M Y', strtotime($u['created_at'])) ?></span>
+        <span class="adm-sub">Last in <?= $u['last_login'] ? date('d M Y', strtotime($u['last_login'])) : 'never' ?></span></span>
       </td>
-      <td class="ua-col-num" data-label="Plan · cars">
+      <td class="is-num" data-label="Plan · cars">
         <?php if ($u['role'] === 'broker' && ($ps = $planSummaries[$uid] ?? null)): ?>
-        <span class="adm-sub"><?= htmlspecialchars($ps['plan']) ?><?= $ps['comped'] ? ' (comped)' : '' ?></span>
-        <span class="adm-mono" title="<?= $ps['custom'] ? 'Custom limit' : 'Plan limit' ?>"><?= sdLimitText($ps['limit']) ?><?= $ps['custom'] ? '*' : '' ?></span>
+        <span class="adm-stack"><span class="adm-sub"><?= htmlspecialchars($ps['plan']) ?><?= $ps['comped'] ? ' (comped)' : '' ?></span>
+        <span title="<?= $ps['custom'] ? 'Custom limit' : 'Plan limit' ?>"><?= sdLimitText($ps['limit']) ?><?= $ps['custom'] ? '*' : '' ?></span></span>
         <?php elseif ($u['role'] === 'broker'): ?>
-        <span class="adm-mono"><?= (int) ($u['car_limit'] ?? getPlatformConfigInt('broker_car_limit_default', 10)) ?></span>
-        <?php else: ?><span class="adm-sub">—</span><?php endif; ?>
+        <?= (int) ($u['car_limit'] ?? getPlatformConfigInt('broker_car_limit_default', 10)) ?>
+        <?php else: ?>—<?php endif; ?>
       </td>
-      <td class="ua-col-actions">
-        <div class="adm-actions">
+      <td data-label="">
+        <div class="ui-actions">
           <?php if ($isSuperadmin && $u['status'] === 'pending'): ?>
-          <form method="POST">
-            <?= csrf_hidden_field() ?>
-            <input type="hidden" name="action" value="<?= $u['email_verified'] ? 'activate' : 'activate_verify' ?>">
-            <input type="hidden" name="user_id" value="<?= $uid ?>">
-            <input type="hidden" name="return_to" value="<?= htmlspecialchars($back) ?>">
-            <button class="btn btn-success btn-sm" type="submit" title="<?= $u['email_verified'] ? 'Activate' : 'Activate and mark email verified' ?>">Activate</button>
-          </form>
+          <?= sdUiPostButton('Activate', $rowIn + ['action' => $u['email_verified'] ? 'activate' : 'activate_verify'], 'secondary') ?>
           <?php elseif ($isSuperadmin && !$u['email_verified'] && $u['status'] === 'active'): ?>
-          <form method="POST">
-            <?= csrf_hidden_field() ?>
-            <input type="hidden" name="action" value="verify_email">
-            <input type="hidden" name="user_id" value="<?= $uid ?>">
-            <input type="hidden" name="return_to" value="<?= htmlspecialchars($back) ?>">
-            <button class="btn btn-info btn-sm" type="submit">Verify</button>
-          </form>
+          <?= sdUiPostButton('Verify email', $rowIn + ['action' => 'verify_email'], 'secondary') ?>
           <?php endif; ?>
-
           <?php if ($u['status'] === 'suspended'): ?>
-          <button class="btn btn-info btn-sm" type="button" data-modal-open="statusModal"
-                  data-mode="reactivate_user" data-user-id="<?= $uid ?>"
-                  data-name="<?= htmlspecialchars($displayName ?: $u['email']) ?>"
-                  data-dealer="<?= $isDealer ?>">Reactivate</button>
+          <?= sdUiPostButton('Reactivate', $rowIn + ['action' => 'reactivate_user'], 'secondary', '',
+                sdUiConfirmAttrs('Reactivate ' . $who . '?', $isDealer ? 'Paused listings will be restored and frozen commissions unfrozen.' : 'They can sign in again.', 'Reactivate', false)) ?>
           <?php else: ?>
-          <button class="btn btn-ghost btn-sm ua-btn-suspend" type="button" data-modal-open="statusModal"
-                  data-mode="suspend_user" data-user-id="<?= $uid ?>"
-                  data-name="<?= htmlspecialchars($displayName ?: $u['email']) ?>"
-                  data-dealer="<?= $isDealer ?>">Suspend</button>
+          <?= sdUiPostButton('Suspend', $rowIn + ['action' => 'suspend_user'], 'ghost', '',
+                sdUiConfirmAttrs('Suspend ' . $who . '?', $isDealer ? 'They can’t sign in. All live listings will be paused and pending commissions frozen. Broker attribution is never affected.' : 'They can’t sign in until they’re reactivated.', 'Suspend')) ?>
           <?php endif; ?>
-          <a class="btn btn-ghost btn-sm" href="<?= $userLink ?>"><?= $isSuperadmin ? 'Manage' : 'View' ?></a>
+          <?= sdUiButton($isSuperadmin ? 'Manage' : 'View', $userLink, 'ghost') ?>
         </div>
       </td>
     </tr>
@@ -451,18 +366,9 @@ ob_start();
     </tbody>
   </table>
 </div>
-
-<?php if ($pages > 1): ?>
-<nav class="ua-pager" aria-label="Pages">
-  <?php if ($page > 1): ?>
-  <a class="btn btn-ghost btn-sm" href="<?= htmlspecialchars($link(['page' => $page - 1])) ?>"><i class="fa-solid fa-chevron-left"></i> Previous</a>
-  <?php endif; ?>
-  <span class="adm-muted">Page <?= $page ?> of <?= $pages ?></span>
-  <?php if ($page < $pages): ?>
-  <a class="btn btn-ghost btn-sm" href="<?= htmlspecialchars($link(['page' => $page + 1])) ?>">Next <i class="fa-solid fa-chevron-right"></i></a>
-  <?php endif; ?>
-</nav>
 <?php endif; ?>
+
+<?= sdUiPager($page, $pages, fn(int $p): string => $link(['page' => $p > 1 ? $p : ''])) ?>
 
 <!-- ── Bulk bar: appears (sticky) once rows are ticked.
      Row checkboxes join this form via form="bulkForm". ── -->
@@ -513,60 +419,40 @@ ob_start();
   </div>
 </div>
 
-<!-- ── Suspend / reactivate modal (one for all rows) ── -->
-<div class="modal-bg" id="statusModal">
-  <div class="modal">
-    <div class="modal-title" data-status-title>Suspend user</div>
-    <p class="modal-sub" data-status-sub></p>
-    <div class="alert alert-warn ua-modal-alert" data-status-dealer-note hidden>
-      <span class="alert-icon">⚠</span>
-      <div data-status-dealer-text></div>
-    </div>
-    <form method="POST" action="<?= $self ?>">
-      <?= csrf_hidden_field() ?>
-      <input type="hidden" name="action" data-status-action value="suspend_user">
-      <input type="hidden" name="user_id" data-status-user value="">
-      <input type="hidden" name="return_to" value="<?= htmlspecialchars($back) ?>">
-      <div class="modal-actions">
-        <button type="button" class="btn btn-ghost" data-modal-close>Cancel</button>
-        <button type="submit" class="btn btn-danger" data-status-submit>Suspend</button>
-      </div>
-    </form>
-  </div>
-</div>
-
 <?php else: /* tab=verifications */ ?>
 
-<h3 class="adm-h3">Dealer verifications <span class="section-count"><?= count($pending['dealers']) ?></span></h3>
+<?php
+$rejectSheet = static fn(string $action, string $idKey, int $id, string $name): string => sdUiReasonSheet('Reject', $csrfIn + ['action' => $action, $idKey => $id], [
+    'title' => 'Reject ' . $name . '?', 'required' => true, 'action' => $self,
+    'detail' => 'The reason goes into the email to the applicant, so they know what to fix.',
+    'placeholder' => 'e.g. The document is hard to read. Please upload a clear scan of the CIPC certificate.',
+    'ok' => 'Reject and notify',
+]);
+?>
+<h2 class="ui-section-title">Dealerships <?= sdUiPill('pending', (string) count($pending['dealers']), count($pending['dealers']) ? 'amber' : 'grey') ?></h2>
 <?php if (!$pending['dealers']): ?>
-<div class="empty adm-gap"><span class="empty-icon">✓</span>No pending dealer verifications.</div>
+<?= sdUiEmpty('No dealership documents waiting.', '', [], 'fa-solid fa-circle-check', 'done') ?>
 <?php else: ?>
-<div class="roster-wrap adm-gap">
-  <table class="roster">
-    <thead><tr><th>Dealership</th><th>Email</th><th>Location</th><th>Submitted</th><th>Document</th><th>Actions</th></tr></thead>
+<div class="ui-table-wrap">
+  <table class="ui-table">
+    <thead><tr><th>Dealership</th><th>Email</th><th>Location</th><th>Submitted</th><th>Document</th><th><span class="sr-only">Actions</span></th></tr></thead>
     <tbody>
     <?php foreach ($pending['dealers'] as $d): ?>
     <tr>
-      <td class="adm-strong"><?= htmlspecialchars($d['company_name']) ?></td>
-      <td class="adm-muted"><?= htmlspecialchars($d['email'] ?? '—') ?></td>
-      <td class="adm-muted"><?= htmlspecialchars(implode(', ', array_filter([$d['city'], $d['province']])) ?: '—') ?></td>
-      <td class="ua-date"><?= date('d M Y', strtotime($d['submitted_at'])) ?></td>
-      <td>
+      <td class="is-primary"><?= htmlspecialchars($d['company_name']) ?></td>
+      <td data-label="Email"><?= htmlspecialchars($d['email'] ?? '—') ?></td>
+      <td data-label="Location"><?= htmlspecialchars(implode(', ', array_filter([$d['city'], $d['province']])) ?: '—') ?></td>
+      <td data-label="Submitted"><?= date('d M Y', strtotime($d['submitted_at'])) ?></td>
+      <td data-label="Document">
         <?php if ($d['cipc_doc_url']): ?>
-        <a href="<?= htmlspecialchars($d['cipc_doc_url']) ?>" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">View PDF ↗</a>
+        <?= sdUiButton('View PDF', $d['cipc_doc_url'], 'ghost', 'fa-solid fa-arrow-up-right-from-square', ['target' => '_blank', 'rel' => 'noopener']) ?>
         <?php else: ?><span class="adm-sub">No document</span><?php endif; ?>
       </td>
-      <td>
-        <div class="adm-actions">
-          <form method="POST" data-confirm="Approve and notify <?= htmlspecialchars($d['company_name'], ENT_QUOTES) ?>?">
-            <?= csrf_hidden_field() ?>
-            <input type="hidden" name="action" value="approve_dealer_cipc">
-            <input type="hidden" name="dealer_id" value="<?= (int) $d['id'] ?>">
-            <button class="btn btn-success btn-sm" type="submit">Approve</button>
-          </form>
-          <button class="btn btn-danger btn-sm" type="button" data-modal-open="rejectModal"
-                  data-reject-action="reject_dealer_cipc" data-dealer-id="<?= (int) $d['id'] ?>" data-org-id=""
-                  data-name="<?= htmlspecialchars($d['company_name']) ?>">Reject</button>
+      <td data-label="">
+        <div class="ui-actions">
+          <?= sdUiPostButton('Approve', $csrfIn + ['action' => 'approve_dealer_cipc', 'dealer_id' => (int) $d['id']], 'primary', '',
+                sdUiConfirmAttrs('Approve ' . $d['company_name'] . '?', 'They’re marked verified and get an email.', 'Approve', false), $self) ?>
+          <?= $rejectSheet('reject_dealer_cipc', 'dealer_id', (int) $d['id'], $d['company_name']) ?>
         </div>
       </td>
     </tr>
@@ -576,32 +462,26 @@ ob_start();
 </div>
 <?php endif; ?>
 
-<h3 class="adm-h3">Organisation verifications <span class="section-count"><?= count($pending['orgs']) ?></span></h3>
+<h2 class="ui-section-title">Organisations <?= sdUiPill('pending', (string) count($pending['orgs']), count($pending['orgs']) ? 'amber' : 'grey') ?></h2>
 <?php if (!$pending['orgs']): ?>
-<div class="empty"><span class="empty-icon">✓</span>No pending organisation verifications.</div>
+<?= sdUiEmpty('No organisation documents waiting.', '', [], 'fa-solid fa-circle-check', 'done') ?>
 <?php else: ?>
-<div class="roster-wrap">
-  <table class="roster">
-    <thead><tr><th>Organisation</th><th>Owner email</th><th>CIPC number</th><th>Location</th><th>Submitted</th><th>Actions</th></tr></thead>
+<div class="ui-table-wrap">
+  <table class="ui-table">
+    <thead><tr><th>Organisation</th><th>Owner email</th><th>CIPC number</th><th>Location</th><th>Submitted</th><th><span class="sr-only">Actions</span></th></tr></thead>
     <tbody>
     <?php foreach ($pending['orgs'] as $o): ?>
     <tr>
-      <td class="adm-strong"><?= htmlspecialchars($o['name']) ?></td>
-      <td class="adm-muted"><?= htmlspecialchars($o['owner_email']) ?></td>
-      <td class="adm-mono"><?= htmlspecialchars($o['cipc_number'] ?? '—') ?></td>
-      <td class="adm-muted"><?= htmlspecialchars(implode(', ', array_filter([$o['city'], $o['province']])) ?: '—') ?></td>
-      <td class="ua-date"><?= date('d M Y', strtotime($o['submitted_at'])) ?></td>
-      <td>
-        <div class="adm-actions">
-          <form method="POST" data-confirm="Approve this organisation?">
-            <?= csrf_hidden_field() ?>
-            <input type="hidden" name="action" value="approve_org_cipc">
-            <input type="hidden" name="org_id" value="<?= (int) $o['id'] ?>">
-            <button class="btn btn-success btn-sm" type="submit">Approve</button>
-          </form>
-          <button class="btn btn-danger btn-sm" type="button" data-modal-open="rejectModal"
-                  data-reject-action="reject_org_cipc" data-dealer-id="" data-org-id="<?= (int) $o['id'] ?>"
-                  data-name="<?= htmlspecialchars($o['name']) ?>">Reject</button>
+      <td class="is-primary"><?= htmlspecialchars($o['name']) ?></td>
+      <td data-label="Owner email"><?= htmlspecialchars($o['owner_email']) ?></td>
+      <td data-label="CIPC number"><?= htmlspecialchars($o['cipc_number'] ?? '—') ?></td>
+      <td data-label="Location"><?= htmlspecialchars(implode(', ', array_filter([$o['city'], $o['province']])) ?: '—') ?></td>
+      <td data-label="Submitted"><?= date('d M Y', strtotime($o['submitted_at'])) ?></td>
+      <td data-label="">
+        <div class="ui-actions">
+          <?= sdUiPostButton('Approve', $csrfIn + ['action' => 'approve_org_cipc', 'org_id' => (int) $o['id']], 'primary', '',
+                sdUiConfirmAttrs('Approve ' . $o['name'] . '?', 'The organisation is marked verified.', 'Approve', false), $self) ?>
+          <?= $rejectSheet('reject_org_cipc', 'org_id', (int) $o['id'], $o['name']) ?>
         </div>
       </td>
     </tr>
@@ -610,34 +490,11 @@ ob_start();
   </table>
 </div>
 <?php endif; ?>
-
-<!-- ── Reject CIPC modal ── -->
-<div class="modal-bg" id="rejectModal">
-  <div class="modal">
-    <div class="modal-title ua-title-red">Reject verification</div>
-    <p class="modal-sub" data-reject-sub>Provide a reason — this will be included in the email to the applicant.</p>
-    <form method="POST" action="<?= $self ?>">
-      <?= csrf_hidden_field() ?>
-      <input type="hidden" name="action" data-reject-action-input>
-      <input type="hidden" name="dealer_id" data-reject-dealer-input>
-      <input type="hidden" name="org_id" data-reject-org-input>
-      <div class="fgroup">
-        <label class="flabel" for="rejectReasonInput">Reason</label>
-        <textarea class="finput" id="rejectReasonInput" name="reason" rows="3" maxlength="500"
-                  placeholder="e.g. Document is illegible. Please re-upload a clear scan of your CIPC certificate."></textarea>
-      </div>
-      <div class="modal-actions">
-        <button type="button" class="btn btn-ghost" data-modal-close>Cancel</button>
-        <button type="submit" class="btn btn-danger">Reject &amp; notify</button>
-      </div>
-    </form>
-  </div>
-</div>
 
 <?php endif; // tab switch ?>
 <?php
 $pageContent = ob_get_clean();
-$pageTitle   = 'Users & Verifications | Admin';
+$pageTitle   = 'Users | Admin';
 $pageStyles  = ['/assets/css/admin.css'];
 $pageScripts = ['/assets/js/admin.js'];
 require_once '../../views/layout-app.php';

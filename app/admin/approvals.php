@@ -19,6 +19,7 @@ require_once '../../includes/database.php';
 require_once '../../includes/functions.php';
 require_once '../../includes/csrf.php';
 require_once '../../includes/admin_scope.php';
+require_once '../../includes/ui.php';
 
 applyCachePolicy('auth');
 requireRole('admin');
@@ -51,26 +52,19 @@ if (!in_array($tab, ['execs', 'agents'], true)) {
 
 ob_start();
 ?>
-<div class="section-head">
-  <h1 class="section-title">Approvals</h1>
-  <span class="section-count"><?= count($pending) + count($agentPending) ?> waiting</span>
-</div>
+<?= sdUiPageHeader('Approvals', (count($pending) + count($agentPending)) . ' waiting') ?>
 
-<nav class="adm-tabs" aria-label="Approval queues">
-  <a href="?tab=execs" class="adm-tab<?= $tab === 'execs' ? ' is-active' : '' ?>" <?= $tab === 'execs' ? 'aria-current="page"' : '' ?>>
-    Sales execs <?php if ($pending): ?><span class="adm-tab-count"><?= count($pending) ?></span><?php endif; ?>
-  </a>
-  <a href="?tab=agents" class="adm-tab<?= $tab === 'agents' ? ' is-active' : '' ?>" <?= $tab === 'agents' ? 'aria-current="page"' : '' ?>>
-    Network brokers <?php if ($agentPending): ?><span class="adm-tab-count"><?= count($agentPending) ?></span><?php endif; ?>
-  </a>
-</nav>
+<?= sdUiSegmented([
+    'execs'  => ['label' => 'Sales execs', 'href' => '?tab=execs', 'count' => count($pending) ?: null, 'alert' => (bool) $pending],
+    'agents' => ['label' => 'Network brokers', 'href' => '?tab=agents', 'count' => count($agentPending) ?: null, 'alert' => (bool) $agentPending],
+], $tab, 'Approval queues') ?>
 
 <?php if ($tab === 'execs'): ?>
   <p class="adm-muted adm-gap">
     Sales executives asking to join a dealership you manage. Approving lets them upload cars and receive leads for it.
   </p>
   <?php if (!$pending): ?>
-    <div class="empty"><span class="empty-icon">✓</span>No sales exec requests waiting.</div>
+    <?= sdUiEmpty('No sales exec requests waiting.', 'New requests show up here and in your notifications.', [], 'fa-solid fa-circle-check', 'done') ?>
   <?php else: ?>
     <?php $showDealer = true; include __DIR__ . '/../../views/partials/admin/exec-requests-table.php'; ?>
   <?php endif; ?>
@@ -80,13 +74,12 @@ ob_start();
     leads on its cars count towards the network. They can still share any car, and their commission is unchanged.
   </p>
   <?php if (!$agentPending): ?>
-    <div class="empty"><span class="empty-icon">✓</span>No network applications waiting.</div>
+    <?= sdUiEmpty('No network applications waiting.', 'New applications show up here and in your notifications.', [], 'fa-solid fa-circle-check', 'done') ?>
   <?php else: ?>
     <?php $showOrg = true; include __DIR__ . '/../../views/partials/admin/agent-requests-table.php'; ?>
   <?php endif; ?>
 <?php endif; ?>
 
-<?php include __DIR__ . '/../../views/partials/admin/exec-reason-modal.php'; ?>
 <?php
 $pageContent = ob_get_clean();
 $pageTitle   = 'Approvals | Admin';

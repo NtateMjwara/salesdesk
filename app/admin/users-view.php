@@ -25,6 +25,7 @@ require_once '../../includes/session.php';
 require_once '../../includes/database.php';
 require_once '../../includes/functions.php';
 require_once '../../includes/csrf.php';
+require_once '../../includes/ui.php';
 require_once '../../includes/user_admin.php';   // loads admin_scope.php + superadmin.php
 require_once '../../includes/entitlements.php'; // PLANS-1
 require_once '../../includes/billing.php';      // Phase 3: PayFast subscriptions
@@ -141,15 +142,15 @@ if ($failedLogins >= RATE_LIMIT_ATTEMPTS) $warnings[] = 'Locked out by too many 
 
 ob_start();
 ?>
-<a class="adm-back" href="/app/admin/users"><i class="fa-solid fa-arrow-left"></i> All users</a>
+<a class="ui-back" href="/app/admin/users"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i> All users</a>
 
-<div class="section-head">
-  <h1 class="section-title"><?= htmlspecialchars($name) ?></h1>
-  <span class="badge <?= uaRoleBadgeClass($user['role']) ?>"><?= uaRoleLabel($user['role']) ?></span>
+<div class="adm-detail-head">
+  <h1 class="ui-title"><?= htmlspecialchars($name) ?></h1>
+  <?= sdUiPill($user['role'], uaRoleLabel($user['role']), 'blue') ?>
   <?= adminStatusBadge($user['status']) ?>
-  <?php if ($verified): ?><span class="badge badge-verified"><i class="fa-solid fa-check"></i> Email verified</span>
-  <?php else: ?><span class="badge badge-rejected">Email unverified</span><?php endif; ?>
-  <span class="section-count"><?= htmlspecialchars($user['email']) ?> · #<?= (int) $user['id'] ?></span>
+  <?php if ($verified): ?><span class="ui-pill ui-pill--green"><i class="fa-solid fa-check"></i> Email verified</span>
+  <?php else: ?><span class="ui-pill ui-pill--red">Email unverified</span><?php endif; ?>
+  <span class="adm-detail-sub"><?= htmlspecialchars($user['email']) ?> · #<?= (int) $user['id'] ?></span>
 </div>
 
 <?php if ($warnings && $tab !== 'activity'): ?>
@@ -161,27 +162,27 @@ ob_start();
 </div>
 <?php endif; ?>
 
-<nav class="adm-tabs" aria-label="User sections">
+<nav class="ui-seg" aria-label="User sections"><div class="ui-seg__track">
   <?php foreach ($tabs as $key => $label): ?>
-  <a href="<?= $self ?>&amp;tab=<?= $key ?>" class="adm-tab<?= $tab === $key ? ' is-active' : '' ?>"
+  <a href="<?= $self ?>&amp;tab=<?= $key ?>" class="ui-seg__item<?= $tab === $key ? ' is-active' : '' ?>"
      <?= $tab === $key ? 'aria-current="page"' : '' ?>><?= $label ?></a>
   <?php endforeach; ?>
-</nav>
+</div></nav>
 
 <?php if ($tab === 'overview'): ?>
 
   <?php if ($numbers): ?>
-  <div class="adm-stats">
+  <div class="ui-stats">
     <?php foreach ($numbers as $label => $value): ?>
-    <div class="adm-stat"><span class="adm-stat-n"><?= htmlspecialchars((string) $value) ?></span><span class="adm-stat-l"><?= htmlspecialchars($label) ?></span></div>
+    <div class="ui-stat"><span class="ui-stat__value"><?= htmlspecialchars((string) $value) ?></span><span class="ui-stat__label"><?= htmlspecialchars($label) ?></span></div>
     <?php endforeach; ?>
   </div>
   <?php endif; ?>
 
   <div class="ua-grid">
-    <div class="card adm-card">
+    <div class="ui-card adm-card">
       <div class="card-body">
-        <h2 class="adm-h2">Profile</h2>
+        <h2 class="ui-card__title">Profile</h2>
         <dl class="ua-defs">
           <dt>Name</dt>      <dd><?= htmlspecialchars($person ?: '—') ?></dd>
           <dt>Email</dt>     <dd><?= htmlspecialchars($user['email']) ?></dd>
@@ -205,9 +206,9 @@ ob_start();
       </div>
     </div>
 
-    <div class="card adm-card">
+    <div class="ui-card adm-card">
       <div class="card-body">
-        <h2 class="adm-h2">Account</h2>
+        <h2 class="ui-card__title">Account</h2>
         <dl class="ua-defs">
           <dt>Joined</dt>          <dd><?= $fmt($user['created_at']) ?></dd>
           <dt>Last sign-in</dt>    <dd><?= $user['last_login'] ? $fmt($user['last_login']) : 'Never' ?></dd>
@@ -220,9 +221,9 @@ ob_start();
       </div>
     </div>
 
-    <div class="card adm-card">
+    <div class="ui-card adm-card">
       <div class="card-body">
-        <h2 class="adm-h2">Connections</h2>
+        <h2 class="ui-card__title">Connections</h2>
         <ul class="adm-list">
           <?php if ($user['dealer_id']): ?>
           <li class="adm-list-row"><div>
@@ -273,69 +274,69 @@ ob_start();
 
 <?php elseif ($tab === 'edit'): /* superadmin only — tab isn't offered otherwise */ ?>
 
-  <div class="card adm-card">
+  <div class="ui-card adm-card">
     <div class="card-body">
-      <h2 class="adm-h2">Profile</h2>
+      <h2 class="ui-card__title">Profile</h2>
       <form method="POST" action="<?= $self ?>">
         <?= csrf_hidden_field() ?>
         <input type="hidden" name="action" value="update_profile">
         <input type="hidden" name="tab" value="edit">
         <div class="adm-grid-2">
-          <div class="fgroup">
-            <label class="flabel" for="first_name">First name</label>
-            <input class="finput" id="first_name" name="first_name" maxlength="60" value="<?= htmlspecialchars((string) $user['first_name']) ?>" <?= $isDealer ? '' : 'required' ?>>
+          <div class="ui-field">
+            <label class="ui-field__label" for="first_name">First name</label>
+            <input class="ui-input" id="first_name" name="first_name" maxlength="60" value="<?= htmlspecialchars((string) $user['first_name']) ?>" <?= $isDealer ? '' : 'required' ?>>
           </div>
-          <div class="fgroup">
-            <label class="flabel" for="last_name">Last name</label>
-            <input class="finput" id="last_name" name="last_name" maxlength="60" value="<?= htmlspecialchars((string) $user['last_name']) ?>">
+          <div class="ui-field">
+            <label class="ui-field__label" for="last_name">Last name</label>
+            <input class="ui-input" id="last_name" name="last_name" maxlength="60" value="<?= htmlspecialchars((string) $user['last_name']) ?>">
           </div>
-          <div class="fgroup">
-            <label class="flabel" for="phone">Phone</label>
-            <input class="finput" id="phone" name="phone" type="tel" maxlength="30" value="<?= htmlspecialchars((string) $user['phone']) ?>">
+          <div class="ui-field">
+            <label class="ui-field__label" for="phone">Phone</label>
+            <input class="ui-input" id="phone" name="phone" type="tel" maxlength="30" value="<?= htmlspecialchars((string) $user['phone']) ?>">
           </div>
-          <div class="fgroup">
-            <label class="flabel" for="province">Province</label>
-            <select class="finput" id="province" name="province">
+          <div class="ui-field">
+            <label class="ui-field__label" for="province">Province</label>
+            <select class="ui-input" id="province" name="province">
               <option value="">—</option>
               <?php foreach (SD_PROVINCES as $p): ?>
               <option value="<?= $p ?>" <?= $user['province'] === $p ? 'selected' : '' ?>><?= $p ?></option>
               <?php endforeach; ?>
             </select>
           </div>
-          <div class="fgroup">
-            <label class="flabel" for="city">City</label>
-            <input class="finput" id="city" name="city" maxlength="80" value="<?= htmlspecialchars((string) $user['city']) ?>">
+          <div class="ui-field">
+            <label class="ui-field__label" for="city">City</label>
+            <input class="ui-input" id="city" name="city" maxlength="80" value="<?= htmlspecialchars((string) $user['city']) ?>">
           </div>
-          <div class="fgroup">
-            <label class="flabel" for="suburb">Suburb</label>
-            <input class="finput" id="suburb" name="suburb" maxlength="80" value="<?= htmlspecialchars((string) $user['suburb']) ?>">
+          <div class="ui-field">
+            <label class="ui-field__label" for="suburb">Suburb</label>
+            <input class="ui-input" id="suburb" name="suburb" maxlength="80" value="<?= htmlspecialchars((string) $user['suburb']) ?>">
           </div>
-          <div class="fgroup">
-            <label class="flabel" for="street_line1">Street address</label>
-            <input class="finput" id="street_line1" name="street_line1" maxlength="120" value="<?= htmlspecialchars((string) $user['street_line1']) ?>">
+          <div class="ui-field">
+            <label class="ui-field__label" for="street_line1">Street address</label>
+            <input class="ui-input" id="street_line1" name="street_line1" maxlength="120" value="<?= htmlspecialchars((string) $user['street_line1']) ?>">
           </div>
-          <div class="fgroup">
-            <label class="flabel" for="postal_code">Postal code</label>
-            <input class="finput" id="postal_code" name="postal_code" maxlength="10" value="<?= htmlspecialchars((string) $user['postal_code']) ?>">
+          <div class="ui-field">
+            <label class="ui-field__label" for="postal_code">Postal code</label>
+            <input class="ui-input" id="postal_code" name="postal_code" maxlength="10" value="<?= htmlspecialchars((string) $user['postal_code']) ?>">
           </div>
         </div>
-        <div class="fgroup">
-          <label class="flabel" for="bio">Bio</label>
-          <textarea class="finput" id="bio" name="bio" rows="3" maxlength="2000"><?= htmlspecialchars((string) $user['bio']) ?></textarea>
+        <div class="ui-field">
+          <label class="ui-field__label" for="bio">Bio</label>
+          <textarea class="ui-input" id="bio" name="bio" rows="3" maxlength="2000"><?= htmlspecialchars((string) $user['bio']) ?></textarea>
         </div>
         <?php if ($isDealer): ?>
         <p class="adm-sub adm-gap">Dealership name, logo and brands are edited on the <a href="/app/admin/dealerships-view?id=<?= (int) $user['dealer_id'] ?>&amp;tab=details">dealership page</a>.</p>
         <?php endif; ?>
-        <button class="btn btn-primary btn-sm" type="submit">Save profile</button>
+        <button class="ui-btn ui-btn--primary" type="submit">Save profile</button>
       </form>
     </div>
   </div>
 
   <?php if ($isBroker): ?>
   <!-- PLANS-1: plan + custom limits -->
-  <div class="card adm-card adm-card-wide" id="plan">
+  <div class="ui-card adm-card adm-card-wide" id="plan">
     <div class="card-body">
-      <h2 class="adm-h2">Plan &amp; limits</h2>
+      <h2 class="ui-card__title">Plan &amp; limits</h2>
       <?php if (!$plansReady): ?>
       <div class="alert alert-warn"><span class="alert-icon">!</span>
         <div>Run <strong>0019 Plans</strong> in <a href="/app/admin/migrations">Migrations</a> to manage plans.</div>
@@ -376,11 +377,11 @@ ob_start();
           <?php if ($acctSub['last_payment_at']): ?><span class="adm-sub">Last payment <?= date('j M Y', strtotime((string) $acctSub['last_payment_at'])) ?>. Token <span class="adm-mono"><?= htmlspecialchars(substr((string) $acctSub['provider_ref'], 0, 8)) ?>…</span></span><?php endif; ?>
           <?php if (!(int) ($acctSub['cancel_at_period_end'] ?? 0)): ?>
           <form method="POST" action="<?= $self ?>#plan" class="adm-inline-form"
-                data-confirm="Cancel this broker’s PayFast subscription? They won’t be charged again and keep the plan until the paid-through date.">
+                data-ui-confirm="Cancel this broker’s PayFast subscription? They won’t be charged again and keep the plan until the paid-through date.">
             <?= csrf_hidden_field() ?>
             <input type="hidden" name="action" value="billing_cancel">
             <input type="hidden" name="tab" value="edit">
-            <button class="btn btn-ghost btn-sm" type="submit">Cancel online subscription</button>
+            <button class="ui-btn ui-btn--ghost" type="submit">Cancel online subscription</button>
           </form>
           <?php endif; ?>
         </div>
@@ -388,13 +389,13 @@ ob_start();
       <?php endif; ?>
 
       <form method="POST" action="<?= $self ?>#plan" class="plan-assign"
-            data-confirm="Change <?= htmlspecialchars($name, ENT_QUOTES) ?>’s plan?">
+            data-ui-confirm="Change <?= htmlspecialchars($name, ENT_QUOTES) ?>’s plan?">
         <?= csrf_hidden_field() ?>
         <input type="hidden" name="action" value="set_plan">
         <input type="hidden" name="tab" value="edit">
-        <div class="fgroup">
-          <label class="flabel" for="plan_code">Plan</label>
-          <select class="finput" id="plan_code" name="plan_code">
+        <div class="ui-field">
+          <label class="ui-field__label" for="plan_code">Plan</label>
+          <select class="ui-input" id="plan_code" name="plan_code">
             <?php foreach ($brokerPlans as $bp): ?>
             <option value="<?= htmlspecialchars($bp['code']) ?>" <?= ($acctPlan['code'] ?? '') === $bp['code'] ? 'selected' : '' ?>>
               <?= htmlspecialchars($bp['name']) ?> — <?= htmlspecialchars(sdPlanPriceLabel($bp)) ?>
@@ -403,27 +404,27 @@ ob_start();
           </select>
         </div>
         <fieldset class="fgroup plan-status">
-          <legend class="flabel">For paid plans</legend>
+          <legend class="ui-field__label">For paid plans</legend>
           <label><input type="radio" name="plan_status" value="active" <?= ($acctSub['status'] ?? 'active') !== 'comped' ? 'checked' : '' ?>> Paid</label>
           <label><input type="radio" name="plan_status" value="comped" <?= ($acctSub['status'] ?? '') === 'comped' ? 'checked' : '' ?>> Comped (free)</label>
         </fieldset>
-        <div class="fgroup">
-          <label class="flabel" for="plan_until">Until <span class="flabel-opt">optional</span></label>
-          <input class="finput" id="plan_until" name="plan_until" type="date" min="<?= date('Y-m-d', strtotime('+1 day')) ?>"
+        <div class="ui-field">
+          <label class="ui-field__label" for="plan_until">Until <span class="ui-reason__opt">optional</span></label>
+          <input class="ui-input" id="plan_until" name="plan_until" type="date" min="<?= date('Y-m-d', strtotime('+1 day')) ?>"
                  value="<?= !empty($acctSub['current_period_end']) ? date('Y-m-d', strtotime($acctSub['current_period_end'])) : '' ?>">
         </div>
         <div class="fgroup plan-note">
-          <label class="flabel" for="plan_note">Note <span class="flabel-opt">optional</span></label>
-          <input class="finput" id="plan_note" name="plan_note" maxlength="255" placeholder="e.g. Launch offer — 3 months free"
+          <label class="ui-field__label" for="plan_note">Note <span class="ui-reason__opt">optional</span></label>
+          <input class="ui-input" id="plan_note" name="plan_note" maxlength="255" placeholder="e.g. Launch offer — 3 months free"
                  value="<?= htmlspecialchars((string) ($acctSub['note'] ?? '')) ?>">
         </div>
-        <button class="btn btn-primary btn-sm" type="submit">Save plan</button>
+        <button class="ui-btn ui-btn--primary" type="submit">Save plan</button>
       </form>
       <p class="adm-sub">After the end date the broker drops back to Free automatically. Choosing Free removes the plan.</p>
 
-      <h3 class="adm-h3 adm-section-gap">Limits</h3>
-      <div class="roster-wrap">
-        <table class="roster plan-limits">
+      <h3 class="ui-section-title">Limits</h3>
+      <div class="ui-table-wrap">
+        <table class="ui-table plan-limits">
           <thead><tr><th>Limit</th><th>Plan</th><th>Custom</th><th>In force</th><th>Set a custom limit</th></tr></thead>
           <tbody>
           <?php foreach ($brokerKeys as $key => $def):
@@ -444,7 +445,7 @@ ob_start();
                   <input type="hidden" name="action" value="clear_limit">
                   <input type="hidden" name="tab" value="edit">
                   <input type="hidden" name="limit_key" value="<?= $key ?>">
-                  <button class="btn btn-ghost btn-sm" type="submit">Remove</button>
+                  <button class="ui-btn ui-btn--ghost" type="submit">Remove</button>
                 </form>
                 <?php else: ?><span class="adm-sub">—</span><?php endif; ?>
               </td>
@@ -455,13 +456,13 @@ ob_start();
                   <input type="hidden" name="action" value="set_limit">
                   <input type="hidden" name="tab" value="edit">
                   <input type="hidden" name="limit_key" value="<?= $key ?>">
-                  <input class="finput ua-limit-input" type="number" name="limit_value" min="0" max="100000"
+                  <input class="ui-input" type="number" name="limit_value" min="0" max="100000"
                          value="<?= $ov && $ov['limit_value'] !== null ? (int) $ov['limit_value'] : ($planVal ?? '') ?>"
                          aria-label="<?= htmlspecialchars($def['label']) ?>">
                   <label class="plan-unl"><input type="checkbox" name="limit_unlimited" value="1" <?= $ov && $ov['limit_value'] === null ? 'checked' : '' ?>> Unlimited</label>
-                  <input class="finput" name="limit_reason" maxlength="255" placeholder="Reason (required)" required
+                  <input class="ui-input" name="limit_reason" maxlength="255" placeholder="Reason (required)" required
                          aria-label="Reason for <?= htmlspecialchars($def['label']) ?>">
-                  <button class="btn btn-primary btn-sm" type="submit">Set</button>
+                  <button class="ui-btn ui-btn--primary" type="submit">Set</button>
                 </form>
               </td>
             </tr>
@@ -475,22 +476,22 @@ ob_start();
   </div>
   <?php endif; ?>
 
-  <div class="card adm-card">
+  <div class="ui-card adm-card">
     <div class="card-body">
-      <h2 class="adm-h2">Sign-in email</h2>
+      <h2 class="ui-card__title">Sign-in email</h2>
       <p class="adm-muted adm-gap">
         Their current address (<?= htmlspecialchars($user['email']) ?>) is told about the change. You’ll be asked
         to confirm it’s you with an emailed code first.
       </p>
       <form method="POST" action="<?= $self ?>" class="adm-inline-form"
-            data-confirm="Change the sign-in email for <?= htmlspecialchars($name, ENT_QUOTES) ?>?">
+            data-ui-confirm="Change the sign-in email for <?= htmlspecialchars($name, ENT_QUOTES) ?>?">
         <?= csrf_hidden_field() ?>
         <input type="hidden" name="action" value="change_email">
         <input type="hidden" name="tab" value="edit">
-        <label class="flabel" for="new_email">New email</label>
+        <label class="ui-field__label" for="new_email">New email</label>
         <div class="adm-inline">
-          <input class="finput" id="new_email" name="new_email" type="email" maxlength="255" required autocomplete="off">
-          <button class="btn btn-primary btn-sm" type="submit">Change email</button>
+          <input class="ui-input" id="new_email" name="new_email" type="email" maxlength="255" required autocomplete="off">
+          <button class="ui-btn ui-btn--primary" type="submit">Change email</button>
         </div>
         <div class="adm-checks">
           <label><input type="checkbox" name="keep_verified" value="1"> I’ve confirmed the new address belongs to them — don’t ask them to verify it</label>
@@ -502,9 +503,9 @@ ob_start();
 <?php elseif ($tab === 'account'): ?>
 
   <!-- Status -->
-  <div class="card adm-card">
+  <div class="ui-card adm-card">
     <div class="card-body">
-      <h2 class="adm-h2">Status</h2>
+      <h2 class="ui-card__title">Status</h2>
       <?php if ($isPending): ?>
         <?php if ($isSuperadmin): ?>
         <p class="adm-muted adm-gap">Pending accounts can’t sign in. Activate to let them in<?= $verified ? '.' : ' — tick the box to skip email verification too.' ?></p>
@@ -515,7 +516,7 @@ ob_start();
           <?php if (!$verified): ?>
           <div class="adm-checks"><label><input type="checkbox" name="also_verify" value="1" checked> Also mark their email verified</label></div>
           <?php endif; ?>
-          <button class="btn btn-success btn-sm" type="submit">Activate account</button>
+          <button class="ui-btn ui-btn--secondary" type="submit">Activate account</button>
         </form>
         <?php else: ?>
         <p class="adm-muted">Pending — waiting for the user to verify their email. A superadmin can activate it.</p>
@@ -526,11 +527,11 @@ ob_start();
               ? 'Suspending a dealer principal pauses all their live listings and freezes pending commissions. Broker attribution is never affected.'
               : 'Suspended users can’t sign in. Their current session ends within the hour.' ?>
         </p>
-        <form method="POST" action="<?= $self ?>" data-confirm="Suspend <?= htmlspecialchars($name, ENT_QUOTES) ?>?">
+        <form method="POST" action="<?= $self ?>" data-ui-confirm="Suspend <?= htmlspecialchars($name, ENT_QUOTES) ?>?">
           <?= csrf_hidden_field() ?>
           <input type="hidden" name="action" value="suspend_user">
           <input type="hidden" name="tab" value="account">
-          <button class="btn btn-danger btn-sm" type="submit"><?= $isDealer ? 'Suspend dealer' : 'Suspend user' ?></button>
+          <button class="ui-btn ui-btn--danger" type="submit"><?= $isDealer ? 'Suspend dealer' : 'Suspend user' ?></button>
         </form>
       <?php else: ?>
         <p class="adm-muted adm-gap">
@@ -540,7 +541,7 @@ ob_start();
           <?= csrf_hidden_field() ?>
           <input type="hidden" name="action" value="reactivate_user">
           <input type="hidden" name="tab" value="account">
-          <button class="btn btn-success btn-sm" type="submit"><?= $isDealer ? 'Reinstate dealer' : 'Reactivate user' ?></button>
+          <button class="ui-btn ui-btn--secondary" type="submit"><?= $isDealer ? 'Reinstate dealer' : 'Reactivate user' ?></button>
         </form>
       <?php endif; ?>
     </div>
@@ -548,16 +549,16 @@ ob_start();
 
   <?php if ($isSuperadmin): ?>
   <!-- Email verification -->
-  <div class="card adm-card">
+  <div class="ui-card adm-card">
     <div class="card-body">
-      <h2 class="adm-h2">Email verification</h2>
+      <h2 class="ui-card__title">Email verification</h2>
       <?php if ($verified): ?>
       <p class="adm-muted adm-gap">Verified. Un-verify if the address looks wrong — they’ll be asked for a code at their next sign-in.</p>
-      <form method="POST" action="<?= $self ?>" data-confirm="Mark <?= htmlspecialchars($user['email'], ENT_QUOTES) ?> as unverified?">
+      <form method="POST" action="<?= $self ?>" data-ui-confirm="Mark <?= htmlspecialchars($user['email'], ENT_QUOTES) ?> as unverified?">
         <?= csrf_hidden_field() ?>
         <input type="hidden" name="action" value="unverify_email">
         <input type="hidden" name="tab" value="account">
-        <button class="btn btn-ghost btn-sm" type="submit">Mark unverified</button>
+        <button class="ui-btn ui-btn--ghost" type="submit">Mark unverified</button>
       </form>
       <?php else: ?>
       <p class="adm-muted adm-gap">Not verified. Mark it verified if you’ve confirmed the address yourself<?= $isPending ? ' (this also activates the account)' : '' ?>, or resend their code.</p>
@@ -566,13 +567,13 @@ ob_start();
           <?= csrf_hidden_field() ?>
           <input type="hidden" name="action" value="verify_email">
           <input type="hidden" name="tab" value="account">
-          <button class="btn btn-success btn-sm" type="submit">Mark verified</button>
+          <button class="ui-btn ui-btn--secondary" type="submit">Mark verified</button>
         </form>
         <form method="POST" action="<?= $self ?>">
           <?= csrf_hidden_field() ?>
           <input type="hidden" name="action" value="resend_verification">
           <input type="hidden" name="tab" value="account">
-          <button class="btn btn-ghost btn-sm" type="submit">Resend verification code</button>
+          <button class="ui-btn ui-btn--ghost" type="submit">Resend verification code</button>
         </form>
       </div>
       <?php endif; ?>
@@ -580,19 +581,19 @@ ob_start();
   </div>
 
   <!-- Password -->
-  <div class="card adm-card">
+  <div class="ui-card adm-card">
     <div class="card-body">
-      <h2 class="adm-h2">Password</h2>
+      <h2 class="ui-card__title">Password</h2>
       <p class="adm-muted adm-gap">
         <?= $hasPassword ? 'You never see or set their password.' : 'They haven’t set a password yet.' ?>
         Send a reset code and they choose a new one themselves.
       </p>
       <?php if ($isActive): ?>
-      <form method="POST" action="<?= $self ?>" data-confirm="Email a password reset code to <?= htmlspecialchars($user['email'], ENT_QUOTES) ?>?">
+      <form method="POST" action="<?= $self ?>" data-ui-confirm="Email a password reset code to <?= htmlspecialchars($user['email'], ENT_QUOTES) ?>?">
         <?= csrf_hidden_field() ?>
         <input type="hidden" name="action" value="send_reset">
         <input type="hidden" name="tab" value="account">
-        <button class="btn btn-primary btn-sm" type="submit"><i class="fa-solid fa-key"></i> Send password reset code</button>
+        <button class="ui-btn ui-btn--primary" type="submit"><i class="fa-solid fa-key"></i> Send password reset code</button>
       </form>
       <?php else: ?>
       <p class="adm-sub">Available once the account is active.</p>
@@ -601,9 +602,9 @@ ob_start();
   </div>
 
   <!-- Lockout -->
-  <div class="card adm-card">
+  <div class="ui-card adm-card">
     <div class="card-body">
-      <h2 class="adm-h2">Sign-in lockout</h2>
+      <h2 class="ui-card__title">Sign-in lockout</h2>
       <p class="adm-muted adm-gap">
         <?= $failedLogins ?> failed sign-in<?= $failedLogins === 1 ? '' : 's' ?> in the last <?= (int) (RATE_LIMIT_WINDOW / 60) ?> minutes
         (locked at <?= RATE_LIMIT_ATTEMPTS ?>).
@@ -612,26 +613,26 @@ ob_start();
         <?= csrf_hidden_field() ?>
         <input type="hidden" name="action" value="clear_lockout">
         <input type="hidden" name="tab" value="account">
-        <button class="btn btn-ghost btn-sm" type="submit" <?= $failedLogins ? '' : 'disabled' ?>>Clear failed sign-ins</button>
+        <button class="ui-btn ui-btn--ghost" type="submit" <?= $failedLogins ? '' : 'disabled' ?>>Clear failed sign-ins</button>
       </form>
     </div>
   </div>
 
   <!-- Onboarding -->
   <?php if (!$onboarded): ?>
-  <div class="card adm-card">
+  <div class="ui-card adm-card">
     <div class="card-body">
-      <h2 class="adm-h2">Signup wizard</h2>
+      <h2 class="ui-card__title">Signup wizard</h2>
       <p class="adm-muted adm-gap">
         Stuck at step <?= (int) $user['onboarding_step'] ?>. Marking it complete
         <?= $user['role'] === 'broker' ? 'switches their SalesDesk on' : ($isDealer ? 'switches their dealership on' : 'lets them into their dashboard') ?>
         without sending a welcome email.
       </p>
-      <form method="POST" action="<?= $self ?>" data-confirm="Mark signup complete for <?= htmlspecialchars($name, ENT_QUOTES) ?>?">
+      <form method="POST" action="<?= $self ?>" data-ui-confirm="Mark signup complete for <?= htmlspecialchars($name, ENT_QUOTES) ?>?">
         <?= csrf_hidden_field() ?>
         <input type="hidden" name="action" value="complete_onboarding">
         <input type="hidden" name="tab" value="account">
-        <button class="btn btn-ghost btn-sm" type="submit">Mark signup complete</button>
+        <button class="ui-btn ui-btn--ghost" type="submit">Mark signup complete</button>
       </form>
     </div>
   </div>
@@ -643,8 +644,8 @@ ob_start();
   <?php if (!$activity): ?>
   <div class="empty"><span class="empty-icon">○</span>No recorded activity yet.</div>
   <?php else: ?>
-  <div class="roster-wrap">
-    <table class="roster">
+  <div class="ui-table-wrap">
+    <table class="ui-table">
       <thead><tr><th>When</th><th>Action</th><th>By</th><th>Details</th><th>IP</th></tr></thead>
       <tbody>
       <?php foreach ($activity as $a):

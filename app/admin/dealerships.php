@@ -18,6 +18,7 @@ require_once '../../includes/session.php';
 require_once '../../includes/database.php';
 require_once '../../includes/functions.php';
 require_once '../../includes/csrf.php';
+require_once '../../includes/ui.php';
 require_once '../../includes/admin_scope.php';
 require_once '../../includes/business.php';     // 0020: every dealership is a business org
 
@@ -135,75 +136,58 @@ $openForm     = $formError !== '' || isset($_GET['new']);
 // ── Render ────────────────────────────────────────────────────
 ob_start();
 ?>
-<div class="section-head">
-  <h1 class="section-title">Dealerships</h1>
-  <span class="section-count"><?= count($dealers) ?> <?= isSuperadmin($adminId) ? 'on the platform' : 'managed by you' ?></span>
-  <?php if ($totalPending > 0): ?>
-  <a class="section-count alert-count adm-link" href="/app/admin/approvals?tab=execs">
-    <?= (int) $totalPending ?> exec request<?= $totalPending === 1 ? '' : 's' ?> waiting
-  </a>
-  <?php endif; ?>
-  <button type="button" class="btn btn-primary btn-sm adm-head-action" data-modal-open="createDealerModal">
-    <i class="fa-solid fa-plus"></i> Add dealership
-  </button>
-</div>
+<?php
+$csrfIn  = [CSRF_TOKEN_NAME => generateCSRFToken()];
+$subLine = count($dealers) . ' ' . (isSuperadmin($adminId) ? 'on the platform' : 'managed by you')
+         . ($totalPending > 0 ? ' · ' . (int) $totalPending . ' exec request' . ($totalPending === 1 ? '' : 's') . ' waiting' : '');
+?>
+<?= sdUiPageHeader('Dealerships', $subLine,
+      ($totalPending > 0 ? sdUiButton('Review requests', '/app/admin/approvals?tab=execs', 'secondary') : '')
+      . sdUiButton('Add dealership', null, 'primary', 'fa-solid fa-plus', ['data-modal-open' => 'createDealerModal'])) ?>
 
-<form method="GET" class="adm-filter">
-  <input class="finput" name="q" value="<?= htmlspecialchars($search) ?>" placeholder="Search dealerships…">
-  <button class="btn btn-ghost btn-sm" type="submit">Search</button>
-  <?php if ($search !== ''): ?><a class="btn btn-ghost btn-sm" href="/app/admin/dealerships">Clear</a><?php endif; ?>
-</form>
+<?= sdUiFilterBar([
+    'action' => '/app/admin/dealerships',
+    'params' => $_GET,
+    'search' => ['name' => 'q', 'placeholder' => 'Search dealerships…'],
+    'count'  => count($dealers),
+    'noun'   => ['dealership', 'dealerships'],
+]) ?>
 
 <?php if (!$dealers): ?>
-<div class="empty">
-  <span class="empty-icon"><i class="fa-solid fa-building"></i></span>
-  <?= $search !== '' ? 'No dealerships match that search.' : 'You don\'t manage any dealerships yet. Add one to get started.' ?>
-</div>
+<?= $search !== ''
+    ? sdUiEmpty('No dealerships match that search.', '', [['Clear search', '/app/admin/dealerships']], 'fa-solid fa-building', 'no-results')
+    : sdUiEmpty('You don’t manage any dealerships yet.', 'Add one to get started, or ask a superadmin to assign you one.', [['Add dealership', '/app/admin/dealerships?new=1']], 'fa-solid fa-building') ?>
 <?php else: ?>
-<div class="roster-wrap">
-  <table class="roster">
+<div class="ui-table-wrap">
+  <table class="ui-table">
     <thead>
-      <tr>
-        <th>Dealership</th>
-        <th>Location</th>
-        <th>Status</th>
-        <th>Principal</th>
-        <th>Team</th>
-        <th>Live cars</th>
-        <th></th>
-      </tr>
+      <tr><th>Dealership</th><th>Location</th><th>Status</th><th>Principal</th><th class="is-num">Team</th><th class="is-num">Live cars</th><th><span class="sr-only">Actions</span></th></tr>
     </thead>
     <tbody>
-    <?php foreach ($dealers as $d): ?>
+    <?php foreach ($dealers as $d): $did = (int) $d['id']; ?>
       <tr>
-        <td>
-          <a class="adm-strong" href="/app/admin/dealerships-view?id=<?= (int) $d['id'] ?>">
-            <?= htmlspecialchars($d['company_name']) ?>
-          </a>
-          <?php if ((int) $d['pending_execs'] > 0): ?>
-          <span class="badge badge-pending"><?= (int) $d['pending_execs'] ?> pending</span>
-          <?php endif; ?>
+        <td class="is-primary">
+          <a class="adm-user" href="/app/admin/dealerships-view?id=<?= $did ?>"><span class="adm-user__text">
+            <span class="adm-user__email"><?= htmlspecialchars($d['company_name']) ?></span>
+            <?php if ((int) $d['pending_execs'] > 0): ?><span class="adm-sub"><?= (int) $d['pending_execs'] ?> exec request<?= (int) $d['pending_execs'] === 1 ? '' : 's' ?> waiting</span><?php endif; ?>
+          </span></a>
         </td>
-        <td class="adm-muted"><?= htmlspecialchars(implode(', ', array_filter([$d['city'], $d['province']])) ?: '—') ?></td>
-        <td>
-          <?= adminStatusBadge($d['is_active'] ? 'active' : 'inactive') ?>
-          <?= $d['verification_status'] === 'verified' ? adminStatusBadge('verified') : '' ?>
+        <td data-label="Location"><?= htmlspecialchars(implode(', ', array_filter([$d['city'], $d['province']])) ?: '—') ?></td>
+        <td data-label="Status"><span class="ui-actions">
+          <?= $d['is_active'] ? sdUiPill('active') : sdUiPill('inactive', 'Inactive', 'grey') ?>
+          <?= $d['verification_status'] === 'verified' ? sdUiPill('verified') : '' ?></span>
         </td>
-        <td class="adm-muted"><?= $d['user_id'] ? 'Linked' : 'Admin-managed' ?></td>
-        <td class="adm-mono"><?= (int) $d['team_size'] ?></td>
-        <td class="adm-mono"><?= (int) $d['active_cars'] ?></td>
-        <td class="adm-actions">
-          <a class="btn btn-ghost btn-sm" href="/app/admin/dealerships-view?id=<?= (int) $d['id'] ?>">Manage</a>
-          <?php if ($d['is_active'] && ($wsRow = sdResolveDealerAccess($adminId, 'admin', (int) $d['id']))): ?>
-          <form method="POST" action="/app/admin/workspace">
-            <?= csrf_hidden_field() ?>
-            <input type="hidden" name="action" value="enter">
-            <input type="hidden" name="dealer_id" value="<?= (int) $d['id'] ?>">
-            <button class="btn btn-ghost btn-sm" type="submit" title="<?= $wsRow['mode'] === 'operator' ? 'Run it in the dealer portal' : 'View it in the dealer portal (read-only)' ?>">
-              <i class="fa-solid <?= $wsRow['mode'] === 'operator' ? 'fa-screwdriver-wrench' : 'fa-eye' ?>"></i> Open
-            </button>
-          </form>
-          <?php endif; ?>
+        <td data-label="Principal"><?= $d['user_id'] ? 'Linked' : 'Admin-managed' ?></td>
+        <td class="is-num" data-label="Team"><?= (int) $d['team_size'] ?></td>
+        <td class="is-num" data-label="Live cars"><?= (int) $d['active_cars'] ?></td>
+        <td data-label="">
+          <div class="ui-actions">
+            <?php if ($d['is_active'] && ($wsRow = sdResolveDealerAccess($adminId, 'admin', $did))): ?>
+            <?= sdUiPostButton($wsRow['mode'] === 'operator' ? 'Open' : 'View portal', $csrfIn + ['action' => 'enter', 'dealer_id' => $did], 'ghost',
+                  $wsRow['mode'] === 'operator' ? 'fa-solid fa-screwdriver-wrench' : 'fa-solid fa-eye', '', '/app/admin/workspace') ?>
+            <?php endif; ?>
+            <?= sdUiButton('Manage', '/app/admin/dealerships-view?id=' . $did, 'ghost') ?>
+          </div>
         </td>
       </tr>
     <?php endforeach; ?>

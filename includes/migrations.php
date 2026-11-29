@@ -1,6 +1,6 @@
 <?php
 /**
- * SalesDesk — In-app migration runner  (0012–0029)
+ * SalesDesk — In-app migration runner  (0012–0030)
  *
  * WHY: pasting a migration into a web SQL tool (app/admin/database.php,
  * or phpMyAdmin on some hosts) sends the SQL in the request body. Hosting
@@ -35,6 +35,7 @@ const SD_MIGRATIONS = [
     '0027_crm.sql'                          => 'CRM: lead timeline, follow-up tasks, assignment to sales execs, untouched/stale alerts',
     '0028_cron_runs.sql'                    => 'Scheduled jobs: record each run for Admin → Scheduled jobs',
     '0029_dealer_importers.sql'             => 'Brand importers: switch Motus import on per dealership (and for its verified sales execs)',
+    '0030_westvaal_stock.sql'               => 'Westvaal import: the nightly copy of Westvaal Motor Group\'s used and demo stock, by branch',
 ];
 
 /**

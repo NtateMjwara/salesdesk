@@ -1,0 +1,60 @@
+# Brand importers (Motus, Westvaal)
+
+Decided with Sfiso, 29 Nov 2026. Code: `includes/imports.php` (the list and the switches), one importer class each in
+`includes/importers/`, one page each in `app/dealer/import-<key>.php` and `app/exec/import-<key>.php`.
+
+## What's decided
+
+- **A brand importer is switched on per dealership by a superadmin** (Admin → Dealership → Platform controls → Brand
+  importers, table `dealer_importers`, 0029). No automatic detection. Off = not on the Import hub, page refuses.
+- **Verified sales execs** at a dealership with a brand importer switched on get that importer (brand importers only,
+  no CSV). The principal is told about every exec import, and every import is in the audit log.
+- **Adding a brand** is a class, a page pair and one `SD_IMPORTERS` entry; the switch, hub card, exec menu and history
+  come for free. A brand needing its own stored data gets one migration.
+- **Same rules for every brand importer:** commission is set once, on a car's first import (re-imports never change
+  it); cars that leave the source are marked **sold**, never deleted, and a car the dealership paused stays paused;
+  photos are the source's own addresses (not copied to our server).
+- **Website import is retired** (hidden; delete later, see `open-items.md`).
+
+## Motus (0029)
+
+Each Motus brand site has a showroom page whose embedded `VLPData` lists every branch's cars. The dealership gives its
+showroom page and its exact branch name; discovery is one fetch, then photos and features are filled in a few cars at a
+time (`enrichNextBatch`). Weekly refresh: `cron/motus-weekly.php`, Mondays 04:00. Details: `docs/architecture.md`.
+
+## Westvaal Motor Group (0030)
+
+**Source: public pages only, for now** (Sfiso, 29 Nov 2026). Asking Westvaal for a feed or permission to use their
+search service is the cleaner long-term route; revisit once they're a customer.
+**Stock: used and demo cars** (Sfiso, 29 Nov 2026). New-car stock is left out (it's priced against list prices and is a
+different kind of sale).
+
+How the site works (checked 29 Nov 2026): all ~40 branches share www.westvaal.co.za (NetDirector / Keyloop). The stock
+pages `/used-cars/?page=N` and `/demo-cars/?page=N` list the whole group, 24 cars a page as schema.org data (712 used
+over 30 pages, ~200 demo), but not the branch. Each car's own page has the branch (a NetDirector location id in the
+`<body>` class, `location-<40 hex>`), the spec cells, the features list and the full gallery. Their search service and
+API are off-limits by robots.txt, so we don't use them.
+
+So:
+
+- **One nightly job** (`cron/westvaal-nightly.php`, daily 01:30, `includes/westvaal.php`) keeps a single copy of the
+  group's stock in `westvaal_stock`: it reads the stock lists, then the car pages it hasn't read (and each again after
+  7 days). First run ~900 car pages (about 20–25 minutes, one request a second); after that only new cars. Cars that
+  leave the site are marked gone only after a crawl that read every stock-list page, and never when a crawl finds
+  fewer than half the cars of the last one.
+- **A dealership picks its branch** and imports from that copy instantly (`WestvaalImporter`). One branch goes into
+  one SalesDesk dealership (a second dealership picking the same branch is refused).
+- **The same nightly job then refreshes** every dealership with Westvaal switched on, from its last import (branch,
+  and the commission on its newest Westvaal car). Daily rather than weekly, because the refresh itself costs nothing
+  once the copy is up to date. Cars are only marked sold when the copy is fresh (a complete crawl in the last 72 hours).
+- **Descriptions:** lines that send the buyer straight to the dealership (phone numbers, email, "ask for …", "call …")
+  are dropped on import, so enquiries come through the broker's desk. The feature list is added to the description.
+- **Polite crawling:** one request at a time, a one-second pause, an honest user agent
+  (`SalesDeskImporter/1.0`), only addresses robots.txt allows.
+
+## Open
+
+- Ask Westvaal for a stock feed (Keyloop already sends one to cars.co.za / AutoTrader) once they're a customer, and
+  switch the nightly job to it.
+- Features go into the description as text. They could map onto the `car_features` catalogue for search filters later.
+- The Westvaal site has no VIN on its pages, so cars are matched on Westvaal's stock id only.

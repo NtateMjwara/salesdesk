@@ -106,6 +106,7 @@ widening the page.
 | `nudges.php` | Daily lead nudges / 10-day admin flag |
 | `importers/` | Stock importers (each `insertCar` calls `sdAssertDealerCanList()`) |
 | `imports.php` | Which importers exist and who may use them: `SD_IMPORTERS`, brand importers per dealership (0029), exec access |
+| `westvaal.php` | Westvaal Motor Group: the nightly stock copy (0030), the branch list, the nightly refresh job |
 
 ## Core tables (not exhaustive)
 
@@ -136,9 +137,9 @@ name, stage, dates, stage history, commission; never buyer contact details). Eve
 
 ## Migrations
 
-- `db/` holds numbered SQL files. The in-app runner covers **0012–0029**. A fresh local database builds cleanly
+- `db/` holds numbered SQL files. The in-app runner covers **0012–0030**. A fresh local database builds cleanly
   (checked 28 Nov 2026 on MariaDB 10.11): pipe 0002–0009 into the database in order (there is no 0010 or 0011;
-  both 0009 files), add a user #13 (0012+ audit as that user), then run 0012–0029 through the runner.
+  both 0009 files), add a user #13 (0012+ audit as that user), then run 0012–0030 through the runner.
   `db/seed.sql` is stale: it fails partway on the organisations insert, because it predates 0013.
 - All are idempotent. The runner stops at the first failure, because later migrations depend on earlier ones.
 - PHP backfills run straight after their SQL via `SD_MIGRATION_POST` (e.g. 0020 → `sdBackfillBusinessOrgs`).
@@ -172,6 +173,13 @@ completed Motus import). It reuses that dealership's last import: showroom URL f
 name from its cars' `import_raw_payload.dealer_name`, and commission for new cars from its newest Motus car. Then it
 runs `enrichNextBatch()` until the photos and features are done or the run's time is up. Audited as
 `vehicle_import.scheduled`. A dealership with no completed Motus import is skipped with a note in the log.
+
+`cron/westvaal-nightly.php` (daily 01:30): `sdWestvaalNightlyRun()` in `includes/westvaal.php`. First it updates the
+shared copy of Westvaal Motor Group's used and demo stock (`westvaal_stock`, 0030): every stock-list page, then the car
+pages not read yet (branch, photos, features). Then it re-imports every dealership with Westvaal switched on from that
+copy, using its last import's branch (`vehicle_imports.source_ref` = `westvaal:<branch id>`) and the commission on its
+newest Westvaal car. Each crawl is logged in `westvaal_crawls`. The run is reported failed when the Westvaal site
+couldn't be read at all. See `docs/decisions/brand-importers.md`.
 
 ## Legacy and stale things to know about
 

@@ -99,6 +99,13 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
       page failed or showed no engine size stayed at the front of every batch, so the queue never reached the rest.
       Now a car is done once its detail page is applied, failures go to the back and are set aside after 3 tries, and
       a re-import keeps each car's progress.
+- [ ] **Westvaal import go-live (0030):** run 0030, add the `westvaal-nightly.php` cron line from Admin → Scheduled
+      jobs, then either wait for the 01:30 run or press Run now (a web run reads about 300 car pages; the rest carry on
+      next run). Switch Westvaal on per dealership in Platform controls. Built against the site as it was on
+      29 Nov 2026 and tested locally with a stand-in site (the build machine can't reach westvaal.co.za), so watch the
+      first real run's log in Scheduled jobs.
+- [ ] **Westvaal: ask for a stock feed** once they're a customer (Keyloop already feeds cars.co.za / AutoTrader). Today
+      it reads their public pages (Sfiso, 29 Nov 2026). See `decisions/brand-importers.md`.
 
 ## Product backlog (not urgent)
 

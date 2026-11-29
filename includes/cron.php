@@ -68,6 +68,16 @@ const SD_CRON_JOBS = [
         'lock'   => 'sd_cron_motus_weekly',
         'log'    => 'motus-weekly.log',
     ],
+    'westvaal_nightly' => [
+        'label'  => 'Westvaal stock (nightly)',
+        'what'   => 'Reads Westvaal Motor Group\'s used and demo stock pages and the car pages it hasn\'t read yet (branch, photos, features), then refreshes every dealership with Westvaal import switched on: new cars added, prices updated, cars gone from the site marked sold.',
+        'script' => 'cron/westvaal-nightly.php',
+        'cron'   => '30 1 * * *',
+        'when'   => 'Daily at 01:30',
+        'every'  => 1440,
+        'lock'   => 'sd_cron_westvaal_nightly',
+        'log'    => 'westvaal-nightly.log',
+    ],
 ];
 const SD_CRON_KEEP_DAYS = 90;
 const SD_CRON_OUTPUT_MAX = 60000;   // characters kept per run
@@ -113,6 +123,9 @@ function sdCronJobWork(string $job, string $operator): array
         case 'motus_weekly':
             require_once $inc . '/motus_weekly.php';
             return sdMotusWeeklyRun($operator);
+        case 'westvaal_nightly':
+            require_once $inc . '/westvaal.php';
+            return sdWestvaalNightlyRun($operator);
     }
     throw new InvalidArgumentException("Unknown job: {$job}");
 }

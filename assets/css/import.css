@@ -1,5 +1,5 @@
 /* SalesDesk — Import hub and importer pages (UX phase 5). Loaded only on app/dealer/import*.php and
-   app/exec/import-motus.php. Built on tokens.css + ui.css; replaces the pages' old inline styles. */
+   app/exec/import-motus.php / import-westvaal.php. Built on tokens.css + ui.css; replaces the pages' old inline styles. */
 
 .imp-gap { margin-bottom: 16px; }
 .imp-ok { color: var(--green); margin-right: 6px; font-size: 0.8em; }

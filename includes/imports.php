@@ -4,7 +4,7 @@
  *
  * Import in the dealer menu opens a hub (app/dealer/import.php). It lists:
  *   • general importers, open to every dealership (today: CSV);
- *   • brand importers, which only work for one brand's dealer platform (today: Motus). A superadmin
+ *   • brand importers, which only work for one brand's dealer platform (today: Motus and Westvaal). A superadmin
  *     switches each one on per dealership in Admin → Dealership → Platform controls (table
  *     dealer_importers). Verified sales execs at that dealership get the brand importers too (decided by
  *     Sfiso, 29 Nov 2026: execs get Motus only, not CSV). The principal is told about every exec import,
@@ -29,7 +29,8 @@ require_once __DIR__ . '/functions.php';
 
 /**
  * key => label (card title), short (one line on the card), icon, page (dealer side), exec_page (or null),
- * scope (general | brand), source (what it reads), source_label (for notifications).
+ * scope (general | brand), source (what it reads), source_label (for notifications), legacy_open (optional: a
+ * brand importer that stays open on the dealer side before 0029 has run; Motus only).
  */
 const SD_IMPORTERS = [
     'csv' => [
@@ -51,6 +52,17 @@ const SD_IMPORTERS = [
         'scope'        => 'brand',
         'source'       => 'Your branch’s showroom page on a Motus Group site (motusvw.co.za and similar)',
         'source_label' => 'their Motus showroom listing',
+        'legacy_open'  => true,   // before 0029, Motus stays open on the dealer side as it was
+    ],
+    'westvaal' => [
+        'label'        => 'Westvaal',
+        'short'        => 'Bring in your branch’s used and demo cars from westvaal.co.za. Kept up to date every night.',
+        'icon'         => 'fa-solid fa-car-side',
+        'page'         => '/app/dealer/import-westvaal',
+        'exec_page'    => '/app/exec/import-westvaal',
+        'scope'        => 'brand',
+        'source'       => 'Your branch’s used and demo stock on westvaal.co.za (Westvaal Motor Group)',
+        'source_label' => 'the Westvaal Motor Group website',
     ],
 ];
 
@@ -101,8 +113,9 @@ function sdDealerBrandImporterKeys(int $dealerId): array
 
 /**
  * May this dealership's own side (principal, delegate, operating admin) use the importer?
- * General importers: always. Brand importers: when switched on. Before 0029 has run, brand importers
- * stay open on the dealer side as they were, so uploading the files first changes nothing.
+ * General importers: always. Brand importers: when switched on. Before 0029 has run, Motus stays open on the
+ * dealer side as it was ('legacy_open'), so uploading the files first changes nothing; newer brand importers
+ * (Westvaal) need the switch, so they stay hidden until then.
  */
 function sdDealerCanUseImporter(int $dealerId, string $key): bool
 {
@@ -113,7 +126,10 @@ function sdDealerCanUseImporter(int $dealerId, string $key): bool
     if ($imp['scope'] === 'general') {
         return true;
     }
-    return !sdImportersReady() || in_array($key, sdDealerBrandImporterKeys($dealerId), true);
+    if (!sdImportersReady()) {
+        return !empty($imp['legacy_open']);
+    }
+    return in_array($key, sdDealerBrandImporterKeys($dealerId), true);
 }
 
 /** May a verified exec at this dealership use the importer? Brand importers with an exec page only, after 0029. */

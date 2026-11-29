@@ -1,0 +1,465 @@
+<?php
+/**
+ * SalesDesk — Westvaal Motor Group stock  (0030, brand importer "westvaal")
+ *
+ * Every Westvaal branch (~40) shares one website, www.westvaal.co.za. Its stock pages list the whole group's cars
+ * and don't say which branch each car is at; only a car's own page does. So (decided with Sfiso, 29 Nov 2026:
+ * public pages only, used + demo stock):
+ *
+ *   1. One nightly job (cron/westvaal-nightly.php, "westvaal_nightly" in Admin → Scheduled jobs) keeps a single
+ *      copy of the group's stock in westvaal_stock: it reads every used and demo stock-list page (about 40 pages),
+ *      then reads the car pages it hasn't read yet (and each one again after a week) to learn the branch, photos
+ *      and features. The first run reads about 900 car pages (roughly 20 minutes); after that, only new cars.
+ *      Cars that leave the site are marked gone (only after a crawl that read every stock-list page).
+ *   2. A dealership with Westvaal import switched on picks its branch on /app/dealer/import-westvaal (or a verified
+ *      exec on /app/exec/import-westvaal) and imports from that copy instantly (WestvaalImporter).
+ *   3. The same nightly job then refreshes every dealership that has imported: new cars added, prices updated,
+ *      cars gone from the site marked sold. Settings come from the dealership's last import (branch, and the
+ *      commission on its newest Westvaal car), like the weekly Motus job.
+ *
+ * Polite crawling: one request at a time, a pause between requests, an honest user agent, and only addresses
+ * robots.txt allows (stock lists and car pages; never their search service or API).
+ *
+ * Guard: sdWestvaalReady() (the 0030 tables). Before 0030 the import page explains what to run, and the job
+ * does nothing.
+ */
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/database.php';
+require_once __DIR__ . '/functions.php';
+require_once __DIR__ . '/importers/WestvaalPageParser.php';
+
+const SD_WESTVAAL_USER_AGENT     = 'Mozilla/5.0 (compatible; SalesDeskImporter/1.0; +https://salesdesk.co.za)';
+const SD_WESTVAAL_PAUSE_US       = 1_000_000;  // between requests to the Westvaal site
+const SD_WESTVAAL_MAX_LIST_PAGES = 80;         // per stock list (used had 30 pages on 29 Nov 2026)
+const SD_WESTVAAL_RECHECK_DAYS   = 7;          // re-read a car's own page after this long
+const SD_WESTVAAL_MAX_ATTEMPTS   = 5;          // car pages that keep failing are left alone after this
+const SD_WESTVAAL_FRESH_HOURS    = 72;         // a dealership import only marks cars sold if the copy is this fresh
+const SD_WESTVAAL_REF_PREFIX     = 'westvaal:'; // vehicle_imports.source_ref = 'westvaal:<branch id>'
+
+/** The 0030 tables exist. */
+function sdWestvaalReady(): bool
+{
+    static $ready = null;
+    if ($ready === null) {
+        try {
+            $ready = (int) Database::getInstance()->query("
+                SELECT COUNT(*) FROM information_schema.TABLES
+                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('westvaal_stock', 'westvaal_crawls')
+            ")->fetchColumn() === 2;
+        } catch (Throwable) {
+            $ready = false;
+        }
+    }
+    return $ready;
+}
+
+/**
+ * GET a page on the Westvaal site. Only www.westvaal.co.za over https, so nothing else can be reached through this.
+ * @return array{code:int, body:?string, error:string}
+ */
+function sdWestvaalFetch(string $url): array
+{
+    if (!str_starts_with($url, WestvaalPageParser::SITE . '/')) {
+        return ['code' => 0, 'body' => null, 'error' => 'Not a Westvaal address.'];
+    }
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_FOLLOWLOCATION => false,
+        CURLOPT_CONNECTTIMEOUT => 8,
+        CURLOPT_TIMEOUT        => 25,
+        CURLOPT_USERAGENT      => SD_WESTVAAL_USER_AGENT,
+        CURLOPT_SSL_VERIFYPEER => true,
+        CURLOPT_PROTOCOLS      => CURLPROTO_HTTPS,
+        CURLOPT_ENCODING       => '',
+        CURLOPT_MAXFILESIZE    => 6 * 1024 * 1024,
+        CURLOPT_HTTPHEADER     => ['Accept: text/html,application/xhtml+xml', 'Accept-Language: en-ZA,en;q=0.9'],
+    ]);
+    $body = curl_exec($ch);
+    $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $err  = curl_error($ch);
+    curl_close($ch);
+    if (is_string($body) && strncmp($body, "\x1f\x8b", 2) === 0) {
+        $body = @gzdecode($body) ?: $body;
+    }
+    if (!is_string($body) || $err !== '' || $code < 200 || $code >= 300) {
+        return ['code' => $code, 'body' => null, 'error' => $err !== '' ? $err : "HTTP {$code}"];
+    }
+    return ['code' => $code, 'body' => $body, 'error' => ''];
+}
+
+/**
+ * The crawl: stock lists first, then car pages until $deadline. Safe to stop at any point; the next run carries on.
+ * $fetch is injectable for tests. @return list<string> log lines
+ */
+function sdWestvaalCrawl(float $deadline, ?callable $fetch = null): array
+{
+    $fetch ??= 'sdWestvaalFetch';
+    $pdo   = Database::getInstance();
+    $lines = [];
+
+    $pdo->exec("INSERT INTO westvaal_crawls (started_at) VALUES (NOW())");
+    $crawlId = (int) $pdo->lastInsertId();
+    $started = (string) $pdo->query("SELECT started_at FROM westvaal_crawls WHERE id = {$crawlId}")->fetchColumn();
+
+    // ── 1. Stock lists ──
+    $upsert = $pdo->prepare("
+        INSERT INTO westvaal_stock
+            (stock_id, listing, url, name, make, model, variant, year, price, mileage, colour, fuel_type,
+             transmission, engine_cc, doors, description, first_seen_at, last_seen_at, gone_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW(), NULL)
+        ON DUPLICATE KEY UPDATE
+            listing = VALUES(listing), url = VALUES(url), name = VALUES(name),
+            make = COALESCE(VALUES(make), make), model = COALESCE(VALUES(model), model),
+            variant = COALESCE(variant, VALUES(variant)), year = COALESCE(VALUES(year), year),
+            price = COALESCE(VALUES(price), price), mileage = COALESCE(VALUES(mileage), mileage),
+            colour = COALESCE(colour, VALUES(colour)), fuel_type = COALESCE(VALUES(fuel_type), fuel_type),
+            transmission = COALESCE(VALUES(transmission), transmission),
+            engine_cc = COALESCE(VALUES(engine_cc), engine_cc), doors = COALESCE(doors, VALUES(doors)),
+            description = COALESCE(VALUES(description), description),
+            last_seen_at = NOW(), gone_at = NULL
+    ");
+    $found    = ['used' => 0, 'demo' => 0];
+    $newCars  = 0;
+    $complete = true;
+    $first    = true;
+    foreach (WestvaalPageParser::LISTINGS as $listing => $path) {
+        $seen = [];
+        $listDone = false;
+        for ($p = 1; $p <= SD_WESTVAAL_MAX_LIST_PAGES; $p++) {
+            if (microtime(true) >= $deadline) {
+                $lines[] = "Out of time while reading the {$listing} stock list (page {$p}).";
+                break;
+            }
+            if (!$first) {
+                usleep(SD_WESTVAAL_PAUSE_US);
+            }
+            $first = false;
+            $url = WestvaalPageParser::SITE . $path . ($p > 1 ? '?page=' . $p : '');
+            $res = $fetch($url);
+            if ($res['body'] === null && !($p > 1 && $res['code'] === 404)) {   // one retry, a little later
+                usleep(5 * SD_WESTVAAL_PAUSE_US);
+                $res = $fetch($url);
+            }
+            if ($res['body'] === null && $p > 1 && $res['code'] === 404) {
+                $listDone = true;                             // past the last page
+                break;
+            }
+            if ($res['body'] === null) {
+                $lines[] = "Couldn't read {$url} ({$res['error']}). The {$listing} list is incomplete this run.";
+                break;
+            }
+            $rows  = WestvaalPageParser::parseListing($res['body'], $listing);
+            $fresh = array_filter($rows, static fn($r) => !isset($seen[$r['stock_id']]));
+            if ($fresh === []) {                              // past the last page (empty, or the site repeats one)
+                $listDone = true;
+                break;
+            }
+            foreach ($fresh as $r) {
+                $seen[$r['stock_id']] = true;
+                $upsert->execute([
+                    $r['stock_id'], $listing, $r['url'], $r['name'], $r['make'], $r['model'], $r['variant'],
+                    $r['year'], $r['price'], $r['mileage'], $r['colour'], $r['fuel_type'], $r['transmission'],
+                    $r['engine_cc'], $r['doors'], $r['description'],
+                ]);
+            }
+        }
+        $found[$listing] = count($seen);
+        $complete = $complete && $listDone;
+        $lines[] = sprintf('%s stock list: %d cars on %d page(s)%s.', ucfirst($listing), count($seen),
+            max(0, $p - 1), $listDone ? '' : ' (incomplete)');
+    }
+
+    $nc = $pdo->prepare("SELECT COUNT(*) FROM westvaal_stock WHERE first_seen_at >= ?");
+    $nc->execute([$started]);
+    $newCars = (int) $nc->fetchColumn();
+
+    // ── 2. Cars that left the site ──
+    $gone   = 0;
+    $active = (int) $pdo->query("SELECT COUNT(*) FROM westvaal_stock WHERE gone_at IS NULL")->fetchColumn();
+    $total  = $found['used'] + $found['demo'];
+    if ($complete && $total > 0 && $total >= 0.5 * $active) {
+        $g = $pdo->prepare("UPDATE westvaal_stock SET gone_at = NOW() WHERE gone_at IS NULL AND last_seen_at < ?");
+        $g->execute([$started]);
+        $gone = $g->rowCount();
+        $lines[] = "{$newCars} new car(s) on the site, {$gone} gone from it.";
+    } elseif ($complete) {
+        $complete = false;
+        $lines[] = "Found only {$total} cars against {$active} last time, so nothing was marked gone this run "
+                 . '(the site may have changed). Check the Westvaal stock pages if this repeats.';
+    } else {
+        $lines[] = "{$newCars} new car(s). Nothing marked gone, because the stock lists weren't read in full.";
+    }
+
+    // ── 3. Car pages (branch, photos, features) ──
+    $todo = $pdo->prepare("
+        SELECT stock_id, url FROM westvaal_stock
+        WHERE gone_at IS NULL AND detail_attempts < ?
+          AND (detail_fetched_at IS NULL OR detail_fetched_at < NOW() - INTERVAL " . SD_WESTVAAL_RECHECK_DAYS . " DAY)
+        ORDER BY detail_fetched_at IS NOT NULL, detail_fetched_at, first_seen_at
+        LIMIT 3000
+    ");
+    $todo->execute([SD_WESTVAAL_MAX_ATTEMPTS]);
+    $queue  = $todo->fetchAll();
+    $read   = 0;
+    $failed = 0;
+    $closed = 0;   // car pages that answered "gone"
+
+    $save = $pdo->prepare("
+        UPDATE westvaal_stock SET
+            branch_hash = ?, branch_name = COALESCE(?, branch_name),
+            make = COALESCE(?, make), model = COALESCE(?, model), variant = COALESCE(?, variant),
+            year = COALESCE(year, ?), price = COALESCE(price, ?), mileage = COALESCE(?, mileage),
+            colour = COALESCE(?, colour), fuel_type = COALESCE(?, fuel_type), transmission = COALESCE(?, transmission),
+            body_type = COALESCE(?, body_type), engine_cc = COALESCE(?, engine_cc), doors = COALESCE(?, doors),
+            description = COALESCE(?, description),
+            features = ?, image_urls = IF(? = '[]', image_urls, ?),
+            detail_fetched_at = NOW(), detail_attempts = 0, detail_error = NULL
+        WHERE stock_id = ?
+    ");
+    $fail = $pdo->prepare("
+        UPDATE westvaal_stock SET detail_attempts = detail_attempts + 1, detail_error = ? WHERE stock_id = ?
+    ");
+    // A car page that answers "not found" (or redirects away) is gone, unless this run's stock lists still showed it.
+    $goneOne = $pdo->prepare("
+        UPDATE westvaal_stock SET gone_at = NOW(), detail_error = ? WHERE stock_id = ? AND last_seen_at < ?
+    ");
+    foreach ($queue as $row) {
+        if (microtime(true) >= $deadline) {
+            break;
+        }
+        usleep(SD_WESTVAAL_PAUSE_US);
+        $res = $fetch((string) $row['url']);
+        if ($res['body'] === null) {
+            if (in_array($res['code'], [404, 410], true) || ($res['code'] >= 300 && $res['code'] < 400)) {
+                $goneOne->execute(["Car page answered HTTP {$res['code']}", $row['stock_id'], $started]);
+                if ($goneOne->rowCount() > 0) {
+                    $closed++;
+                    continue;
+                }
+                $fail->execute(["Car page answered HTTP {$res['code']}", $row['stock_id']]);
+                $failed++;
+            } else {
+                $fail->execute([mb_substr($res['error'], 0, 255), $row['stock_id']]);
+                $failed++;
+            }
+            continue;
+        }
+        $d = WestvaalPageParser::parseDetail($res['body'], (string) $row['url']);
+        if (!$d['ok'] || $d['branch_hash'] === null || ($d['stock_id'] !== null && $d['stock_id'] !== $row['stock_id'])) {
+            $fail->execute(['The car page had no branch on it (the page layout may have changed).', $row['stock_id']]);
+            $failed++;
+            continue;
+        }
+        $images = json_encode(array_values($d['image_urls']));
+        $save->execute([
+            $d['branch_hash'], $d['branch_name'], $d['make'], $d['model'], $d['variant'], $d['year'], $d['price'],
+            $d['mileage'], $d['colour'], $d['fuel_type'], $d['transmission'], $d['body_type'], $d['engine_cc'],
+            $d['doors'], $d['description'], json_encode(array_values($d['features'])), $images, $images,
+            $row['stock_id'],
+        ]);
+        $read++;
+    }
+    $gone += $closed;
+    $left  = max(0, count($queue) - $read - $failed - $closed);
+    $lines[] = "Read {$read} car page(s)" . ($closed ? ", {$closed} no longer on the site" : '')
+             . ($failed ? ", {$failed} failed (retried next run)" : '')
+             . ($left > 0 ? ", {$left} still to read (carried over)." : '.');
+
+    $pdo->prepare("
+        UPDATE westvaal_crawls SET finished_at = NOW(), complete = ?, used_found = ?, demo_found = ?, new_cars = ?,
+               gone_cars = ?, pages_read = ?, pages_failed = ?, note = ?
+        WHERE id = ?
+    ")->execute([$complete ? 1 : 0, $found['used'], $found['demo'], $newCars, $gone, $read, $failed,
+                 mb_substr(implode(' ', $lines), 0, 500), $crawlId]);
+
+    // Keep the crawl log short: a year of nightly runs is plenty.
+    $pdo->exec("DELETE FROM westvaal_crawls WHERE started_at < NOW() - INTERVAL 400 DAY");
+    return $lines;
+}
+
+/**
+ * Branches in the copy, by name. @return list<array{hash:string, name:string, cars:int}>
+ */
+function sdWestvaalBranches(): array
+{
+    if (!sdWestvaalReady()) {
+        return [];
+    }
+    $rows = Database::getInstance()->query("
+        SELECT branch_hash, MAX(branch_name) AS branch_name, COUNT(*) AS cars
+        FROM westvaal_stock
+        WHERE gone_at IS NULL AND branch_hash IS NOT NULL
+        GROUP BY branch_hash
+        ORDER BY MAX(branch_name)
+    ")->fetchAll();
+    return array_map(static fn($r) => [
+        'hash' => (string) $r['branch_hash'],
+        'name' => (string) ($r['branch_name'] ?: 'Branch ' . substr((string) $r['branch_hash'], 0, 6)),
+        'cars' => (int) $r['cars'],
+    ], $rows);
+}
+
+/**
+ * How fresh the copy is.
+ * @return array{ready:bool, last_run:?array, last_complete:?string, fresh:bool, cars:int, placed:int, waiting:int}
+ */
+function sdWestvaalStatus(): array
+{
+    $out = ['ready' => sdWestvaalReady(), 'last_run' => null, 'last_complete' => null, 'fresh' => false,
+            'cars' => 0, 'placed' => 0, 'waiting' => 0];
+    if (!$out['ready']) {
+        return $out;
+    }
+    $pdo = Database::getInstance();
+    $out['last_run'] = $pdo->query("SELECT * FROM westvaal_crawls WHERE finished_at IS NOT NULL ORDER BY id DESC LIMIT 1")
+        ->fetch() ?: null;
+    $lc = $pdo->query("SELECT MAX(finished_at) FROM westvaal_crawls WHERE complete = 1")->fetchColumn();
+    $out['last_complete'] = $lc ? (string) $lc : null;
+    $out['fresh'] = $lc && strtotime((string) $lc) >= time() - SD_WESTVAAL_FRESH_HOURS * 3600;
+    $c = $pdo->query("
+        SELECT COUNT(*) AS cars, SUM(branch_hash IS NOT NULL) AS placed FROM westvaal_stock WHERE gone_at IS NULL
+    ")->fetch();
+    $out['cars']    = (int) ($c['cars'] ?? 0);
+    $out['placed']  = (int) ($c['placed'] ?? 0);
+    $out['waiting'] = $out['cars'] - $out['placed'];
+    return $out;
+}
+
+/** The branch a dealership imported last ('westvaal:<hash>' in vehicle_imports), or null. */
+function sdWestvaalDealerBranch(int $dealerId): ?string
+{
+    $s = Database::getInstance()->prepare("
+        SELECT source_ref FROM vehicle_imports
+        WHERE dealer_id = ? AND source_platform = 'westvaal' AND status = 'completed' AND source_ref LIKE 'westvaal:%'
+        ORDER BY completed_at DESC, id DESC LIMIT 1
+    ");
+    $s->execute([$dealerId]);
+    $ref = $s->fetchColumn();
+    $hash = $ref !== false ? substr((string) $ref, strlen(SD_WESTVAAL_REF_PREFIX)) : '';
+    return preg_match('/^[0-9a-f]{40}$/', $hash) ? $hash : null;
+}
+
+/**
+ * Another active dealership already importing this branch (its last Westvaal import was this branch and Westvaal
+ * is still switched on for it). One branch, one dealership: otherwise the same cars would be listed twice.
+ * @return array{id:int, company_name:string}|null
+ */
+function sdWestvaalBranchClaimedBy(string $branchHash, int $exceptDealerId): ?array
+{
+    $pdo = Database::getInstance();
+    $s = $pdo->prepare("
+        SELECT DISTINCT vi.dealer_id FROM vehicle_imports vi
+        JOIN dealers d ON d.id = vi.dealer_id AND d.is_active = 1
+        WHERE vi.source_platform = 'westvaal' AND vi.status = 'completed' AND vi.source_ref = ? AND vi.dealer_id <> ?
+    ");
+    $s->execute([SD_WESTVAAL_REF_PREFIX . $branchHash, $exceptDealerId]);
+    foreach ($s->fetchAll(PDO::FETCH_COLUMN) as $otherId) {
+        $otherId = (int) $otherId;
+        if (sdWestvaalDealerBranch($otherId) !== $branchHash) {
+            continue;                                       // it has moved to another branch since
+        }
+        require_once __DIR__ . '/imports.php';
+        if (sdImportersReady() && !in_array('westvaal', sdDealerBrandImporterKeys($otherId), true)) {
+            continue;                                       // switched off
+        }
+        $n = $pdo->prepare("SELECT company_name FROM dealers WHERE id = ?");
+        $n->execute([$otherId]);
+        return ['id' => $otherId, 'company_name' => (string) $n->fetchColumn()];
+    }
+    return null;
+}
+
+/**
+ * Dealerships the nightly job refreshes: Westvaal switched on, with a completed import (so the branch and
+ * commission are known). @return list<array{dealer_id:int, company_name:string, branch:?string, commission_type:?string, commission_value:?float}>
+ */
+function sdWestvaalRefreshTargets(): array
+{
+    $pdo = Database::getInstance();
+    require_once __DIR__ . '/imports.php';
+    if (!sdImportersReady()) {
+        return [];
+    }
+    $dealers = $pdo->query("
+        SELECT d.id, d.company_name FROM dealers d
+        JOIN dealer_importers di ON di.dealer_id = d.id AND di.importer_key = 'westvaal'
+        WHERE d.is_active = 1 ORDER BY d.id
+    ")->fetchAll();
+    $comm = $pdo->prepare("
+        SELECT commission_type, commission_value FROM cars
+        WHERE dealer_id = ? AND source_platform = 'westvaal' AND commission_value > 0
+        ORDER BY created_at DESC, id DESC LIMIT 1
+    ");
+    $out = [];
+    foreach ($dealers as $d) {
+        $id = (int) $d['id'];
+        $comm->execute([$id]);
+        $c = $comm->fetch() ?: null;
+        $out[] = [
+            'dealer_id'        => $id,
+            'company_name'     => (string) $d['company_name'],
+            'branch'           => sdWestvaalDealerBranch($id),
+            'commission_type'  => $c ? (string) $c['commission_type'] : null,
+            'commission_value' => $c ? (float) $c['commission_value'] : null,
+        ];
+    }
+    return $out;
+}
+
+/** The scheduled job: crawl, then refresh each dealership. Returns log lines; throws only if nothing ran. */
+function sdWestvaalNightlyRun(string $operator = 'cron', ?int $budgetSeconds = null): array
+{
+    if (!sdWestvaalReady()) {
+        return ['Westvaal stock isn’t installed yet: run 0030 in Admin → Database updates. Nothing to do.'];
+    }
+    require_once __DIR__ . '/importers/WestvaalImporter.php';
+    $budget   = $budgetSeconds ?? (PHP_SAPI === 'cli' ? 3300 : 540);   // "Run now" lives inside a web request
+    $deadline = microtime(true) + $budget;
+    // Leave time for the dealership refreshes, which are quick (no network).
+    $lines = sdWestvaalCrawl($deadline - min(120, $budget * 0.2));
+
+    $status = sdWestvaalStatus();
+    $targets = sdWestvaalRefreshTargets();
+    $failed = 0;
+    if (!$targets) {
+        $lines[] = 'No dealership has Westvaal import switched on yet, so no listings to refresh.';
+    }
+    foreach ($targets as $t) {
+        $name = "{$t['company_name']} (#{$t['dealer_id']})";
+        if ($t['branch'] === null || $t['commission_value'] === null) {
+            $lines[] = "{$name}: skipped. It needs one Westvaal import from the Import page first (to pick its branch and commission).";
+            continue;
+        }
+        try {
+            $r = (new WestvaalImporter())->sync($t['dealer_id'], $t['branch'], [
+                'initiated_by'             => null,
+                'default_commission_type'  => $t['commission_type'] === 'percentage' ? 'percentage' : 'fixed',
+                'default_commission_value' => $t['commission_value'],
+            ]);
+            $lines[] = sprintf('%s: %d new, %d updated, %d marked sold, %d failed.', $name,
+                $r['imported'], $r['updated'], $r['marked_sold'], $r['failed']);
+            writeAuditLog('vehicle_import.scheduled', 'dealer', $t['dealer_id'], null, [
+                'source_platform' => 'westvaal', 'branch' => $t['branch'], 'imported' => $r['imported'],
+                'updated' => $r['updated'], 'marked_sold' => $r['marked_sold'], 'operator' => $operator,
+            ], null);
+        } catch (Throwable $e) {
+            $failed++;
+            $lines[] = "{$name}: FAILED. " . $e->getMessage();
+        }
+    }
+    if (!$status['fresh']) {
+        $lines[] = 'No complete crawl in the last ' . SD_WESTVAAL_FRESH_HOURS . ' hours, so no dealership had cars marked sold.';
+    }
+    if ($failed > 0 && $failed === count($targets)) {
+        throw new RuntimeException(implode("\n", $lines) . "\nEvery dealership failed.");
+    }
+    // Couldn't read the Westvaal site at all: report the run as failed, so Scheduled jobs shows it.
+    $last = Database::getInstance()->query("SELECT complete, used_found + demo_found AS found FROM westvaal_crawls ORDER BY id DESC LIMIT 1")->fetch();
+    if ($last && !(int) $last['complete'] && (int) $last['found'] === 0) {
+        throw new RuntimeException(implode("\n", $lines) . "\nCouldn't read the Westvaal stock pages. Listings were left as they were.");
+    }
+    return $lines;
+}

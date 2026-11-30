@@ -24,6 +24,7 @@ migration numbers) and what's still open.
 | `decisions/desk-org-seo.md` | Attribution, desk/org titles, directory and hubs, canonical and noindex rules |
 | `decisions/public-ux-system.md` | Public site CSS layers, components, partials, JS hooks |
 | `decisions/car-editing.md` | Editing a listed car: who can edit, imported cars, commission locked on the lead (0032) |
+| `decisions/buyer-experience.md` | The buyer-site plan: five principles, phases (vocabulary, search, price context, Compare, car requests) |
 
 **Keeping them current:** when a feature ships, update its decision doc (status, migration, open items) in the same
 branch. Note that `desk-org-seo.md` and the older parts of `superadmin.md` predate the November business-org model.

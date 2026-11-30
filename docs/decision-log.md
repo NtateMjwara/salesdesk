@@ -67,6 +67,12 @@ decisions win. Undecided items are marked **(undecided)**: ask before building o
   website comes later. Phase 2 (dealer and exec screens) and phase 3 (broker screens) built 28 Nov 2026 within those
   decisions; no pricing, visibility or money rules changed.
 
+## Editing cars (30 Nov 2026)
+- Full detail in `decisions/car-editing.md`. **Commission is locked on the lead**: a broker earns the commission showing
+  when the buyer enquired, so editing a car only changes it for new enquiries (0032). **Imported cars:** the stock feed
+  owns price, details and photos (read-only on the edit page); commission, features and network-only stay editable, and
+  refreshes never overwrite commission.
+
 ## Content admin
 - Whether content pages stay open to all admins: **(undecided)**. Most content features were removed in October,
   so this may be moot.

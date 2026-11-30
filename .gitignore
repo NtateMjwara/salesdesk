@@ -8,3 +8,7 @@ includes/config.local.php
 # Logs and debug output
 *.log
 app/dealer/fetch-test-results.txt
+
+# Uploaded photos and runtime logs live on the server only
+/uploads/
+/logs/

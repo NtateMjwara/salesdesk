@@ -1,0 +1,57 @@
+/* SalesDesk — Edit car (app/dealer/car-edit.php, also the exec's /app/exec/car-edit).
+   Builds on car-upload.css (the List a car step form): the same fields, cards and photo drop zone. */
+
+.ce-form { display: grid; gap: 16px; margin: 0; }
+.ce-card { margin: 0; }
+.ce-card__title {
+  margin: 0 0 16px; font-size: var(--ui-fs-section); font-weight: 600; line-height: var(--ui-lh-tight); color: var(--ink);
+}
+.ce-hint, .ce-more__hint { margin: 0 0 12px; font-size: var(--ui-fs-caption); color: var(--faint); }
+
+/* Read-only details on an imported car */
+.ce-readonly { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+@media (min-width: 640px) { .ce-readonly { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ce-readonly .ui-field { margin: 0; }
+
+/* Photos: cover choice and remove tick under each picture */
+.ce-photos {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px;
+  list-style: none; margin: 0 0 16px; padding: 0;
+}
+.ce-photo { position: relative; border: 1px solid var(--border); border-radius: var(--r-md); overflow: hidden; background: var(--white); }
+.ce-photo img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--bg); }
+.ce-photo__actions { display: flex; border-top: 1px solid var(--border); }
+.ce-photo__opt {
+  flex: 1 1 50%; display: flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: var(--ui-tap); padding: 0 6px; font-size: var(--ui-fs-caption); color: var(--ink); cursor: pointer;
+}
+.ce-photo__opt + .ce-photo__opt { border-left: 1px solid var(--border); }
+.ce-photo__opt input { width: 18px; height: 18px; margin: 0; accent-color: var(--p); }
+.ce-photo__opt--remove input { accent-color: var(--red); }
+.ce-photo:has(.ce-photo__opt [name="cover"]:checked) { border-color: var(--p); box-shadow: 0 0 0 1px var(--p); }
+.ce-photo:has(.ce-photo__opt--remove :checked) img { opacity: .35; }
+.ce-photo:has(.ce-photo__opt--remove :checked) .ce-photo__opt--remove { color: var(--red); font-weight: 600; }
+.ce-photo__opt:has(:focus-visible) { outline: 2px solid var(--p); outline-offset: -2px; }
+
+/* Specs and condition: folded away (all optional) */
+.ce-more > summary {
+  display: flex; align-items: center; gap: 10px; min-height: var(--ui-tap); list-style: none; cursor: pointer;
+}
+.ce-more > summary::-webkit-details-marker { display: none; }
+.ce-more > summary .ce-card__title { margin: 0; }
+.ce-more > summary .ce-more__hint { margin: 0 auto 0 0; }
+.ce-more > summary i { color: var(--faint); transition: transform .15s ease; }
+.ce-more[open] > summary i { transform: rotate(180deg); }
+.ce-more > summary:focus-visible { outline: 2px solid var(--p); outline-offset: 4px; border-radius: var(--r-sm); }
+.ce-more__body { margin-top: 16px; }
+.ce-more__body > .wz-group:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+
+/* Notes above the commission fields */
+.ce-note {
+  display: flex; gap: 8px; margin: 0 0 12px; padding: 10px 12px; border-radius: var(--r-md);
+  background: var(--ui-blue-bg); border: 1px solid var(--ui-blue-b); color: var(--ink); font-size: var(--ui-fs-caption); line-height: var(--ui-lh);
+}
+.ce-note i { color: var(--ui-blue); margin-top: 2px; }
+
+/* The Features partial starts with a group heading: no divider straight under the card title */
+.ce-card > .wz-group:first-of-type { margin-top: 0; padding-top: 0; border-top: 0; }

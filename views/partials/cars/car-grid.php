@@ -3,8 +3,9 @@
  * UX phase 2: the car cards on the dealer and exec Cars screens.
  * Pause, Resume and Mark as sold live in each card's "⋯" menu (Mark as sold asks first), so the
  * card's loudest thing is the car, not an action.
- * Needs: $cars, $csrf, $carActions (subset of ['pause', 'resume', 'sold'] this user may do),
- *        $carShowExec (bool: show who listed it), $carHoldWho (who to contact about a SalesDesk hold).
+ * Needs: $cars, $csrf, $carActions (subset of ['edit', 'pause', 'resume', 'sold'] this user may do),
+ *        $carShowExec (bool: show who listed it), $carHoldWho (who to contact about a SalesDesk hold),
+ *        $carEditPath (edit-car: '/app/dealer/car-edit' or '/app/exec/car-edit', when 'edit' is allowed).
  */
 $e = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 ?>
@@ -19,6 +20,9 @@ $e = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8')
     $specs  = array_filter([$car['colour'] ?? null, $car['transmission'] ?? null, !empty($car['mileage']) ? number_format((float) $car['mileage'], 0, '.', ' ') . ' km' : null]);
     $held   = $car['status'] === 'paused' && !empty($car['hold_reason']);
     $menu   = [];
+    // edit-car: "Edit car" opens the edit page (a link, not a form). Sold cars can't be edited.
+    $editHref = in_array('edit', $carActions, true) && $car['status'] !== 'sold' && !empty($carEditPath)
+        ? $carEditPath . '?id=' . (int) $car['id'] : null;
     if (in_array('pause', $carActions, true) && $car['status'] === 'active') {
         $menu[] = ['pause', 'fa-solid fa-pause', 'Pause listing', ''];
     }
@@ -46,11 +50,14 @@ $e = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8')
     </div>
     <div class="car-card__body">
       <div class="car-card__top">
-        <h3 class="car-card__title"><?= $e($title) ?></h3>
-        <?php if ($menu): ?>
+        <h3 class="car-card__title"><?php if ($editHref): ?><a href="<?= $e($editHref) ?>"><?= $e($title) ?></a><?php else: ?><?= $e($title) ?><?php endif; ?></h3>
+        <?php if ($menu || $editHref): ?>
         <details class="car-menu" data-ui-menu>
           <summary class="ui-iconbtn" aria-label="Actions for the <?= $e($title) ?>"><i class="fa-solid fa-ellipsis" aria-hidden="true"></i></summary>
           <div class="car-menu__list">
+            <?php if ($editHref): ?>
+            <a class="ui-menu__item" href="<?= $e($editHref) ?>"><i class="fa-solid fa-pen" aria-hidden="true"></i>Edit car</a>
+            <?php endif; ?>
             <?php foreach ($menu as [$action, $icon, $label, $confirm]): ?>
             <form method="POST" <?= $confirm ?>>
               <input type="hidden" name="csrf_token" value="<?= $e($csrf) ?>">

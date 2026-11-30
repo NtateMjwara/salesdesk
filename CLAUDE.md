@@ -100,8 +100,8 @@ c/                    legacy /c/ redirect shims only
 
 **Database**
 - New migration = `db/00NN_name.sql`, idempotent (safe to re-run). Register it in `SD_MIGRATIONS` in
-  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0028** (scheduled
-  job runs).
+  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0032** (commission
+  locked on the lead). **0029–0031 are reserved** by the open importer and stock-email branches; the next new one is 0033.
 - Never drop tables holding real data without Sfiso's say-so. The October 2026 lean-up removed features but kept their tables.
 - Never run anything against production. Use a local copy.
 
@@ -111,6 +111,9 @@ c/                    legacy /c/ redirect shims only
   `leads.organization_id` is snapshotted at submission. Attribution is locked once set and shown as immutable.
 - **Four-eyes on money:** whoever closed a commission can't approve, schedule, process or pay it, superadmins included.
 - **Commission is always paid to the broker's own bank account.** The business network takes no cut.
+- **Commission is locked on the lead** (0032): the broker earns the commission showing when the buyer enquired. Close a
+  lead with `sdLeadCommissionSql()` / `sdCommissionGross()` (`includes/car_listing.php`), never from the car directly.
+- **Importer refreshes never change a car's commission**, only its first import sets it.
 - **Brokers never own or create organisations.** The org is the business account (one per business).
 - **Open marketplace:** joining a network adds access and perks. It never restricts what a broker can list.
 - **Dealer workspace:** access comes from a person's relationship to a dealership (principal / operator / delegate /
@@ -130,17 +133,18 @@ c/                    legacy /c/ redirect shims only
   in each state (before the migration, plan off/on, each role).
 - When a feature is done, update the matching doc in `docs/` (status, decisions, open items) in the same branch.
 
-## Current state (28 Nov 2026)
+## Current state (30 Nov 2026)
 
 Built and shipped through migration 0026: dealer workspace (0015–0018), plans and entitlements (0019), business orgs and
 networks (0020–0021), PayFast billing for brokers and Business Pro (0022, 0026), downgrade grace (0023), all four VIP
 perks (0024–0025), Enterprise invoicing (0026), and the dynamic /pricing page.
 
-Built, going live: the **CRM in the portal** v1 (`docs/crm/spec.md`, merged to `main` from `claude/crm`) and
-Admin → Scheduled jobs (0028). Go-live needs migrations 0027 and 0028 and the cron lines shown on that page.
+Live: the **CRM in the portal** v1 (`docs/crm/spec.md`) and Admin → Scheduled jobs (0028), and PayFast billing (live
+mode). Built on `claude/edit-car`: **editing a listed car** (`docs/decisions/car-editing.md`, 0032). Open branches with
+importer work (Motus, Westvaal, stock emails, import hub) hold 0029–0031.
 In progress: the **logged-in UX campaign** (`docs/ux/brief.md`, branch `claude/ux`). Phases 1 (design system, new app
 shell, UI kit), 2 (dealer and exec screens) and 3 (broker screens) are built. Phase 4 (admin) ships in two parts: part one
 (lists and detail pages, branch `claude/ux-admin`) and part two (Payouts, Plans, Dashboard, Audit, system pages and an
 accessibility pass, branch `claude/ux-admin-2`) are built. Next is phase 5, the sweep of the rest of the portal.
-Before going live, see `docs/open-items.md`. The PayFast sandbox round trips and a credentials rotation are still
-outstanding.
+Before going live, see `docs/open-items.md`. Secrets were purged from git history on 30 Nov 2026; rotating the exposed
+passwords and the PayFast passphrase is still outstanding.

@@ -28,6 +28,7 @@ require_once '../../includes/csrf.php';
 require_once '../../includes/mailer.php';
 require_once '../../includes/dealer_context.php';
 require_once '../../includes/crm.php';
+require_once '../../includes/car_listing.php';   // 0032: commission locked on the lead
 require_once '../../includes/ui.php';   // UX phase 2: shared components
 
 applyCachePolicy('auth');
@@ -132,8 +133,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     // Get car + commission info, including broker contact
                     // details so we can email them on close (D-03 follow-up).
                     require_once __DIR__ . '/../../includes/vip_network.php';   // 4a
+                    require_once __DIR__ . '/../../includes/car_listing.php';   // 0032: commission locked on the lead
                     $carStmt = $pdo->prepare("
                         SELECT c.price, c.commission_type, c.commission_value,
+                               " . sdLeadCommissionSql('l', 'c') . ",
                                c.make, c.model, c.year, c.uploaded_by_exec_id,
                                l.broker_id, l.salesdesk_id, l.organization_id,
                                " . (sdVipReady() ? 'l.network_bonus_type, l.network_bonus_value,' : 'NULL AS network_bonus_type, NULL AS network_bonus_value,') . "
@@ -156,11 +159,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         // out (transitionCommissionStatus), so SalesDesk keeps it all.
                         $isPlatformSale = $carData['broker_id'] === null;
                         $feePercent = getPlatformConfigInt('platform_fee_percent', 10);
-                        $gross      = $carData['commission_type'] === 'fixed'
-                            ? (float) $carData['commission_value']
-                            : round($carData['price'] * $carData['commission_value'] / 100, 2);
+                        // 0032: the commission and price locked on the lead when the buyer enquired
+                        // (falls back to the car for leads from before 0032).
+                        $gross      = sdCommissionGross($carData['comm_type'], $carData['comm_value'], $carData['comm_price']);
                         // 4a: network bonus locked in on the lead, part of the commission
-                        $bonus      = $isPlatformSale ? 0.0 : sdBonusAmount($carData['network_bonus_type'], $carData['network_bonus_value'], $carData['price']);
+                        $bonus      = $isPlatformSale ? 0.0 : sdBonusAmount($carData['network_bonus_type'], $carData['network_bonus_value'], $carData['comm_price']);
                         $gross      = round($gross + $bonus, 2);
                         $fee        = round($gross * $feePercent / 100, 2);
                         $net        = round($gross - $fee, 2);
@@ -467,6 +470,7 @@ if ($detailId > 0) {
             {$closerCols},
             l.*,
             c.make, c.model, c.year, c.price, c.commission_type, c.commission_value,
+            " . sdLeadCommissionSql('l', 'c') . ",   -- 0032: what closing this lead pays
             c.uploaded_by_exec_id,
             u.email AS broker_email,
             p.first_name AS broker_first, p.last_name AS broker_last,
@@ -697,10 +701,9 @@ ob_start();
         require_once __DIR__ . '/../../includes/vip_network.php';   // 4a
         $isPlatformLead = $detailLead['broker_id'] === null;
         $feeP  = getPlatformConfigInt('platform_fee_percent', 10);
-        $gross = $detailLead['commission_type'] === 'fixed'
-          ? (float) $detailLead['commission_value']
-          : round($detailLead['price'] * $detailLead['commission_value'] / 100, 2);
-        $nBonus = $isPlatformLead ? 0.0 : sdBonusAmount($detailLead['network_bonus_type'] ?? null, $detailLead['network_bonus_value'] ?? 0, $detailLead['price']);
+        // 0032: the same locked values the close itself uses
+        $gross = sdCommissionGross($detailLead['comm_type'], $detailLead['comm_value'], $detailLead['comm_price']);
+        $nBonus = $isPlatformLead ? 0.0 : sdBonusAmount($detailLead['network_bonus_type'] ?? null, $detailLead['network_bonus_value'] ?? 0, $detailLead['comm_price']);
         $gross  = round($gross + $nBonus, 2);
         $fee   = round($gross * $feeP / 100, 2);
         $net   = round($gross - $fee, 2);

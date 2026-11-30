@@ -138,7 +138,8 @@ ob_start();
 <?php if (!$cars): ?>
 <?= $emptyHtml ?>
 <?php else:
-  $carActions  = ['pause', 'resume'];
+  $carActions  = ['edit', 'pause', 'resume'];
+  $carEditPath = '/app/exec/car-edit';   // edit-car: an exec edits the cars they listed
   $carShowExec = false;
   $carHoldWho  = 'Ask your dealer principal to contact SalesDesk.';
   require __DIR__ . '/../../views/partials/cars/car-grid.php';

@@ -1,13 +1,20 @@
-# SalesDesk — open items (28 Nov 2026)
+# SalesDesk — open items (30 Nov 2026)
 
 Gathered from every decision doc. Tick items off here, and in the source doc, when they're done.
 
 ## Security (do first)
 
-- [ ] **`includes/config1.php` is committed with what look like real database and SMTP credentials.** Rotate the DB
-      password and the SMTP mailbox password on the host, delete the file, and purge it from git history
-      (`git filter-repo` or BFG). Then confirm `includes/config.php` in the repo only ever holds placeholders, and that
-      the live config sits on the server only (ideally outside the web root).
+- [x] **Purged from git history (30 Nov 2026):** `includes/config1.php` (database and SMTP passwords) and
+      `includes/payfast.config.php` (live PayFast merchant ID, key and passphrase) were removed from every commit on
+      every branch and force-pushed. `.gitignore` now keeps them (and logs) out; `includes/payfast.config.example.php`
+      is the blank template. `includes/config.php` in the repo holds placeholders only.
+- [ ] **Rotate what was exposed** (the repo is public and both files were readable from 28 Nov): the database password,
+      the SMTP mailbox password and the **PayFast passphrase** (PayFast → Settings → Developer settings), then update the
+      server-only config files. Check whether either password is reused anywhere else.
+- [ ] Ask GitHub Support to purge cached views of the old commits: the merged pull requests #1 and #2 still reference
+      them (GitHub doesn't let anyone rewrite a merged PR's ref). Or make the repository private, which hides them.
+- [ ] Anyone (or any Claude session) with an older clone must re-clone or hard-reset to the new history before
+      pushing, or the files come back.
 - [x] Debug scripts `app/dealer/test-fetch.php`, `app/dealer/verify-deployment.php` and the stray logs deleted from
       the repo (UX phase 1, 28 Nov 2026). **Still to do on the server:** delete them there too (the zip can't delete
       files), and make `.htaccess` block `*.log` (it doesn't yet).
@@ -17,9 +24,7 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
 
 ## Before going live with billing
 
-- [ ] Real PayFast **sandbox round trip** on the server for broker Pro (steps in `FILEPATHS-billing-payfast.md`), then
-      switch to live.
-- [ ] Same for **Business Pro**.
+- [x] PayFast tested and switched to live (Sfiso, 30 Nov 2026: "the PayFast payment works and is active").
 - [ ] Check the `salesdesk_bank_*` platform config holds the real banking details (used on business and commission
       invoices).
 - [ ] Check no live desk already uses a newly reserved slug (`pricing`, `plans`, `billing`, `salesdesk`, …):
@@ -82,8 +87,8 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
       (e.g. `2022-oyota-orolla`): the letters were stripped before lowercasing. Fixed for new cars. The old addresses
       still work, so they're left alone (renaming would break links brokers have shared).
 - [ ] Notifications (every role) still has its old look and small text; it's in the phase 5 sweep.
-- [ ] There's no page to **edit a car** after it's listed (only pause, resume, sold). Worth adding: price and
-      commission changes are common.
+- [x] **Edit a car** after it's listed: built 30 Nov 2026 (`claude/edit-car`, 0032, `decisions/car-editing.md`).
+- [ ] When the importer branches merge, keep commission out of the CSV importer's refresh (see `decisions/car-editing.md`).
 
 ## Product backlog (not urgent)
 

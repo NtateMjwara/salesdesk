@@ -104,6 +104,7 @@ require_once '../../includes/session.php';
 require_once '../../includes/database.php';
 require_once '../../includes/functions.php';
 require_once '../../includes/csrf.php';
+require_once '../../includes/car_listing.php';   // shared car form: lists, parsing, photos (edit-car)
 
 applyCachePolicy('auth');
 requireLogin();
@@ -230,36 +231,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // ── Step 1: vehicle details ───────────────────────────────
     if ($action === 'step1') {
-        $wz['make']        = trim($_POST['make']      ?? '');
-        $wz['model']       = trim($_POST['model']     ?? '');
-        $wz['variant']     = trim($_POST['variant']   ?? '');
-        $wz['year']        = (int) ($_POST['year']    ?? date('Y'));
-        $wz['price']       = (float) str_replace([',', ' '], '', $_POST['price'] ?? '0');
-        $wz['mileage']     = strlen(trim($_POST['mileage'] ?? '')) > 0
-                             ? (int) str_replace([',', ' '], '', $_POST['mileage'])
-                             : null;
-        $wz['condition']   = in_array($_POST['condition'] ?? '', ['new','demo','used'], true)
-                             ? $_POST['condition'] : 'used';
-        $wz['body_type']    = trim($_POST['body_type']    ?? '');
-        $wz['colour']       = trim($_POST['colour']       ?? '');
-        $wz['transmission'] = trim($_POST['transmission'] ?? '');
-        $wz['fuel_type']    = trim($_POST['fuel_type']    ?? '');
-        $wz['drivetrain']   = trim($_POST['drivetrain']   ?? '');
-        $wz['description']  = trim($_POST['description']  ?? '');
-
-        // FEAT-2 / BUG-WZ-10: VIN uppercased and length-validated if
-        // provided (optional field — only rejected when non-blank AND
-        // the wrong length, never required outright).
-        $vinInput    = strtoupper(trim($_POST['vin'] ?? ''));
-        $mmCodeInput = trim($_POST['mm_code'] ?? '');
-
-        if (!$wz['make'] || !$wz['model'] || !$wz['year'] || $wz['price'] <= 0) {
-            $error = 'Please fill in make, model, year, and price.';
-        } elseif ($vinInput !== '' && strlen($vinInput) !== 17) {
-            $error = 'VIN must be exactly 17 characters if provided.';
+        // edit-car: parsing and checks shared with Edit car (includes/car_listing.php).
+        [$details, $detailsError] = sdCarParseDetails($_POST);
+        foreach ($details as $k => $val) {
+            $wz[$k] = $val;
+        }
+        if ($detailsError) {
+            $error = $detailsError;
         } else {
-            $wz['vin']     = $vinInput;
-            $wz['mm_code'] = $mmCodeInput;
             $wz['step'] = 2;
             redirect($wzPath);
         }
@@ -267,92 +246,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // ── Step 2: specs & condition (NEW — FEAT-2) ───────────────
     if ($action === 'step2') {
-        $toIntOrNull   = static fn(string $k): ?int   => strlen(trim($_POST[$k] ?? '')) > 0 ? (int) $_POST[$k]   : null;
-        $toFloatOrNull = static fn(string $k): ?float => strlen(trim($_POST[$k] ?? '')) > 0 ? (float) $_POST[$k] : null;
-
-        $wz['engine_capacity_cc']      = $toIntOrNull('engine_capacity_cc');
-        $wz['cylinders']               = $toIntOrNull('cylinders');
-        $wz['induction']               = in_array($_POST['induction'] ?? '', ['na','turbo','twin_turbo','supercharged'], true)
-                                          ? $_POST['induction'] : null;
-        $wz['power_kw']                = $toIntOrNull('power_kw');
-        $wz['torque_nm']                = $toIntOrNull('torque_nm');
-        $wz['gears']                    = $toIntOrNull('gears');
-        $wz['fuel_consumption_l100km']  = $toFloatOrNull('fuel_consumption_l100km');
-        $wz['co2_emissions_gkm']        = $toIntOrNull('co2_emissions_gkm');
-        $wz['doors']                    = $toIntOrNull('doors');
-        $wz['seats']                    = $toIntOrNull('seats');
-        $wz['interior_colour']          = trim($_POST['interior_colour'] ?? '');
-        $wz['previous_owners']          = $toIntOrNull('previous_owners');
-        $wz['service_history']          = in_array($_POST['service_history'] ?? '', ['full','partial','none','unknown'], true)
-                                          ? $_POST['service_history'] : 'unknown';
-        $wz['has_service_book']         = !empty($_POST['has_service_book']) ? 1 : 0;
-        $wz['is_written_off']           = !empty($_POST['is_written_off']) ? 1 : 0;
-        $wz['warranty_type']            = in_array($_POST['warranty_type'] ?? '', ['none','manufacturer','extended','dealer'], true)
-                                          ? $_POST['warranty_type'] : 'none';
-        $wz['warranty_expiry_date']      = trim($_POST['warranty_expiry_date'] ?? '');
-        $wz['warranty_expiry_km']        = $toIntOrNull('warranty_expiry_km');
-        $wz['service_plan_expiry_date']  = trim($_POST['service_plan_expiry_date'] ?? '');
-        $wz['service_plan_expiry_km']    = $toIntOrNull('service_plan_expiry_km');
-        $wz['vat_inclusive']             = !empty($_POST['vat_inclusive']) ? 1 : 0;
-
+        foreach (sdCarParseSpecs($_POST) as $k => $val) {
+            $wz[$k] = $val;
+        }
         $wz['step'] = 3;
         redirect($wzPath);
     }
 
     // ── Step 3: image upload (was step2) ───────────────────────
     if ($action === 'step3') {
-        // BUG-WZ-09 fix: read the real platform_config value instead of an
-        // undefined-by-default constant that silently always fell back to 10.
-        $maxImages  = getPlatformConfigInt('max_images_per_car', 10);
-        $maxBytes   = defined('MAX_IMAGE_SIZE_BYTES') ? MAX_IMAGE_SIZE_BYTES : 2097152;
-        $uploadDir  = (defined('UPLOADS_PATH') ? UPLOADS_PATH : dirname(__DIR__, 2) . '/uploads') . '/cars/';
-        if (!is_dir($uploadDir)) mkdir($uploadDir, 0755, true);
-
-        $existingUrls = $wz['image_urls'] ?? [];
-        $newUrls      = $existingUrls;
-        $uploadError  = '';
-
-        if (!empty($_FILES['images']['tmp_name'])) {
-            $files = $_FILES['images'];
-            if (!is_array($files['tmp_name'])) {
-                $files['tmp_name'] = [$files['tmp_name']];
-                $files['size']     = [$files['size']];
-                $files['error']    = [$files['error']];
-                $files['type']     = [$files['type']];
-            }
-            foreach ($files['tmp_name'] as $idx => $tmp) {
-                if ($files['error'][$idx] !== UPLOAD_ERR_OK) continue;
-                if (count($newUrls) >= $maxImages) {
-                    $uploadError = "Max {$maxImages} images allowed.";
-                    break;
-                }
-                if ($files['size'][$idx] > $maxBytes) {
-                    $uploadError = 'Each image must be under 2MB.';
-                    continue;
-                }
-                $finfo = finfo_open(FILEINFO_MIME_TYPE);
-                $mime  = finfo_file($finfo, $tmp);
-                finfo_close($finfo);
-                if (!in_array($mime, ['image/jpeg','image/png','image/webp'], true)) {
-                    $uploadError = 'Only JPG, PNG, and WebP images are allowed.';
-                    continue;
-                }
-                $ext      = match($mime) {
-                    'image/png'  => '.png',
-                    'image/webp' => '.webp',
-                    default      => '.jpg',
-                };
-                $filename = generateUuidV4() . $ext;
-                if (move_uploaded_file($tmp, $uploadDir . $filename)) {
-                    $newUrls[] = '/uploads/cars/' . $filename;
-                } else {
-                    // UX phase 2: say so instead of dropping the photo silently (e.g. uploads folder not writable).
-                    $uploadError = 'A photo couldn’t be saved. Please try again, or contact SalesDesk if it keeps happening.';
-                }
-            }
-        }
-
-        $wz['image_urls'] = $newUrls;
+        // edit-car: the same photo checks as Edit car (platform photo limit, 2 MB, JPG/PNG/WebP).
+        [$newUrls, $uploadError] = sdCarSaveUploads($_FILES['images'] ?? [], count($wz['image_urls'] ?? []));
+        $wz['image_urls'] = array_merge($wz['image_urls'] ?? [], $newUrls);
 
         // UX phase 2: "Upload" (stay=1) keeps the dealer on this step to check, remove or add photos.
         if (!$uploadError && !empty($_POST['stay'])) {
@@ -376,36 +281,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // ── Step 4: features (NEW — FEAT-1) ────────────────────────
     if ($action === 'step4') {
-        $submittedIds = array_map('intval', (array) ($_POST['features'] ?? []));
-        $submittedIds = array_values(array_unique(array_filter($submittedIds, static fn($id) => $id > 0)));
-
-        // Never trust raw POST ids straight into car_feature_links —
-        // validate against the real catalogue first. Also keeps the
-        // review step (and eventual publish) honest if the catalogue
-        // changed between page loads.
-        if (!empty($submittedIds)) {
-            $placeholders = implode(',', array_fill(0, count($submittedIds), '?'));
-            $validStmt = $pdo->prepare("SELECT id FROM car_features WHERE id IN ({$placeholders})");
-            $validStmt->execute($submittedIds);
-            $wz['feature_ids'] = array_map('intval', $validStmt->fetchAll(PDO::FETCH_COLUMN));
-        } else {
-            $wz['feature_ids'] = [];
-        }
-
+        // Never trust raw POST ids: checked against the real catalogue.
+        $wz['feature_ids'] = sdCarValidFeatureIds((array) ($_POST['features'] ?? []));
         $wz['step'] = 5;
         redirect($wzPath);
     }
 
     // ── Step 5: commission (was step3) ─────────────────────────
     if ($action === 'step5') {
-        $commType  = in_array($_POST['commission_type'] ?? '', ['fixed','percentage'], true)
-                     ? $_POST['commission_type'] : 'fixed';
-        $commValue = (float) str_replace([',', ' '], '', $_POST['commission_value'] ?? '0');
-
-        if ($commValue <= 0) {
-            $error = 'Please enter a commission value.';
-        } elseif ($commType === 'percentage' && $commValue > 30) {
-            $error = 'Percentage commission must be 30% or less.';
+        [$commType, $commValue, $commError] = sdCarParseCommission($_POST);
+        if ($commError) {
+            $error = $commError;
         } else {
             $wz['commission_type']  = $commType;
             $wz['commission_value'] = $commValue;
@@ -565,51 +451,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-// ── Lists for dropdowns ────────────────────────────────────────
-$makes         = ['Acura','Alfa Romeo','Aston Martin','Audi','BAIC','Bentley','BMW','BYD','Cadillac','Changan','Chery','Chevrolet','Chrysler','Citroën','Daihatsu','Datsun','Dodge','Ferrari','Fiat','Ford','Foton','Geely','Genesis','GWM','Haval','Honda','Hyundai','Infiniti','Isuzu','JAC','Jaecoo','Jaguar','Jeep','Jetour','Kia','Lamborghini','Land Rover','LDV','Lexus','Lincoln','Mahindra','Maserati','Mazda','McLaren','Mercedes-Benz','MG','Mini','Mitsubishi','NIO','Nissan','OMODA','Opel','Peugeot','Polestar','Porsche','RAM','Range Rover','Renault','Rivian','Rolls-Royce','SEAT','Skoda','Smart','Ssangyong','Subaru','Suzuki','Tata','Tesla','Toyota','Volkswagen','Volvo','Xpeng','Zeekr'];
-$bodyTypes     = ['Sedan','Hatchback','SUV','Bakkie','Coupe','Convertible','Station Wagon','MPV','Minibus','Crossover','Van','Truck'];
-$transmissions = ['Automatic','Manual','Semi-Automatic','CVT','DSG'];
-$fuelTypes     = ['Petrol','Diesel','Electric','Hybrid','Plug-in Hybrid (PHEV)','Hydrogen','LPG (Autogas)','CNG (Natural Gas)','Flex Fuel (E85/Ethanol)'];
-$drivetrains   = ['FWD','RWD','AWD','4WD'];
-
-// FEAT-2: enum-backed dropdown options — kept as PHP arrays here (rather
-// than querying the DB) since these mirror fixed ENUM columns, matching
-// how condition_type/commission_type are already handled below.
-$inductionOptions = [
-    ''             => '— Select —',
-    'na'           => 'Naturally Aspirated',
-    'turbo'        => 'Turbocharged',
-    'twin_turbo'   => 'Twin-Turbo',
-    'supercharged' => 'Supercharged',
-];
-$serviceHistoryOptions = [
-    'unknown' => 'Unknown',
-    'full'    => 'Full service history',
-    'partial' => 'Partial service history',
-    'none'    => 'No service history',
-];
-$warrantyTypeOptions = [
-    'none'         => 'No warranty',
-    'manufacturer' => 'Manufacturer warranty',
-    'extended'     => 'Extended warranty',
-    'dealer'       => 'Dealer warranty',
-];
-
-// FEAT-1: features catalogue, grouped by category for the Step 4 UI.
-$featureRows = $pdo->query("
-    SELECT id, category, name, slug, is_popular
-    FROM car_features
-    ORDER BY category, sort_order
-")->fetchAll();
-
-$popularFeatures = [];
-$featuresByCategory = [];
-foreach ($featureRows as $f) {
-    if ((int) $f['is_popular'] === 1) {
-        $popularFeatures[] = $f;
-    }
-    $featuresByCategory[$f['category']][] = $f;
-}
+// ── Lists for dropdowns and the features catalogue (edit-car: shared with Edit car) ──
+$opts                  = sdCarFieldOptions();
+$serviceHistoryOptions = $opts['service_history'];
+$warrantyTypeOptions   = $opts['warranty_type'];
+[$popularFeatures, $featuresByCategory, $featureRows] = sdCarFeatureCatalogue();
 
 require_once __DIR__ . '/../../includes/ui.php';   // UX phase 2: shared components
 
@@ -651,15 +497,7 @@ $backForm = static fn(string $label = 'Back'): string =>
     . '<button class="ui-btn ui-btn--secondary" type="submit"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span>' . htmlspecialchars($label) . '</span></button></form>';
 $continue = static fn(string $formId, string $label): string =>
     '<button class="ui-btn ui-btn--primary" type="submit" form="' . htmlspecialchars($formId) . '"><span>' . htmlspecialchars($label) . '</span><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>';
-$selectOptions = static function (array $values, string $current, bool $assoc = false): string {
-    $out = '';
-    foreach ($values as $k => $v) {
-        $val = $assoc ? (string) $k : (string) $v;
-        $out .= '<option value="' . htmlspecialchars($val) . '"' . ($current === $val ? ' selected' : '') . '>' . htmlspecialchars((string) $v) . '</option>';
-    }
-    return $out;
-};
-$num = static fn($v): string => $v !== null && $v !== '' ? htmlspecialchars((string) $v) : '';
+$v = $wz;   // the field partials read $v
 
 $pageStyles  = ['/assets/css/car-upload.css'];
 $pageScripts = ['/assets/js/car-upload.js'];
@@ -702,123 +540,7 @@ ob_start();
       <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
       <input type="hidden" name="action" value="step1">
 
-      <div class="frow">
-        <div class="fgroup">
-          <label class="flabel" for="make">Make <span class="wz-req">required</span></label>
-          <select class="finput" id="make" name="make" required>
-            <option value="">Choose a make</option>
-            <?= $selectOptions($makes, (string) $wz['make']) ?>
-            <option value="Other" <?= $wz['make'] === 'Other' ? 'selected' : '' ?>>Other</option>
-          </select>
-        </div>
-        <div class="fgroup">
-          <label class="flabel" for="model">Model <span class="wz-req">required</span></label>
-          <input class="finput" type="text" id="model" name="model" required maxlength="100" placeholder="e.g. Corolla Cross"
-                 value="<?= htmlspecialchars($wz['model']) ?>">
-        </div>
-      </div>
-
-      <div class="fgroup">
-        <label class="flabel" for="variant">Variant or trim <span class="flabel-opt">(optional)</span></label>
-        <input class="finput" type="text" id="variant" name="variant" maxlength="150" placeholder="e.g. 1.4T Comfortline DSG"
-               value="<?= htmlspecialchars($wz['variant']) ?>">
-      </div>
-
-      <div class="frow">
-        <div class="fgroup">
-          <label class="flabel" for="year">Year <span class="wz-req">required</span></label>
-          <select class="finput" id="year" name="year" required>
-            <option value="">Choose a year</option>
-            <?php for ($y = date('Y') + 1; $y >= 1990; $y--): ?>
-            <option value="<?= $y ?>" <?= (int)$wz['year'] === $y ? 'selected' : '' ?>><?= $y ?></option>
-            <?php endfor; ?>
-          </select>
-        </div>
-        <div class="fgroup">
-          <label class="flabel" for="price">Asking price (R) <span class="wz-req">required</span></label>
-          <input class="finput" type="number" id="price" name="price" required min="1000" step="1" inputmode="numeric" placeholder="350000"
-                 value="<?= $wz['price'] > 0 ? (int)$wz['price'] : '' ?>">
-        </div>
-      </div>
-
-      <div class="frow">
-        <div class="fgroup">
-          <label class="flabel" for="mileage">Mileage (km)</label>
-          <input class="finput" type="number" id="mileage" name="mileage" min="0" step="1" inputmode="numeric" placeholder="28000"
-                 value="<?= $num($wz['mileage']) ?>">
-        </div>
-        <fieldset class="fgroup wz-fieldset">
-          <legend class="flabel">Condition</legend>
-          <div class="wz-choices">
-            <?php foreach (['used' => 'Used', 'demo' => 'Demo', 'new' => 'New'] as $cond => $condLabel): ?>
-            <label class="wz-choice">
-              <input class="sr-only" type="radio" name="condition" value="<?= $cond ?>" <?= $wz['condition'] === $cond ? 'checked' : '' ?>>
-              <span><?= $condLabel ?></span>
-            </label>
-            <?php endforeach; ?>
-          </div>
-        </fieldset>
-      </div>
-
-      <div class="frow">
-        <div class="fgroup">
-          <label class="flabel" for="body_type">Body type</label>
-          <select class="finput" id="body_type" name="body_type">
-            <option value="">Choose…</option>
-            <?= $selectOptions($bodyTypes, (string) $wz['body_type']) ?>
-          </select>
-        </div>
-        <div class="fgroup">
-          <label class="flabel" for="colour">Colour</label>
-          <input class="finput" type="text" id="colour" name="colour" maxlength="40" placeholder="e.g. Pearl White"
-                 value="<?= htmlspecialchars($wz['colour']) ?>">
-        </div>
-      </div>
-
-      <div class="frow">
-        <div class="fgroup">
-          <label class="flabel" for="transmission">Transmission</label>
-          <select class="finput" id="transmission" name="transmission">
-            <option value="">Choose…</option>
-            <?= $selectOptions($transmissions, (string) $wz['transmission']) ?>
-          </select>
-        </div>
-        <div class="fgroup">
-          <label class="flabel" for="fuel_type">Fuel type</label>
-          <select class="finput" id="fuel_type" name="fuel_type">
-            <option value="">Choose…</option>
-            <?= $selectOptions($fuelTypes, (string) $wz['fuel_type']) ?>
-          </select>
-        </div>
-      </div>
-
-      <div class="fgroup">
-        <label class="flabel" for="drivetrain">Drivetrain</label>
-        <select class="finput" id="drivetrain" name="drivetrain">
-          <option value="">Choose…</option>
-          <?= $selectOptions($drivetrains, (string) $wz['drivetrain']) ?>
-        </select>
-      </div>
-
-      <!-- FEAT-2: VIN + M&M code — identity fields from migration 0010 -->
-      <div class="frow">
-        <div class="fgroup">
-          <label class="flabel" for="vin">VIN <span class="flabel-opt">(optional, 17 characters)</span></label>
-          <input class="finput wz-mono" type="text" id="vin" name="vin" maxlength="17" placeholder="e.g. 1HGCM82633A004352"
-                 autocapitalize="characters" value="<?= htmlspecialchars($wz['vin']) ?>">
-        </div>
-        <div class="fgroup">
-          <label class="flabel" for="mm_code">M&amp;M code <span class="flabel-opt">(optional)</span></label>
-          <input class="finput" type="text" id="mm_code" name="mm_code" maxlength="20" placeholder="TransUnion vehicle code"
-                 value="<?= htmlspecialchars($wz['mm_code']) ?>">
-        </div>
-      </div>
-
-      <div class="fgroup">
-        <label class="flabel" for="description">Description <span class="flabel-opt">(optional)</span></label>
-        <textarea class="finput" id="description" name="description" maxlength="2000" rows="4"
-                  placeholder="Service history, features, condition notes…"><?= htmlspecialchars($wz['description']) ?></textarea>
-      </div>
+      <?php require __DIR__ . '/../../views/partials/cars/fields-details.php'; ?>
     </form>
   </section>
   <?= sdUiActionBar($continue('step1Form', 'Continue')) ?>
@@ -831,105 +553,7 @@ ob_start();
       <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
       <input type="hidden" name="action" value="step2">
 
-      <h2 class="wz-group">Engine and drivetrain</h2>
-      <div class="frow">
-        <div class="fgroup">
-          <label class="flabel" for="engine_capacity_cc">Engine capacity (cc)</label>
-          <input class="finput" type="number" id="engine_capacity_cc" name="engine_capacity_cc" min="0" step="1" inputmode="numeric" placeholder="e.g. 1998" value="<?= $num($wz['engine_capacity_cc']) ?>">
-        </div>
-        <div class="fgroup">
-          <label class="flabel" for="cylinders">Cylinders</label>
-          <input class="finput" type="number" id="cylinders" name="cylinders" min="0" step="1" inputmode="numeric" placeholder="e.g. 4" value="<?= $num($wz['cylinders']) ?>">
-        </div>
-      </div>
-      <div class="frow">
-        <div class="fgroup">
-          <label class="flabel" for="induction">Induction</label>
-          <select class="finput" id="induction" name="induction"><?= $selectOptions($inductionOptions, (string) $wz['induction'], true) ?></select>
-        </div>
-        <div class="fgroup">
-          <label class="flabel" for="power_kw">Power (kW)</label>
-          <input class="finput" type="number" id="power_kw" name="power_kw" min="0" step="1" inputmode="numeric" placeholder="e.g. 110" value="<?= $num($wz['power_kw']) ?>">
-        </div>
-      </div>
-      <div class="frow">
-        <div class="fgroup">
-          <label class="flabel" for="torque_nm">Torque (Nm)</label>
-          <input class="finput" type="number" id="torque_nm" name="torque_nm" min="0" step="1" inputmode="numeric" placeholder="e.g. 250" value="<?= $num($wz['torque_nm']) ?>">
-        </div>
-        <div class="fgroup">
-          <label class="flabel" for="gears">Gears</label>
-          <input class="finput" type="number" id="gears" name="gears" min="0" step="1" inputmode="numeric" placeholder="e.g. 7" value="<?= $num($wz['gears']) ?>">
-        </div>
-      </div>
-      <div class="frow">
-        <div class="fgroup">
-          <label class="flabel" for="fuel_consumption_l100km">Fuel use (L/100 km)</label>
-          <input class="finput" type="number" id="fuel_consumption_l100km" name="fuel_consumption_l100km" min="0" step="0.1" inputmode="decimal" placeholder="e.g. 6.5" value="<?= $num($wz['fuel_consumption_l100km']) ?>">
-        </div>
-        <div class="fgroup">
-          <label class="flabel" for="co2_emissions_gkm">CO₂ emissions (g/km)</label>
-          <input class="finput" type="number" id="co2_emissions_gkm" name="co2_emissions_gkm" min="0" step="1" inputmode="numeric" placeholder="e.g. 145" value="<?= $num($wz['co2_emissions_gkm']) ?>">
-        </div>
-      </div>
-
-      <h2 class="wz-group">Interior and ownership</h2>
-      <div class="frow">
-        <div class="fgroup">
-          <label class="flabel" for="doors">Doors</label>
-          <input class="finput" type="number" id="doors" name="doors" min="0" max="6" step="1" inputmode="numeric" placeholder="e.g. 5" value="<?= $num($wz['doors']) ?>">
-        </div>
-        <div class="fgroup">
-          <label class="flabel" for="seats">Seats</label>
-          <input class="finput" type="number" id="seats" name="seats" min="0" max="17" step="1" inputmode="numeric" placeholder="e.g. 5" value="<?= $num($wz['seats']) ?>">
-        </div>
-      </div>
-      <div class="frow">
-        <div class="fgroup">
-          <label class="flabel" for="interior_colour">Interior colour</label>
-          <input class="finput" type="text" id="interior_colour" name="interior_colour" maxlength="40" placeholder="e.g. Black" value="<?= htmlspecialchars($wz['interior_colour']) ?>">
-        </div>
-        <div class="fgroup">
-          <label class="flabel" for="previous_owners">Previous owners</label>
-          <input class="finput" type="number" id="previous_owners" name="previous_owners" min="0" step="1" inputmode="numeric" placeholder="e.g. 1" value="<?= $num($wz['previous_owners']) ?>">
-        </div>
-      </div>
-      <div class="fgroup">
-        <label class="flabel" for="service_history">Service history</label>
-        <select class="finput" id="service_history" name="service_history"><?= $selectOptions($serviceHistoryOptions, (string) $wz['service_history'], true) ?></select>
-      </div>
-      <div class="wz-checks">
-        <label class="wz-check"><input type="checkbox" name="has_service_book" value="1" <?= $wz['has_service_book'] ? 'checked' : '' ?>> Full service book present</label>
-        <label class="wz-check wz-check--warn"><input type="checkbox" name="is_written_off" value="1" <?= $wz['is_written_off'] ? 'checked' : '' ?>> Insurance write-off or accident-damaged</label>
-      </div>
-
-      <h2 class="wz-group">Warranty and service plan</h2>
-      <div class="fgroup">
-        <label class="flabel" for="warranty_type">Warranty</label>
-        <select class="finput" id="warranty_type" name="warranty_type"><?= $selectOptions($warrantyTypeOptions, (string) $wz['warranty_type'], true) ?></select>
-      </div>
-      <div class="frow">
-        <div class="fgroup">
-          <label class="flabel" for="warranty_expiry_date">Warranty ends (date)</label>
-          <input class="finput" type="date" id="warranty_expiry_date" name="warranty_expiry_date" value="<?= htmlspecialchars($wz['warranty_expiry_date']) ?>">
-        </div>
-        <div class="fgroup">
-          <label class="flabel" for="warranty_expiry_km">Warranty ends (km)</label>
-          <input class="finput" type="number" id="warranty_expiry_km" name="warranty_expiry_km" min="0" step="1" inputmode="numeric" placeholder="e.g. 100000" value="<?= $num($wz['warranty_expiry_km']) ?>">
-        </div>
-      </div>
-      <div class="frow">
-        <div class="fgroup">
-          <label class="flabel" for="service_plan_expiry_date">Service plan ends (date)</label>
-          <input class="finput" type="date" id="service_plan_expiry_date" name="service_plan_expiry_date" value="<?= htmlspecialchars($wz['service_plan_expiry_date']) ?>">
-        </div>
-        <div class="fgroup">
-          <label class="flabel" for="service_plan_expiry_km">Service plan ends (km)</label>
-          <input class="finput" type="number" id="service_plan_expiry_km" name="service_plan_expiry_km" min="0" step="1" inputmode="numeric" placeholder="e.g. 90000" value="<?= $num($wz['service_plan_expiry_km']) ?>">
-        </div>
-      </div>
-      <label class="wz-check"><input type="checkbox" name="vat_inclusive" value="1" <?= $wz['vat_inclusive'] ? 'checked' : '' ?>>
-        Price includes VAT (untick if sold under the second-hand margin scheme)</label>
+      <?php require __DIR__ . '/../../views/partials/cars/fields-specs.php'; ?>
     </form>
   </section>
   <?= sdUiActionBar($backForm() . $continue('specsForm', 'Continue')) ?>
@@ -997,32 +621,7 @@ ob_start();
       <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
       <input type="hidden" name="action" value="step4">
 
-      <?php if (!empty($popularFeatures)): ?>
-      <h2 class="wz-group">Popular</h2>
-      <div class="wz-chips">
-        <?php foreach ($popularFeatures as $f): ?>
-        <label class="wz-chip">
-          <input class="sr-only" type="checkbox" name="features[]" value="<?= (int) $f['id'] ?>" <?= in_array((int) $f['id'], $selectedIds, true) ? 'checked' : '' ?>>
-          <span><i class="fa-solid fa-check" aria-hidden="true"></i><?= htmlspecialchars($f['name']) ?></span>
-        </label>
-        <?php endforeach; ?>
-      </div>
-      <?php endif; ?>
-
-      <h2 class="wz-group">All categories</h2>
-      <?php foreach ($featuresByCategory as $category => $features):
-        $catSelected = count(array_filter($features, static fn($f) => in_array((int) $f['id'], $selectedIds, true))); ?>
-      <details class="wz-cat">
-        <summary><span><?= htmlspecialchars($category) ?></span>
-          <?php if ($catSelected > 0): ?><span class="ui-pill ui-pill--blue"><?= $catSelected ?> selected</span><?php endif; ?>
-          <i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
-        <div class="wz-cat__list">
-          <?php foreach ($features as $f): ?>
-          <label class="wz-check"><input type="checkbox" name="features[]" value="<?= (int) $f['id'] ?>" <?= in_array((int) $f['id'], $selectedIds, true) ? 'checked' : '' ?>> <?= htmlspecialchars($f['name']) ?></label>
-          <?php endforeach; ?>
-        </div>
-      </details>
-      <?php endforeach; ?>
+      <?php require __DIR__ . '/../../views/partials/cars/fields-features.php'; ?>
     </form>
   </section>
   <?= sdUiActionBar($backForm() . $continue('featuresForm', 'Continue')) ?>
@@ -1034,44 +633,7 @@ ob_start();
       <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
       <input type="hidden" name="action" value="step5">
 
-      <fieldset class="wz-fieldset">
-        <legend class="sr-only">Commission type</legend>
-        <div class="wz-options">
-          <label class="wz-option">
-            <input class="sr-only" type="radio" name="commission_type" value="fixed" <?= $wz['commission_type'] === 'fixed' ? 'checked' : '' ?> data-comm-type>
-            <span class="wz-option__icon" aria-hidden="true">R</span>
-            <span class="wz-option__title">Fixed amount</span>
-            <span class="wz-option__hint">e.g. R 8 000 per sale</span>
-          </label>
-          <label class="wz-option">
-            <input class="sr-only" type="radio" name="commission_type" value="percentage" <?= $wz['commission_type'] === 'percentage' ? 'checked' : '' ?> data-comm-type>
-            <span class="wz-option__icon" aria-hidden="true">%</span>
-            <span class="wz-option__title">Percentage</span>
-            <span class="wz-option__hint">e.g. 2.5% of the price</span>
-          </label>
-        </div>
-      </fieldset>
-
-      <div class="fgroup">
-        <label class="flabel" for="commission_value" data-comm-label><?= $wz['commission_type'] === 'percentage' ? 'Commission percentage (%)' : 'Commission amount (R)' ?> <span class="wz-req">required</span></label>
-        <input class="finput" type="number" id="commission_value" name="commission_value" required min="0.01" step="any" inputmode="decimal"
-               placeholder="<?= $wz['commission_type'] === 'percentage' ? '2.5' : '8000' ?>"
-               value="<?= (float)$wz['commission_value'] > 0 ? (float)$wz['commission_value'] : '' ?>" data-comm-value>
-      </div>
-
-      <div class="wz-earn" data-comm-preview<?= $commPreview === '' ? ' hidden' : '' ?>>
-        <span class="wz-earn__label">A broker earns per sale</span>
-        <span class="wz-earn__amount" data-comm-amount><?= htmlspecialchars(explode(' (', $commPreview)[0]) ?></span>
-        <span class="wz-earn__note" data-comm-note><?= $wz['commission_type'] === 'percentage' && $commPreview !== '' ? htmlspecialchars((float) $wz['commission_value'] . '% of R ' . number_format((float) $wz['price'], 0, '.', ' ')) : ($commPreview !== '' ? 'Fixed amount per sale' : '') ?></span>
-      </div>
-
-      <?php if ($canNetOnly): /* 4a */ ?>
-      <label class="cu-netonly wz-check">
-        <input type="checkbox" name="network_only" value="1" <?= !empty($wz['network_only']) ? 'checked' : '' ?>>
-        <span><strong>Network only</strong>
-          <span class="cu-netonly__help">Only your network brokers can list and share this car. Change it any time under Network → VIP perks.</span></span>
-      </label>
-      <?php endif; ?>
+      <?php require __DIR__ . '/../../views/partials/cars/fields-commission.php'; ?>
     </form>
   </section>
   <?= sdUiActionBar($backForm() . $continue('commForm', 'Continue')) ?>

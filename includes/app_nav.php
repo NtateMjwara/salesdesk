@@ -27,7 +27,7 @@ function sdAppNav(string $navRole, bool $superadmin): array
                 ['label' => 'Sell', 'items' => [
                     $i('/app/dealer/dashboard', 'Today', 'fa-solid fa-house', true),
                     $i('/app/dealer/leads', 'Leads', 'fa-solid fa-user-group', true),
-                    $i('/app/dealer/inventory', 'Cars', 'fa-solid fa-car', true, ['/app/dealer/car-upload']),
+                    $i('/app/dealer/inventory', 'Cars', 'fa-solid fa-car', true, ['/app/dealer/car-upload', '/app/dealer/car-edit']),
                     $i('/app/dealer/import', 'Import', 'fa-solid fa-file-import', false, ['/app/dealer/import-']),
                 ]],
                 ['label' => 'Dealership', 'items' => [
@@ -45,7 +45,7 @@ function sdAppNav(string $navRole, bool $superadmin): array
                 ['label' => 'Sell', 'items' => [
                     $i('/app/exec/dashboard', 'Today', 'fa-solid fa-house', true),
                     $i('/app/exec/leads', 'Leads', 'fa-solid fa-user-group', true),
-                    $i('/app/exec/inventory', 'Cars', 'fa-solid fa-car', true, ['/app/exec/car-upload']),
+                    $i('/app/exec/inventory', 'Cars', 'fa-solid fa-car', true, ['/app/exec/car-upload', '/app/exec/car-edit']),
                 ]],
                 ['label' => 'You', 'items' => [
                     $i('/app/exec/analytics', 'Analytics', 'fa-solid fa-chart-column'),

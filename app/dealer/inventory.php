@@ -200,7 +200,8 @@ ob_start();
 <?php if (!$cars): ?>
 <?= $emptyHtml ?>
 <?php else:
-  $carActions  = $ws['can_write'] ? ['pause', 'resume', 'sold'] : [];
+  $carActions  = $ws['can_write'] ? ['edit', 'pause', 'resume', 'sold'] : [];
+  $carEditPath = '/app/dealer/car-edit';   // edit-car
   $carShowExec = true;
   $carHoldWho  = 'Contact SalesDesk to release it.';
   require __DIR__ . '/../../views/partials/cars/car-grid.php';

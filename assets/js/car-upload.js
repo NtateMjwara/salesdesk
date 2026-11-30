@@ -8,9 +8,10 @@
   if (fileInput) {
     var label = document.querySelector('[data-file-label]');
     var drop = fileInput.closest('.wz-drop');
+    var emptyText = label ? label.textContent : 'Choose photos';
     fileInput.addEventListener('change', function () {
       var n = fileInput.files ? fileInput.files.length : 0;
-      if (label) label.textContent = n === 0 ? 'Choose photos' : n + (n === 1 ? ' photo chosen' : ' photos chosen');
+      if (label) label.textContent = n === 0 ? emptyText : n + (n === 1 ? ' photo chosen' : ' photos chosen');
       if (drop) drop.classList.toggle('has-files', n > 0);
       var btn = document.querySelector('[data-upload-btn]');
       if (btn) {
@@ -21,9 +22,11 @@
   }
 
   // Step 5: commission preview, worked out from the asking price as the dealer types.
+  // Edit car has the price field in the same form, so the preview follows it there.
   var commForm = document.querySelector('form[data-car-price]');
   if (commForm) {
     var price = parseFloat(commForm.getAttribute('data-car-price')) || 0;
+    var priceInput = commForm.querySelector('input[name="price"]');
     var valueInput = commForm.querySelector('[data-comm-value]');
     var commLabel = commForm.querySelector('[data-comm-label]');
     var box = commForm.querySelector('[data-comm-preview]');
@@ -35,6 +38,7 @@
       return checked ? checked.value : 'fixed';
     };
     var update = function () {
+      if (priceInput) price = parseFloat(priceInput.value) || 0;
       var t = type();
       var v = parseFloat(valueInput.value) || 0;
       if (commLabel && commLabel.firstChild) {
@@ -52,6 +56,7 @@
       }
     };
     valueInput.addEventListener('input', update);
+    if (priceInput) priceInput.addEventListener('input', update);
     commForm.querySelectorAll('[data-comm-type]').forEach(function (r) { r.addEventListener('change', update); });
   }
 

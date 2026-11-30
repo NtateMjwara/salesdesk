@@ -57,6 +57,7 @@ require_once '../../includes/response.php';
 require_once '../../includes/business.php';   // 0020: sdLeadOrgSubquery()
 require_once '../../includes/vip_network.php'; // 4a: network-only cars, network bonus
 require_once '../../includes/crm.php';         // 0027: default owner for the lead
+require_once '../../includes/car_listing.php'; // 0032: commission locked on the lead
 
 applyCachePolicy('api');
 header('Content-Type: application/json; charset=utf-8');
@@ -418,6 +419,9 @@ try {
         $pdo->prepare("UPDATE leads SET network_bonus_type = ?, network_bonus_value = ? WHERE id = ?")
             ->execute([$bonus['type'], $bonus['value'], $leadId]);
     }
+
+    // 0032: the broker earns the commission showing now, whatever the car is edited to later.
+    sdLockLeadCommission($leadId);
 
     // 0027: the exec who uploaded the car works the lead; otherwise it's Unassigned.
     $assigneeId = sdCrmOnNewLead($leadId);

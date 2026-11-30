@@ -545,7 +545,6 @@ class CsvImporter implements InventoryImporterInterface
                 interior_colour = ?, doors = ?, seats = ?,
                 warranty_type = ?, warranty_expiry_date = ?, warranty_expiry_km = ?,
                 service_plan_expiry_date = ?, service_plan_expiry_km = ?, vat_inclusive = ?,
-                commission_type = ?, commission_value = ?,
                 " . ($updateImages ? "image_urls = ?, source_image_urls = ?," : "") . "
                 " . ($v['status'] !== null
                     // 0017: an import never lifts a SalesDesk enforcement hold
@@ -569,7 +568,9 @@ class CsvImporter implements InventoryImporterInterface
             $v['interior_colour'], $v['doors'], $v['seats'],
             $v['warranty_type'], $v['warranty_expiry_date'], $v['warranty_expiry_km'],
             $v['service_plan_expiry_date'], $v['service_plan_expiry_km'], $v['vat_inclusive'],
-            $v['commission_type'], $v['commission_value'],
+            // edit-car (30 Nov 2026): commission is set once, when the car is first imported. A
+            // re-import never changes it, so a commission the dealer edits on SalesDesk sticks
+            // (same rule as the Motus and Westvaal importers).
         ];
         if ($updateImages) {
             $params[] = json_encode($images['image_urls']);

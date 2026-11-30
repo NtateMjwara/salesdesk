@@ -1005,7 +1005,6 @@ class WebsiteImporter implements InventoryImporterInterface
                 fuel_type = ?, drivetrain = ?, description = ?,
                 engine_capacity_cc = ?, cylinders = ?, power_kw = ?, gears = ?,
                 co2_emissions_gkm = ?, doors = ?, seats = ?,
-                commission_type = ?, commission_value = ?,
                 " . ($updateImages ? "image_urls = ?, source_image_urls = ?," : "") . "
                 source_platform = ?,
                 dealer_stock_no = COALESCE(?, dealer_stock_no),
@@ -1020,7 +1019,9 @@ class WebsiteImporter implements InventoryImporterInterface
             $v['fuel_type'], $v['drivetrain'], $v['description'],
             $v['engine_capacity_cc'], $v['cylinders'], $v['power_kw'], $v['gears'],
             $v['co2_emissions_gkm'], $v['doors'], $v['seats'],
-            $commType, $commValue,
+            // edit-car (30 Nov 2026): commission is set once, when the car is first imported. A
+            // refresh never changes it, so a commission the dealer edits on SalesDesk sticks
+            // (same rule as the Motus and Westvaal importers).
         ];
         if ($updateImages) {
             $params[] = json_encode($images['image_urls']);

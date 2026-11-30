@@ -175,6 +175,12 @@ RewriteCond %{ENV:REDIRECT_STATUS} ^$
 RewriteRule ^c/?$ /cars-for-sale/ [R=301,L]
 RewriteCond %{ENV:REDIRECT_STATUS} ^$
 RewriteRule ^c/([a-z0-9][a-z0-9\-]{1,59})/([a-z0-9][a-z0-9\-]{1,99})/?$ /cars-for-sale/$1/$2/ [R=301,L]
+# My desk "Share" links before 30 Nov 2026 were /c/{car-slug}/?ref={tracking-code} (no desk segment) and
+# returned 404. Send them to the platform car page; the query string (?ref=) is kept, so the broker who
+# shared the link still gets the lead.
+RewriteCond %{ENV:REDIRECT_STATUS} ^$
+RewriteCond $1 !^car-detail$
+RewriteRule ^c/([a-z0-9][a-z0-9\-]{1,99})/?$ /cars-for-sale/car/$1/ [R=301,L]
 
 # ── 3b. Strip index.php → directory ─────────────────────────
 #   /index.php → /    /cars-for-sale/index.php?x=1 → /cars-for-sale/?x=1

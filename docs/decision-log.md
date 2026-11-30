@@ -78,6 +78,14 @@ decisions win. Undecided items are marked **(undecided)**: ask before building o
   database (leads, commissions, views and tracking links need them), and leads on it still show in Leads and the
   broker's activity feed. Analytics still counts it in its period's top cars and deals.
 
+## Broker portal uniformity (30 Nov 2026)
+- **My desk works like the Marketplace:** the same filter bar (search, make, commission, networks, plus Status and a
+  desk sort: recently added, highest commission, most leads, most views, price), the same 12-per-page pager, and one car
+  card for both (`views/partials/broker/car-card.php`). Desk-slot counts are live cars, the same count the limit enforces.
+- **Share links** now use the desk address (`/cars-for-sale/{desk}/{car}/?ref=`). The old `/c/{car}/?ref=` links that
+  brokers already sent returned 404; `.htaccess` now sends them to the platform car page with `?ref=` kept, so the
+  broker still gets the lead.
+
 ## Content admin
 - Whether content pages stay open to all admins: **(undecided)**. Most content features were removed in October,
   so this may be moot.

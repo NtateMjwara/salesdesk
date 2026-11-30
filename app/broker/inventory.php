@@ -29,6 +29,10 @@
  * verified members of their business (badge "Network only"); cars of a
  * business whose network the broker is in show its network bonus. The
  * "Networks" filter narrows to those businesses' cars (net=mine | id).
+ *
+ * UNIFORM (30 Nov 2026, Sfiso): My desk works like the Marketplace: the same filter bar (search, make,
+ * commission, networks, plus Status and its own sort), the same 12-per-page pager, and the same car card
+ * (views/partials/broker/car-card.php). Desk-slot counts are live cars, as the limit is enforced.
  */
 
 declare(strict_types=1);
@@ -219,28 +223,73 @@ $mktBackQs = http_build_query(array_filter([
 $perPage   = 12;
 $offset    = ($page - 1) * $perPage;
 
-// ── My Desk cars ──────────────────────────────────────────────
-$deskCarsStmt = $pdo->prepare("
-    SELECT
-        bi.id AS bi_id,
-        bi.tracking_code,
-        bi.views,
-        bi.added_at,
-        c.id, c.make, c.model, c.year, c.price, c.image_urls,
-        c.commission_type, c.commission_value, c.status AS car_status,
-        c.slug AS car_slug,
-        d.company_name AS dealer_name,
-        d.verification_status AS dealer_verification,
-        (SELECT COUNT(*) FROM leads l WHERE l.salesdesk_id = ? AND l.car_id = c.id) AS lead_count
-    FROM broker_inventory bi
-    JOIN cars c ON c.id = bi.car_id
-    JOIN dealers d ON d.id = c.dealer_id
-    WHERE bi.salesdesk_id = ? AND c.status <> 'sold'   -- sold cars are off SalesDesk (30 Nov 2026); the row stays for the records
-    ORDER BY bi.added_at DESC
-");
-$deskCarsStmt->execute([$salesdeskId, $salesdeskId]);
-$deskCars    = $deskCarsStmt->fetchAll();
-$deskCount   = count($deskCars);
+// ── My Desk cars: the same filters, sort and pages as the Marketplace ──
+$deskUsed  = brokerDeskCarCount($salesdeskId);   // live cars: what the desk limit counts
+$deskTotalStmt = $pdo->prepare("SELECT COUNT(*) FROM broker_inventory bi JOIN cars c ON c.id = bi.car_id WHERE bi.salesdesk_id = ? AND c.status <> 'sold'");
+$deskTotalStmt->execute([$salesdeskId]);
+$deskTotal = (int) $deskTotalStmt->fetchColumn();   // live + paused by the dealer (sold cars are off SalesDesk)
+$deskShow  = in_array($_GET['show'] ?? '', ['live', 'paused'], true) ? $_GET['show'] : '';
+$deskSort  = in_array($_GET['sort'] ?? '', ['commission_desc', 'leads', 'views', 'price_asc', 'price_desc'], true) ? $_GET['sort'] : '';
+$deskCars  = [];
+$deskFound = 0;
+if ($tab === 'desk') {
+    $dWhere  = ['bi.salesdesk_id = ?', "c.status <> 'sold'"];   // sold cars are off SalesDesk; the row stays for the records
+    $dParams = [$salesdeskId];
+    if ($q !== '') {
+        $dWhere[] = "(c.make LIKE ? OR c.model LIKE ? OR CONCAT(c.year,' ',c.make,' ',c.model) LIKE ?)";
+        array_push($dParams, '%' . $q . '%', '%' . $q . '%', '%' . $q . '%');
+    }
+    if ($make !== '') {
+        $variants = sdMakeVariants($make);
+        $dWhere[] = 'c.make IN (' . implode(',', array_fill(0, count($variants), '?')) . ')';
+        array_push($dParams, ...$variants);
+    }
+    if ($commType !== '') { $dWhere[] = 'c.commission_type = ?'; $dParams[] = $commType; }
+    if ($deskShow !== '') { $dWhere[] = 'c.status = ?'; $dParams[] = $deskShow === 'live' ? 'active' : 'paused'; }
+    if ($net !== '') {
+        $netIds   = $net === 'mine' ? ($myOrgs ?: [0]) : [(int) $net];
+        $dWhere[] = 'd.organization_id IN (' . implode(',', array_fill(0, count($netIds), '?')) . ')';
+        array_push($dParams, ...$netIds);
+    }
+    $dWhereSql = implode(' AND ', $dWhere);
+    $dCommExpr = "CASE c.commission_type WHEN 'fixed' THEN c.commission_value ELSE c.price * (c.commission_value / 100) END";
+    $dSortSql  = match ($deskSort) {
+        'commission_desc' => "({$dCommExpr}) DESC, bi.added_at DESC",
+        'leads'           => 'lead_count DESC, bi.added_at DESC',
+        'views'           => 'bi.views DESC, bi.added_at DESC',
+        'price_asc'       => 'c.price ASC',
+        'price_desc'      => 'c.price DESC',
+        default           => 'bi.added_at DESC',
+    };
+    $dCount = $pdo->prepare("SELECT COUNT(*) FROM broker_inventory bi JOIN cars c ON c.id = bi.car_id JOIN dealers d ON d.id = c.dealer_id WHERE {$dWhereSql}");
+    $dCount->execute($dParams);
+    $deskFound = (int) $dCount->fetchColumn();
+
+    // Bound in SQL order: the lead_count subquery's ? comes before the WHERE placeholders.
+    $deskCarsStmt = $pdo->prepare("
+        SELECT
+            bi.id AS bi_id, bi.tracking_code, bi.views, bi.added_at,
+            c.id, c.make, c.model, c.year, c.price, c.image_urls, c.mileage, c.condition_type,
+            c.commission_type, c.commission_value, c.status AS car_status, c.slug AS car_slug,
+            " . (sdVipReady() ? 'c.network_exclusive' : '0 AS network_exclusive') . ", d.organization_id AS org_id,
+            d.company_name AS dealer_name, d.verification_status AS dealer_verification, a.city AS dealer_city,
+            (SELECT COUNT(*) FROM leads l WHERE l.salesdesk_id = ? AND l.car_id = c.id) AS lead_count
+        FROM broker_inventory bi
+        JOIN cars c ON c.id = bi.car_id
+        JOIN dealers d ON d.id = c.dealer_id
+        LEFT JOIN addresses a ON a.id = d.address_id
+        WHERE {$dWhereSql}
+        ORDER BY {$dSortSql}
+        LIMIT ? OFFSET ?
+    ");
+    $deskCarsStmt->execute(array_merge([$salesdeskId], $dParams, [$perPage, $offset]));
+    $deskCars = $deskCarsStmt->fetchAll();
+
+    $deskMakesStmt = $pdo->prepare("SELECT DISTINCT c.make FROM broker_inventory bi JOIN cars c ON c.id = bi.car_id WHERE bi.salesdesk_id = ? AND c.status <> 'sold' ORDER BY c.make");
+    $deskMakesStmt->execute([$salesdeskId]);
+    $deskMakes = $deskMakesStmt->fetchAll(PDO::FETCH_COLUMN);
+}
+$deskCount = $deskUsed;   // used by the slot counter and "Desk full", like the add-to-desk check
 
 // 3b: paused (parked) cars and the downgrade window.
 $graceState  = sdBrokerDeskState($userId);
@@ -348,11 +397,26 @@ $pageStyles  = ['/assets/css/plans.css', '/assets/css/today.css', '/assets/css/b
 $pageScripts = ['/assets/js/broker-inventory.js'];
 $e        = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 $rand     = static fn($v): string => 'R ' . number_format((float) $v, 0, '.', ' ');
-$atLimit  = !sdHasRoom($carLimit, $deskCount);
+$atLimit  = !sdHasRoom($carLimit, $deskUsed);
 $slots    = '<span class="mk-slots' . ($atLimit ? ' is-full' : '') . '" data-slot-count aria-live="polite"><span data-slot-used>' . $deskCount
           . '</span> of <span data-slot-limit>' . $e(sdLimitText($carLimit)) . '</span> desk slots used</span>';
 $planText = $myPlan ? ' · <a class="mk-plan" href="/app/broker/plan">' . $e($myPlan['name']) . ' plan</a>' : '';
 $siteUrl  = rtrim(defined('SITE_URL') ? SITE_URL : 'https://salesdesk.co.za', '/');
+$deskSlug = (string) $desk['slug'];
+
+// The Marketplace's filter fields, shared with My desk (same names, same order).
+$netField = null;
+if ($myNetworks) {   // 4a
+    $netOpts = ['' => 'All cars', 'mine' => 'My networks’ cars'];
+    foreach ($myNetworks as $nid => $nname) { $netOpts[(string) $nid] = $nname; }
+    $netField = ['name' => 'net', 'label' => 'Networks', 'options' => $netOpts];
+}
+$commField = ['name' => 'comm_type', 'label' => 'Commission', 'options' => ['' => 'Any type', 'fixed' => 'Fixed amount', 'percentage' => 'Percentage']];
+$makeField = static function (array $makes): array {
+    $o = ['' => 'All makes'];
+    foreach ($makes as $m) { $o[$m] = $m; }
+    return ['name' => 'make', 'label' => 'Make', 'options' => $o];
+};
 
 ob_start();
 ?>
@@ -373,7 +437,7 @@ ob_start();
       <h1 class="ui-title">The <em>marketplace</em></h1>
       <p class="ui-page-head__sub">Cars you can share and earn on · <?= $slots . $planText ?></p>
     </div>
-    <div class="ui-page-head__actions"><?= sdUiButton('My desk' . ($deskCount ? ' · ' . $deskCount : ''), '/app/broker/inventory?tab=desk', 'secondary', 'fa-solid fa-table-columns') ?></div>
+    <div class="ui-page-head__actions"><?= sdUiButton('My desk' . ($deskTotal ? ' · ' . $deskTotal : ''), '/app/broker/inventory?tab=desk', 'secondary', 'fa-solid fa-table-columns') ?></div>
   </div>
 </div>
 <?php endif; ?>
@@ -382,79 +446,35 @@ ob_start();
 
 <?php if ($tab === 'desk'): ?>
 <?php /* ══ MY DESK ══ */ ?>
-<?php if (empty($deskCars)): ?>
+<?php
+$deskFields = [$makeField($deskMakes), $commField];
+if ($netField) { $deskFields[] = $netField; }
+$deskFields[] = ['name' => 'show', 'label' => 'Status', 'options' => ['' => 'Live and paused', 'live' => 'Live', 'paused' => 'Paused by the dealer']];
+$deskFields[] = ['name' => 'sort', 'label' => 'Sort by', 'options' => [
+    '' => 'Recently added', 'commission_desc' => 'Highest commission', 'leads' => 'Most leads', 'views' => 'Most views',
+    'price_asc' => 'Price: low to high', 'price_desc' => 'Price: high to low']];
+$deskParams = ['tab' => 'desk', 'q' => $q, 'make' => $make, 'comm_type' => $commType, 'net' => $net, 'show' => $deskShow, 'sort' => $deskSort];
+$deskFiltered = $q !== '' || $make !== '' || $commType !== '' || $net !== '' || $deskShow !== '';
+if ($deskTotal > 0) {
+    echo sdUiFilterBar([
+        'action' => '/app/broker/inventory', 'params' => $deskParams,
+        'search' => ['name' => 'q', 'placeholder' => 'Search make or model'],
+        'fields' => $deskFields, 'keep' => ['tab'], 'count' => $deskFound, 'noun' => ['car', 'cars'],
+    ]);
+}
+?>
+<?php if ($deskTotal === 0): ?>
 <?= sdUiEmpty('Your desk is empty', 'Add cars from the Marketplace. They appear on your desk link, and you earn the commission when a buyer you sent buys.',
     [['Find cars', '/app/broker/inventory']], 'fa-solid fa-table-columns') ?>
+<?php elseif (empty($deskCars)): ?>
+<?= sdUiEmpty('Nothing on your desk matches these filters', 'Try another make, or clear the filters to see every car on your desk.',
+    [['Clear filters', '/app/broker/inventory?tab=desk', 'secondary']], 'fa-solid fa-magnifying-glass', 'no-results') ?>
 <?php else: ?>
 <div class="mk-grid">
-  <?php foreach ($deskCars as $car):
-    $imgs     = json_decode($car['image_urls'] ?? '[]', true) ?: [];
-    $img      = $imgs[0] ?? null;
-    $commRand = $car['commission_type'] === 'fixed'
-      ? (float) $car['commission_value']
-      : round((float) $car['price'] * ((float) $car['commission_value'] / 100), 2);
-    $trackedCarUrl = $siteUrl . '/c/' . rawurlencode((string) $car['car_slug']) . '/?ref=' . urlencode((string) $car['tracking_code']);
-    $carLabel = "{$car['year']} {$car['make']} {$car['model']}";
-    $waText   = "Check out this {$carLabel} for " . $rand($car['price']) . ": {$trackedCarUrl}";
-    $status   = (string) $car['car_status'];
-    $live     = $status === 'active';
-  ?>
-  <article class="mk-card<?= $live ? '' : ' is-off' ?>">
-    <div class="mk-card__media">
-      <?php if ($img): ?><img src="<?= $e($img) ?>" alt="" loading="lazy"><?php else: ?><span class="mk-card__noimg"><i class="fa-solid fa-car-side" aria-hidden="true"></i></span><?php endif; ?>
-      <span class="mk-card__badge"><?= sdUiPill($status) ?></span>
-    </div>
-    <div class="mk-card__body">
-      <div class="mk-card__top">
-        <h3 class="mk-card__title"><?= $e($carLabel) ?></h3>
-        <?php if ($status !== 'sold'): ?>
-        <details class="car-menu mk-menu" data-ui-menu>
-          <summary class="ui-iconbtn" aria-label="More for the <?= $e($carLabel) ?>"><i class="fa-solid fa-ellipsis" aria-hidden="true"></i></summary>
-          <div class="car-menu__list">
-            <form method="POST" <?= sdUiConfirmAttrs('Take the ' . $carLabel . ' off your desk?', 'Its link stops working. You can add it again from the Marketplace.', 'Remove') ?>>
-              <input type="hidden" name="csrf_token" value="<?= $e($csrf) ?>">
-              <input type="hidden" name="action" value="remove_from_desk">
-              <input type="hidden" name="car_id" value="<?= (int) $car['id'] ?>">
-              <button class="ui-menu__item" type="submit"><i class="fa-solid fa-minus" aria-hidden="true"></i>Remove from desk</button>
-            </form>
-          </div>
-        </details>
-        <?php endif; ?>
-      </div>
-      <p class="mk-card__price"><?= $rand($car['price']) ?></p>
-      <p class="mk-card__dealer"><?= $e($car['dealer_name']) ?></p>
-      <p class="mk-card__meta">
-        <span><i class="fa-regular fa-eye" aria-hidden="true"></i> <?= (int) $car['views'] ?> view<?= (int) $car['views'] === 1 ? '' : 's' ?></span>
-        <span><i class="fa-solid fa-user-plus" aria-hidden="true"></i> <?= (int) $car['lead_count'] ?> lead<?= (int) $car['lead_count'] === 1 ? '' : 's' ?></span>
-      </p>
-      <p class="mk-earn"><i class="fa-solid fa-sack-dollar" aria-hidden="true"></i> You earn <strong><?= $rand($commRand) ?></strong> if a buyer you send buys</p>
-      <?php if ($live): ?>
-      <details class="ui-filter__panel mk-share" data-ui-sheet>
-        <summary class="ui-btn ui-btn--primary"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i><span>Share</span></summary>
-        <div class="ui-sheet" role="group" aria-label="Share the <?= $e($carLabel) ?>">
-          <div class="ui-sheet__grip" aria-hidden="true"></div>
-          <div class="ui-sheet__head"><strong>Share the <?= $e($carLabel) ?></strong></div>
-          <div class="ui-sheet__body">
-            <p class="mk-share__note">This link is yours: leads from it come to you.</p>
-            <label class="sr-only" for="shareUrl-<?= (int) $car['id'] ?>">Your link</label>
-            <input class="ui-input mk-share__url" id="shareUrl-<?= (int) $car['id'] ?>" value="<?= $e($trackedCarUrl) ?>" readonly>
-            <div class="mk-share__actions">
-              <a class="ui-btn ui-btn--primary" href="https://wa.me/?text=<?= rawurlencode($waText) ?>" target="_blank" rel="noopener">
-                <i class="fa-brands fa-whatsapp" aria-hidden="true"></i><span>WhatsApp</span></a>
-              <?= sdUiCopyButton($trackedCarUrl) ?>
-              <a class="ui-btn ui-btn--ghost" href="<?= $e($trackedCarUrl) ?>" target="_blank" rel="noopener"><span>Preview</span>
-                <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
-            </div>
-          </div>
-        </div>
-      </details>
-      <?php else: ?>
-      <p class="mk-card__off">Paused by the dealership, so its link is off for now.</p>
-      <?php endif; ?>
-    </div>
-  </article>
-  <?php endforeach; ?>
+  <?php $cardMode = 'desk'; foreach ($deskCars as $car) { require __DIR__ . '/../../views/partials/broker/car-card.php'; } ?>
 </div>
+<?= sdUiPager($page, max(1, (int) ceil($deskFound / $perPage)), static fn(int $p): string => '/app/broker/inventory?' . http_build_query(array_filter(
+    $deskParams + ['page' => $p > 1 ? $p : ''], static fn($v) => $v !== '' && $v !== null))) ?>
 <?php endif; ?>
 
 <?php if ($parkedCars): ?>
@@ -515,17 +535,8 @@ ob_start();
 <?php endif; ?>
 
 <?php
-$makeOpts = ['' => 'All makes'];
-foreach ($allMakes as $m) { $makeOpts[$m] = $m; }
-$fields = [
-    ['name' => 'make', 'label' => 'Make', 'options' => $makeOpts],
-    ['name' => 'comm_type', 'label' => 'Commission', 'options' => ['' => 'Any type', 'fixed' => 'Fixed amount', 'percentage' => 'Percentage']],
-];
-if ($myNetworks) {   // 4a
-    $netOpts = ['' => 'All cars', 'mine' => 'My networks’ cars'];
-    foreach ($myNetworks as $nid => $nname) { $netOpts[(string) $nid] = $nname; }
-    $fields[] = ['name' => 'net', 'label' => 'Networks', 'options' => $netOpts];
-}
+$fields = [$makeField($allMakes), $commField];
+if ($netField) { $fields[] = $netField; }
 $fields[] = ['name' => 'sort', 'label' => 'Sort by', 'options' => [
     '' => 'Highest commission', 'newest' => 'Newest first', 'fewest_brokers' => 'Fewest brokers sharing',
     'price_asc' => 'Price: low to high', 'price_desc' => 'Price: high to low']];
@@ -544,62 +555,7 @@ $filtered = $q !== '' || $make !== '' || $commType !== '' || $net !== '';
     : sdUiEmpty('No cars to share right now', 'Dealerships are adding cars all the time. Check back soon.', [], 'fa-solid fa-car-on') ?>
 <?php else: ?>
 <div class="mk-grid">
-  <?php foreach ($mktCars as $car):
-    $imgs     = json_decode($car['image_urls'] ?? '[]', true) ?: [];
-    $img      = $imgs[0] ?? null;
-    $commRand = $car['commission_type'] === 'fixed'
-      ? (float) $car['commission_value']
-      : round((float) $car['price'] * ((float) $car['commission_value'] / 100), 2);
-    $onDesk   = (bool) ((int) $car['on_desk']);
-    $carLabel = "{$car['year']} {$car['make']} {$car['model']}";
-    $bonus    = $myBonuses[(int) $car['org_id']] ?? null;
-  ?>
-  <article class="mk-card<?= $onDesk ? ' is-added' : '' ?>">
-    <div class="mk-card__media">
-      <?php if ($img): ?><img src="<?= $e($img) ?>" alt="" loading="lazy"><?php else: ?><span class="mk-card__noimg"><i class="fa-solid fa-car-side" aria-hidden="true"></i></span><?php endif; ?>
-      <?php if ($car['dealer_verification'] === 'verified'): ?>
-      <span class="mk-card__badge"><?= sdUiPill('verified', 'Verified dealer') ?></span>
-      <?php endif; ?>
-      <?php if ((int) $car['network_exclusive']): /* 4a */ ?>
-      <span class="mk-card__net" title="Only your network’s brokers can list this car"><i class="fa-solid fa-lock" aria-hidden="true"></i> Network only</span>
-      <?php endif; ?>
-    </div>
-    <div class="mk-card__body">
-      <h3 class="mk-card__title"><?= $e($carLabel) ?></h3>
-      <p class="mk-card__price"><?= $rand($car['price']) ?></p>
-      <p class="mk-card__dealer"><?= $e($car['dealer_name']) ?><?= $car['dealer_city'] ? ' · ' . $e($car['dealer_city']) : '' ?></p>
-      <p class="mk-earn"><i class="fa-solid fa-sack-dollar" aria-hidden="true"></i> You earn <strong><?= $rand($commRand) ?></strong>
-        <?php if ($car['commission_type'] !== 'fixed'): ?><span class="mk-earn__pct">(<?= $e(rtrim(rtrim(number_format((float) $car['commission_value'], 2, '.', ''), '0'), '.')) ?>%)</span><?php endif; ?></p>
-      <?php if ($bonus): /* 4a */ ?>
-      <p class="mk-bonus"><i class="fa-solid fa-gift" aria-hidden="true"></i> Network bonus <strong>+<?= $rand(sdBonusAmount($bonus['type'], $bonus['value'], $car['price'])) ?></strong></p>
-      <?php endif; ?>
-      <p class="mk-card__meta">
-        <?php if ($car['mileage']): ?><span><?= number_format((int) $car['mileage'], 0, '.', ' ') ?> km</span><?php endif; ?>
-        <span><?= $e(ucfirst((string) $car['condition_type'])) ?></span>
-        <span><i class="fa-solid fa-users" aria-hidden="true"></i> <?= (int) $car['broker_count'] ?> broker<?= (int) $car['broker_count'] === 1 ? '' : 's' ?> sharing</span>
-      </p>
-      <div class="mk-card__action">
-        <?php if ($onDesk): ?>
-        <a class="ui-btn ui-btn--secondary mk-added" href="/app/broker/inventory?tab=desk"><i class="fa-solid fa-check" aria-hidden="true"></i><span>On your desk</span></a>
-        <?php elseif (!$rules['can_add']): ?>
-        <button class="ui-btn ui-btn--secondary" type="button" disabled><i class="fa-solid fa-lock" aria-hidden="true"></i><span><?= $rules['mode'] === 'pending' ? 'Waiting for approval' : 'Not available' ?></span></button>
-        <?php else: ?>
-        <form method="POST" data-add-to-desk>
-          <input type="hidden" name="csrf_token" value="<?= $e($csrf) ?>">
-          <input type="hidden" name="action" value="add_to_desk">
-          <input type="hidden" name="car_id" value="<?= (int) $car['id'] ?>">
-          <input type="hidden" name="back" value="<?= $e($mktBackQs) ?>">
-          <?php if ($atLimit): ?>
-          <button class="ui-btn ui-btn--secondary" type="submit" disabled data-full title="Your desk is full (<?= $e(sdLimitText($carLimit)) ?> cars)"><i class="fa-solid fa-lock" aria-hidden="true"></i><span>Desk full</span></button>
-          <?php else: ?>
-          <button class="ui-btn ui-btn--primary" type="submit"><i class="fa-solid fa-plus" aria-hidden="true"></i><span>Add to desk</span></button>
-          <?php endif; ?>
-        </form>
-        <?php endif; ?>
-      </div>
-    </div>
-  </article>
-  <?php endforeach; ?>
+  <?php $cardMode = 'market'; foreach ($mktCars as $car) { require __DIR__ . '/../../views/partials/broker/car-card.php'; } ?>
 </div>
 <?= sdUiPager($page, $totalPages, static fn(int $p): string => '/app/broker/inventory?' . http_build_query(array_filter(
     ['q' => $q, 'make' => $make, 'comm_type' => $commType, 'net' => $net, 'sort' => $sort === 'commission_desc' ? '' : $sort, 'page' => $p > 1 ? $p : ''],

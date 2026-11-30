@@ -1,8 +1,8 @@
 <?php
 /**
  * SalesDesk — Sales exec Cars (the cars they listed). UX phase 2 (docs/ux/brief.md §7).
- * Views by status, search, car cards with Pause / Resume in a "⋯" menu (marking a car sold stays with
- * the dealership), and "List a car" as the header button on desktop and a floating button on phones.
+ * Views by status, search, car cards with Edit / Pause / Resume in a "⋯" menu (marking a car sold stays with
+ * the dealership; a sold car leaves this page and its counts, Sfiso 30 Nov 2026), and "List a car" as the header button on desktop and a floating button on phones.
  */
 require_once '../../includes/security.php';
 require_once '../../includes/session.php';
@@ -55,22 +55,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // ── Filters ───────────────────────────────────────────────────
-$filterStatus = in_array($_GET['status'] ?? '', ['active', 'paused', 'sold'], true) ? $_GET['status'] : '';
+$filterStatus = in_array($_GET['status'] ?? '', ['active', 'paused'], true) ? $_GET['status'] : '';   // sold cars aren't shown
 $search       = trim($_GET['q'] ?? '');
 
 // ── Status counts ─────────────────────────────────────────────
 $countsStmt = $pdo->prepare("
     SELECT status, COUNT(*) AS cnt FROM cars
-    WHERE uploaded_by_exec_id = ? GROUP BY status
+    WHERE uploaded_by_exec_id = ? AND status <> 'sold' GROUP BY status
 ");
 $countsStmt->execute([$execId]);
-$statusCounts = ['active' => 0, 'paused' => 0, 'sold' => 0];
+$statusCounts = ['active' => 0, 'paused' => 0];
 foreach ($countsStmt->fetchAll() as $r) {
-    $statusCounts[$r['status']] = (int)$r['cnt'];
+    if (isset($statusCounts[$r['status']])) {
+        $statusCounts[$r['status']] = (int) $r['cnt'];
+    }
 }
 
 // ── Load cars — exec-scoped ───────────────────────────────────
-$where  = ['c.uploaded_by_exec_id = ?'];
+$where  = ['c.uploaded_by_exec_id = ?', "c.status <> 'sold'"];
 $params = [$execId];
 if ($filterStatus) { $where[] = 'c.status = ?'; $params[] = $filterStatus; }
 if ($search) {
@@ -102,7 +104,7 @@ $cars = $carsStmt->fetchAll();
 $totalCars = array_sum($statusCounts);
 $viewUrl   = static fn(string $st): string => '/app/exec/inventory' . (($q = array_filter(['status' => $st, 'q' => $search], fn($v) => $v !== '')) ? '?' . http_build_query($q) : '');
 $segItems  = ['all' => ['label' => 'All', 'href' => $viewUrl(''), 'count' => $totalCars]];
-foreach (['active' => 'Active', 'paused' => 'Paused', 'sold' => 'Sold'] as $k => $label) {
+foreach (['active' => 'Active', 'paused' => 'Paused'] as $k => $label) {
     $segItems[$k] = ['label' => $label, 'href' => $viewUrl($k), 'count' => $statusCounts[$k]];
 }
 if ($totalCars === 0) {
@@ -112,7 +114,6 @@ if ($totalCars === 0) {
 } else {
     $emptyHtml = match ($filterStatus) {
         'paused' => sdUiEmpty('No paused cars', 'Every listing is live.', [], 'fa-solid fa-check', 'done'),
-        'sold'   => sdUiEmpty('No sold cars yet', 'Cars the dealership marks as sold show here.', [], 'fa-regular fa-folder-open', 'no-results'),
         default  => sdUiEmpty('No active cars', 'Resume a paused car or list a new one.', [['List a car', '/app/exec/car-upload']], 'fa-solid fa-car'),
     };
 }
@@ -122,7 +123,7 @@ $pageStyles = ['/assets/css/cars.css'];
 ob_start();
 ?>
 
-<?= sdUiPageHeader('Your *cars*', $statusCounts['active'] . ' active · ' . $statusCounts['paused'] . ' paused · ' . $statusCounts['sold'] . ' sold',
+<?= sdUiPageHeader('Your *cars*', $statusCounts['active'] . ' active · ' . $statusCounts['paused'] . ' paused',
     sdUiButton('List a car', '/app/exec/car-upload', 'primary', 'fa-solid fa-plus')) ?>
 
 <?= sdUiSegmented($segItems, $filterStatus ?: 'all', 'Cars by status') ?>

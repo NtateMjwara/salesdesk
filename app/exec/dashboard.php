@@ -28,7 +28,7 @@ $carStatsStmt = $pdo->prepare("
         COUNT(CASE WHEN status = 'active' THEN 1 END) AS active_cars,
         COUNT(*)                                      AS total_cars
     FROM cars
-    WHERE uploaded_by_exec_id = ?
+    WHERE uploaded_by_exec_id = ? AND status <> 'sold'   -- sold cars are off SalesDesk (30 Nov 2026)
 ");
 $carStatsStmt->execute([$execId]);
 $stats = $carStatsStmt->fetch();
@@ -82,7 +82,7 @@ $carsStmt = $pdo->prepare("
     FROM cars c
     LEFT JOIN leads l ON l.car_id = c.id
     LEFT JOIN broker_inventory bi ON bi.car_id = c.id
-    WHERE c.uploaded_by_exec_id = ?
+    WHERE c.uploaded_by_exec_id = ? AND c.status <> 'sold'
     GROUP BY c.id
     ORDER BY c.created_at DESC
     LIMIT 5

@@ -72,6 +72,9 @@ decisions win. Undecided items are marked **(undecided)**: ask before building o
   when the buyer enquired, so editing a car only changes it for new enquiries (0032). **Imported cars:** the stock feed
   owns price, details and photos (read-only on the edit page); commission, features and network-only stay editable, and
   refreshes never overwrite commission.
+- **Sold cars leave the portal** (30 Nov 2026): marking a car sold takes it off SalesDesk, so it also leaves the dealer and
+  exec Cars pages, their counts and the dashboards' car lists. The row stays in the database (its leads and commissions
+  need it), and leads on it still show in Leads. Analytics still counts it in its period's top cars and deals.
 
 ## Content admin
 - Whether content pages stay open to all admins: **(undecided)**. Most content features were removed in October,

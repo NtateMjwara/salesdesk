@@ -30,7 +30,7 @@ $e = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8')
         $menu[] = ['resume', 'fa-solid fa-play', 'Resume listing', ''];
     }
     if (in_array('sold', $carActions, true) && in_array($car['status'], ['active', 'paused'], true)) {
-        $menu[] = ['sold', 'fa-solid fa-check', 'Mark as sold', sdUiConfirmAttrs('Mark the ' . $title . ' as sold?', 'It comes off brokers’ desks and stops taking enquiries.', 'Mark as sold', false)];
+        $menu[] = ['sold', 'fa-solid fa-check', 'Mark as sold', sdUiConfirmAttrs('Mark the ' . $title . ' as sold?', 'It comes off SalesDesk: brokers’ desks, enquiries and your Cars list. This can’t be undone here.', 'Mark as sold', false)];
     }
   ?>
   <article class="car-card">

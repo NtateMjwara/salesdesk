@@ -43,7 +43,6 @@ $statsStmt = $pdo->prepare("
     SELECT
         COUNT(DISTINCT CASE WHEN c.status = 'active' THEN c.id END)      AS active_listings,
         COUNT(DISTINCT CASE WHEN c.status = 'paused' THEN c.id END)      AS paused_listings,
-        COUNT(DISTINCT CASE WHEN c.status = 'sold'   THEN c.id END)      AS sold_listings,
         COUNT(DISTINCT CASE
             WHEN l.created_at >= DATE_FORMAT(NOW(),'%Y-%m-01')
             THEN l.id END)                                                AS leads_this_month,
@@ -104,7 +103,7 @@ $recentCarsStmt = $pdo->prepare("
     LEFT JOIN broker_inventory bi ON bi.car_id = c.id
     LEFT JOIN sales_executives se ON se.id = c.uploaded_by_exec_id
     LEFT JOIN profiles p ON p.user_id = se.user_id
-    WHERE c.dealer_id = ?
+    WHERE c.dealer_id = ? AND c.status <> 'sold'   -- sold cars are off SalesDesk (30 Nov 2026)
     GROUP BY c.id
     ORDER BY c.created_at DESC
     LIMIT 6
@@ -216,7 +215,7 @@ ob_start();
 
 <div class="ui-stats">
   <?= sdUiStat((string) $stats['active_listings'], 'Active listings',
-      $stats['paused_listings'] > 0 ? $stats['paused_listings'] . ' paused' : $stats['sold_listings'] . ' sold all time', '/app/dealer/inventory', 'blue') ?>
+      $stats['paused_listings'] > 0 ? $stats['paused_listings'] . ' paused' : '', '/app/dealer/inventory', 'blue') ?>
   <?= sdUiStat((string) $stats['leads_this_month'], 'Leads this month', $stats['leads_all_time'] . ' all time', '/app/dealer/leads', 'amber') ?>
   <?= sdUiStat($convRate . '%', 'Conversion', $stats['deals_closed'] . ' of ' . $stats['leads_all_time'] . ' closed', null, 'green') ?>
   <?= sdUiStat($revLabel, 'Revenue attributed', 'from broker-sourced sales') ?>

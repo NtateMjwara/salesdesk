@@ -50,23 +50,20 @@ if (!isset($validRanges[$range])) $range = '90';
 $since = "DATE_SUB(NOW(), INTERVAL {$range} DAY)";
 
 // ── Overall summary ────────────────────────────────────────────
+// SPEED (30 Nov 2026): separate counts instead of one cars × leads join, which grew with cars × leads.
+// Revenue is the paid commissions' car prices (the old join multiplied it by the dealer's car count).
 $summaryStmt = $pdo->prepare("
     SELECT
-        COUNT(DISTINCT CASE WHEN l.created_at >= {$since} THEN l.id END)           AS leads_period,
-        COUNT(DISTINCT l.id)                                                         AS leads_all_time,
-        COUNT(DISTINCT CASE WHEN l.status = 'closed' AND l.created_at >= {$since}
-                            THEN l.id END)                                           AS deals_period,
-        COUNT(DISTINCT CASE WHEN l.status = 'closed' THEN l.id END)                 AS deals_all_time,
-        COALESCE(SUM(CASE WHEN cm.status = 'paid' AND cm.created_at >= {$since}
-                          THEN c.price END), 0)                                      AS revenue_period,
-        COUNT(DISTINCT CASE WHEN c.status = 'active' THEN c.id END)                 AS active_listings
-    FROM dealers d
-    LEFT JOIN cars c  ON c.dealer_id = d.id
-    LEFT JOIN leads l ON l.dealer_id = d.id
-    LEFT JOIN commissions cm ON cm.lead_id = l.id
-    WHERE d.id = ?
+        (SELECT COUNT(*) FROM leads WHERE dealer_id = :d1 AND created_at >= {$since})                     AS leads_period,
+        (SELECT COUNT(*) FROM leads WHERE dealer_id = :d2)                                                AS leads_all_time,
+        (SELECT COUNT(*) FROM leads WHERE dealer_id = :d3 AND status = 'closed' AND created_at >= {$since}) AS deals_period,
+        (SELECT COUNT(*) FROM leads WHERE dealer_id = :d4 AND status = 'closed')                          AS deals_all_time,
+        (SELECT COALESCE(SUM(c.price), 0) FROM leads l JOIN commissions cm ON cm.lead_id = l.id
+           JOIN cars c ON c.id = l.car_id
+           WHERE l.dealer_id = :d5 AND cm.status = 'paid' AND cm.created_at >= {$since})                   AS revenue_period,
+        (SELECT COUNT(*) FROM cars WHERE dealer_id = :d6 AND status = 'active')                            AS active_listings
 ");
-$summaryStmt->execute([$dealerId]);
+$summaryStmt->execute([':d1' => $dealerId, ':d2' => $dealerId, ':d3' => $dealerId, ':d4' => $dealerId, ':d5' => $dealerId, ':d6' => $dealerId]);
 $summary = $summaryStmt->fetch();
 
 $convRate = $summary['leads_period'] > 0

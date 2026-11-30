@@ -87,6 +87,8 @@ require_once 'includes/database.php';
 require_once __DIR__ . '/includes/vip_network.php';   // 4a: network-only cars stay off platform listings
 require_once 'includes/functions.php';
 require_once 'includes/visitor.php';
+require_once 'includes/listing-helpers.php';   // SPEED: first desk per car for the cars on screen only
+require_once 'includes/cache.php';             // SPEED: inventory counts cached for 2 minutes
 
 applyCachePolicy('public');
 
@@ -107,13 +109,14 @@ $visitor = initVisitorSession();
 // itself. Query now matches cars-for-sale/index.php's own count query
 // exactly: status=active + dealer active, no desk gate.
 try {
-    $totalCars = (int) $pdo->query("
-        SELECT COUNT(DISTINCT c.id)
+    // SPEED (30 Nov 2026): the inventory counts on this page are cached for 2 minutes (includes/cache.php).
+    $totalCars = (int) sdCache('home_total_cars', 120, static fn() => (int) $pdo->query("
+        SELECT COUNT(*)
         FROM cars c
         JOIN dealers d ON d.id = c.dealer_id
         WHERE c.status = 'active' AND " . sdPublicCarSql('c') . "
           AND d.is_active = 1
-    ")->fetchColumn();
+    ")->fetchColumn());
 } catch (Throwable) {
     $totalCars = 0;
 }
@@ -125,7 +128,7 @@ try {
 // no desk gate). Dropped the JOIN, added d.is_active=1 to match the
 // dealer-active guard cars-for-sale/index.php's own $where uses.
 try {
-    $provStmt = $pdo->query("
+    $provRows = sdCache('home_province_counts', 120, static fn() => $pdo->query("
         SELECT a.province, COUNT(DISTINCT c.id) AS cnt
         FROM cars c
         JOIN dealers d           ON d.id  = c.dealer_id
@@ -135,9 +138,9 @@ try {
           AND a.province IS NOT NULL
         GROUP BY a.province
         ORDER BY cnt DESC
-    ");
+    ")->fetchAll());
     $provCounts = [];
-    foreach ($provStmt->fetchAll() as $row) {
+    foreach ($provRows as $row) {
         $provCounts[$row['province']] = (int) $row['cnt'];
     }
 } catch (Throwable) {
@@ -162,33 +165,18 @@ try {
             d.company_name        AS dealer_name,
             a.city                AS dealer_city,
             a.province            AS dealer_province,
-            first_desk.desk_slug,
-            first_desk.desk_name,
-            first_desk.tracking_code AS desk_tracking_code
+            d.id AS dealer_id
         FROM cars c
         JOIN dealers d        ON d.id  = c.dealer_id
         LEFT JOIN addresses a ON a.id  = d.address_id
-        LEFT JOIN (
-            SELECT bi2.car_id,
-                   sd2.slug         AS desk_slug,
-                   sd2.display_name AS desk_name,
-                   bi2.tracking_code
-            FROM broker_inventory bi2
-            JOIN salesdesks sd2 ON sd2.id = bi2.salesdesk_id
-            WHERE bi2.added_at = (
-                SELECT MIN(bi3.added_at)
-                FROM broker_inventory bi3
-                WHERE bi3.car_id = bi2.car_id
-            )
-            GROUP BY bi2.car_id
-        ) first_desk ON first_desk.car_id = c.id
         WHERE c.status = 'active' AND " . sdPublicCarSql('c') . "
           AND d.is_active = 1
         ORDER BY c.created_at DESC
         LIMIT 8
     ");
     $featuredStmt->execute();
-    $featuredCars = $featuredStmt->fetchAll();
+    // SPEED (30 Nov 2026): the first desk to list each car, looked up for these 8 cars only.
+    $featuredCars = sdAttachFirstDesks($pdo, $featuredStmt->fetchAll());
 } catch (Throwable) {
     $featuredCars = [];
 }
@@ -219,22 +207,10 @@ try {
         SELECT
             c.id, c.slug AS car_slug, c.make, c.model, c.year, c.price,
             c.mileage, c.image_urls, c.condition_type, c.fuel_type,
-            d.company_name AS dealer_name,
-            first_desk.desk_slug
+            d.company_name AS dealer_name
         FROM car_views cv
         JOIN cars c    ON c.id = cv.car_id
         JOIN dealers d ON d.id = c.dealer_id
-        LEFT JOIN (
-            SELECT bi2.car_id, sd2.slug AS desk_slug
-            FROM broker_inventory bi2
-            JOIN salesdesks sd2 ON sd2.id = bi2.salesdesk_id
-            WHERE bi2.added_at = (
-                SELECT MIN(bi3.added_at)
-                FROM broker_inventory bi3
-                WHERE bi3.car_id = bi2.car_id
-            )
-            GROUP BY bi2.car_id
-        ) first_desk ON first_desk.car_id = c.id
         WHERE cv.visitor_session_id = ?
           AND cv.viewed_at >= ?
           AND c.status = 'active' AND " . sdPublicCarSql('c') . "
@@ -244,7 +220,7 @@ try {
         LIMIT 5
     ");
     $recentStmt->execute([$visitor['id'], recentlyViewedCutoff()]);
-    $recentlyViewed = $recentStmt->fetchAll();
+    $recentlyViewed = sdAttachFirstDesks($pdo, $recentStmt->fetchAll());
 
     // Full count for the tab badge + "View all (N)"
     $recentCountStmt = $pdo->prepare("
@@ -276,27 +252,15 @@ try {
             SELECT
                 c.id, c.slug AS car_slug, c.make, c.model, c.year, c.price,
                 c.mileage, c.image_urls, c.condition_type, c.fuel_type,
-                d.company_name AS dealer_name,
-                first_desk.desk_slug
+                d.company_name AS dealer_name
             FROM cars c
             JOIN dealers d ON d.id = c.dealer_id
-            LEFT JOIN (
-                SELECT bi2.car_id, sd2.slug AS desk_slug
-                FROM broker_inventory bi2
-                JOIN salesdesks sd2 ON sd2.id = bi2.salesdesk_id
-                WHERE bi2.added_at = (
-                    SELECT MIN(bi3.added_at)
-                    FROM broker_inventory bi3
-                    WHERE bi3.car_id = bi2.car_id
-                )
-                GROUP BY bi2.car_id
-            ) first_desk ON first_desk.car_id = c.id
             WHERE c.id IN ($placeholders)
               AND c.status = 'active' AND " . sdPublicCarSql('c') . "
               AND d.is_active = 1
         ");
         $wishStmt->execute($wishlistIds);
-        $wishlistCars = $wishStmt->fetchAll();
+        $wishlistCars = sdAttachFirstDesks($pdo, $wishStmt->fetchAll());
 
         $order = array_flip($wishlistIds);
         usort($wishlistCars, function ($a, $b) use ($order) {
@@ -312,19 +276,19 @@ try {
 // every number shown matches what /cars-for-sale/ renders on click.
 $facetBase = "FROM cars c JOIN dealers d ON d.id = c.dealer_id WHERE c.status = 'active' AND " . sdPublicCarSql('c') . " AND d.is_active = 1";
 try {
-    $makeCounts = $pdo->query("SELECT c.make, COUNT(*) AS cnt {$facetBase} GROUP BY c.make ORDER BY c.make")
-                      ->fetchAll(PDO::FETCH_KEY_PAIR);
+    $makeCounts = sdCache('home_make_counts', 120, static fn() => $pdo->query("SELECT c.make, COUNT(*) AS cnt {$facetBase} GROUP BY c.make ORDER BY c.make")
+                      ->fetchAll(PDO::FETCH_KEY_PAIR));
 } catch (Throwable) { $makeCounts = []; }
 try {
-    $conditionCounts = $pdo->query("SELECT c.condition_type, COUNT(*) {$facetBase} GROUP BY c.condition_type")
-                           ->fetchAll(PDO::FETCH_KEY_PAIR);
+    $conditionCounts = sdCache('home_condition_counts', 120, static fn() => $pdo->query("SELECT c.condition_type, COUNT(*) {$facetBase} GROUP BY c.condition_type")
+                           ->fetchAll(PDO::FETCH_KEY_PAIR));
 } catch (Throwable) { $conditionCounts = []; }
 try {
-    $bodyCounts = $pdo->query("SELECT c.body_type, COUNT(*) {$facetBase} AND c.body_type IS NOT NULL GROUP BY c.body_type")
-                      ->fetchAll(PDO::FETCH_KEY_PAIR);
+    $bodyCounts = sdCache('home_body_counts', 120, static fn() => $pdo->query("SELECT c.body_type, COUNT(*) {$facetBase} AND c.body_type IS NOT NULL GROUP BY c.body_type")
+                      ->fetchAll(PDO::FETCH_KEY_PAIR));
 } catch (Throwable) { $bodyCounts = []; }
 try {
-    $verifiedDealers = (int) $pdo->query("SELECT COUNT(*) FROM dealers WHERE is_active = 1 AND verification_status = 'verified'")->fetchColumn();
+    $verifiedDealers = (int) sdCache('home_verified_dealers', 120, static fn() => (int) $pdo->query("SELECT COUNT(*) FROM dealers WHERE is_active = 1 AND verification_status = 'verified'")->fetchColumn());
 } catch (Throwable) { $verifiedDealers = 0; }
 
 // ── Live: Saved Searches ────────────────────────────────────────

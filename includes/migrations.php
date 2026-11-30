@@ -1,6 +1,6 @@
 <?php
 /**
- * SalesDesk — In-app migration runner  (0012–0033)
+ * SalesDesk — In-app migration runner  (0012–0034)
  *
  * WHY: pasting a migration into a web SQL tool (app/admin/database.php,
  * or phpMyAdmin on some hosts) sends the SQL in the request body. Hosting
@@ -39,6 +39,7 @@ const SD_MIGRATIONS = [
     '0031_broker_stock_emails.sql'          => 'Broker stock email: the Monday email of new cars to add to a desk, with opt-out',
     '0032_lead_commission_lock.sql'         => 'Car editing: each lead keeps the commission and price from when the buyer enquired',
     '0033_vehicle_vocabulary.sql'           => 'Vehicle names: one list of makes, models and body types; tidies every existing car',
+    '0034_speed_indexes.sql'                => 'Speed: indexes for desk listings and newest cars (pages stay fast as imported stock grows)',
 ];
 
 /**

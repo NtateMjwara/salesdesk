@@ -36,7 +36,8 @@ if (!function_exists('sdAttachFirstDesks')) {
 
         $placeholders = implode(',', array_fill(0, count($ids), '?'));
         $stmt = $pdo->prepare("
-            SELECT bi.car_id, sd.slug AS desk_slug, sd.display_name AS desk_name
+            SELECT bi.car_id, sd.slug AS desk_slug, sd.display_name AS desk_name,
+                   bi.tracking_code AS desk_tracking_code, sd.id AS salesdesk_id
             FROM broker_inventory bi
             JOIN salesdesks sd ON sd.id = bi.salesdesk_id
             WHERE bi.car_id IN ({$placeholders})
@@ -54,8 +55,10 @@ if (!function_exists('sdAttachFirstDesks')) {
 
         foreach ($cars as &$car) {
             $desk = $first[(int) $car['id']] ?? null;
-            $car['desk_slug'] = $desk['desk_slug'] ?? null;
-            $car['desk_name'] = $desk['desk_name'] ?? null;
+            $car['desk_slug']          = $desk['desk_slug'] ?? null;
+            $car['desk_name']          = $desk['desk_name'] ?? null;
+            $car['desk_tracking_code'] = $desk['desk_tracking_code'] ?? null;
+            $car['salesdesk_id']       = isset($desk['salesdesk_id']) ? (int) $desk['salesdesk_id'] : null;
         }
         unset($car);
 

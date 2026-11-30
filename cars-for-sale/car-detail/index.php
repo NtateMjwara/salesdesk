@@ -330,20 +330,8 @@ $relStmt = $pdo->prepare("
         c2.id, c2.slug AS car_slug, c2.make, c2.model, c2.variant, c2.year,
         c2.price, c2.mileage, c2.image_urls, c2.condition_type,
         c2.fuel_type, c2.transmission,
-        -- For related cards, use the first-listed desk for each related car
-        first_rel.desk_slug AS rel_desk_slug,
-        first_rel.tracking_code AS rel_tracking_code
+        c2.created_at
     FROM cars c2
-    LEFT JOIN (
-        SELECT bi3.car_id, sd3.slug AS desk_slug, bi3.tracking_code
-        FROM broker_inventory bi3
-        JOIN salesdesks sd3 ON sd3.id = bi3.salesdesk_id
-        WHERE bi3.added_at = (
-            SELECT MIN(bi4.added_at) FROM broker_inventory bi4
-            WHERE bi4.car_id = bi3.car_id
-        )
-        GROUP BY bi3.car_id
-    ) first_rel ON first_rel.car_id = c2.id
     WHERE c2.dealer_id = ?
       AND c2.status    = 'active'
       AND " . sdPublicCarSql('c2') . "   -- 4a
@@ -352,36 +340,36 @@ $relStmt = $pdo->prepare("
     LIMIT 4
 ");
 $relStmt->execute([(int)$car['dealer_id'], (int)$car['id']]);
-$relatedCars = $relStmt->fetchAll();
+// SPEED (30 Nov 2026): the first desk to list each related car, looked up for these 4 cars only.
+require_once __DIR__ . '/../../includes/listing-helpers.php';
+$relatedCars = array_map(static function (array $c): array {
+    $c['rel_desk_slug']     = $c['desk_slug'];
+    $c['rel_tracking_code'] = $c['desk_tracking_code'];
+    return $c;
+}, sdAttachFirstDesks($pdo, $relStmt->fetchAll()));
 
 // ── Dealer stats ───────────────────────────────────────────────
+// SPEED: two counts, not a cars × leads join (which grew with both).
 $statsStmt = $pdo->prepare("
     SELECT
-        COUNT(DISTINCT CASE WHEN c3.status='active' THEN c3.id END) AS active_listings,
-        COUNT(DISTINCT l.id)                                          AS total_leads
-    FROM dealers d2
-    LEFT JOIN cars c3 ON c3.dealer_id = d2.id
-    LEFT JOIN leads l ON l.dealer_id  = d2.id
-    WHERE d2.id = ?
+        (SELECT COUNT(*) FROM cars  WHERE dealer_id = :d1 AND status = 'active') AS active_listings,
+        (SELECT COUNT(*) FROM leads WHERE dealer_id = :d2)                       AS total_leads
 ");
-$statsStmt->execute([(int)$car['dealer_id']]);
+$statsStmt->execute([':d1' => (int)$car['dealer_id'], ':d2' => (int)$car['dealer_id']]);
 $dealerStats = $statsStmt->fetch();
 
 // ── Desk stats ─────────────────────────────────────────────────
 if (!$isPlatformCar) {
     $deskStatsStmt = $pdo->prepare("
         SELECT
-            COUNT(DISTINCT bi.id)                                       AS cars_on_desk,
-            COUNT(DISTINCT CASE WHEN c4.status='active' THEN bi.id END) AS active_cars,
-            COUNT(DISTINCT l2.id)                                       AS desk_leads,
-            COUNT(DISTINCT CASE WHEN l2.status='closed' THEN l2.id END) AS desk_closed
-        FROM salesdesks sd4
-        LEFT JOIN broker_inventory bi ON bi.salesdesk_id = sd4.id
-        LEFT JOIN cars c4 ON c4.id = bi.car_id
-        LEFT JOIN leads l2 ON l2.salesdesk_id = sd4.id
-        WHERE sd4.id = ?
+            (SELECT COUNT(*) FROM broker_inventory WHERE salesdesk_id = :s1)                AS cars_on_desk,
+            (SELECT COUNT(*) FROM broker_inventory bi JOIN cars c4 ON c4.id = bi.car_id AND c4.status = 'active'
+              WHERE bi.salesdesk_id = :s2)                                                  AS active_cars,
+            (SELECT COUNT(*) FROM leads WHERE salesdesk_id = :s3)                           AS desk_leads,
+            (SELECT COUNT(*) FROM leads WHERE salesdesk_id = :s4 AND status = 'closed')     AS desk_closed
     ");
-    $deskStatsStmt->execute([(int)$deskRow['salesdesk_id']]);
+    $sid = (int)$deskRow['salesdesk_id'];
+    $deskStatsStmt->execute([':s1' => $sid, ':s2' => $sid, ':s3' => $sid, ':s4' => $sid]);
     $deskStats = $deskStatsStmt->fetch();
 } else {
     // No desk on the platform branch — the SalesDesk info card is

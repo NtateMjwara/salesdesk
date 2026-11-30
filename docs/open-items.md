@@ -131,3 +131,23 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
 - [ ] Buyer stickiness across desks (deferred by decision).
 - [ ] Impersonation ("view as"): deferred.
 - [ ] Launch offer for existing brokers: undecided.
+
+## Speed pass (30 Nov 2026, branch `claude/variant-and-speed`, migration 0034)
+
+Measured locally with ~6 600 cars and ~6 000 desk listings (the server has far more cars since the Motus and Westvaal
+imports). Before → after (median page time, warm):
+
+| Page | Before | After |
+|---|---|---|
+| Homepage | 170 ms | ~20 ms |
+| Cars for sale | 94 ms | ~40 ms |
+| Car page | 35 ms | ~10 ms |
+| Desk directory | 85 ms | ~30 ms |
+| Dealer dashboard | 147 ms | ~20 ms |
+
+Causes found: count queries that joined cars × leads × sales execs (rows multiply as stock grows) on the dealer
+dashboard, dealer analytics and car page; the "first desk" derived table built from every desk listing on the
+homepage, Cars for sale and car page; the same facet counts recomputed on every visit. Phases 1 and 2 made no
+measurable difference. Also fixed: "Revenue attributed" on the dealer dashboard and analytics was inflated by those
+joins. Not measurable locally: car photos served full size from the feeds' hosts, and the server's own load (Monday's
+hourly broker stock email job, the nightly Westvaal import). Still to do: a PageSpeed Insights run on the live site.

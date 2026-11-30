@@ -112,6 +112,8 @@ require_once '../includes/functions.php';
 require_once '../includes/session.php';
 require_once '../includes/filter-whitelists.php';
 require_once '../includes/buyer_search.php';
+require_once '../includes/listing-helpers.php';   // SPEED: first desk per car for the cars on screen only
+require_once '../includes/cache.php';             // SPEED: filter options cached for 2 minutes
 
 applyCachePolicy('public');
 
@@ -169,48 +171,49 @@ if (!in_array($sort, $validSorts, true))           $sort = 'newest';
 
 // ── Filter options fetched from DB ───────────────────────────
 // DATA-1: no broker_inventory JOIN — options must match what the page lists.
-$makes = $pdo->query("
+// SPEED (30 Nov 2026): the filter options are the same for every visitor, so they're cached for 2 minutes.
+$makes = sdCache('browse_make_counts', 120, static fn() => $pdo->query("
     SELECT c.make, COUNT(*) AS cnt FROM cars c
     JOIN dealers d ON d.id = c.dealer_id
     WHERE c.status = 'active' AND " . sdPublicCarSql('c') . " AND d.is_active = 1
     GROUP BY c.make
     ORDER BY c.make
-")->fetchAll(PDO::FETCH_KEY_PAIR);
+")->fetchAll(PDO::FETCH_KEY_PAIR));
 $makeCounts = $makes;
 $makes      = array_keys($makes);
 
-$bodyTypes = $pdo->query("
+$bodyTypes = sdCache('browse_body_types', 120, static fn() => $pdo->query("
     SELECT DISTINCT c.body_type FROM cars c
     JOIN dealers d ON d.id = c.dealer_id
     WHERE c.status = 'active' AND " . sdPublicCarSql('c') . " AND d.is_active = 1 AND c.body_type IS NOT NULL
     ORDER BY c.body_type
-")->fetchAll(PDO::FETCH_COLUMN);
+")->fetchAll(PDO::FETCH_COLUMN));
 
-$provinces = $pdo->query("
+$provinces = sdCache('browse_provinces', 120, static fn() => $pdo->query("
     SELECT DISTINCT a.province
     FROM dealers d
     JOIN addresses a ON a.id = d.address_id
     JOIN cars c ON c.dealer_id = d.id
     WHERE d.is_active = 1 AND a.province IS NOT NULL AND c.status = 'active' AND " . sdPublicCarSql('c') . "
     ORDER BY a.province
-")->fetchAll(PDO::FETCH_COLUMN);
+")->fetchAll(PDO::FETCH_COLUMN));
 
-$desks = $pdo->query("
+$desks = sdCache('browse_desks', 120, static fn() => $pdo->query("
     SELECT DISTINCT sd.slug, sd.display_name
     FROM salesdesks sd
     JOIN broker_inventory bi ON bi.salesdesk_id = sd.id
     JOIN cars c ON c.id = bi.car_id
     WHERE sd.is_active = 1 AND c.status = 'active' AND " . sdPublicCarSql('c') . "
     ORDER BY sd.display_name
-")->fetchAll();
+")->fetchAll());
 
 // Year range from live inventory
-$yearRange = $pdo->query("
+$yearRange = sdCache('browse_year_range', 120, static fn() => $pdo->query("
     SELECT MIN(c.year) AS min_year, MAX(c.year) AS max_year
     FROM cars c
     JOIN dealers d ON d.id = c.dealer_id
     WHERE c.status = 'active' AND " . sdPublicCarSql('c') . " AND d.is_active = 1
-")->fetch();
+")->fetch());
 $yearFloor   = (int) ($yearRange['min_year'] ?? (int) date('Y') - 10);
 $yearCeiling = (int) ($yearRange['max_year'] ?? (int) date('Y'));
 
@@ -361,12 +364,15 @@ $sortSql = match($sort) {
 // Previously this query lacked the LEFT JOIN on $firstDeskSub, so
 // "first_desk.car_id IS NOT NULL" in $wc would have caused a SQL error
 // OR the count excluded that condition entirely, producing a mismatch.
+// SPEED (30 Nov 2026): the "first desk" table (built from every desk listing) is only joined when filtering by
+// desk; otherwise the cards' desks are looked up afterwards for the 24 cars shown (sdAttachFirstDesks).
+$deskJoin = $deskSlug !== '' ? "LEFT JOIN {$firstDeskSub} ON first_desk.car_id = c.id" : '';
 $countSql = "
-    SELECT COUNT(DISTINCT c.id)
+    SELECT COUNT(*)
     FROM cars c
     JOIN dealers d             ON d.id = c.dealer_id
     LEFT JOIN addresses a      ON a.id = d.address_id
-    LEFT JOIN {$firstDeskSub}  ON first_desk.car_id = c.id
+    {$deskJoin}
     {$wc}
 ";
 $countStmt = $pdo->prepare($countSql);
@@ -389,23 +395,19 @@ $carsSql    = "
         d.verification_status  AS dealer_verified,
         a.city                 AS dealer_city,
         a.province              AS dealer_province,
-        first_desk.desk_slug,
-        first_desk.desk_name,
-        first_desk.desk_tracking_code,
-        first_desk.salesdesk_id,
         (SELECT COUNT(*) FROM broker_inventory bi_cnt
          WHERE bi_cnt.car_id = c.id) AS broker_count
     FROM cars c
     JOIN dealers d             ON d.id = c.dealer_id
     LEFT JOIN addresses a      ON a.id = d.address_id
-    LEFT JOIN {$firstDeskSub}  ON first_desk.car_id = c.id
+    {$deskJoin}
     {$wc}
     ORDER BY {$sortSql}
     LIMIT ? OFFSET ?
 ";
 $carsStmt = $pdo->prepare($carsSql);
 $carsStmt->execute($listParams);
-$cars = $carsStmt->fetchAll();
+$cars = sdAttachFirstDesks($pdo, $carsStmt->fetchAll());
 
 // ── FIX-D: Active filter count — !== null guards ──────────────
 // Previously used truthiness checks, so a value of 0 would not

@@ -105,14 +105,18 @@ c/                    legacy /c/ redirect shims only
   (`--check` lists any missing) and uploading the regenerated files. Write icon names out in full, never `'fa-' . $x`.
 - **Vehicle names** go through `includes/vehicle_vocab.php` (`sdVocabNormalise()`, `sdVocabBodyType()`): importers via
   `vocabNames()` in `NormalizesVehicleFields`, the car form via `sdCarParseDetails()`. Never write a raw make/model.
+- **Speed** (30 Nov 2026, measured on ~6 600 cars): never count across a join of two growing tables (cars × leads ×
+  execs multiplies rows); use one subquery per count. Never join the "first desk" derived table to list cars: fetch the
+  page, then `sdAttachFirstDesks()` (`includes/listing-helpers.php`). Public, non-personal aggregates (facet counts,
+  directory figures, filter options) go through `sdCache()` (`includes/cache.php`, 2 minutes).
 - **Buyer search** (`q`) goes through `includes/buyer_search.php`: browse pages redirect with `sdSearchRedirectUrl()`,
   APIs use `sdSearchParse()` / `sdSearchWhere()`. A page with a car search must also honour `model`, `gearbox`, `drive`,
   `cab` (`sdSearchExtraParams()` / `sdSearchExtraWhere()`). Professional pages set `$navMode = 'pro'`.
 
 **Database**
 - New migration = `db/00NN_name.sql`, idempotent (safe to re-run). Register it in `SD_MIGRATIONS` in
-  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0033** (the vehicle
-  vocabulary). The next new one is 0034.
+  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0034** (speed
+  indexes). The next new one is 0035.
 - Never drop tables holding real data without Sfiso's say-so. The October 2026 lean-up removed features but kept their tables.
 - Never run anything against production. Use a local copy.
 

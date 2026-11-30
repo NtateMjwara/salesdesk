@@ -38,30 +38,23 @@ if (!$dealer) {
 
 $dealerId = (int) $dealer['dealer_id'];
 
-// ── KPI stats — single query ──────────────────────────────────
+// ── KPI stats ─────────────────────────────────────────────────
+// SPEED (30 Nov 2026): one small query per table. The old single query joined cars × leads × execs, so it
+// grew with (cars × leads × execs) rows: slow for any dealer with imported stock.
 $statsStmt = $pdo->prepare("
     SELECT
-        COUNT(DISTINCT CASE WHEN c.status = 'active' THEN c.id END)      AS active_listings,
-        COUNT(DISTINCT CASE WHEN c.status = 'paused' THEN c.id END)      AS paused_listings,
-        COUNT(DISTINCT CASE
-            WHEN l.created_at >= DATE_FORMAT(NOW(),'%Y-%m-01')
-            THEN l.id END)                                                AS leads_this_month,
-        COUNT(DISTINCT l.id)                                              AS leads_all_time,
-        COUNT(DISTINCT CASE WHEN l.status = 'closed' THEN l.id END)      AS deals_closed,
-        COALESCE(SUM(CASE WHEN cm.status = 'paid' THEN c2.price END), 0) AS attributed_revenue,
-        COUNT(DISTINCT se.id)                                             AS exec_count,
-        COUNT(DISTINCT CASE
-            WHEN se.verification_status = 'pending'
-            THEN se.id END)                                               AS pending_execs
-    FROM dealers d
-    LEFT JOIN cars c  ON c.dealer_id = d.id
-    LEFT JOIN leads l ON l.dealer_id = d.id
-    LEFT JOIN commissions cm ON cm.lead_id = l.id
-    LEFT JOIN cars c2 ON c2.id = l.car_id
-    LEFT JOIN sales_executives se ON se.dealer_id = d.id
-    WHERE d.id = ?
+        (SELECT COUNT(*) FROM cars WHERE dealer_id = :d1 AND status = 'active')                        AS active_listings,
+        (SELECT COUNT(*) FROM cars WHERE dealer_id = :d2 AND status = 'paused')                        AS paused_listings,
+        (SELECT COUNT(*) FROM leads WHERE dealer_id = :d3 AND created_at >= DATE_FORMAT(NOW(),'%Y-%m-01')) AS leads_this_month,
+        (SELECT COUNT(*) FROM leads WHERE dealer_id = :d4)                                            AS leads_all_time,
+        (SELECT COUNT(*) FROM leads WHERE dealer_id = :d5 AND status = 'closed')                      AS deals_closed,
+        (SELECT COALESCE(SUM(c2.price), 0) FROM leads l JOIN commissions cm ON cm.lead_id = l.id AND cm.status = 'paid'
+           JOIN cars c2 ON c2.id = l.car_id WHERE l.dealer_id = :d6)                                  AS attributed_revenue,
+        (SELECT COUNT(*) FROM sales_executives WHERE dealer_id = :d7)                                 AS exec_count,
+        (SELECT COUNT(*) FROM sales_executives WHERE dealer_id = :d8 AND verification_status = 'pending') AS pending_execs
 ");
-$statsStmt->execute([$dealerId]);
+$statsStmt->execute([':d1' => $dealerId, ':d2' => $dealerId, ':d3' => $dealerId, ':d4' => $dealerId,
+                     ':d5' => $dealerId, ':d6' => $dealerId, ':d7' => $dealerId, ':d8' => $dealerId]);
 $stats = $statsStmt->fetch();
 
 $convRate = ($stats['leads_all_time'] > 0)
@@ -90,23 +83,25 @@ $recentLeadsStmt->execute([$dealerId]);
 $recentLeads = $recentLeadsStmt->fetchAll();
 
 // ── Recent listings ───────────────────────────────────────────
+// SPEED: the newest 6 cars first, then their counts (not every car's leads and desks, grouped).
 $recentCarsStmt = $pdo->prepare("
     SELECT c.id, c.make, c.model, c.year, c.price, c.status,
            c.commission_type, c.commission_value, c.image_urls,
            c.created_at,
-           COUNT(DISTINCT l.id) AS lead_count,
-           COUNT(DISTINCT bi.id) AS broker_count,
+           (SELECT COUNT(*) FROM leads l WHERE l.car_id = c.id)            AS lead_count,
+           (SELECT COUNT(*) FROM broker_inventory bi WHERE bi.car_id = c.id) AS broker_count,
            se.id AS exec_id,
            CONCAT(p.first_name, ' ', p.last_name) AS exec_name
-    FROM cars c
-    LEFT JOIN leads l ON l.car_id = c.id
-    LEFT JOIN broker_inventory bi ON bi.car_id = c.id
+    FROM (
+        SELECT id FROM cars
+        WHERE dealer_id = ? AND status <> 'sold'   -- sold cars are off SalesDesk (30 Nov 2026)
+        ORDER BY created_at DESC
+        LIMIT 6
+    ) newest
+    JOIN cars c ON c.id = newest.id
     LEFT JOIN sales_executives se ON se.id = c.uploaded_by_exec_id
     LEFT JOIN profiles p ON p.user_id = se.user_id
-    WHERE c.dealer_id = ? AND c.status <> 'sold'   -- sold cars are off SalesDesk (30 Nov 2026)
-    GROUP BY c.id
     ORDER BY c.created_at DESC
-    LIMIT 6
 ");
 $recentCarsStmt->execute([$dealerId]);
 $recentCars = $recentCarsStmt->fetchAll();

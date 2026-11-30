@@ -143,8 +143,9 @@ networks (0020–0021), PayFast billing for brokers and Business Pro (0022, 0026
 perks (0024–0025), Enterprise invoicing (0026), and the dynamic /pricing page.
 
 Live: the **CRM in the portal** v1 (`docs/crm/spec.md`) and Admin → Scheduled jobs (0028), and PayFast billing (live
-mode). Built on `claude/edit-car`: **editing a listed car** (`docs/decisions/car-editing.md`, 0032). Open branches with
-importer work (Motus, Westvaal, stock emails, import hub) hold 0029–0031.
+mode). Also on `main`: **editing a listed car** (`docs/decisions/car-editing.md`, 0032), sold cars hidden across the
+portal, the broker My desk / Marketplace alignment, and the public mobile pass (`docs/decisions/public-ux-system.md`).
+Next: the buyer experience plan (`docs/decisions/buyer-experience.md`), phase 1 (one vehicle vocabulary).
 In progress: the **logged-in UX campaign** (`docs/ux/brief.md`, branch `claude/ux`). Phases 1 (design system, new app
 shell, UI kit), 2 (dealer and exec screens) and 3 (broker screens) are built. Phase 4 (admin) ships in two parts: part one
 (lists and detail pages, branch `claude/ux-admin`) and part two (Payouts, Plans, Dashboard, Audit, system pages and an

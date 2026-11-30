@@ -173,7 +173,7 @@ a.ui-row:hover { background: var(--bg2); text-decoration: none; }
 .ui-row__go { color: var(--border2); font-size: 13px; flex-shrink: 0; }
 
 /* ── Data table: desktop density, list rows on phones ────── */
-.ui-table-wrap { background: var(--white); border: 1px solid var(--border); border-radius: var(--r-md); overflow: hidden; }
+.ui-table-wrap { background: var(--white); border: 1px solid var(--border); border-radius: var(--r-md); overflow-x: auto; }   /* never clip a column: scroll as a last resort */
 .ui-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .ui-table th {
   text-align: left; padding: 10px 16px; background: var(--bg2); border-bottom: 1px solid var(--border);
@@ -385,7 +385,7 @@ select.ui-input { appearance: none; padding-right: 36px; cursor: pointer;
 .ui-reason__opt { font-weight: 400; color: var(--faint); }
 .ui-inline-form { display: inline-flex; margin: 0; }
 .ui-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.ui-table td .ui-actions { justify-content: flex-end; flex-wrap: nowrap; }
+.ui-table td .ui-actions { justify-content: flex-end; flex-wrap: wrap; }
 @media (max-width: 767px) { .ui-table td .ui-actions { justify-content: flex-start; flex-wrap: wrap; } }
 .ui-section-title { font-size: 18px; font-weight: 600; color: var(--text); margin: 24px 0 12px; display: flex; align-items: center; gap: 8px; }
 /* A sheet opened inside a list (a stacking context) must never sit under the tab bar on phones. */

@@ -492,3 +492,17 @@ form.adm-head-action { margin: 0 0 0 auto; }
 .adm-count { font-size: 14px; font-weight: 500; color: var(--muted); }
 .adm-ref { width: 160px; font-family: var(--mono); }
 @media (max-width: 767px) { .adm-ref { width: 100%; } }
+
+/* Users table fits a laptop screen (fix 29 Nov 2026): long emails are cut with "…" (full email on hover and on the
+   user page), dates don't break mid-way, and the actions column keeps room for both buttons. */
+@media (min-width: 768px) {
+  .ui-table.adm-users .adm-user__text { max-width: 230px; }
+  .ui-table.adm-users .adm-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 230px; display: block; }
+  .ui-table.adm-users td[data-label="Activity"] span, .ui-table.adm-users td[data-label="Status"] .ui-pill { white-space: nowrap; }
+  .ui-table.adm-users th, .ui-table.adm-users td { padding-left: 12px; padding-right: 12px; }
+  .ui-table.adm-users td:last-child { min-width: 236px; }
+  .ui-table.adm-users th { white-space: nowrap; }
+}
+@media (min-width: 768px) and (max-width: 1365px) {
+  .ui-table.adm-users .adm-user__text, .ui-table.adm-users .adm-sub { max-width: 170px; }
+}

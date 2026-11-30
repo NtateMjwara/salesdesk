@@ -296,7 +296,7 @@ ob_start();
         <th>Role</th>
         <th>Status</th>
         <th>Activity</th>
-        <th class="is-num">Plan · cars</th>
+        <th class="is-num">Plan</th>
         <th><span class="sr-only">Actions</span></th>
       </tr>
     </thead>
@@ -322,7 +322,7 @@ ob_start();
       <td class="is-primary">
         <a class="adm-user" href="<?= $userLink ?>">
           <span class="ui-row__lead" aria-hidden="true"><?= htmlspecialchars(uaInitials($u)) ?></span>
-          <span class="adm-user__text"><span class="adm-user__email"><?= htmlspecialchars($u['email']) ?></span>
+          <span class="adm-user__text"><span class="adm-user__email" title="<?= htmlspecialchars($u['email']) ?>"><?= htmlspecialchars($u['email']) ?></span>
           <?php if ($nameLine !== ''): ?><span class="adm-sub"><?= htmlspecialchars($nameLine) ?></span><?php endif; ?></span>
         </a>
       </td>
@@ -336,7 +336,7 @@ ob_start();
         <span class="adm-stack"><span>Joined <?= date('d M Y', strtotime($u['created_at'])) ?></span>
         <span class="adm-sub">Last in <?= $u['last_login'] ? date('d M Y', strtotime($u['last_login'])) : 'never' ?></span></span>
       </td>
-      <td class="is-num" data-label="Plan · cars">
+      <td class="is-num" data-label="Plan">
         <?php if ($u['role'] === 'broker' && ($ps = $planSummaries[$uid] ?? null)): ?>
         <span class="adm-stack"><span class="adm-sub"><?= htmlspecialchars($ps['plan']) ?><?= $ps['comped'] ? ' (comped)' : '' ?></span>
         <span title="<?= $ps['custom'] ? 'Custom limit' : 'Plan limit' ?>"><?= sdLimitText($ps['limit']) ?><?= $ps['custom'] ? '*' : '' ?></span></span>

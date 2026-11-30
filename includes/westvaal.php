@@ -343,7 +343,7 @@ function sdWestvaalDealerBranch(int $dealerId): ?string
 }
 
 /**
- * Another active dealership already importing this branch (its last Westvaal import was this branch and Westvaal
+ * Another dealership already importing this branch (its last Westvaal import was this branch and Westvaal
  * is still switched on for it). One branch, one dealership: otherwise the same cars would be listed twice.
  * @return array{id:int, company_name:string}|null
  */
@@ -352,7 +352,7 @@ function sdWestvaalBranchClaimedBy(string $branchHash, int $exceptDealerId): ?ar
     $pdo = Database::getInstance();
     $s = $pdo->prepare("
         SELECT DISTINCT vi.dealer_id FROM vehicle_imports vi
-        JOIN dealers d ON d.id = vi.dealer_id AND d.is_active = 1
+        JOIN dealers d ON d.id = vi.dealer_id
         WHERE vi.source_platform = 'westvaal' AND vi.status = 'completed' AND vi.source_ref = ? AND vi.dealer_id <> ?
     ");
     $s->execute([SD_WESTVAAL_REF_PREFIX . $branchHash, $exceptDealerId]);
@@ -365,9 +365,15 @@ function sdWestvaalBranchClaimedBy(string $branchHash, int $exceptDealerId): ?ar
         if (sdImportersReady() && !in_array('westvaal', sdDealerBrandImporterKeys($otherId), true)) {
             continue;                                       // switched off
         }
-        $n = $pdo->prepare("SELECT company_name FROM dealers WHERE id = ?");
+        $n = $pdo->prepare("SELECT company_name, is_active FROM dealers WHERE id = ?");
         $n->execute([$otherId]);
-        return ['id' => $otherId, 'company_name' => (string) $n->fetchColumn()];
+        $other = $n->fetch();
+        // Offline still holds the branch while Westvaal is switched on (a platform-run dealership that isn't live yet).
+        // Before 0029 there's no switch, so an offline dealership lets the branch go, as before.
+        if (!$other || (!sdImportersReady() && !(int) $other['is_active'])) {
+            continue;
+        }
+        return ['id' => $otherId, 'company_name' => (string) $other['company_name']];
     }
     return null;
 }
@@ -386,7 +392,7 @@ function sdWestvaalRefreshTargets(): array
     $dealers = $pdo->query("
         SELECT d.id, d.company_name FROM dealers d
         JOIN dealer_importers di ON di.dealer_id = d.id AND di.importer_key = 'westvaal'
-        WHERE d.is_active = 1 ORDER BY d.id
+        ORDER BY d.id   -- offline ones too: their stock stays current for when they go live (cars hidden until then)
     ")->fetchAll();
     $comm = $pdo->prepare("
         SELECT commission_type, commission_value FROM cars

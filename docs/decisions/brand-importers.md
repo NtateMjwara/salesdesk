@@ -52,7 +52,31 @@ So:
 - **Polite crawling:** one request at a time, a one-second pause, an honest user agent
   (`SalesDeskImporter/1.0`), only addresses robots.txt allows.
 
+## Westvaal branches as SalesDesk dealerships (30 Nov 2026)
+
+Sfiso: prepopulate SalesDesk with the Westvaal dealerships (except Westvaal Secunda, already on SalesDesk); they're
+**run by the platform until a dealer principal joins**.
+
+- **Admin → Dealerships → Westvaal branches** (`app/admin/westvaal-branches.php`, `includes/westvaal_branches.php`,
+  superadmin + step-up). The branch list comes from the nightly stock copy, so the stock job must have run first.
+- Each branch is shown as **new** (ticked), **looks like** an existing dealership by name (not ticked, e.g. Westvaal
+  Secunda before its first Westvaal import), or **linked** (a dealership already imports it; can't be added again).
+- Each ticked branch becomes a platform-managed dealership (`user_id` NULL, verified, its own business account, the
+  superadmin as operating manager) with Westvaal switched on, linked to its branch by a first import with the
+  commission set on the page (pre-filled from the newest Westvaal car on SalesDesk). The imports run after the page
+  has answered.
+- **Offline for now** is the default: cars are loaded and kept current but hidden (dealership `is_active` = 0) until a
+  superadmin brings it online, because closing a deal sends a commission invoice and there's no agreement with
+  Westvaal yet. "Live straight away" is the other option.
+- So offline dealerships keep their branch and their nightly refresh while Westvaal is switched on for them (before
+  this, only live dealerships did).
+- Handover to a principal later works as for any admin-managed dealership (Platform controls → Handover).
+
 ## Open
+
+- Westvaal branch dealerships have no address yet (the stock pages don't give one): add each one's address so
+  province filters and directions work. They each have their own business account; grouping them under one
+  Westvaal Motor Group account is a later choice.
 
 - Ask Westvaal for a stock feed (Keyloop already sends one to cars.co.za / AutoTrader) once they're a customer, and
   switch the nightly job to it.

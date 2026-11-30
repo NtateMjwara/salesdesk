@@ -1,0 +1,27 @@
+/* SalesDesk: Admin → Westvaal branches. Loaded by app/admin/westvaal-branches.php. */
+
+.wvb-table td { vertical-align: top; }
+.wvb-pick { width: 56px; text-align: center; }
+.wvb-check { width: 22px; height: 22px; margin: 11px 0; accent-color: var(--p); }
+.wvb-name { min-width: 220px; }
+.wvb-error {
+  font-size: 13px; color: var(--red); background: var(--red-bg); border: 1px solid var(--red-b);
+  border-radius: var(--r-md); padding: 8px 10px; margin: .5rem 0;
+}
+.wvb-h3 { font-size: 15px; margin: 1.5rem 0 .5rem; }
+.wvb-choice { border: 0; padding: 0; margin: 0 0 1rem; }
+.wvb-radio { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; min-height: 44px; cursor: pointer; font-size: 14px; }
+.wvb-radio input { width: 20px; height: 20px; margin-top: 2px; flex-shrink: 0; accent-color: var(--p); }
+.wvb-radio .adm-sub { display: block; max-width: 680px; }
+.wvb-comm { display: grid; grid-template-columns: repeat(2, minmax(0, 220px)); gap: 12px; margin: .5rem 0 1rem 30px; }
+.wvb-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.wvb-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: .75rem; }
+.wvb-head .ui-card__title { margin: 0; }
+
+@media (max-width: 767px) {
+  .wvb-name { min-width: 0; width: 100%; }
+  .ui-table td.wvb-pick { width: 100%; text-align: left; justify-content: flex-start; }
+  .ui-table td.wvb-namecell, .ui-table td.wvb-statecell { display: block; text-align: left; }
+  .ui-table td.wvb-namecell::before, .ui-table td.wvb-statecell::before { display: block; margin-bottom: 4px; }
+  .wvb-comm { grid-template-columns: 1fr 1fr; margin-left: 0; }
+}

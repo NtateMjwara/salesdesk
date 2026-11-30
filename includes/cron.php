@@ -392,12 +392,13 @@ function sdCronStartBackground(string $job, int $actorId): array
 }
 
 /**
- * Answer the browser now (a redirect to $location), then run the job in this same PHP process.
- * The session is closed first so the person can keep using SalesDesk while it runs. Works on
- * PHP-FPM (fastcgi_finish_request) and LiteSpeed (litespeed_finish_request); elsewhere the
- * response is flushed with Connection: close, which most servers honour.
+ * Answer the browser now with a redirect to $location, and let this PHP process carry on afterwards (for work
+ * longer than the host lets a web request run). The session is closed first so the person can keep using
+ * SalesDesk meanwhile; set any flash message before calling. Works on PHP-FPM (fastcgi_finish_request) and
+ * LiteSpeed (litespeed_finish_request); elsewhere the response is flushed with Connection: close, which most
+ * servers honour.
  */
-function sdCronRunDetached(string $job, int $actorId, string $location): never
+function sdRespondThenContinue(string $location): void
 {
     ignore_user_abort(true);
     @set_time_limit(0);
@@ -417,6 +418,12 @@ function sdCronRunDetached(string $job, int $actorId, string $location): never
     } elseif (function_exists('litespeed_finish_request')) {
         litespeed_finish_request();
     }
+}
+
+/** Run now for a long job when it can't get its own process: answer the browser, then run it here. */
+function sdCronRunDetached(string $job, int $actorId, string $location): never
+{
+    sdRespondThenContinue($location);
     sdCronInBackground(true);
     sdCronRun($job, 'manual', $actorId);
     exit;

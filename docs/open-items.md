@@ -104,6 +104,9 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
       the result). If the 01:30 run doesn't appear, check the set-up notes on that page (full PHP path, logs folder). Switch Westvaal on per dealership in Platform controls. Built against the site as it was on
       29 Nov 2026 and tested locally with a stand-in site (the build machine can't reach westvaal.co.za), so watch the
       first real run's log in Scheduled jobs.
+- [ ] **Westvaal branch dealerships:** after the first full Westvaal crawl, open Admin → Dealerships → Westvaal
+      branches, check the names, add them (offline by default), then add addresses. Bring them online once there's an
+      agreement with Westvaal.
 - [ ] **Westvaal: ask for a stock feed** once they're a customer (Keyloop already feeds cars.co.za / AutoTrader). Today
       it reads their public pages (Sfiso, 29 Nov 2026). See `decisions/brand-importers.md`.
 

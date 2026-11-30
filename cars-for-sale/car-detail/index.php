@@ -497,6 +497,7 @@ $ogImage = $coverImg;
 $metaRobotsNoindex = $platformPageNoindex;
 
 $showBreadcrumb = true;
+$breadcrumbBack = true;   // "Back" before "Home" (30 Nov 2026)
 // SEO-3: desk pages → Find a SalesDesk › {Org | Independent brokers} › {Desk} › {car}
 $breadcrumbs = $isPlatformCar
     ? [

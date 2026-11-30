@@ -887,6 +887,8 @@ select.pub-form-input {
 }
 
 .fin__meta strong { color: var(--text); font-variant-numeric: tabular-nums; }
+/* Phones (30 Nov 2026): the figures wrap under the monthly amount, so they line up on the left with it */
+@media (max-width: 560px) { .fin__meta { text-align: left; } }
 
 .fin__row { display: grid; gap: 8px; }
 

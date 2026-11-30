@@ -116,8 +116,20 @@
 
 @media (max-width: 640px) {
   .cd-head { flex-direction: column; align-items: stretch; margin-bottom: 14px; }
-  .cd-head__actions { order: -1; justify-content: flex-end; margin-bottom: -44px; }
-  .cd-head__tags { padding-right: 190px; min-height: 36px; }
+  /* Phones (30 Nov 2026): Save and Share are round icon buttons over the photo's top-right corner (the
+     gallery starts right under the header), so the badges get the full width instead of wrapping beside two
+     wide buttons. The words stay for screen readers (font-size 0). */
+  .cd-head { position: relative; }
+  .cd-head__actions {
+    position: absolute; right: 0; bottom: -74px; z-index: 3;   /* 14px header gap + 16px inset + 44px button */
+    gap: 10px;
+  }
+  .cd-head__actions .pub-btn {
+    width: 44px; height: 44px; min-height: 44px; padding: 0;
+    justify-content: center; gap: 0; font-size: 0; border-radius: var(--r-full);
+    background: rgba(255, 255, 255, .94); border-color: transparent; box-shadow: 0 2px 10px rgba(10, 22, 40, .18);
+  }
+  .cd-head__actions .pub-btn i { font-size: 16px; }
   .cd-head__facts { gap: 6px 14px; font-size: 13.5px; }
 }
 
@@ -414,6 +426,14 @@
 
 @media (max-width: 1200px) { .cd-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 380px)  { .cd-tile { padding: 12px 10px; column-gap: 10px; } .cd-tile i { width: 32px; height: 32px; } }
+
+/* Phones (30 Nov 2026): the icon sits beside the label and the value gets the tile's full width, so values
+   like "28 000 km" or "Automatic" are never cut off. */
+@media (max-width: 560px) {
+  .cd-tile { grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; row-gap: 4px; padding: 12px; }
+  .cd-tile i { grid-row: auto; width: 24px; height: 24px; font-size: 11px; border-radius: 7px; }
+  .cd-tile__value { grid-column: 1 / -1; }
+}
 
 .cd-highlights {
   display: flex;

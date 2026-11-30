@@ -47,10 +47,14 @@ Desktop stays as designed; each fix is a phone-only rule (≤560px) in the page'
   dealerships" line no longer has a flex gap inside it. Filter sheet and pager checked on phones.
 - **Breadcrumb "Back"** (`$breadcrumbBack = true`, layout-public.php + public-shell.css + public.js §14): a "Back" link
   before "Home". It goes back when the visitor came from another SalesDesk page, otherwise (Google, a shared link,
-  no JavaScript) up one breadcrumb. On: /cars-for-sale/. Next: car detail.
+  no JavaScript) up one breadcrumb. On: /cars-for-sale/ and car detail.
+- **Car detail** (car-detail.css, public.css): on phones Save and Share are round icon buttons over the photo's top-right
+  corner, so the condition / availability / verified badges fit on one line; overview tiles put the icon beside the
+  label and give the value the full width (no more "28 000 k…"); the finance figures line up left under the monthly
+  amount. Desktop unchanged.
 - **Caching (CACHE-2):** the last date-versioned asset links (homepage, car detail, 404, auth layout) now use
   `sdAsset()`, and public pages are sent `private, no-cache` instead of `public, max-age=300`. See CLAUDE.md.
-Next: car detail, then the rest, in that order.
+Next: the rest of the public pages (how-it-works, pricing, brokers/dealers pages, auth screens), in that order.
 
 ## Decisions taken
 - Broker commission shown on car detail only to signed-in trade roles (broker, sales_exec, dealer, admin).

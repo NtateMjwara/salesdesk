@@ -30,6 +30,17 @@ browse.js: filter sheet (≤1024px) + grid/list toggle; while the sheet is open 
 [data-autosubmit-suspended] on [data-browse-filters] and shows a live count from /api/cars/search.php
 (a form marked [data-desk-scoped] shows "Show results" instead — the API can't filter by desk).
 
+## Mobile alignment pass (Nov 2026, Sfiso: "keep the design, fix the alignment on phones")
+Desktop stays as designed; each fix is a phone-only rule (≤560px) in the page's own CSS. Done so far:
+- **Desk storefront hero** (desks.css): avatar beside the name only, tags across the full width under them, WhatsApp
+  full width with Call and Share side by side (44px tall), 2×2 stats.
+- **Results toolbar** (browse.css, shared by /cars-for-sale/ and desks): Filters and Sort in equal halves, the count on
+  its own line; the sort icon is hidden on phones so labels like "Newest on desk" aren't cut off.
+- **Network hubs** `/desks/{org}/` and `/desks/independent/` had no route and returned 404 (live too): added to
+  `.htaccess` §5, with a 301 to the trailing-slash form.
+- desks.css now loads through `sdAsset()` (content hash), so CSS changes reach phones at once.
+Next: the homepage, then /cars-for-sale/ and car detail, then the rest, in that order.
+
 ## Decisions taken
 - Broker commission shown on car detail only to signed-in trade roles (broker, sales_exec, dealer, admin).
 - Orange buttons use ink text (white on orange fails WCAG AA); small orange text uses --accent-text.

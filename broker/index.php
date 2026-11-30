@@ -340,14 +340,17 @@ $inventory = $carsStmt->fetchAll();
 //     around as a buyer filters) ─────────────────────────────────
 $statsStmt = $pdo->prepare("
     SELECT
-        COUNT(DISTINCT bi.id)                                       AS cars_on_desk,
-        COUNT(DISTINCT l.id)                                        AS total_leads,
-        COUNT(DISTINCT CASE WHEN l.status='closed' THEN l.id END)   AS deals_closed,
-        COALESCE(SUM(bi.views), 0)                                  AS total_views
+        -- Cars on this desk: exactly what the listing below shows (live cars from active dealerships).
+        -- Sold and dealer-paused cars aren't counted (30 Nov 2026: it used to count every desk row).
+        (SELECT COUNT(*) FROM broker_inventory bi
+           JOIN cars c    ON c.id = bi.car_id AND c.status = 'active'
+           JOIN dealers d ON d.id = c.dealer_id AND d.is_active = 1
+          WHERE bi.salesdesk_id = sd.id)                                        AS cars_on_desk,
+        (SELECT COUNT(*) FROM leads l WHERE l.salesdesk_id = sd.id)             AS total_leads,
+        (SELECT COUNT(*) FROM leads l WHERE l.salesdesk_id = sd.id AND l.status = 'closed') AS deals_closed,
+        -- Own subquery: joined to leads, every view was counted once per lead.
+        (SELECT COALESCE(SUM(bi.views), 0) FROM broker_inventory bi WHERE bi.salesdesk_id = sd.id) AS total_views
     FROM salesdesks sd
-    LEFT JOIN broker_inventory bi ON bi.salesdesk_id = sd.id
-    LEFT JOIN cars c  ON c.id = bi.car_id AND c.status = 'active'
-    LEFT JOIN leads l ON l.salesdesk_id = sd.id
     WHERE sd.id = ?
 ");
 $statsStmt->execute([$salesdeskId]);
@@ -599,7 +602,8 @@ $waLink      = $waNumber !== ''
 $isOrgVerified = $org && ($org['verification_status'] ?? '') === 'verified';
 
 $assetVersion         = $assetVersion ?? date('Ymd');
-$extraCss             = '<link rel="stylesheet" href="/assets/css/desks.css?v=' . $assetVersion . '">' . "\n";
+require_once __DIR__ . '/../includes/assets.php';   // content-hash asset URLs (a CSS change reaches phones at once)
+$extraCss             = '<link rel="stylesheet" href="' . sdAsset('/assets/css/desks.css') . '">' . "\n";
 $extraJs              = ['/assets/js/browse.js'];
 $includeHowItWorksCss = false;
 

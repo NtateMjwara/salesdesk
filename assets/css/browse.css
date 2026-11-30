@@ -878,6 +878,17 @@ main > .browse-filter-toggle,
   .sort-select { max-width: 170px; }
 }
 
+/* Phones (30 Nov 2026): Filters and Sort share the first row in equal halves, so the sort label is never
+   cut off; the "1–17 of 17" count sits on its own line under them. Used by /cars-for-sale/ and desks. */
+@media (max-width: 560px) {
+  .results-bar { flex-wrap: wrap; row-gap: 6px; }
+  .results-bar .browse-filter-toggle { flex: 1 1 0; justify-content: center; }
+  .results-bar .sort-form { flex: 1 1 0; min-width: 0; }
+  .results-bar .sort-select { width: 100%; max-width: none; min-width: 0; padding: 0 28px 0 14px; background-position: right 12px center; text-overflow: ellipsis; text-align: center; text-align-last: center; }
+  .results-bar .sort-form__icon { display: none; }   /* the dropdown arrow is enough; its room goes to the label */
+  .results-bar__count { order: 3; flex: 1 1 100%; }
+}
+
 @media print {
   .browse-sidebar, .results-bar, .price-pill-row, .pagination { display: none !important; }
   .browse-layout { grid-template-columns: 1fr; }

@@ -86,6 +86,13 @@ decisions win. Undecided items are marked **(undecided)**: ask before building o
   brokers already sent returned 404; `.htaccess` now sends them to the platform car page with `?ref=` kept, so the
   broker still gets the lead.
 
+## Public site, mobile (30 Nov 2026)
+- Keep the public design as it is; fix alignment on phones, page by page (desks first). Details in
+  `decisions/public-ux-system.md`.
+- The desk storefront's "Cars on this desk" counts exactly the cars it lists (live cars from active dealerships). It
+  used to count every desk row, sold and dealer-paused included; its "Listing views" was also multiplied by the number
+  of enquiries (fixed).
+
 ## Content admin
 - Whether content pages stay open to all admins: **(undecided)**. Most content features were removed in October,
   so this may be moot.

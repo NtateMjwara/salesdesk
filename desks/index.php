@@ -168,7 +168,8 @@ $showBreadcrumb = true;
 $breadcrumbs    = [['Find a SalesDesk', null]];
 
 $assetVersion         = $assetVersion ?? date('Ymd');
-$extraCss             = '<link rel="stylesheet" href="/assets/css/desks.css?v=' . $assetVersion . '">' . "\n";
+require_once __DIR__ . '/../includes/assets.php';   // content-hash asset URLs (a CSS change reaches phones at once)
+$extraCss             = '<link rel="stylesheet" href="' . sdAsset('/assets/css/desks.css') . '">' . "\n";
 $includeBrowseCss     = false;
 $includeHowItWorksCss = false;
 
@@ -254,7 +255,7 @@ ob_start();
         <h2 class="pub-section__title pub-section__title--sm" id="dkOrgsTitle">
           Browse by organisation<?= $province ? ' in ' . $e($province) : '' ?>
         </h2>
-        <p class="pub-section__sub">Each organisation sells up to three brands through its own network of broker desks.</p>
+        <p class="pub-section__sub">Each dealership business runs its own network of broker desks.</p>
       </div>
     </div>
 

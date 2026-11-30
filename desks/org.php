@@ -192,7 +192,8 @@ $shareUrl   = $siteUrl . $hubPath;
 $shareTitle = $ogTitle;
 
 $assetVersion         = $assetVersion ?? date('Ymd');
-$extraCss             = '<link rel="stylesheet" href="/assets/css/desks.css?v=' . $assetVersion . '">' . "\n";
+require_once __DIR__ . '/../includes/assets.php';   // content-hash asset URLs (a CSS change reaches phones at once)
+$extraCss             = '<link rel="stylesheet" href="' . sdAsset('/assets/css/desks.css') . '">' . "\n";
 $includeBrowseCss     = false;
 $includeHowItWorksCss = false;
 

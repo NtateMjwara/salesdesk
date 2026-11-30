@@ -9,7 +9,9 @@
  *
  * "Dealerships they work with" = dealerships with a car on their desk now or before (sold cars stay
  * in broker_inventory, paused ones in broker_inventory_parked), plus the dealerships of every
- * business whose network they're a verified member of. Network-only cars follow the Marketplace rule.
+ * business whose network they're a verified member of. A broker with none of these (new brokers) gets
+ * "new on the Marketplace" instead: the week's new cars from every dealership. Network-only cars
+ * follow the Marketplace rule.
  *
  * Opt-out: Settings → Emails, the link in every email (no login needed), or the mail app's own
  * unsubscribe button (List-Unsubscribe one-click, api/email/stock-unsubscribe.php).
@@ -161,7 +163,8 @@ function sdStockDigestDealerIds(int $userId, int $deskId): array
 /**
  * What goes in one broker's email.
  *
- * @return array{new: array<int, array>, new_total:int, dealers:int, sold:int}
+ * @return array{new: array<int, array>, new_total:int, dealers:int, sold:int, scope:string}
+ *         scope = mine (their dealerships) | marketplace (they have none yet: every dealership)
  *         new = rows (id, car_slug, make, model, variant, year, price, mileage, condition_type,
  *         commission_type, commission_value, image_urls, dealer_id, dealer_name, dealer_city), newest first
  */
@@ -169,7 +172,7 @@ function sdStockDigestForBroker(int $userId, int $deskId, string $since): array
 {
     $pdo     = Database::getInstance();
     $dealers = sdStockDigestDealerIds($userId, $deskId);
-    $out     = ['new' => [], 'new_total' => 0, 'dealers' => 0, 'sold' => 0];
+    $out     = ['new' => [], 'new_total' => 0, 'dealers' => 0, 'sold' => 0, 'scope' => $dealers ? 'mine' : 'marketplace'];
 
     // Desk cars that sold this week (they've already left the public desk).
     $s = $pdo->prepare("
@@ -179,12 +182,10 @@ function sdStockDigestForBroker(int $userId, int $deskId, string $since): array
     $s->execute([$deskId, $since]);
     $out['sold'] = (int) $s->fetchColumn();
 
-    if (!$dealers) {
-        return $out;
-    }
+    // No dealerships yet (no desk cars, no network): what's new on the whole Marketplace instead.
     require_once __DIR__ . '/vip_network.php';
     [$netSql, $netArgs] = sdMarketplaceNetworkSql($userId);   // network-only cars: members only
-    $ph   = implode(',', array_fill(0, count($dealers), '?'));
+    $dealerSql = $dealers ? 'c.dealer_id IN (' . implode(',', array_fill(0, count($dealers), '?')) . ')' : '1=1';
     $park = sdStockDigestHasTable('broker_inventory_parked')
         ? 'AND NOT EXISTS (SELECT 1 FROM broker_inventory_parked bp WHERE bp.car_id = c.id AND bp.salesdesk_id = ?)'
         : '';
@@ -196,7 +197,7 @@ function sdStockDigestForBroker(int $userId, int $deskId, string $since): array
         FROM cars c
         JOIN dealers d        ON d.id = c.dealer_id AND d.is_active = 1
         LEFT JOIN addresses a ON a.id = d.address_id
-        WHERE c.dealer_id IN ({$ph})
+        WHERE {$dealerSql}
           AND c.status = 'active'
           AND c.created_at >= ?
           AND NOT EXISTS (SELECT 1 FROM broker_inventory bi WHERE bi.car_id = c.id AND bi.salesdesk_id = ?)
@@ -295,7 +296,9 @@ function sdStockDigestRun(string $operator = 'cron'): array
                 ? $d['new_total'] . ' new car' . ($d['new_total'] === 1 ? '' : 's') . ' you can add to your desk'
                 : $d['sold'] . ' of your desk car' . ($d['sold'] === 1 ? '' : 's') . ' sold this week';
             $body = $d['new_total'] > 0
-                ? 'From ' . $d['dealers'] . ' dealership' . ($d['dealers'] === 1 ? '' : 's') . ' you work with, added this week.'
+                ? ($d['scope'] === 'marketplace'
+                    ? 'New on the Marketplace this week, from ' . $d['dealers'] . ' dealership' . ($d['dealers'] === 1 ? '' : 's') . '.'
+                    : 'From ' . $d['dealers'] . ' dealership' . ($d['dealers'] === 1 ? '' : 's') . ' you work with, added this week.')
                 : 'Sold cars come off your desk automatically.';
             if ($d['new_total'] > 0 && $d['sold'] > 0) {
                 $body .= ' ' . $d['sold'] . ' of your desk cars sold and came off your desk.';

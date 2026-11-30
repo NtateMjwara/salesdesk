@@ -284,7 +284,7 @@ elseif ($section === 'emails'):
     $lastSent = $emailPrefs['last_sent_at'] ? date('j M Y', strtotime((string) $emailPrefs['last_sent_at'])) : '';
     echo sdUiCard('Weekly *new stock*',
         '<p class="ui-card__sub">Every Monday morning we email you the cars that came in that week at the dealerships you work with '
-        . '(the ones you have cars from, and your networks’ dealerships), and how many of your desk cars sold. Sold cars leave your public desk by themselves.</p>'
+        . '(the ones you have cars from, and your networks’ dealerships), and how many of your desk cars sold. Until you have any, it lists what’s new on the whole Marketplace. Sold cars leave your public desk by themselves.</p>'
         . '<div class="ui-card__actions">' . sdUiPill($stockOn ? 'active' : 'paused', $stockOn ? 'On' : 'Off')
         . sdUiPostButton($stockOn ? 'Turn off' : 'Turn on', ['csrf_token' => $csrf, 'action' => 'stock_email', 'choice' => $stockOn ? 'off' : 'on'],
             $stockOn ? 'secondary' : 'primary', $stockOn ? 'fa-solid fa-bell-slash' : 'fa-solid fa-bell')

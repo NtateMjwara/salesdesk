@@ -20,7 +20,8 @@ an email every week to update their desk with new cars.
 - **Who:** every active broker with a live desk, unless they've turned it off.
 - **Which dealerships:** the ones the broker works with: dealerships they have (or had) a car from on their desk,
   including sold and paused desk cars, plus every dealership of a business whose network they're a verified member of.
-  A broker with neither gets no email.
+  A broker with neither (a new broker) gets **"New on the Marketplace"** instead: the week's new cars from every
+  active dealership (Sfiso, 30 Nov 2026). Once they add a car, the email follows that dealership's stock.
 - **Which cars:** active cars at those dealerships added in the past week (since the last email if that was more
   recent), not already on the broker's desk. Network-only cars only for that business's network members (Marketplace rule).
 - **Also says** how many of the broker's desk cars sold that week, and that they've already come off the desk.
@@ -50,5 +51,4 @@ an email every week to update their desk with new cars.
 
 ## Open items
 
-- Brokers with no desk cars and no network get nothing. A "new on the Marketplace" version for them is possible later.
 - The 150-per-run cap is a guess. If the host's hourly mail limit is lower, lower the constant.

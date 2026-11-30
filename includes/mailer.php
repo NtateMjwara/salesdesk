@@ -457,18 +457,25 @@ function sendBrokerStockUpdateEmail(string $to, string $firstName, array $digest
         }
     }
 
-    $intro = $newTotal > 0
-        ? $hello . 'This week <strong>' . $newTotal . ' new car' . ($newTotal === 1 ? '' : 's') . '</strong> came in at '
-          . (int) $digest['dealers'] . ' dealership' . ((int) $digest['dealers'] === 1 ? '' : 's') . ' you work with. Add the ones you like to your desk and share them.'
-        : $hello . 'No new cars came in at your dealerships this week.';
+    $nDealers    = (int) ($digest['dealers'] ?? 0);
+    $dealersText = $nDealers . ' dealership' . ($nDealers === 1 ? '' : 's');
+    $cars        = '<strong>' . $newTotal . ' new car' . ($newTotal === 1 ? '' : 's') . '</strong>';
+    $marketplace = ($digest['scope'] ?? 'mine') === 'marketplace';
+    $intro = match (true) {
+        $newTotal === 0 => $hello . 'No new cars came in at your dealerships this week.',
+        $marketplace    => $hello . 'This week ' . $cars . ' came onto the SalesDesk Marketplace from ' . $dealersText
+                           . '. Add a few to your desk and share them: once you have cars from a dealership, this email follows that dealership\'s new stock.',
+        default         => $hello . 'This week ' . $cars . ' came in at ' . $dealersText . ' you work with. Add the ones you like to your desk and share them.',
+    };
     $soldLine = $sold > 0
         ? '<p style="font-size:14px;color:#475569;line-height:1.6;margin:0 0 16px;padding:10px 14px;background:#f8faff;border-radius:8px;">'
           . $sold . ' car' . ($sold === 1 ? '' : 's') . ' on your desk sold this week. Sold cars come off your public desk automatically, so there’s nothing to tidy up.</p>'
         : '';
     $table  = $rows !== '' ? '<table cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;margin:0 0 22px;">' . $rows . '</table>' : '';
-    $cta    = $newTotal > 0 ? 'See all new cars' : 'Open the Marketplace';
+    $cta     = $newTotal > 0 ? 'See all new cars' : 'Open the Marketplace';
+    $heading = $marketplace ? 'New on the Marketplace' : 'New cars for your desk';
     $body   = <<<HTML
-<h2 style="font-size:20px;font-weight:700;color:#0f4c9e;margin:0 0 8px;">New cars for your desk</h2>
+<h2 style="font-size:20px;font-weight:700;color:#0f4c9e;margin:0 0 8px;">{$heading}</h2>
 <p style="font-size:15px;color:#475569;line-height:1.65;margin:0 0 16px;">{$intro}</p>
 {$soldLine}
 {$table}
@@ -479,9 +486,11 @@ function sendBrokerStockUpdateEmail(string $to, string $firstName, array $digest
   <a href="{$e($unsubUrl)}" style="color:#64748b;">Stop these emails</a> or change it in Settings → Emails.
 </p>
 HTML;
-    $subject = $newTotal > 0
-        ? $newTotal . ' new car' . ($newTotal === 1 ? '' : 's') . ' for your desk this week'
-        : 'Your desk this week';
+    $subject = match (true) {
+        $newTotal === 0 => 'Your desk this week',
+        $marketplace    => $newTotal . ' new car' . ($newTotal === 1 ? '' : 's') . ' on the Marketplace this week',
+        default         => $newTotal . ' new car' . ($newTotal === 1 ? '' : 's') . ' for your desk this week',
+    };
 
     $mail = new PHPMailer(true);
     try {

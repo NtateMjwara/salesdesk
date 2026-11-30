@@ -1,0 +1,10 @@
+# Server-only secrets: never commit these. Templates live next to them as *.example.php.
+includes/payfast.config.php
+includes/config1.php
+includes/config.local.php
+.env
+*.env
+
+# Logs and debug output
+*.log
+app/dealer/fetch-test-results.txt

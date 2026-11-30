@@ -235,7 +235,7 @@ $deskCarsStmt = $pdo->prepare("
     FROM broker_inventory bi
     JOIN cars c ON c.id = bi.car_id
     JOIN dealers d ON d.id = c.dealer_id
-    WHERE bi.salesdesk_id = ?
+    WHERE bi.salesdesk_id = ? AND c.status <> 'sold'   -- sold cars are off SalesDesk (30 Nov 2026); the row stays for the records
     ORDER BY bi.added_at DESC
 ");
 $deskCarsStmt->execute([$salesdeskId, $salesdeskId]);
@@ -449,7 +449,7 @@ ob_start();
         </div>
       </details>
       <?php else: ?>
-      <p class="mk-card__off"><?= $status === 'sold' ? 'Sold by the dealership. It stays here for your records.' : 'Paused by the dealership, so its link is off for now.' ?></p>
+      <p class="mk-card__off">Paused by the dealership, so its link is off for now.</p>
       <?php endif; ?>
     </div>
   </article>

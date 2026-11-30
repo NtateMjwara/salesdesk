@@ -502,7 +502,7 @@ function sdNetworkRoster(int $orgId): array
                u.email, p.first_name, p.last_name, p.phone,
                pa.city, pa.province,
                sd.display_name AS desk_name, sd.slug AS desk_slug, sd.is_active AS desk_active,
-               (SELECT COUNT(*) FROM broker_inventory bi WHERE bi.salesdesk_id = sd.id) AS desk_cars,
+               (SELECT COUNT(*) FROM broker_inventory bi JOIN cars c_sold ON c_sold.id = bi.car_id AND c_sold.status <> 'sold' WHERE bi.salesdesk_id = sd.id) AS desk_cars,
                (SELECT COUNT(*) FROM leads l JOIN cars c ON c.id = l.car_id JOIN dealers d ON d.id = c.dealer_id
                  WHERE l.broker_id = m.user_id AND d.organization_id = m.organization_id) AS network_leads,
                (SELECT COUNT(*) FROM organization_members m3
@@ -716,7 +716,7 @@ function sdBrowseBrokers(int $orgId, string $q = '', string $province = '', int 
         SELECT u.id AS user_id, p.first_name, p.last_name,
                sd.display_name AS desk_name, sd.slug AS desk_slug,
                pa.city, pa.province,
-               (SELECT COUNT(*) FROM broker_inventory bi WHERE bi.salesdesk_id = sd.id)     AS desk_cars,
+               (SELECT COUNT(*) FROM broker_inventory bi JOIN cars c_sold ON c_sold.id = bi.car_id AND c_sold.status <> 'sold' WHERE bi.salesdesk_id = sd.id)     AS desk_cars,
                (SELECT COUNT(*) FROM leads l WHERE l.broker_id = u.id AND l.status = 'closed') AS deals_closed,
                (SELECT COUNT(*) FROM organization_members m2
                  WHERE m2.user_id = u.id AND m2.status = 'verified')                          AS networks,

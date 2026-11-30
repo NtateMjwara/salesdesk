@@ -576,7 +576,7 @@ function adminPendingAgentApplications(int $adminId, ?int $orgId = null): array
                u.email, u.email_verified,
                p.first_name, p.last_name, p.phone,
                sd.display_name AS desk_name, sd.slug AS desk_slug,
-               (SELECT COUNT(*) FROM broker_inventory bi WHERE bi.salesdesk_id = sd.id) AS desk_cars,
+               (SELECT COUNT(*) FROM broker_inventory bi JOIN cars c_sold ON c_sold.id = bi.car_id AND c_sold.status <> 'sold' WHERE bi.salesdesk_id = sd.id) AS desk_cars,
                (SELECT COUNT(*) FROM leads l WHERE l.broker_id = m.user_id)              AS total_leads,
                (SELECT COUNT(*) FROM organization_members m3
                  WHERE m3.user_id = m.user_id AND m3.status = 'verified')                AS other_networks
@@ -607,7 +607,7 @@ function adminNetworkMembers(int $orgId): array
         SELECT m.id, m.status, m.joined_at, m.verified_at, m.rejection_reason,
                u.email, p.first_name, p.last_name, p.phone,
                sd.display_name AS desk_name, sd.slug AS desk_slug,
-               (SELECT COUNT(*) FROM broker_inventory bi WHERE bi.salesdesk_id = sd.id) AS desk_cars
+               (SELECT COUNT(*) FROM broker_inventory bi JOIN cars c_sold ON c_sold.id = bi.car_id AND c_sold.status <> 'sold' WHERE bi.salesdesk_id = sd.id) AS desk_cars
         FROM organization_members m
         JOIN users u            ON u.id = m.user_id
         LEFT JOIN profiles p    ON p.user_id = m.user_id

@@ -366,7 +366,7 @@ function uaUserNumbers(array $u): array
     $n  = [];
 
     if ($u['role'] === 'broker') {
-        $n['Cars on desk']     = (int) $one("SELECT COUNT(*) FROM broker_inventory bi JOIN salesdesks s ON s.id = bi.salesdesk_id WHERE s.user_id = ?", [$id]);
+        $n['Cars on desk']     = (int) $one("SELECT COUNT(*) FROM broker_inventory bi JOIN salesdesks s ON s.id = bi.salesdesk_id JOIN cars c ON c.id = bi.car_id AND c.status <> 'sold' WHERE s.user_id = ?", [$id]);   // sold cars are off SalesDesk
         $n['Leads']            = (int) $one("SELECT COUNT(*) FROM leads WHERE broker_id = ?", [$id]);
         $n['Deals closed']     = (int) $one("SELECT COUNT(*) FROM leads WHERE broker_id = ? AND status = 'closed'", [$id]);
         $n['Commission paid']  = formatZAR((float) $one("SELECT COALESCE(SUM(net_amount),0) FROM commissions WHERE broker_id = ? AND status = 'paid'", [$id]));

@@ -73,8 +73,10 @@ decisions win. Undecided items are marked **(undecided)**: ask before building o
   owns price, details and photos (read-only on the edit page); commission, features and network-only stay editable, and
   refreshes never overwrite commission.
 - **Sold cars leave the portal** (30 Nov 2026): marking a car sold takes it off SalesDesk, so it also leaves the dealer and
-  exec Cars pages, their counts and the dashboards' car lists. The row stays in the database (its leads and commissions
-  need it), and leads on it still show in Leads. Analytics still counts it in its period's top cars and deals.
+  exec Cars pages, their counts and the dashboards' car lists, and from brokers' My desk (including the paused-cars
+  section) and every "cars on desk" count (business network roster, Find brokers, admin views). The rows stay in the
+  database (leads, commissions, views and tracking links need them), and leads on it still show in Leads and the
+  broker's activity feed. Analytics still counts it in its period's top cars and deals.
 
 ## Content admin
 - Whether content pages stay open to all admins: **(undecided)**. Most content features were removed in October,

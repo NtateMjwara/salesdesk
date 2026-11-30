@@ -103,7 +103,7 @@ function sdParkedCars(int $userId): array
         JOIN cars c ON c.id = p.car_id
         JOIN dealers d ON d.id = c.dealer_id
         LEFT JOIN organizations o ON o.id = d.organization_id
-        WHERE p.salesdesk_id = ?
+        WHERE p.salesdesk_id = ? AND c.status <> 'sold'   -- sold cars are off SalesDesk (30 Nov 2026)
         ORDER BY leads DESC, p.added_at DESC
     ");
     $s->execute([$deskId]);
@@ -150,7 +150,7 @@ function sdBrokerDeskState(int $userId): array
     $live   = $deskId ? brokerDeskCarCount($deskId) : 0;
     $parked = $parkedNet = 0;
     if ($deskId && sdGraceReady()) {
-        $p = Database::getInstance()->prepare("SELECT COUNT(*), COALESCE(SUM(reason = 'network'), 0) FROM broker_inventory_parked WHERE salesdesk_id = ?");
+        $p = Database::getInstance()->prepare("SELECT COUNT(*), COALESCE(SUM(p.reason = 'network'), 0) FROM broker_inventory_parked p JOIN cars c ON c.id = p.car_id AND c.status <> 'sold' WHERE p.salesdesk_id = ?");
         $p->execute([$deskId]);
         [$parked, $parkedNet] = array_map('intval', $p->fetch(PDO::FETCH_NUM));
     }

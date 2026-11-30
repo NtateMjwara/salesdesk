@@ -208,7 +208,7 @@ function sdVocabNormalise(?string $make, ?string $model, ?string $variant = null
     ];
     if ($canonMake === null || $model === '') {
         $out['model']   = mb_substr($model, 0, SD_VOCAB_MODEL_LEN);
-        $out['variant'] = mb_substr($variant, 0, SD_VOCAB_VARIANT_LEN);
+        $out['variant'] = mb_substr(sdVocabStripVariant($variant, [$make], $model !== '' ? [$model] : []), 0, SD_VOCAB_VARIANT_LEN);
         return $out;
     }
 
@@ -249,9 +249,59 @@ function sdVocabNormalise(?string $make, ?string $model, ?string $variant = null
             }
         }
     }
+    // The variant is the trim only: never the make or model again ("Polo Vivo 1.4 Trendline" → "1.4 Trendline").
+    // A variant that finishes a longer model ("Polo" + "Vivo 1.4") makes that the model first.
+    if ($out['model_known'] && $variant !== '') {
+        $vw = explode(' ', $variant);
+        for ($n = min(3, count($vw)); $n >= 1; $n--) {
+            $longer = sdVocabKey($out['model'] . ' ' . implode(' ', array_slice($vw, 0, $n)));
+            // ...but not a trim name that starts like one: "i20" + "N Line" is an i20, not an i20 N.
+            if (strcasecmp($vw[$n] ?? '', 'line') === 0) continue;
+            if (isset($idx[$longer]) && $idx[$longer] !== $out['model']) {
+                $out['model'] = $idx[$longer];
+                $variant      = implode(' ', array_slice($vw, $n));
+                break;
+            }
+        }
+    }
+    $makeNames  = $vocab['make_alias'][$canonMake] ?? [$canonMake];
+    $modelNames = [$out['model']];
+    foreach ($idx as $key => $m) {
+        if ($m === $out['model']) $modelNames[] = (string) $key;   // the model's aliases ("Evoque", "D Max")
+    }
+    $variant = sdVocabStripVariant($variant, array_merge($makeNames, [$make]), $modelNames);
+
     $out['model']   = mb_substr($out['model'], 0, SD_VOCAB_MODEL_LEN);
     $out['variant'] = mb_substr($variant, 0, SD_VOCAB_VARIANT_LEN);
     return $out;
+}
+
+/**
+ * A variant without the make and model at its start: "VW Polo Vivo 1.4 Trendline (5DR)" with make Volkswagen
+ * and model Polo Vivo is "1.4 Trendline (5DR)". Whole words only, compared by key, so "Polo-Vivo" and "POLO VIVO"
+ * count too, and a model code that only starts like the model ("C200" for C-Class) stays.
+ */
+function sdVocabStripVariant(string $variant, array $makeNames, array $modelNames): string
+{
+    $variant = sdVocabTidy($variant);
+    if ($variant === '') {
+        return '';
+    }
+    $makeKeys  = array_filter(array_map('sdVocabKey', $makeNames));
+    $modelKeys = array_filter(array_map('sdVocabKey', $modelNames));
+    $strip = static function (string $v, array $keys): string {
+        if (!$keys) return $v;
+        $w = explode(' ', $v);
+        for ($n = min(4, count($w)); $n >= 1; $n--) {
+            if (in_array(sdVocabKey(implode(' ', array_slice($w, 0, $n))), $keys, true)) {
+                return trim(implode(' ', array_slice($w, $n)));
+            }
+        }
+        return $v;
+    };
+    $variant = $strip($variant, $makeKeys);
+    $variant = $strip($variant, $modelKeys);
+    return ltrim($variant, ' -–,/');
 }
 
 /**

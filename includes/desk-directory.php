@@ -168,6 +168,17 @@ function sdDeskPreviews(array $deskIds): array
     if (!$deskIds) {
         return [];
     }
+    sort($deskIds);
+    require_once __DIR__ . '/cache.php';   // SPEED: public photos, cached for 2 minutes
+    return sdCache('desk_previews_' . md5(implode(',', $deskIds)), 120, static fn() => sdDeskPreviewsLive($deskIds));
+}
+
+/** sdDeskPreviews() straight from the database. */
+function sdDeskPreviewsLive(array $deskIds): array
+{
+    if (!$deskIds) {
+        return [];
+    }
     $ph  = implode(',', array_fill(0, count($deskIds), '?'));
     $out = [];
     try {
@@ -207,6 +218,14 @@ function sdDeskPreviews(array $deskIds): array
  * one car in the org's stock, not twelve.
  */
 function sdOrgDirectory(string $province = ''): array
+{
+    // SPEED (30 Nov 2026): public figures, cached for 2 minutes (shown on the homepage and /desks/).
+    require_once __DIR__ . '/cache.php';
+    return sdCache('org_directory_' . md5($province), 120, static fn() => sdOrgDirectoryLive($province));
+}
+
+/** sdOrgDirectory() straight from the database. */
+function sdOrgDirectoryLive(string $province = ''): array
 {
     if (!sdOrgSchemaReady()) {
         return [];
@@ -255,6 +274,17 @@ function sdOrgDirectory(string $province = ''): array
  * @return array<int, list<array{src:string,alt:string}>>
  */
 function sdOrgPreviews(array $orgIds): array
+{
+    if (!$orgIds) {
+        return [];
+    }
+    sort($orgIds);
+    require_once __DIR__ . '/cache.php';
+    return sdCache('org_previews_' . md5(implode(',', $orgIds)), 120, static fn() => sdOrgPreviewsLive($orgIds));
+}
+
+/** sdOrgPreviews() straight from the database. */
+function sdOrgPreviewsLive(array $orgIds): array
 {
     if (!$orgIds || !sdOrgSchemaReady()) {
         return [];

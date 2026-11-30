@@ -102,6 +102,16 @@ already lazy-load with fixed sizes; the page now also opens the connection to th
 (`<link rel="preconnect">`). A Lighthouse run against the live site (before/after) is still to do: the local copy
 can't load the real photo hosts, so it can't give honest numbers.
 
+## Variant = trim only (30 Nov 2026)
+
+Sfiso: a 2026 VW Polo Vivo 1.4 Trendline (5DR) is make Volkswagen, model Polo Vivo, variant **1.4 Trendline (5DR)**,
+never "Polo Vivo 1.4 Trendline (5DR)"; a BMW 3 Series 320i M Sport Edition is variant **320i M Sport Edition**.
+`sdVocabNormalise()` now removes the make (and its spellings) and the model (and its aliases) from the start of the
+variant, whole words only, so a model code ("C200" for a C-Class, "320i" for a 3 Series) stays. A variant that
+finishes a longer model moves into the model first ("Polo" + "Vivo 1.4" → Polo Vivo / 1.4; "Ranger" + "Raptor 3.0" →
+Ranger Raptor / 3.0), except a trim that only starts like one ("i20" + "N Line" stays an i20). Existing cars:
+Admin → Vehicle names → "Check all cars again" (or run 0033 again). Importers and the car form apply it on save.
+
 ## Phase 2 as built (30 Nov 2026)
 
 **Search that understands buyers** (`includes/buyer_search.php`, on top of the vocabulary).

@@ -112,11 +112,15 @@ c/                    legacy /c/ redirect shims only
 - **Buyer search** (`q`) goes through `includes/buyer_search.php`: browse pages redirect with `sdSearchRedirectUrl()`,
   APIs use `sdSearchParse()` / `sdSearchWhere()`. A page with a car search must also honour `model`, `gearbox`, `drive`,
   `cab` (`sdSearchExtraParams()` / `sdSearchExtraWhere()`). Professional pages set `$navMode = 'pro'`.
+- **Car enquiries by WhatsApp** are saved as leads first (`api/leads/submit.php`, `channel=whatsapp`) and go to the sales
+  exec working the lead or the dealer (`includes/enquiry.php`), **never the broker**. Never put a dealer or exec number
+  in a public page. Price context comes only from `sdPriceContext()` (`includes/price_context.php`): never label a car
+  overpriced.
 
 **Database**
 - New migration = `db/00NN_name.sql`, idempotent (safe to re-run). Register it in `SD_MIGRATIONS` in
-  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0034** (speed
-  indexes). The next new one is 0035.
+  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0035** (enquiry
+  channel). The next new one is 0036.
 - Never drop tables holding real data without Sfiso's say-so. The October 2026 lean-up removed features but kept their tables.
 - Never run anything against production. Use a local copy.
 
@@ -158,8 +162,8 @@ Live: the **CRM in the portal** v1 (`docs/crm/spec.md`) and Admin → Scheduled 
 mode). Also on `main`: **editing a listed car** (`docs/decisions/car-editing.md`, 0032), sold cars hidden across the
 portal, the broker My desk / Marketplace alignment, and the public mobile pass (`docs/decisions/public-ux-system.md`).
 Buyer experience plan (`docs/decisions/buyer-experience.md`): phase 1 (one vehicle vocabulary, 0033, Admin → Vehicle
-names, self-hosted icons) and phase 2 (buyer search in `includes/buyer_search.php`, separate buyer and pro navigation)
-are built; phase 3 (Evaluate and Connect: honest price context, a lighter enquiry) is next.
+names, self-hosted icons), phase 2 (buyer search in `includes/buyer_search.php`, separate buyer and pro navigation) and
+phase 3 (price context, WhatsApp-first enquiry, 0035) are built; phase 4 (Compare, emailed comparisons, car requests) is next.
 In progress: the **logged-in UX campaign** (`docs/ux/brief.md`, branch `claude/ux`). Phases 1 (design system, new app
 shell, UI kit), 2 (dealer and exec screens) and 3 (broker screens) are built. Phase 4 (admin) ships in two parts: part one
 (lists and detail pages, branch `claude/ux-admin`) and part two (Payouts, Plans, Dashboard, Audit, system pages and an

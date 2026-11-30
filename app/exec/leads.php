@@ -14,6 +14,7 @@ require_once '../../includes/functions.php';
 require_once '../../includes/csrf.php';
 require_once '../../includes/exec_guard.php';
 require_once '../../includes/crm.php';
+require_once __DIR__ . '/../../includes/enquiry.php';   // 0035: how the buyer enquired
 require_once '../../includes/ui.php';   // UX phase 2: shared components
 
 applyCachePolicy('auth');
@@ -144,6 +145,7 @@ $wc = implode(' AND ', $where);
 $leadsStmt = $pdo->prepare("
     SELECT
         l.id, l.buyer_name, l.buyer_phone, l.buyer_intent,
+        " . (sdEnquiryChannelReady() ? 'l.enquiry_channel,' : '') . "
         l.status, l.created_at,
         " . ($crmReady ? $crmSql['select'] . ',' : '') . "
         c.make, c.model, c.year, c.price,
@@ -274,6 +276,7 @@ ob_start();
         <p class="lead-detail__car"><?= htmlspecialchars("{$detailLead['year']} {$detailLead['make']} {$detailLead['model']}") ?> · R <?= number_format((float) $detailLead['price'], 0, '.', ' ') ?></p>
         <div class="lead-detail__pills">
           <?= sdUiPill($detailLead['status']) ?>
+          <?php if (($detailLead['enquiry_channel'] ?? '') === 'whatsapp'): ?><?= sdUiPill('whatsapp', 'Chose WhatsApp', 'green') ?><?php endif; ?>
           <?php if ($detailLead['buyer_intent'] === 'within_30d'): ?><?= sdUiPill('hot', 'Buying within 30 days', 'green') ?><?php elseif ($detailLead['buyer_intent'] === 'one_to_3mo'): ?><?= sdUiPill('warm', 'Buying in 1–3 months', 'amber') ?><?php endif; ?>
           <?php if ($crmReady && sdCrmIsUntouched($detailLead, $untouchedHours)): ?><?= sdUiPill('untouched', 'Untouched', 'red') ?><?php elseif ($crmReady && sdCrmIsStale($detailLead)): ?><?= sdUiPill('stale', 'Gone quiet', 'amber') ?><?php endif; ?>
         </div>

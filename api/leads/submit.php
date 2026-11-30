@@ -29,8 +29,11 @@
  *   consent_given   1        required
  *
  * Response JSON:
- *   { success: true, lead_id: int }
- *   { duplicate: true, dealer_name: string }
+ *   { success: true, lead_id: int, whatsapp_url?: string }
+ *   { duplicate: true, dealer_name: string, whatsapp_url?: string }
+ *
+ * channel = 'whatsapp' (phase 3, 0035): the lead is saved exactly like a form enquiry, then the response carries
+ * the WhatsApp link to the sales exec working the lead, or the dealer (includes/enquiry.php). Never the broker.
  *   { not_found: true }
  *   { stale: true, car_status: string }
  *   { error: string, field?: string }
@@ -58,6 +61,7 @@ require_once '../../includes/business.php';   // 0020: sdLeadOrgSubquery()
 require_once '../../includes/vip_network.php'; // 4a: network-only cars, network bonus
 require_once '../../includes/crm.php';         // 0027: default owner for the lead
 require_once '../../includes/car_listing.php'; // 0032: commission locked on the lead
+require_once '../../includes/enquiry.php';     // 0035: WhatsApp enquiries (phase 3)
 
 applyCachePolicy('api');
 header('Content-Type: application/json; charset=utf-8');
@@ -112,6 +116,7 @@ $buyerEmail   = trim($post['buyer_email']   ?? '');
 $buyerIntent  = $post['buyer_intent'] ?? 'browsing';
 $buyerMessage = trim($post['buyer_message'] ?? '');
 $consentGiven = !empty($post['consent_given']) ? 1 : 0;
+$channel      = ($post['channel'] ?? '') === 'whatsapp' ? 'whatsapp' : 'form';
 
 // Sanitise slug inputs
 $deskSlug    = preg_replace('/[^a-z0-9\-]/', '', strtolower($deskSlug));
@@ -342,7 +347,7 @@ try {
     // ── STEP 3: Duplicate detection ────────────────────────────
     $dedupDays = getPlatformConfigInt('lead_duplicate_window_days', 30);
     $dedupStmt = $pdo->prepare("
-        SELECT id FROM leads
+        SELECT id, assigned_user_id FROM leads
         WHERE buyer_phone = ?
           AND car_id      = ?
           AND created_at  > DATE_SUB(NOW(), INTERVAL ? DAY)
@@ -353,12 +358,17 @@ try {
         $track['car_id'],
         $dedupDays,
     ]);
-    if ($dedupStmt->fetch()) {
+    if ($dup = $dedupStmt->fetch()) {
         $pdo->rollBack();
-        echo json_encode([
-            'duplicate'   => true,
-            'dealer_name' => $track['dealer_name'],
-        ]);
+        // Already enquired: a WhatsApp tap still opens the chat (the lead exists, attribution unchanged).
+        $waUrl = $channel === 'whatsapp'
+            ? sdLeadWhatsAppUrl((int) $track['car_id'], $dup['assigned_user_id'] !== null ? (int) $dup['assigned_user_id'] : null, $buyerName, $deskSlug, $track)
+            : null;
+        echo json_encode(array_filter([
+            'duplicate'    => true,
+            'dealer_name'  => $track['dealer_name'],
+            'whatsapp_url' => $waUrl,
+        ], static fn($v) => $v !== null));
         exit;
     }
 
@@ -573,10 +583,17 @@ try {
     ];
     sendBuyerConfirmation($leadForMailer, 'email');
 
-    echo json_encode([
-        'success' => true,
-        'lead_id' => $leadId,
-    ], JSON_THROW_ON_ERROR);
+    // 0035: how the buyer enquired; a WhatsApp enquiry gets its chat link now that the lead is saved.
+    if (sdEnquiryChannelReady()) {
+        $pdo->prepare("UPDATE leads SET enquiry_channel = ? WHERE id = ?")->execute([$channel, $leadId]);
+    }
+    $waUrl = $channel === 'whatsapp' ? sdLeadWhatsAppUrl((int) $track['car_id'], $assigneeId ?? null, $buyerName, $deskSlug, $track) : null;
+
+    echo json_encode(array_filter([
+        'success'      => true,
+        'lead_id'      => $leadId,
+        'whatsapp_url' => $waUrl,
+    ], static fn($v) => $v !== null), JSON_THROW_ON_ERROR);
 
 } catch (Throwable $e) {
     if (isset($pdo) && $pdo->inTransaction()) {
@@ -585,4 +602,27 @@ try {
     error_log('[SalesDesk leads/submit v2] ' . $e->getMessage());
     http_response_code(500);
     echo json_encode(['error' => 'Something went wrong. Please try again.']);
+}
+
+/** The WhatsApp link for a saved enquiry: to the exec working it or the dealer (includes/enquiry.php), or null. */
+function sdLeadWhatsAppUrl(int $carId, ?int $assigneeId, string $buyerName, string $deskSlug, array $track): ?string
+{
+    try {
+        $contact = sdEnquiryWhatsAppContact($carId, $assigneeId);
+        if ($contact === null) {
+            return null;
+        }
+        $st = Database::getInstance()->prepare("SELECT slug, price FROM cars WHERE id = ?");
+        $st->execute([$carId]);
+        $car  = $st->fetch() ?: ['slug' => '', 'price' => 0];
+        $base = defined('SITE_URL') ? rtrim((string) SITE_URL, '/') : 'https://salesdesk.co.za';
+        $url  = $base . ($deskSlug !== '' && !empty($track['salesdesk_id'])
+            ? '/cars-for-sale/' . rawurlencode($deskSlug) . '/' . rawurlencode((string) $car['slug']) . '/'
+            : '/cars-for-sale/car/' . rawurlencode((string) $car['slug']) . '/');
+        $title = trim(($track['year'] ?? '') . ' ' . ($track['make'] ?? '') . ' ' . ($track['model'] ?? ''));
+        return sdEnquiryWhatsAppUrl($contact, $buyerName, $title, 'R ' . number_format((float) $car['price'], 0, '.', ' '), $url);
+    } catch (Throwable $e) {
+        error_log('[SalesDesk leads/submit whatsapp] ' . $e->getMessage());
+        return null;
+    }
 }

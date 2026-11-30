@@ -1592,6 +1592,7 @@ class MotusApiImporter implements InventoryImporterInterface
      */
     private function insertCar(int $dealerId, array $v, string $commType, float $commValue, int $importId, ?int $execId): void
     {
+        $v = $this->vocabNames($v);   // the vehicle vocabulary (0033)
         // Plans 3b: a dealership over its business plan's dealership limit adds
         // no NEW cars (existing ones still update). Reported as a failed row.
         require_once __DIR__ . '/../plan_grace.php';
@@ -1659,6 +1660,7 @@ class MotusApiImporter implements InventoryImporterInterface
      */
     private function updateCar(array $existing, int $dealerId, array $v, string $commType, float $commValue, int $importId, bool $writeEnrichment = true): void
     {
+        $v = $this->vocabNames($v);   // the vehicle vocabulary (0033)
         $carId = $existing['id'];
 
         $imageUrls = array_values(array_unique(array_filter(array_map('trim', $v['image_urls']))));

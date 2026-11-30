@@ -524,6 +524,7 @@ function adminParseOrgBrands(array $raw): array
         if ($b === '') {
             continue;
         }
+        $b = sdVocabMatchMake($b) ?? $b;     // e.g. "Range Rover" → Land Rover (0033)
         if (!in_array($b, $valid, true)) {
             return [null, "“{$b}” isn't a recognised car brand."];
         }

@@ -7,7 +7,14 @@
       <div class="frow">
         <div class="fgroup">
           <label class="flabel" for="make">Make <span class="wz-req">required</span></label>
-          <select class="finput" id="make" name="make" required>
+          <?php
+          // Known models per make, for the model field's suggestions (the vehicle vocabulary, 0033).
+          $modelLists = [];
+          foreach ($opts['makes'] as $mk) {
+              $modelLists[$mk] = sdVocabModels($mk);
+          }
+          ?>
+          <select class="finput" id="make" name="make" required data-model-lists="<?= htmlspecialchars(json_encode($modelLists, JSON_UNESCAPED_UNICODE)) ?>">
             <option value="">Choose a make</option>
             <?= sdCarSelectOptions(array_merge($opts['makes'], ['Other']), (string) $v['make']) ?>
           </select>
@@ -15,7 +22,12 @@
         <div class="fgroup">
           <label class="flabel" for="model">Model <span class="wz-req">required</span></label>
           <input class="finput" type="text" id="model" name="model" required maxlength="100" placeholder="e.g. Corolla Cross"
-                 value="<?= htmlspecialchars($v['model']) ?>">
+                 list="model-suggestions" autocomplete="off" value="<?= htmlspecialchars($v['model']) ?>">
+          <datalist id="model-suggestions">
+            <?php foreach ($modelLists[(string) $v['make']] ?? [] as $md): ?>
+              <option value="<?= htmlspecialchars($md) ?>"></option>
+            <?php endforeach; ?>
+          </datalist>
         </div>
       </div>
 

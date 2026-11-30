@@ -34,8 +34,30 @@
  *   verbatim copy of CsvImporter's existing logic, not a rewrite.
  */
 
+require_once __DIR__ . '/../vehicle_vocab.php';
+
 trait NormalizesVehicleFields
 {
+    /**
+     * Make, model and variant in SalesDesk's vehicle vocabulary (includes/vehicle_vocab.php), applied
+     * right before a car is written so the importer's own checks (e.g. Motus's detail-page match) still
+     * see the feed's spelling. An importer that doesn't store a variant only gets the make tidied, and
+     * the model when it matches exactly, so no words are lost.
+     */
+    private function vocabNames(array $v): array
+    {
+        $hasVariant = array_key_exists('variant', $v);
+        $n = sdVocabNormalise((string) ($v['make'] ?? ''), (string) ($v['model'] ?? ''), (string) ($v['variant'] ?? ''));
+        $v['make'] = $n['make'];
+        if ($hasVariant) {
+            $v['model']   = $n['model'];
+            $v['variant'] = $n['variant'] !== '' ? $n['variant'] : null;
+        } elseif ($n['variant'] === '') {
+            $v['model'] = $n['model'];
+        }
+        return $v;
+    }
+
     private function normalizeCondition(string $raw): string
     {
         $v = strtolower(trim($raw));
@@ -109,26 +131,10 @@ trait NormalizesVehicleFields
         };
     }
 
-    /** Matches app/dealer/car-upload.php's $bodyTypes dropdown exactly. */
+    /** One of the 12 body types List a car offers (see sdVocabBodyType), or the feed's own text tidied. */
     private function normalizeBodyType(string $raw): string
     {
-        $v = strtolower(trim($raw));
-        if ($v === '') return '';
-        return match (true) {
-            str_contains($v, 'crossover')                                => 'Crossover',
-            str_contains($v, 'suv') || str_contains($v, '4x4')           => 'SUV',
-            str_contains($v, 'bakkie') || str_contains($v, 'pickup') || str_contains($v, 'pick-up') => 'Bakkie',
-            str_contains($v, 'hatch')                                    => 'Hatchback',
-            str_contains($v, 'sedan') || str_contains($v, 'saloon')      => 'Sedan',
-            str_contains($v, 'coupe')                                    => 'Coupe',
-            str_contains($v, 'convertible') || str_contains($v, 'cabrio')=> 'Convertible',
-            str_contains($v, 'wagon') || str_contains($v, 'estate')      => 'Station Wagon',
-            str_contains($v, 'minibus') || str_contains($v, 'taxi')      => 'Minibus',
-            str_contains($v, 'van')                                      => 'Van',
-            str_contains($v, 'truck')                                    => 'Truck',
-            str_contains($v, 'mpv')                                      => 'MPV',
-            default                                                      => ucfirst($v),
-        };
+        return sdVocabBodyType($raw)[0];
     }
 
     /**

@@ -1,6 +1,6 @@
 # Buyer experience plan (agreed 30 Nov 2026)
 
-**Status: agreed with Sfiso, not started.** The buyer-facing site (homepage, Cars for sale, car page, desks). The
+**Status: phase 1 built (30 Nov 2026, branch `claude/vehicle-vocabulary`, migration 0033); phases 2–4 next.** The buyer-facing site (homepage, Cars for sale, car page, desks). The
 mobile alignment pass in `public-ux-system.md` is done; this is what comes after it.
 
 ## Why
@@ -72,7 +72,36 @@ Every buyer feature serves one of these; anything that serves none of them is se
 - Recommendations ("similar cars") once the vocabulary makes them accurate.
 - Personalised browsing beyond recently viewed and saved cars.
 
+## Phase 1 as built (30 Nov 2026)
+
+**One vehicle vocabulary** (`includes/vehicle_vocab.php`, list in `includes/data/vehicle-vocabulary.php`, 0033).
+- 72 makes with their other spellings (VW, Volkswagon, Merc, Mercedes Benz, Chev …) and the South African models of
+  the main brands, plus the 12 body types List a car offers with their aliases (Hatch, Saloon, Double Cab, LDV …).
+- Names are compared on a key that ignores case, spaces, hyphens and accents ("CX 5" = "CX-5", "Citroen" = "Citroën").
+- A model is matched on the start of the model text, longest first: "Polo Vivo 1.4 Trendline" is model Polo Vivo,
+  and "1.4 Trendline" moves to the front of the variant. BMW and Mercedes model codes are understood: "320i" is
+  3 Series (variant "320i …"), "C200" is C-Class, "GLC 300d" is GLC.
+- "Range Rover" as a make becomes Land Rover with "Range Rover …" as the model. It is no longer a make in List a car
+  or the brand pickers; businesses that had it as a brand were switched to Land Rover by 0033.
+- Nothing is ever refused. A name the list doesn't know is kept as written (tidied) and listed in
+  **Admin → Vehicle names** (`/app/admin/vehicle-names`, superadmins), where one mapping (or "add as a new make /
+  model") fixes every car with it and every future import. Mappings live in `vehicle_name_aliases`.
+- Applied everywhere a car is written: all four importers (right before the car is saved, so Motus's detail-page
+  check still compares the feed's own spelling; the website importer, which has no variant field, only gets the
+  make tidied and exact model matches, so no words are lost), List a car and Edit car. The model field now suggests
+  the chosen make's models. `sdCarMakes()` / `sdMakeVariants()` / the car form's make list all read the vocabulary.
+- 0033's follow-up step tidies every existing car once (leaving `updated_at` alone) and reports what is still
+  unrecognised. "Check all cars again" on the admin page re-runs it. A car's web address never changes.
+- Not done: the M&M code (no source to map it from yet).
+
+**Mobile speed.** The full Font Awesome kit from cdnjs (about 22 KB compressed CSS plus up to 300 KB of fonts, and a
+connection to another server, on every page) is replaced by a self-hosted set of only the 194 icons the site uses:
+`assets/css/icons.css` (about 4 KB compressed) and three cut-down fonts in `assets/fonts/icons/` (25 KB together).
+Built by `includes/build/build-icons.py`; **a new icon must be added by re-running it** (see CLAUDE.md). Car photos
+already lazy-load with fixed sizes; the page now also opens the connection to the first photos' host early
+(`<link rel="preconnect">`). A Lighthouse run against the live site (before/after) is still to do: the local copy
+can't load the real photo hosts, so it can't give honest numbers.
+
 ## Open questions for Sfiso
-- Phase 1 needs the open importer branches settled first: merge them, or close the ones that won't ship?
 - Car requests are demand data. Showing dealers and brokers anonymised demand ("14 buyers want a bakkie under R350k in
   Gauteng") could be a strong reason for brands to join. Undecided; never with buyer contact details.

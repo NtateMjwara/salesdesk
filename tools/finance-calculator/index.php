@@ -746,7 +746,7 @@ ob_start();
 
         <div class="fc-card fc-run-annual">
           <div class="fc-card__title">
-            <i class="fa-solid fa-calendar-year"></i> Annual totals
+            <i class="fa-solid fa-calendar-days"></i> Annual totals
           </div>
           <div class="fc-run-annual-grid">
             <div>

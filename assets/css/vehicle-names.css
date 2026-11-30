@@ -1,0 +1,12 @@
+/* SalesDesk: Admin → Vehicle names (0033). Loaded by app/admin/vehicle-names.php. */
+
+.vn-table td { vertical-align: middle; }
+.vn-map { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
+.vn-map .ui-input { width: 220px; max-width: 100%; min-height: 44px; }
+
+@media (max-width: 767px) {
+  .vn-table td[data-label="Means"], .vn-table td[data-label="Or"] { display: block; text-align: left; }
+  .vn-table td[data-label="Means"]::before, .vn-table td[data-label="Or"]::before { display: block; margin-bottom: 4px; }
+  .vn-map { flex-wrap: nowrap; }
+  .vn-map .ui-input { flex: 1 1 0; min-width: 0; width: auto; }
+}

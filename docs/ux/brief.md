@@ -276,6 +276,24 @@ Each phase ships on its own, is tested on a phone and a laptop for each role, an
        fields and buttons use the shared styles).
 5. **Sweep.** Notifications, Settings, the remaining inline styles, plus an accessibility pass (contrast, focus
    order, screen-reader labels). The admin pages' share was done in phase 4 part two; the rest of the portal is still to do.
+   - **Part one, Import.** ✅ Built 29 Nov 2026 (branch `claude/import-hub`, migration 0029; Sfiso's request).
+     - **Import hub** (`app/dealer/import`): cards for the importers every dealership has (Spreadsheet, plus "One car
+       at a time"), then "Your brand" with the brand importers switched on for this dealership, then recent imports.
+       Which importers exist and who may use them: `includes/imports.php` (`SD_IMPORTERS`).
+     - **Spreadsheet import** moved to `app/dealer/import-csv` and **Motus import** (`app/dealer/import-motus`) were
+       rebuilt with the shared header, cards, fields, stat cards and list rows; their inline styles and scripts moved
+       to `import.css` and `import.js`. The Motus page is shared with execs (`views/partials/import/motus-page.php`).
+     - **Motus is Motus-only:** a superadmin switches it on per dealership (Platform controls → Brand importers). Off =
+       gone from the hub and blocked on the server (page and enrichment API). The 0029 step switches it on for every
+       dealership that had already used it.
+     - **Execs:** verified execs at a Motus dealership get Import → `app/exec/import-motus` (Motus only). The principal
+       (or the SalesDesk managers, when SalesDesk runs it) is notified about each exec import, and it's audited.
+     - **Website import** is retired and hidden (see `open-items.md`).
+     - Red pills now use the darker red on every logged-in page, and links in card sub-lines are underlined (axe).
+     - Fixed on the way: a new car from a CSV always failed ("too few arguments to generateUniqueSlug"); the CSV
+       importer now passes the variant and stock number like the Motus importer.
+   - **Part two, the rest of the sweep:** Notifications, exec Invitations, dealer Analytics, broker inventory confirm,
+     invoices, the accessibility pass.
 
 Rough size: Phase 1 is the biggest single step. Phases 2–4 are each about the size of the CRM page work.
 

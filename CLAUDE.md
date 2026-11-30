@@ -54,7 +54,7 @@ c/                    legacy /c/ redirect shims only
 - `php -S` ignores `.htaccess`, so clean URLs and desk slugs won't route. Test through Apache (or a local
   Apache/MariaDB container) when routing matters.
 - Cron: `php cron/crm-alerts.php` (every 15 minutes), `billing-daily.php` (daily 02:15), `nudge-check.php` (daily
-  08:00), `popia-scrub.php` (Sundays 02:00). All run through `includes/cron.php`; Admin → Scheduled jobs shows their runs,
+  08:00), `popia-scrub.php` (Sundays 02:00), `motus-weekly.php` (Mondays 04:00), `westvaal-nightly.php` (daily 01:30), `broker-stock-weekly.php` (Mondays hourly 07:00–17:00). All run through `includes/cron.php`; Admin → Scheduled jobs shows their runs,
   the exact crontab lines, and has "Run now".
 
 ## Conventions (follow these)
@@ -104,7 +104,7 @@ c/                    legacy /c/ redirect shims only
 **Database**
 - New migration = `db/00NN_name.sql`, idempotent (safe to re-run). Register it in `SD_MIGRATIONS` in
   `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0032** (commission
-  locked on the lead). **0029–0031 are reserved** by the open importer and stock-email branches; the next new one is 0033.
+  locked on the lead). The next new one is 0033.
 - Never drop tables holding real data without Sfiso's say-so. The October 2026 lean-up removed features but kept their tables.
 - Never run anything against production. Use a local copy.
 
@@ -148,6 +148,9 @@ importer work (Motus, Westvaal, stock emails, import hub) hold 0029–0031.
 In progress: the **logged-in UX campaign** (`docs/ux/brief.md`, branch `claude/ux`). Phases 1 (design system, new app
 shell, UI kit), 2 (dealer and exec screens) and 3 (broker screens) are built. Phase 4 (admin) ships in two parts: part one
 (lists and detail pages, branch `claude/ux-admin`) and part two (Payouts, Plans, Dashboard, Audit, system pages and an
-accessibility pass, branch `claude/ux-admin-2`) are built. Next is phase 5, the sweep of the rest of the portal.
+accessibility pass, branch `claude/ux-admin-2`) are built. Phase 5 (the sweep) part one, the Import hub with Motus-only import
+(0029), is built; part two (the rest of the sweep) is next. The **Westvaal importer** (0030,
+`docs/decisions/brand-importers.md`) is built on top of it, and the **weekly broker stock email** (0031, `docs/decisions/broker-stock-emails.md`) on top of that.
+All of these were merged into `main` on 30 Nov 2026 (they were already on the server).
 Before going live, see `docs/open-items.md`. Secrets were purged from git history on 30 Nov 2026; rotating the exposed
 passwords and the PayFast passphrase is still outstanding.

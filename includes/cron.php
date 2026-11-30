@@ -16,6 +16,8 @@ require_once __DIR__ . '/functions.php';
 /**
  * The jobs. 'every' is the expected gap between runs in minutes (used to warn when cron has
  * stopped); 'cron' is the crontab schedule shown on the admin page; 'lock' is a MySQL lock name.
+ * 'long' jobs can take longer than a web request is allowed to (the host cuts requests off after
+ * about a minute), so "Run now" starts them in the background (sdCronStartBackground()).
  */
 const SD_CRON_JOBS = [
     'crm_alerts' => [
@@ -57,6 +59,39 @@ const SD_CRON_JOBS = [
         'every'  => 10080,
         'lock'   => 'sd_cron_popia_scrub',
         'log'    => 'popia.log',
+    ],
+    'motus_weekly' => [
+        'label'  => 'Motus stock refresh (weekly)',
+        'what'   => 'Re-imports stock for every dealership with Motus import switched on, using its last import\'s settings: new cars added, prices updated, cars gone from the site marked sold, then photos and features filled in.',
+        'script' => 'cron/motus-weekly.php',
+        'cron'   => '0 4 * * 1',
+        'when'   => 'Mondays at 04:00',
+        'every'  => 10080,
+        'lock'   => 'sd_cron_motus_weekly',
+        'log'    => 'motus-weekly.log',
+        'long'   => true,
+    ],
+    'westvaal_nightly' => [
+        'label'  => 'Westvaal stock (nightly)',
+        'what'   => 'Reads Westvaal Motor Group\'s used and demo stock pages and the car pages it hasn\'t read yet (branch, photos, features), then refreshes every dealership with Westvaal import switched on: new cars added, prices updated, cars gone from the site marked sold.',
+        'script' => 'cron/westvaal-nightly.php',
+        'cron'   => '30 1 * * *',
+        'when'   => 'Daily at 01:30',
+        'every'  => 1440,
+        'lock'   => 'sd_cron_westvaal_nightly',
+        'log'    => 'westvaal-nightly.log',
+        'long'   => true,
+    ],
+    'broker_stock_weekly' => [
+        'label'  => 'Broker stock email (weekly)',
+        'what'   => 'Emails each broker the new cars of the past week at the dealerships they work with, and how many desk cars sold. Hourly on Mondays from 07:00: waits while an import is still running, sends up to 150 per run, and never emails a broker twice in a week.',
+        'script' => 'cron/broker-stock-weekly.php',
+        'cron'   => '0 7-17 * * 1',
+        'when'   => 'Mondays, hourly 07:00–17:00',
+        'every'  => 10080,
+        'lock'   => 'sd_cron_broker_stock_weekly',
+        'log'    => 'broker-stock-weekly.log',
+        'long'   => true,
     ],
 ];
 const SD_CRON_KEEP_DAYS = 90;
@@ -100,6 +135,15 @@ function sdCronJobWork(string $job, string $operator): array
         case 'popia_scrub':
             require_once $inc . '/popia.php';
             return sdPopiaWeeklyJob($operator);
+        case 'motus_weekly':
+            require_once $inc . '/motus_weekly.php';
+            return sdMotusWeeklyRun($operator);
+        case 'westvaal_nightly':
+            require_once $inc . '/westvaal.php';
+            return sdWestvaalNightlyRun($operator);
+        case 'broker_stock_weekly':
+            require_once $inc . '/stock_digest.php';
+            return sdStockDigestRun($operator);
     }
     throw new InvalidArgumentException("Unknown job: {$job}");
 }
@@ -171,18 +215,73 @@ function sdCronRun(string $job, string $trigger = 'cron', ?int $actorId = null):
     return [$status, $lines];
 }
 
-/** Entry point for the scripts in cron/: CLI only, prints the log and exits 0 (ok/skipped) or 1 (failed). */
+/**
+ * The script was started by the server's cron (or from a shell), not by a web request. Many cPanel
+ * hosts run cron commands with the CGI build of PHP (`php` there is php-cgi), so PHP_SAPI alone
+ * isn't enough: a CGI run without a request method is a command-line run too.
+ */
+function sdCronIsCommandLine(): bool
+{
+    if (PHP_SAPI === 'cli') {
+        return true;
+    }
+    return str_starts_with(PHP_SAPI, 'cgi') && empty($_SERVER['REQUEST_METHOD']) && empty($_SERVER['GATEWAY_INTERFACE']);
+}
+
+/**
+ * Entry point for the scripts in cron/: command line only, prints the log and exits 0 (ok/skipped)
+ * or 1 (failed). `--run-now=<user id>` is how "Run now" starts a long job in the background
+ * (sdCronSpawn()); the run is then recorded as that superadmin's Run now.
+ */
 function sdCronCli(string $job): never
 {
-    if (PHP_SAPI !== 'cli') {
+    if (!sdCronIsCommandLine()) {
         http_response_code(404);
         exit;
     }
     ini_set('display_errors', '0');
     error_reporting(E_ALL);
-    [$status, $lines] = sdCronRun($job, 'cron');
+    @set_time_limit(0);
+    $trigger = 'cron';
+    $actorId = null;
+    foreach (array_slice((array) ($_SERVER['argv'] ?? []), 1) as $arg) {
+        if (preg_match('/^--run-now=([1-9]\d{0,9})$/', (string) $arg, $m)) {
+            $trigger = 'manual';
+            $actorId = (int) $m[1];
+            sdCronInBackground(true);
+        }
+    }
+    [$status, $lines] = sdCronRun($job, $trigger, $actorId);
     echo implode(PHP_EOL, $lines), PHP_EOL;
     exit($status === 'failed' ? 1 : 0);
+}
+
+/**
+ * Whether this run was started in the background by "Run now" (set once, read by the jobs that
+ * size their work to the time they have, like the Westvaal crawl).
+ */
+function sdCronInBackground(?bool $set = null): bool
+{
+    static $on = false;
+    if ($set !== null) {
+        $on = $set;
+    }
+    return $on;
+}
+
+/** Another run of this job holds its lock right now (it's busy, on this server, from any process). */
+function sdCronLockBusy(string $job): bool
+{
+    if (!isset(SD_CRON_JOBS[$job])) {
+        return false;
+    }
+    try {
+        $s = Database::getInstance()->prepare('SELECT IS_FREE_LOCK(?)');
+        $s->execute([SD_CRON_JOBS[$job]['lock']]);
+        return (string) $s->fetchColumn() === '0';
+    } catch (Throwable) {
+        return false;
+    }
 }
 
 /**
@@ -204,6 +303,144 @@ function sdCronRunNow(string $job, int $actorId): array
         'skipped' => [false, "{$label} is already running (probably started by the server's cron). Try again in a minute."],
         default   => [false, "{$label} failed. The error is in its log below."],
     };
+}
+
+/**
+ * The command-line PHP on this server, for the crontab lines and for starting jobs in the background.
+ * The web PHP (PHP-FPM, LiteSpeed) can't run scripts, so look for the `php` that sits next to it:
+ * on cPanel that's the same PHP version as the site (e.g. /opt/cpanel/ea-php82/root/usr/bin/php).
+ * Returns null when none is found (the crontab lines then just say `php`).
+ */
+function sdCronPhpBinary(): ?string
+{
+    static $found = false;
+    if ($found !== false) {
+        return $found;
+    }
+    $candidates = [];
+    if (PHP_BINARY !== '' && preg_match('/^php(\d[\d.]*)?$/', basename(PHP_BINARY))) {
+        $candidates[] = PHP_BINARY;
+    }
+    $candidates[] = PHP_BINDIR . '/php';
+    $ver = PHP_MAJOR_VERSION . PHP_MINOR_VERSION;
+    $candidates[] = '/opt/cpanel/ea-php' . $ver . '/root/usr/bin/php';
+    $candidates[] = '/opt/alt/php' . $ver . '/usr/bin/php';
+    $candidates[] = '/usr/local/bin/php';
+    $candidates[] = '/usr/bin/php';
+    $found = null;
+    foreach ($candidates as $c) {
+        try {
+            if (@is_file($c) && @is_executable($c)) {
+                $found = $c;
+                break;
+            }
+        } catch (Throwable) {
+            // open_basedir can refuse to look; try the next one
+        }
+    }
+    return $found;
+}
+
+/** Folder the crontab lines write their logs to (next to the site, not inside it). */
+function sdCronLogDir(): string
+{
+    $root = realpath(__DIR__ . '/..') ?: dirname(__DIR__);
+    return dirname($root) . '/logs';
+}
+
+/**
+ * Start a long job as its own command-line process (the same script the server's cron runs), so it
+ * isn't tied to the web request. Needs exec() and a command-line PHP; many shared hosts allow both,
+ * some don't. Returns true once the new process has recorded its run (checked for a few seconds).
+ */
+function sdCronSpawn(string $job, int $actorId): bool
+{
+    $php = sdCronPhpBinary();
+    if ($php === null || !function_exists('exec') || !sdCronReady()) {
+        return false;
+    }
+    $pdo    = Database::getInstance();
+    $before = (int) $pdo->query('SELECT COALESCE(MAX(id), 0) FROM cron_runs')->fetchColumn();
+    $root   = realpath(__DIR__ . '/..') ?: dirname(__DIR__);
+    $logDir = sdCronLogDir();
+    $log    = (@is_dir($logDir) && @is_writable($logDir)) ? $logDir . '/' . SD_CRON_JOBS[$job]['log'] : '/dev/null';
+    $cmd = 'nohup ' . escapeshellarg($php) . ' ' . escapeshellarg($root . '/' . SD_CRON_JOBS[$job]['script'])
+         . ' ' . escapeshellarg('--run-now=' . $actorId)
+         . ' >> ' . escapeshellarg($log) . ' 2>&1 < /dev/null &';
+    try {
+        $out = [];
+        $code = 0;
+        @exec($cmd, $out, $code);
+    } catch (Throwable) {
+        return false;
+    }
+    $check = $pdo->prepare("SELECT id FROM cron_runs WHERE id > ? AND job = ? AND trigger_type = 'manual' LIMIT 1");
+    for ($i = 0; $i < 16; $i++) {          // up to 8 seconds
+        usleep(500000);
+        $check->execute([$before, $job]);
+        if ($check->fetchColumn()) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * "Run now" for a long job. Tries to start it as its own process; returns [ok, message, detach].
+ * When that isn't possible, detach is true: the page then answers the browser straight away and
+ * carries on with the job itself (sdCronRunDetached()). Audited as cron.run_now.
+ */
+function sdCronStartBackground(string $job, int $actorId): array
+{
+    if (!isset(SD_CRON_JOBS[$job])) {
+        return [false, 'Unknown job. Nothing was run.', false];
+    }
+    $label = SD_CRON_JOBS[$job]['label'];
+    if (sdCronLockBusy($job)) {
+        return [false, "{$label} is already running. Its result shows here when it’s done.", false];
+    }
+    $spawned = sdCronSpawn($job, $actorId);
+    writeAuditLog('cron.run_now', 'cron', 0, null, ['job' => $job, 'status' => 'started',
+        'how' => $spawned ? 'process' : 'detached'], $actorId);
+    return [true, "{$label} has started in the background. You can leave this page: the result shows here when it’s done.", !$spawned];
+}
+
+/**
+ * Answer the browser now with a redirect to $location, and let this PHP process carry on afterwards (for work
+ * longer than the host lets a web request run). The session is closed first so the person can keep using
+ * SalesDesk meanwhile; set any flash message before calling. Works on PHP-FPM (fastcgi_finish_request) and
+ * LiteSpeed (litespeed_finish_request); elsewhere the response is flushed with Connection: close, which most
+ * servers honour.
+ */
+function sdRespondThenContinue(string $location): void
+{
+    ignore_user_abort(true);
+    @set_time_limit(0);
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_write_close();
+    }
+    while (ob_get_level()) {
+        ob_end_clean();
+    }
+    @ini_set('zlib.output_compression', '0');
+    header('Location: ' . $location, true, 303);
+    header('Connection: close');
+    header('Content-Length: 0');
+    flush();
+    if (function_exists('fastcgi_finish_request')) {
+        fastcgi_finish_request();
+    } elseif (function_exists('litespeed_finish_request')) {
+        litespeed_finish_request();
+    }
+}
+
+/** Run now for a long job when it can't get its own process: answer the browser, then run it here. */
+function sdCronRunDetached(string $job, int $actorId, string $location): never
+{
+    sdRespondThenContinue($location);
+    sdCronInBackground(true);
+    sdCronRun($job, 'manual', $actorId);
+    exit;
 }
 
 /** Latest runs per job: ['crm_alerts' => [rows…], …], newest first. */

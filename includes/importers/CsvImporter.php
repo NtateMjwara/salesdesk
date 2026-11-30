@@ -462,7 +462,12 @@ class CsvImporter implements InventoryImporterInterface
         sdAssertDealerCanList($dealerId);
 
         $uuid = generateUuidV4();
-        $slug = $this->generateUniqueSlug($dealerId, $v['year'], $v['make'], $v['model'], $v['colour']);
+        // Phase 5 fix: the shared slug helper (PersistsVehicleImports) now also takes the variant and stock
+        // number; the old five-argument call made every new CSV row fail.
+        $slug = $this->generateUniqueSlug(
+            $dealerId, $v['year'], $v['make'], $v['model'],
+            $v['variant'], $v['colour'], $v['dealer_stock_no']
+        );
 
         $images = $this->rehostImages($uuid, $v['image_urls'], []);
 

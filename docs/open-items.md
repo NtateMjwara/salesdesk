@@ -54,6 +54,9 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
       the privacy policy wording.
 
 ## Cleanup
+- [ ] `sendEmail()` in `includes/mailer.php` uses `PHPMailer::ENCRYPTION_SMIME`, which doesn't exist: with
+      `SMTP_SECURE = 'ssl'` every email would fail. Fine while the server uses `'tls'`. Should be `ENCRYPTION_SMTPS`
+      (the weekly stock email already uses that).
 
 - [x] Duplicate copies removed (UX phase 1): `app/exec/*(001).php`, `settings002.php`, `dashboard1.php`,
       `api/leads/submit1.php`. Delete them on the server too.
@@ -72,9 +75,14 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
 - [ ] Pages not yet redone still show their own message banners or native `confirm()` boxes (e.g. broker inventory);
       they move to the toast and confirm sheet in phases 3–4. Admin pages are done (phase 4), except the Users bulk
       confirmation and the Add dealership / Invite admin forms, which still use the older dialog.
-- [ ] `app/admin/database.php` (the raw database tool) still has its own styling and inline script. Decide: keep it
-      as an emergency tool, restyle it, or delete it now that migrations run from Database updates. Dealer and exec pages are done (phase 2), except
-      Analytics, Import and the exec Invitations page, which still use their older styles.
+- [x] `app/admin/database.php` (the raw database tool): **kept as it is** (Sfiso, 29 Nov 2026), with its own styling,
+      as an emergency tool. Not in the menu.
+- [ ] Dealer and exec pages are done (phase 2), except Analytics and the exec Invitations page, which still use their
+      older styles. Import was redone in phase 5 (29 Nov 2026).
+- [ ] **Website import is retired** (Sfiso, 29 Nov 2026): hidden from every page, and `/app/dealer/import-website`
+      now just opens the Import hub. Delete later: `app/dealer/import-website.php`,
+      `includes/importers/WebsiteImporter.php` and `includes/importers/SchemaOrgVehicleParser.php` (only website import
+      loads them; keep `MotusShowroomParser.php`, which Motus import needs). Old runs stay in the import history.
 - [x] The four dealer patch stylesheets were deleted (UX phase 2, 28 Nov 2026): `dealer-dashboard-patch.css`,
       `dealer-analytics-patch.css`, `dealer-settings-leads-team-patch.css`, `exec-leads-patch.css`. **Delete them on
       the server too.** One of them hid anything wider than the screen; with it gone, two phone layouts that were too
@@ -89,6 +97,26 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
 - [ ] Notifications (every role) still has its old look and small text; it's in the phase 5 sweep.
 - [x] **Edit a car** after it's listed: built 30 Nov 2026 (`claude/edit-car`, 0032, `decisions/car-editing.md`).
 - [ ] When the importer branches merge, keep commission out of the CSV importer's refresh (see `decisions/car-editing.md`).
+
+- [x] **Motus import failed with "no stock list" (mid-Nov to 29 Nov 2026).** Cause: our request carried a Range header, and
+      Motus started answering it with "206 Partial Content" containing the gzip-compressed page (about 25 KB), which curl
+      didn't unpack. Fixed by dropping the Range header and letting curl negotiate and unpack compression
+      (`CURLOPT_ENCODING`), with a gzdecode fallback. The importer also now reports what each fetch got back.
+- [x] **Motus import: photos/features missing on some cars, progress bar stuck (29 Nov 2026).** Cause: a car only counted
+      as "done" once it had an engine size, and the detail-page queue always started from the lowest car id. Cars whose
+      page failed or showed no engine size stayed at the front of every batch, so the queue never reached the rest.
+      Now a car is done once its detail page is applied, failures go to the back and are set aside after 3 tries, and
+      a re-import keeps each car's progress.
+- [ ] **Westvaal import go-live (0030):** run 0030, add the `westvaal-nightly.php` cron line from Admin → Scheduled
+      jobs, then either wait for the 01:30 run or press Run now (it runs in the background; the page shows progress and
+      the result). If the 01:30 run doesn't appear, check the set-up notes on that page (full PHP path, logs folder). Switch Westvaal on per dealership in Platform controls. Built against the site as it was on
+      29 Nov 2026 and tested locally with a stand-in site (the build machine can't reach westvaal.co.za), so watch the
+      first real run's log in Scheduled jobs.
+- [ ] **Westvaal branch dealerships:** after the first full Westvaal crawl, open Admin → Dealerships → Westvaal
+      branches, check the names, add them (offline by default), then add addresses. Bring them online once there's an
+      agreement with Westvaal.
+- [ ] **Westvaal: ask for a stock feed** once they're a customer (Keyloop already feeds cars.co.za / AutoTrader). Today
+      it reads their public pages (Sfiso, 29 Nov 2026). See `decisions/brand-importers.md`.
 
 ## Product backlog (not urgent)
 

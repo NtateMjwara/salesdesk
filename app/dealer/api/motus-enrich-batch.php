@@ -3,8 +3,8 @@
  * SalesDesk — Motus batch-enrichment endpoint.
  * T3 owns this file (mirrors app/dealer/import-motus.php's ownership).
  *
- * Called repeatedly via a short JS polling loop from import-motus.php's
- * UI, after a "discover" pass has already inserted/updated every
+ * Called repeatedly via a short JS polling loop (assets/js/import.js) from
+ * the Motus import page (dealer side and sales execs, 0029), after a "discover" pass has already inserted/updated every
  * vehicle's basic fields (with engine_capacity_cc left NULL, meaning
  * "still needs enrichment"). Each call here processes one small, fixed-
  * size batch and returns how many vehicles are still pending — the JS
@@ -29,9 +29,18 @@ require_once '../../../includes/response.php';
 require_once '../../../includes/importers/MotusApiImporter.php';
 
 require_once '../../../includes/dealer_context.php';
+require_once '../../../includes/imports.php';
 
 applyCachePolicy('api');
-$ws = requireDealerWorkspace(['api' => true, 'inventory_refresh' => true]);   // 0015: principal or operating admin (viewers get JSON 403); superadmins may refresh stock
+// 0029: verified sales execs at a Motus dealership use this too (their own guard); everyone else goes
+// through the dealer workspace, and the dealership must have Motus import switched on.
+if (($_SESSION['user_role'] ?? '') === 'sales_exec') {
+    $exec = sdExecImportContext('motus', true);
+    $ws   = ['dealer_id' => $exec['dealer_id']];
+} else {
+    $ws = requireDealerWorkspace(['api' => true, 'inventory_refresh' => true]);   // 0015: principal or operating admin (viewers get JSON 403); superadmins may refresh stock
+    sdRequireImporterForDealer($ws, 'motus', true);
+}
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     jsonResponse(['error' => 'POST required.'], 405);

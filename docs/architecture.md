@@ -105,6 +105,8 @@ widening the page.
 | `cron.php` | Scheduled-job runner and registry (`sdCronReady()`, 0028) |
 | `nudges.php` | Daily lead nudges / 10-day admin flag |
 | `importers/` | Stock importers (each `insertCar` calls `sdAssertDealerCanList()`) |
+| `imports.php` | Which importers exist and who may use them: `SD_IMPORTERS`, brand importers per dealership (0029), exec access |
+| `westvaal.php` | Westvaal Motor Group: the nightly stock copy (0030), the branch list, the nightly refresh job |
 
 ## Core tables (not exhaustive)
 
@@ -135,9 +137,9 @@ name, stage, dates, stage history, commission; never buyer contact details). Eve
 
 ## Migrations
 
-- `db/` holds numbered SQL files. The in-app runner covers **0012–0028 and 0032** (0029–0031 are reserved by the open importer branches). A fresh local database builds cleanly
+- `db/` holds numbered SQL files. The in-app runner covers **0012–0032**. A fresh local database builds cleanly
   (checked 28 Nov 2026 on MariaDB 10.11): pipe 0002–0009 into the database in order (there is no 0010 or 0011;
-  both 0009 files), add a user #13 (0012+ audit as that user), then run 0012–0028 and 0032 through the runner. A repo-built database also lacks the 0010 vehicle-detail columns on `cars` (see open items); add them from `schema_consolidated.sql`.
+  both 0009 files), add a user #13 (0012+ audit as that user), then run 0012–0032 through the runner. A repo-built database also lacks the 0010 vehicle-detail columns on `cars` (see open items); add them from `schema_consolidated.sql`.
   `db/seed.sql` is stale: it fails partway on the organisations insert, because it predates 0013.
 - All are idempotent. The runner stops at the first failure, because later migrations depend on earlier ones.
 - PHP backfills run straight after their SQL via `SD_MIGRATION_POST` (e.g. 0020 → `sdBackfillBusinessOrgs`).
@@ -150,6 +152,16 @@ CLI wrappers (`sdCronCli()`), and superadmin **Admin → Scheduled jobs** (`app/
 audited `cron.run_now`). Each job takes a MySQL `GET_LOCK` so runs never overlap (a second one is recorded as
 skipped), and every run is recorded in `cron_runs` (0028; pruned after 90 days). The page shows the crontab lines for
 this server and warns when a job hasn't been started by cron within 2.5× its schedule.
+
+**Long jobs run in the background** (`'long' => true`: Motus weekly, Westvaal nightly; 30 Nov 2026). The host cuts web
+requests off after about a minute, so "Run now" for these doesn't run them inside the request. `sdCronStartBackground()`
+first starts the job's own `cron/` script as a separate command-line process (`exec`, `--run-now=<user id>`, recorded as
+that superadmin's Run now). If `exec` or a command-line PHP isn't available, `sdCronRunDetached()` answers the browser
+straight away (`fastcgi_finish_request` / `litespeed_finish_request`, or `Connection: close`) and carries on in the same
+web process with a 25-minute budget. The page shows "Running now" while the job's lock is held, reloads itself every
+20 seconds (`assets/js/cron.js`), and marks a run whose lock was let go without finishing as "Stopped before finishing".
+`sdCronCli()` also accepts the CGI build of PHP that many cPanel hosts run cron commands with, and the crontab lines
+use the full path of this site's command-line PHP (`sdCronPhpBinary()`), since a plain `php` there is often older.
 
 `cron/billing-daily.php` (CLI only, daily 02:15): PayFast lapse, expired checkouts, grace windows (`sdGraceDaily`), invoices
 (`sdInvoiceDaily`), VIP repair (`sdVipDaily`). Access to paid features also stops on its own at
@@ -164,6 +176,20 @@ reminders (`sdCrmAlertsRun`) and the 08:00 morning summary (`sdCrmDigestRun`). E
 through `sdPopiaWeeklyJob()` in `includes/popia.php`, the same clean-up as superadmin Admin → Buyer data → "Erase buyer
 data", including the `notes` field of old `lead.status_changed` audit entries. Refuses to run if the retention setting
 is under 30 days. Logs each run in `popia_audit`.
+
+`cron/motus-weekly.php` (weekly, Mondays 04:00): `sdMotusWeeklyRun()` in `includes/motus_weekly.php` re-imports every
+active dealership with Motus import switched on (a `dealer_importers` row from 0029; before 0029, any dealership with a
+completed Motus import). It reuses that dealership's last import: showroom URL from `vehicle_imports.source_ref`, branch
+name from its cars' `import_raw_payload.dealer_name`, and commission for new cars from its newest Motus car. Then it
+runs `enrichNextBatch()` until the photos and features are done or the run's time is up. Audited as
+`vehicle_import.scheduled`. A dealership with no completed Motus import is skipped with a note in the log.
+
+`cron/westvaal-nightly.php` (daily 01:30): `sdWestvaalNightlyRun()` in `includes/westvaal.php`. First it updates the
+shared copy of Westvaal Motor Group's used and demo stock (`westvaal_stock`, 0030): every stock-list page, then the car
+pages not read yet (branch, photos, features). Then it re-imports every dealership with Westvaal switched on from that
+copy, using its last import's branch (`vehicle_imports.source_ref` = `westvaal:<branch id>`) and the commission on its
+newest Westvaal car. Each crawl is logged in `westvaal_crawls`. The run is reported failed when the Westvaal site
+couldn't be read at all. See `docs/decisions/brand-importers.md`.
 
 ## Legacy and stale things to know about
 

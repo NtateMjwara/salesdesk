@@ -67,6 +67,12 @@ decisions win. Undecided items are marked **(undecided)**: ask before building o
   website comes later. Phase 2 (dealer and exec screens) and phase 3 (broker screens) built 28 Nov 2026 within those
   decisions; no pricing, visibility or money rules changed.
 
+- **Importers** (29 Nov 2026, UX phase 5): Import is a hub (`app/dealer/import`) with importers for every dealership
+  (CSV) and brand importers (Motus first). A superadmin switches a brand importer on per dealership in Admin →
+  Dealership → Platform controls (0029); there's no automatic detection. Verified sales execs at that dealership get
+  the brand importer too (Motus only, not CSV); the principal is told about every exec import and every import is
+  audited. **Website import is retired**: hidden from every page and marked for deletion later.
+
 ## Editing cars (30 Nov 2026)
 - Full detail in `decisions/car-editing.md`. **Commission is locked on the lead**: a broker earns the commission showing
   when the buyer enquired, so editing a car only changes it for new enquiries (0032). **Imported cars:** the stock feed

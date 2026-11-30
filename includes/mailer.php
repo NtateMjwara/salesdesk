@@ -38,6 +38,9 @@
  *   COMMISSIONS  (D-08)
  *     sendDealerCommissionInvoice(dealer, lead, commission)
  *
+ *   BROKER STOCK EMAIL  (0031)
+ *     sendBrokerStockUpdateEmail(to, firstName, digest, unsubToken)
+ *
  *   PAYOUTS  (p2, p3)
  *     sendPayoutPaidEmail(commission, referenceNumber)
  *     sendPayoutFailedEmail(commission)
@@ -380,6 +383,140 @@ function sendCrmDigestEmail(string $to, string $firstName, string $companyName, 
    padding:12px 24px;border-radius:8px;text-decoration:none;">Open your leads</a>
 HTML;
     return sendEmail($to, 'Your leads this morning — ' . $companyName, $body);
+}
+
+/**
+ * 0031: the Monday email to a broker: new cars at the dealerships they work with that they can add
+ * to their desk, and how many desk cars sold. $digest comes from sdStockDigestForBroker(). Sent with
+ * List-Unsubscribe headers (one-click, RFC 8058) so mail apps show their own unsubscribe button.
+ */
+function sendBrokerStockUpdateEmail(string $to, string $firstName, array $digest, string $unsubToken): bool
+{
+    if ($to === '' || $unsubToken === '') {
+        return false;
+    }
+    require_once __DIR__ . '/stock_digest.php';
+    $e        = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+    $rand     = static fn(float $v): string => 'R&nbsp;' . number_format($v, 0, '.', '&nbsp;');
+    $site     = rtrim(SITE_URL, '/');
+    $market   = $site . '/app/broker/inventory?tab=market&sort=newest';
+    $unsubUrl = $site . '/auth/email-preferences?t=' . rawurlencode($unsubToken);
+    $oneClick = $site . '/api/email/stock-unsubscribe.php?t=' . rawurlencode($unsubToken);
+    $newTotal = (int) ($digest['new_total'] ?? 0);
+    $sold     = (int) ($digest['sold'] ?? 0);
+    $hello    = $firstName !== '' ? 'Morning ' . $e($firstName) . '. ' : '';
+
+    // Group by dealership, newest first, with caps per dealership and per email.
+    $groups = [];
+    foreach ($digest['new'] ?? [] as $car) {
+        $groups[(int) $car['dealer_id']][] = $car;
+    }
+    $rows  = '';
+    $shown = 0;
+    foreach ($groups as $cars) {
+        if ($shown >= SD_STOCK_DIGEST_CARS_SHOWN) {
+            break;
+        }
+        $first = $cars[0];
+        $place = $first['dealer_city'] ? ' · ' . $e($first['dealer_city']) : '';
+        $rows .= '<tr><td colspan="2" style="padding:18px 0 6px;font-size:13px;font-weight:700;color:#0f172a;border-bottom:1px solid #e2e8f0;">'
+               . $e($first['dealer_name']) . '<span style="font-weight:400;color:#64748b;">' . $place . ' · ' . count($cars) . ' new</span></td></tr>';
+        $inGroup = 0;
+        foreach ($cars as $car) {
+            if ($inGroup >= SD_STOCK_DIGEST_PER_DEALER || $shown >= SD_STOCK_DIGEST_CARS_SHOWN) {
+                break;
+            }
+            $inGroup++;
+            $shown++;
+            $title = trim($car['year'] . ' ' . $car['make'] . ' ' . $car['model']);
+            $sub   = array_filter([
+                $car['variant'] ?? '',
+                $car['mileage'] !== null ? number_format((int) $car['mileage'], 0, '.', ' ') . ' km' : '',
+                ucfirst((string) $car['condition_type']),
+            ]);
+            $link  = $site . '/app/broker/inventory?' . http_build_query(['tab' => 'market', 'sort' => 'newest', 'q' => $title]);
+            $imgs  = json_decode((string) ($car['image_urls'] ?? '[]'), true);
+            $img   = is_array($imgs) && !empty($imgs[0]) && is_string($imgs[0]) ? $imgs[0] : '';
+            if ($img !== '' && str_starts_with($img, '/')) {
+                $img = $site . $img;
+            }
+            $thumb = preg_match('#^https://#i', $img)
+                ? '<img src="' . $e($img) . '" width="88" height="60" alt="" style="display:block;width:88px;height:60px;object-fit:cover;border-radius:6px;background:#e2e8f0;">'
+                : '<div style="width:88px;height:60px;border-radius:6px;background:#e2e8f0;"></div>';
+            $rows .= '<tr>'
+                   . '<td width="100" style="padding:10px 12px 10px 0;vertical-align:top;"><a href="' . $e($link) . '">' . $thumb . '</a></td>'
+                   . '<td style="padding:10px 0;vertical-align:top;font-size:14px;line-height:1.45;color:#475569;">'
+                   . '<a href="' . $e($link) . '" style="font-weight:700;color:#0f4c9e;text-decoration:none;">' . $e($title) . '</a><br>'
+                   . ($sub ? $e(implode(' · ', $sub)) . '<br>' : '')
+                   . '<strong style="color:#0f172a;">' . $rand((float) $car['price']) . '</strong>'
+                   . ' &middot; you earn <strong style="color:#15803d;">' . $rand(sdStockDigestCommission($car)) . '</strong>'
+                   . '</td></tr>';
+        }
+        if (count($cars) > $inGroup) {
+            $rows .= '<tr><td colspan="2" style="padding:0 0 8px;font-size:13px;color:#64748b;">and ' . (count($cars) - $inGroup) . ' more from this dealership in the Marketplace</td></tr>';
+        }
+    }
+
+    $nDealers    = (int) ($digest['dealers'] ?? 0);
+    $dealersText = $nDealers . ' dealership' . ($nDealers === 1 ? '' : 's');
+    $cars        = '<strong>' . $newTotal . ' new car' . ($newTotal === 1 ? '' : 's') . '</strong>';
+    $marketplace = ($digest['scope'] ?? 'mine') === 'marketplace';
+    $intro = match (true) {
+        $newTotal === 0 => $hello . 'No new cars came in at your dealerships this week.',
+        $marketplace    => $hello . 'This week ' . $cars . ' came onto the SalesDesk Marketplace from ' . $dealersText
+                           . '. Add a few to your desk and share them: once you have cars from a dealership, this email follows that dealership\'s new stock.',
+        default         => $hello . 'This week ' . $cars . ' came in at ' . $dealersText . ' you work with. Add the ones you like to your desk and share them.',
+    };
+    $soldLine = $sold > 0
+        ? '<p style="font-size:14px;color:#475569;line-height:1.6;margin:0 0 16px;padding:10px 14px;background:#f8faff;border-radius:8px;">'
+          . $sold . ' car' . ($sold === 1 ? '' : 's') . ' on your desk sold this week. Sold cars come off your public desk automatically, so there’s nothing to tidy up.</p>'
+        : '';
+    $table  = $rows !== '' ? '<table cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;margin:0 0 22px;">' . $rows . '</table>' : '';
+    $cta     = $newTotal > 0 ? 'See all new cars' : 'Open the Marketplace';
+    $heading = $marketplace ? 'New on the Marketplace' : 'New cars for your desk';
+    $body   = <<<HTML
+<h2 style="font-size:20px;font-weight:700;color:#0f4c9e;margin:0 0 8px;">{$heading}</h2>
+<p style="font-size:15px;color:#475569;line-height:1.65;margin:0 0 16px;">{$intro}</p>
+{$soldLine}
+{$table}
+<a href="{$e($market)}" style="display:inline-block;background:#0f4c9e;color:#fff;font-size:14px;font-weight:600;
+   padding:12px 24px;border-radius:8px;text-decoration:none;">{$cta}</a>
+<p style="font-size:12px;color:#94a3b8;line-height:1.6;margin:24px 0 0;">
+  You get this every Monday as a SalesDesk broker. Prices exclude VAT.
+  <a href="{$e($unsubUrl)}" style="color:#64748b;">Stop these emails</a> or change it in Settings → Emails.
+</p>
+HTML;
+    $subject = match (true) {
+        $newTotal === 0 => 'Your desk this week',
+        $marketplace    => $newTotal . ' new car' . ($newTotal === 1 ? '' : 's') . ' on the Marketplace this week',
+        default         => $newTotal . ' new car' . ($newTotal === 1 ? '' : 's') . ' for your desk this week',
+    };
+
+    $mail = new PHPMailer(true);
+    try {
+        $mail->isSMTP();
+        $mail->Host       = SMTP_HOST;
+        $mail->SMTPAuth   = true;
+        $mail->Username   = SMTP_USER;
+        $mail->Password   = SMTP_PASS;
+        $mail->SMTPSecure = (SMTP_SECURE === 'ssl') ? PHPMailer::ENCRYPTION_SMTPS : PHPMailer::ENCRYPTION_STARTTLS;
+        $mail->Port       = SMTP_PORT;
+        $mail->CharSet    = 'UTF-8';
+        $mail->setFrom(SMTP_FROM, SMTP_FROM_NAME);
+        $mail->addAddress($to);
+        $mail->addCustomHeader('List-Unsubscribe', '<' . $oneClick . '>');
+        $mail->addCustomHeader('List-Unsubscribe-Post', 'List-Unsubscribe=One-Click');
+        $mail->isHTML(true);
+        $mail->Subject = $subject;
+        $mail->Body    = emailLayout($subject, $body);
+        $mail->AltBody = trim(html_entity_decode(strip_tags(str_replace(['<br>', '</tr>', '</p>'], ["\n", "\n", "\n\n"], $body)), ENT_QUOTES, 'UTF-8'))
+                       . "\n\nSee all new cars: {$market}\nStop these emails: {$unsubUrl}";
+        $mail->send();
+        return true;
+    } catch (MailerException $ex) {
+        error_log('[SalesDesk Mailer] stock update: ' . $mail->ErrorInfo);
+        return false;
+    }
 }
 
 /** 0017: SalesDesk staff closed a deal for a principal — please confirm. */

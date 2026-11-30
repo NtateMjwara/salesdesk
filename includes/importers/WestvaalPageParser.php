@@ -62,6 +62,7 @@ final class WestvaalPageParser
     {
         $r = [
             'ok' => false, 'stock_id' => self::stockIdFromUrl($url), 'branch_hash' => null, 'branch_name' => null,
+            'branch_address' => null,
             'name' => null, 'make' => null, 'model' => null, 'variant' => null, 'year' => null, 'price' => null,
             'mileage' => null, 'colour' => null, 'fuel_type' => null, 'transmission' => null, 'body_type' => null,
             'engine_cc' => null, 'doors' => null, 'description' => null, 'features' => [], 'image_urls' => [],
@@ -106,6 +107,7 @@ final class WestvaalPageParser
         }
         $name = trim((string) preg_replace('/^\s*located at\s*[-:–]\s*/i', '', $name));
         $r['branch_name'] = $name !== '' ? mb_substr($name, 0, 150) : null;
+        $r['branch_address'] = self::branchAddress($xp);
 
         // Title: <span class="year|make|model|variant">.
         foreach (['year', 'make', 'model', 'variant'] as $part) {
@@ -348,6 +350,51 @@ final class WestvaalPageParser
             'description'  => trim((string) ($car['vehicleConfiguration'] ?? '')) !== ''
                 ? html_entity_decode(trim((string) $car['vehicleConfiguration']), ENT_QUOTES | ENT_HTML5, 'UTF-8') : null,
         ];
+    }
+
+    /** South Africa's provinces, as SalesDesk stores them (SD_PROVINCES). */
+    private const PROVINCES = ['Eastern Cape', 'Free State', 'Gauteng', 'KwaZulu-Natal', 'Limpopo', 'Mpumalanga',
+        'North West', 'Northern Cape', 'Western Cape'];
+
+    /**
+     * The branch address block on used-car pages: <div class="location-address"> … <span class="address-line1|line2|
+     * city|county|postcode">. Demo pages don't have it. The site's fields drift (a town in "county", a postcode in
+     * "line2"), so a province is only kept when it is one, and a 4-digit line is taken as the postcode.
+     * @return array{street_line1:?string, suburb:?string, city:?string, province:?string, postal_code:?string}|null
+     */
+    public static function branchAddress(DOMXPath $xp): ?array
+    {
+        $block = $xp->query("//div[contains(concat(' ', normalize-space(@class), ' '), ' location-address ')]//*[contains(concat(' ', normalize-space(@class), ' '), ' address ')]");
+        if (!$block || $block->length === 0) {
+            return null;
+        }
+        $get = static function (string $part) use ($xp, $block): ?string {
+            $t = self::text($xp, ".//span[contains(concat(' ', normalize-space(@class), ' '), ' address-{$part} ')]", $block->item(0));
+            $t = trim((string) preg_replace('/[\s,]+$/u', '', $t));
+            return $t !== '' ? mb_substr($t, 0, 120) : null;
+        };
+        $a = ['street_line1' => $get('line1'), 'suburb' => $get('line2'), 'city' => $get('city'), 'province' => null,
+              'postal_code' => $get('postcode')];
+        $county = $get('county');
+        foreach ([$county, $a['city']] as $p) {
+            foreach (self::PROVINCES as $prov) {
+                if ($p !== null && strcasecmp($p, $prov) === 0) {
+                    $a['province'] = $prov;
+                }
+            }
+        }
+        if ($a['city'] !== null && $a['province'] !== null && strcasecmp($a['city'], $a['province']) === 0) {
+            $a['city'] = $a['suburb'];          // "45 High Street, Worcester, Western Cape": town sat in line2
+            $a['suburb'] = null;
+        }
+        if ($a['postal_code'] === null && $a['suburb'] !== null && preg_match('/^\d{4}$/', $a['suburb'])) {
+            $a['postal_code'] = $a['suburb'];
+            $a['suburb'] = null;
+        }
+        if ($a['postal_code'] !== null && !preg_match('/^\d{4}$/', $a['postal_code'])) {
+            $a['postal_code'] = null;
+        }
+        return ($a['street_line1'] !== null || $a['city'] !== null) ? $a : null;
     }
 
     private static function text(DOMXPath $xp, string $query, ?DOMNode $ctx = null, bool $keepLines = false): string

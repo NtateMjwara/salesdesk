@@ -39,6 +39,23 @@ const SD_WESTVAAL_FRESH_HOURS    = 72;         // a dealership import only marks
 const SD_WESTVAAL_REF_PREFIX     = 'westvaal:'; // vehicle_imports.source_ref = 'westvaal:<branch id>'
 
 /** The 0030 tables exist. */
+/** westvaal_stock has its branch_address column (added to 0030 on 30 Nov 2026; re-run 0030 to add it). */
+function sdWestvaalHasAddresses(): bool
+{
+    static $has = null;
+    if ($has === null) {
+        try {
+            $has = (bool) Database::getInstance()->query("
+                SELECT COUNT(*) FROM information_schema.COLUMNS
+                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'westvaal_stock' AND COLUMN_NAME = 'branch_address'
+            ")->fetchColumn();
+        } catch (Throwable) {
+            $has = false;
+        }
+    }
+    return $has;
+}
+
 function sdWestvaalReady(): bool
 {
     static $ready = null;
@@ -219,6 +236,9 @@ function sdWestvaalCrawl(float $deadline, ?callable $fetch = null): array
             detail_fetched_at = NOW(), detail_attempts = 0, detail_error = NULL
         WHERE stock_id = ?
     ");
+    $saveAddr = sdWestvaalHasAddresses()
+        ? $pdo->prepare("UPDATE westvaal_stock SET branch_address = ? WHERE stock_id = ?")
+        : null;
     $fail = $pdo->prepare("
         UPDATE westvaal_stock SET detail_attempts = detail_attempts + 1, detail_error = ? WHERE stock_id = ?
     ");
@@ -260,6 +280,9 @@ function sdWestvaalCrawl(float $deadline, ?callable $fetch = null): array
             $d['doors'], $d['description'], json_encode(array_values($d['features'])), $images, $images,
             $row['stock_id'],
         ]);
+        if ($saveAddr !== null && $d['branch_address'] !== null) {
+            $saveAddr->execute([json_encode($d['branch_address'], JSON_UNESCAPED_UNICODE), $row['stock_id']]);
+        }
         $read++;
     }
     $gone += $closed;
@@ -295,7 +318,19 @@ function sdWestvaalBranches(): array
         GROUP BY branch_hash
         ORDER BY MAX(branch_name)
     ")->fetchAll();
+    $addr = [];
+    if (sdWestvaalHasAddresses()) {
+        // The address most of the branch's used cars show (they all should show the same one).
+        foreach (Database::getInstance()->query("
+            SELECT branch_hash, branch_address, COUNT(*) AS n FROM westvaal_stock
+            WHERE gone_at IS NULL AND branch_hash IS NOT NULL AND branch_address IS NOT NULL
+            GROUP BY branch_hash, branch_address ORDER BY n DESC
+        ") as $a) {
+            $addr[(string) $a['branch_hash']] ??= json_decode((string) $a['branch_address'], true) ?: null;
+        }
+    }
     return array_map(static fn($r) => [
+        'address' => $addr[(string) $r['branch_hash']] ?? null,
         'hash' => (string) $r['branch_hash'],
         'name' => (string) ($r['branch_name'] ?: 'Branch ' . substr((string) $r['branch_hash'], 0, 6)),
         'cars' => (int) $r['cars'],

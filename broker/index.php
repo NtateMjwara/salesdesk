@@ -96,6 +96,7 @@ require_once '../includes/visitor.php';
 require_once '../includes/functions.php';
 require_once '../includes/session.php';
 require_once '../includes/filter-whitelists.php';
+require_once '../includes/buyer_search.php';
 require_once '../includes/desk-seo.php';
 require_once '../includes/structured-data.php';
 require_once '../includes/network_dashboard.php';   // 4b: VIP network badges
@@ -147,6 +148,13 @@ $visitor = initVisitorSession();
 // FILTERS — identical shape to /cars-for-sale/index.php, scoped to
 // this desk
 // ══════════════════════════════════════════════════════════════
+
+// Buyer search (phase 2): understood words become this desk's filters (includes/buyer_search.php).
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && ($searchTo = sdSearchRedirectUrl(array_diff_key($_GET, ['slug' => 1]), $deskPath)) !== null) {
+    header('Location: ' . $searchTo, true, 302);
+    exit;
+}
+$typed = mb_substr(trim((string) ($_GET['typed'] ?? '')), 0, 120);
 
 $q         = trim($_GET['q']         ?? '');
 $make      = trim($_GET['make']      ?? '');
@@ -233,8 +241,9 @@ $provinces = $provincesStmt->fetchAll(PDO::FETCH_COLUMN);
 
 $bodyTypesSelected = array_values(array_intersect(
     array_filter(array_map('trim', (array) ($_GET['body_type'] ?? []))),
-    $bodyTypes
+    array_unique(array_merge($bodyTypes, sdVocabBodyTypes()))
 ));
+$searchX = sdSearchExtraParams($_GET, $make);   // model, gearbox, 4x4, cab
 
 $yearRangeStmt = $pdo->prepare("
     SELECT MIN(c.year) AS min_year, MAX(c.year) AS max_year
@@ -251,11 +260,9 @@ $yearCeiling = (int) ($yearRange['max_year'] ?? (int) date('Y'));
 $where  = ['bi.salesdesk_id = ?', "c.status = 'active'", 'd.is_active = 1'];
 $params = [$salesdeskId];
 
-if ($q) {
-    $where[]  = "(c.make LIKE ? OR c.model LIKE ? OR CONCAT(c.year,' ',c.make,' ',c.model) LIKE ?)";
-    $like     = '%' . $q . '%';
-    $params[] = $like; $params[] = $like; $params[] = $like;
-}
+[$searchW, $searchP] = sdSearchExtraWhere($searchX, $q !== '' ? sdSearchTidy($q) : '', 'c');
+$where  = array_merge($where, $searchW);
+$params = array_merge($params, $searchP);
 if ($make)      { $where[] = 'c.make = ?';           $params[] = $make; }
 if ($condition) { $where[] = 'c.condition_type = ?';  $params[] = $condition; }
 if ($province)  { $where[] = 'da.province = ?';       $params[] = $province; }
@@ -384,6 +391,7 @@ $activeFilterCount += count($bodyTypesSelected);
 $activeFilterCount += count($fuelTypes);
 $activeFilterCount += count($transmissions);
 $activeFilterCount += count($drivetrains);
+$activeFilterCount += count($searchX);
 
 $hasAnyActiveFilter = $activeFilterCount > 0;
 
@@ -515,6 +523,10 @@ $currentParams = array_filter([
     'mileage_max'  => $mileageMax,
     'year_min'     => $yearMin,
     'year_max'     => $yearMax,
+    'model'        => $searchX['model'] ?? null,
+    'gearbox'      => $searchX['gearbox'] ?? null,
+    'drive'        => $searchX['drive'] ?? null,
+    'cab'          => $searchX['cab'] ?? null,
     'sort'         => $sort !== 'newest' ? $sort : null,
 ], fn($v) => $v !== null && $v !== '' && $v !== []);
 
@@ -542,7 +554,9 @@ $fmtKm = static fn(int $n): string => number_format($n / 1000) . 'k km';
 $chips = [];
 if ($q)         $chips[] = ['“' . $q . '”', $deskUrlFor(['q' => null])];
 if ($condition) $chips[] = [ucfirst($condition), $deskUrlFor(['condition' => null])];
-if ($make)      $chips[] = [$make, $deskUrlFor(['make' => null])];
+if ($make)      $chips[] = [$make, $deskUrlFor(['make' => null, 'model' => null])];
+foreach (sdSearchExtraChips($searchX) as [$label, $key]) $chips[] = [$label, $deskUrlFor([$key => null])];
+$typedAs = $typed !== '' ? sdSearchParse($typed)['label'] : '';
 foreach ($bodyTypesSelected as $v) $chips[] = [$v, $deskUrlFor([], ['body_type' => $v])];
 if ($priceMin !== null || $priceMax !== null) {
     $chips[] = [
@@ -665,7 +679,7 @@ echo renderLocalBusinessSchema(
               <i class="fa-solid fa-crown" aria-hidden="true"></i> <?= $e($vn['name']) ?> network
             </a>
             <?php endforeach; ?>
-            <span class="ds-tag"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Commission-protected</span>
+            <span class="ds-tag"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Verified dealer stock</span>
           </div>
         </div>
       </div>
@@ -749,7 +763,7 @@ echo renderLocalBusinessSchema(
         <?php endif; ?>
       </div>
       <ul class="ds-trust">
-        <li><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Enquiries are tracked and commission-protected</li>
+        <li><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Your enquiry goes to this broker, who handles it with the dealer</li>
         <li><i class="fa-solid fa-lock" aria-hidden="true"></i> POPIA compliant · free for buyers</li>
       </ul>
     </section>
@@ -803,6 +817,9 @@ echo renderLocalBusinessSchema(
           <?php if ($sort !== 'newest'): ?>
           <input type="hidden" name="sort" value="<?= $e($sort) ?>">
           <?php endif; ?>
+          <?php foreach ($searchX as $k => $v): ?>
+          <input type="hidden" name="<?= $e($k) ?>" value="<?= $e($v) ?>">
+          <?php endforeach; ?>
 
           <div class="sidebar-card__header">
             <span class="sidebar-card__title">Filters<?php if ($activeFilterCount): ?> <span class="sidebar-card__count"><?= $activeFilterCount ?></span><?php endif; ?></span>
@@ -819,7 +836,7 @@ echo renderLocalBusinessSchema(
               <div class="search-input-wrap">
                 <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
                 <input class="search-input-sidebar" type="search" name="q" id="sidebarSearch"
-                       placeholder="Make, model, year…" value="<?= $e($q) ?>"
+                       placeholder="e.g. Hilux 4x4 auto" value="<?= $e($q) ?>"
                        autocomplete="off" enterkeyhint="search"
                        data-typeahead-box="sidebarSearchBox"
                        data-typeahead-params='{"salesdesk_id": <?= (int) $salesdeskId ?>}'>
@@ -1009,6 +1026,9 @@ echo renderLocalBusinessSchema(
           </div>
         </div>
 
+        <?php if ($typedAs !== ''): ?>
+        <p class="browse-head__typed">Showing <strong><?= $e($typedAs) ?></strong>. You typed “<?= $e($typed) ?>”.</p>
+        <?php endif; ?>
         <?php if ($chips): ?>
         <div class="active-filter-tags" aria-label="Active filters">
           <?php foreach ($chips as [$label, $url]): ?>

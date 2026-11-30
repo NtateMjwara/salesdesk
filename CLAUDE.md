@@ -105,6 +105,9 @@ c/                    legacy /c/ redirect shims only
   (`--check` lists any missing) and uploading the regenerated files. Write icon names out in full, never `'fa-' . $x`.
 - **Vehicle names** go through `includes/vehicle_vocab.php` (`sdVocabNormalise()`, `sdVocabBodyType()`): importers via
   `vocabNames()` in `NormalizesVehicleFields`, the car form via `sdCarParseDetails()`. Never write a raw make/model.
+- **Buyer search** (`q`) goes through `includes/buyer_search.php`: browse pages redirect with `sdSearchRedirectUrl()`,
+  APIs use `sdSearchParse()` / `sdSearchWhere()`. A page with a car search must also honour `model`, `gearbox`, `drive`,
+  `cab` (`sdSearchExtraParams()` / `sdSearchExtraWhere()`). Professional pages set `$navMode = 'pro'`.
 
 **Database**
 - New migration = `db/00NN_name.sql`, idempotent (safe to re-run). Register it in `SD_MIGRATIONS` in
@@ -151,7 +154,8 @@ Live: the **CRM in the portal** v1 (`docs/crm/spec.md`) and Admin → Scheduled 
 mode). Also on `main`: **editing a listed car** (`docs/decisions/car-editing.md`, 0032), sold cars hidden across the
 portal, the broker My desk / Marketplace alignment, and the public mobile pass (`docs/decisions/public-ux-system.md`).
 Buyer experience plan (`docs/decisions/buyer-experience.md`): phase 1 (one vehicle vocabulary, 0033, Admin → Vehicle
-names, self-hosted icons) is built; phase 2 (Discover: buyer search, separate buyer and pro journeys) is next.
+names, self-hosted icons) and phase 2 (buyer search in `includes/buyer_search.php`, separate buyer and pro navigation)
+are built; phase 3 (Evaluate and Connect: honest price context, a lighter enquiry) is next.
 In progress: the **logged-in UX campaign** (`docs/ux/brief.md`, branch `claude/ux`). Phases 1 (design system, new app
 shell, UI kit), 2 (dealer and exec screens) and 3 (broker screens) are built. Phase 4 (admin) ships in two parts: part one
 (lists and detail pages, branch `claude/ux-admin`) and part two (Payouts, Plans, Dashboard, Audit, system pages and an

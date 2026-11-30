@@ -57,7 +57,7 @@ $hsPriceLabel = static function (int $p): string {
     <div class="hs__control hs__control--q">
       <i class="fa-solid fa-magnifying-glass hs__icon" aria-hidden="true"></i>
       <input class="hs__input" id="hq" name="q" type="search" autocomplete="off" enterkeyhint="search"
-             placeholder="Try “Hilux” or “Polo Vivo”" data-typeahead-box="hqBox">
+             placeholder="Try “Polo Vivo” or “bakkie under 300k”" data-typeahead-box="hqBox">
       <div id="hqBox" class="typeahead-box" role="listbox" aria-label="Suggestions"></div>
     </div>
   </div>

@@ -111,6 +111,7 @@ require_once '../includes/visitor.php';
 require_once '../includes/functions.php';
 require_once '../includes/session.php';
 require_once '../includes/filter-whitelists.php';
+require_once '../includes/buyer_search.php';
 
 applyCachePolicy('public');
 
@@ -120,6 +121,15 @@ $visitor = initVisitorSession();
 // ── Tracking code — carried forward from an external share link ──
 $ref = trim($_GET['ref'] ?? $visitor['last_tracking_code'] ?? '');
 if ($ref && !preg_match('/^[a-f0-9]{32}$/i', $ref)) $ref = '';
+
+// ── Buyer search (phase 2): words the parser understands become filters in the address ──
+// "diesel bakkie under 300k" → ?body_type[]=Bakkie&fuel_type[]=Diesel&price_max=300000, so the sidebar, the
+// chips and a shared link all show what was searched. Only words it doesn't know stay in q.
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && ($searchTo = sdSearchRedirectUrl($_GET, '/cars-for-sale/')) !== null) {
+    header('Location: ' . $searchTo, true, 302);
+    exit;
+}
+$typed = mb_substr(trim((string) ($_GET['typed'] ?? '')), 0, 120);   // what was typed, when a typo was corrected
 
 // ── Scalar string filters ─────────────────────────────────────
 $q         = trim($_GET['q']         ?? '');
@@ -205,10 +215,12 @@ $yearFloor   = (int) ($yearRange['min_year'] ?? (int) date('Y') - 10);
 $yearCeiling = (int) ($yearRange['max_year'] ?? (int) date('Y'));
 
 // ── Multi-value array filters ─────────────────────────────────
+// Any of the 12 body types counts, even with no cars right now (a search for "bakkie" shows none, not all).
 $bodyTypesSelected = array_values(array_intersect(
     array_filter(array_map('trim', (array) ($_GET['body_type'] ?? []))),
-    $bodyTypes
+    array_unique(array_merge($bodyTypes, sdVocabBodyTypes()))
 ));
+$searchX = sdSearchExtraParams($_GET, $make);   // model, gearbox, 4x4, cab
 
 /**
  * SEARCH-2 (this pass): fuel_type / transmission / drivetrain
@@ -293,13 +305,10 @@ $firstDeskSub = "
 $where  = ["c.status = 'active' AND " . sdPublicCarSql('c') . "", "d.is_active = 1"];
 $params = [];
 
-if ($q) {
-    $where[]  = "(c.make LIKE ? OR c.model LIKE ? OR CONCAT(c.year,' ',c.make,' ',c.model) LIKE ?)";
-    $like     = '%' . $q . '%';
-    $params[] = $like;
-    $params[] = $like;
-    $params[] = $like;
-}
+// Search-only filters and the leftover search words (every word must appear in the car's name or colour).
+[$searchW, $searchP] = sdSearchExtraWhere($searchX, $q !== '' ? sdSearchTidy($q) : '', 'c');
+$where  = array_merge($where, $searchW);
+$params = array_merge($params, $searchP);
 if ($make)      { $where[] = 'c.make = ?';               $params[] = $make; }
 if ($condition) { $where[] = 'c.condition_type = ?';      $params[] = $condition; }
 if ($province)  { $where[] = 'a.province = ?';            $params[] = $province; }
@@ -414,6 +423,7 @@ $activeFilterCount += count($bodyTypesSelected);
 $activeFilterCount += count($fuelTypes);
 $activeFilterCount += count($transmissions);
 $activeFilterCount += count($drivetrains);
+$activeFilterCount += count($searchX);
 
 // ── Active filter label ───────────────────────────────────────
 $activeFilters = array_filter([
@@ -422,11 +432,12 @@ $activeFilters = array_filter([
     !empty($fuelTypes)         ? 'fuel' : '',
     !empty($transmissions)     ? 'trans' : '',
     !empty($drivetrains)       ? 'drive' : '',
+    $searchX ? 'search' : '',
 ]);
 $headingLabel = !empty($activeFilters)
     ? implode(' · ', array_filter([
         $condition ? ucfirst($condition) : '',
-        $make,
+        trim($make . ' ' . ($searchX['model'] ?? '')),
         implode(', ', $bodyTypesSelected),
         $province,
         $deskSlug,
@@ -582,7 +593,7 @@ $ogDescription = $facetLabel
     : number_format($total) . ' New and used cars available on SalesDesk, South Africa\'s broker car sales platform.';
 
 $canonicalUrl  = $seoCanonical['canonical'];
-$metaRobotsNoindex = $seoCanonical['noindex'];
+$metaRobotsNoindex = $seoCanonical['noindex'] || $searchX || $typed !== '';   // search-only filters aren't landing pages
 
 // og:image — first result's photo when there is one, otherwise the
 // sitewide fallback banner.
@@ -615,6 +626,10 @@ $currentParams = array_filter([
     'mileage_max'  => $mileageMax,
     'year_min'     => $yearMin,
     'year_max'     => $yearMax,
+    'model'        => $searchX['model'] ?? null,
+    'gearbox'      => $searchX['gearbox'] ?? null,
+    'drive'        => $searchX['drive'] ?? null,
+    'cab'          => $searchX['cab'] ?? null,
     'sort'         => $sort !== 'newest' ? $sort : null,
     'ref'          => $ref ?: null,
 ], fn($v) => $v !== null && $v !== '' && $v !== []);
@@ -655,11 +670,15 @@ $bodyPlural = static function (string $b): string {
 $h1Parts = array_filter([
     $condition ? ['new' => 'New', 'used' => 'Used', 'demo' => 'Demo'][$condition] : '',
     count($fuelTypes) === 1 ? $fuelTypes[0] : '',
-    $make,
+    isset($searchX['gearbox']) ? ($searchX['gearbox'] === 'auto' ? 'automatic' : 'manual') : '',
+    isset($searchX['drive']) ? '4x4' : '',
+    trim($make . ' ' . ($searchX['model'] ?? '')),
     count($bodyTypesSelected) === 1 ? $bodyPlural($bodyTypesSelected[0]) : 'cars',
 ]);
 $h1 = ucfirst(implode(' ', $h1Parts)) . ' for sale' . ($province ? ' in ' . $province : ' in South Africa');
-if ($q) $h1 = 'Cars matching “' . $q . '”' . ($province ? ' in ' . $province : '');
+if ($q) $h1 = ucfirst(implode(' ', $h1Parts)) . ' matching “' . $q . '”' . ($province ? ' in ' . $province : '');
+// A corrected typo: say what was searched for ("Toyota Hilux", you typed "toyta hilix").
+$typedAs = $typed !== '' ? sdSearchParse($typed)['label'] : '';
 
 // ── v3: active filter chips ────────────────────────────────────
 $fmtR = static fn(int $n): string => $n >= 1000000
@@ -670,7 +689,8 @@ $fmtKm = static fn(int $n): string => number_format($n / 1000) . 'k km';
 $chips = [];
 if ($q)         $chips[] = ['“' . $q . '”', $browseUrl(['q' => null])];
 if ($condition) $chips[] = [ucfirst($condition), $browseUrl(['condition' => null])];
-if ($make)      $chips[] = [$make, $browseUrl(['make' => null])];
+if ($make)      $chips[] = [$make, $browseUrl(['make' => null, 'model' => null])];
+foreach (sdSearchExtraChips($searchX) as [$label, $key]) $chips[] = [$label, $browseUrl([$key => null])];
 foreach ($bodyTypesSelected as $v) $chips[] = [$v, $browseUrl([], ['body_type' => $v])];
 if ($priceMin !== null || $priceMax !== null) {
     $chips[] = [
@@ -758,6 +778,9 @@ ob_start();
         <span class="browse-head__dot" aria-hidden="true">·</span>
         <span class="browse-head__live"><span class="browse-head__pulse" aria-hidden="true"></span> Updated live</span>
       </p>
+      <?php if ($typedAs !== ''): ?>
+      <p class="browse-head__typed">Showing <strong><?= htmlspecialchars($typedAs) ?></strong>. You typed “<?= htmlspecialchars($typed) ?>”.</p>
+      <?php endif; ?>
     </div>
     <div class="browse-head__actions">
       <button class="pub-btn pub-btn-ghost pub-btn-sm" type="button" data-share-open>
@@ -783,6 +806,9 @@ ob_start();
         <?php if ($sort !== 'newest'): ?>
         <input type="hidden" name="sort" value="<?= htmlspecialchars($sort) ?>">
         <?php endif; ?>
+        <?php foreach ($searchX as $k => $v): // search-only filters (model, gearbox, 4x4, cab) carry over ?>
+        <input type="hidden" name="<?= htmlspecialchars($k) ?>" value="<?= htmlspecialchars($v) ?>">
+        <?php endforeach; ?>
 
         <div class="sidebar-card__header">
           <span class="sidebar-card__title">Filters<?php if ($activeFilterCount): ?> <span class="sidebar-card__count"><?= $activeFilterCount ?></span><?php endif; ?></span>
@@ -800,7 +826,7 @@ ob_start();
             <div class="search-input-wrap">
               <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
               <input class="search-input-sidebar" type="search" name="q" id="sidebarSearch"
-                     placeholder="Make, model, year…" value="<?= htmlspecialchars($q) ?>"
+                     placeholder="e.g. Hilux 4x4 auto" value="<?= htmlspecialchars($q) ?>"
                      autocomplete="off" enterkeyhint="search" data-typeahead-box="sidebarSearchBox">
               <div id="sidebarSearchBox" class="typeahead-box" role="listbox" aria-label="Search suggestions"></div>
             </div>

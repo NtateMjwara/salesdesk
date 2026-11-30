@@ -18,7 +18,8 @@ removed in the Oct 2026 lean-up.)
 ## PHP partials
 - views/partials/vehicle-card.php → sdVehicleCard($car, ['wishlisted','ref','variant'=>'compact','eager','heading'])
 - views/partials/body-type-icon.php → sdBodyTypeIcon($bodyType, $class)
-- layout-public.php optional vars: $hideNavSearch, $includeBrowseCss, $includeHowItWorksCss, $bodyClass, $extraJs
+- layout-public.php optional vars: $hideNavSearch, $includeBrowseCss, $includeHowItWorksCss, $bodyClass, $extraJs,
+  $navMode ('buyer' default | 'pro' for the professional pages, buyer experience phase 2)
 
 ## JS (data-attribute driven, public.js)
 [data-wishlist], [data-share-open|copy|close], [data-lightbox-images]+[data-lightbox-open], [data-carousel],

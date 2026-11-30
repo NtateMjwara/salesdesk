@@ -1,6 +1,6 @@
 # Buyer experience plan (agreed 30 Nov 2026)
 
-**Status: phase 1 built (30 Nov 2026, branch `claude/vehicle-vocabulary`, migration 0033); phases 2–4 next.** The buyer-facing site (homepage, Cars for sale, car page, desks). The
+**Status: phases 1 (30 Nov 2026, 0033) and 2 (30 Nov 2026, branch `claude/buyer-discover`, no migration) built; phases 3–4 next.** The buyer-facing site (homepage, Cars for sale, car page, desks). The
 mobile alignment pass in `public-ux-system.md` is done; this is what comes after it.
 
 ## Why
@@ -101,6 +101,43 @@ Built by `includes/build/build-icons.py`; **a new icon must be added by re-runni
 already lazy-load with fixed sizes; the page now also opens the connection to the first photos' host early
 (`<link rel="preconnect">`). A Lighthouse run against the live site (before/after) is still to do: the local copy
 can't load the real photo hosts, so it can't give honest numbers.
+
+## Phase 2 as built (30 Nov 2026)
+
+**Search that understands buyers** (`includes/buyer_search.php`, on top of the vocabulary).
+- Typed words become the ordinary filters: makes and models (also a model on its own: "hilux", "polo vivo", "x3"),
+  body types and slang (bakkie, LDV, kombi, 7 seater, hatch), cabs (double cab, d/cab, single cab, king cab),
+  4x4, automatic / manual (an automatic is any of Automatic, DSG, CVT, Semi-Automatic), fuel, new / demo / used,
+  money ("under 300k", "R250 000", "between 150k and 250k", "1.2m"), years ("2018", "2015-2018", "after 2019",
+  "2018+"), distance ("under 100 000 km"), places (provinces and the cities buyers name: jhb, pta, cape town,
+  durban, pe, bloem …) and "cheap" / "low mileage" (sort order).
+- Typos are fixed when one known word is close ("toyta" → Toyota, "deisel" → diesel, "corola" → Corolla), but
+  never when the word as written finds cars ("gold" stays a colour). The page then says what it searched for.
+- Words it doesn't know stay as text; every one must appear in the car's year, make, model, variant or colour
+  ("raider", "320i", "white").
+- On /cars-for-sale/ and a desk, a typed search redirects to the address with those filters (so the sidebar,
+  chips, sharing and the back button all show it) and only leftover words in `q`. Search-only filters: `model`
+  (only with its own make), `gearbox`, `drive=4x4` (four/all-wheel drive, or "4x4" in the car's name, since feeds
+  often leave drivetrain empty), `cab`. Pages with them are `noindex`. The live counts (api/cars/search.php) read
+  `q` the same way, so "Show 3 cars" matches the page.
+- Suggestions (api/cars/suggest.php) come from the vocabulary with the number of cars on sale for each (only ones
+  with cars), the make or model being typed ("toyota hi" → Toyota Hilux), and, once every word is understood, the
+  whole search restated ("Diesel bakkies under R400 000 · 3 cars"). Placeholders show the kind of search that works.
+
+**Separate buyer and professional journeys** (`views/layout-public.php`, `$navMode`).
+- Buyer navigation: Buy a car (now with Find a SalesDesk), Finance & tools, and one quieter "For brokers &
+  dealers" menu (brokers, dealerships, sales executives, pricing). "Sell & earn" and the orange "Sell your car"
+  button are gone. The drawer has the same, with the pro links in one closed group; its footer offers only
+  "Brokers & dealers: sign in" (buyers don't need an account).
+- Pro pages (how it works for brokers / dealers / sales executives, pricing) set `$navMode = 'pro'`: plain links
+  to those pages, "Browse cars", Sign in and "Join free". No car search or saved-cars heart.
+- Dead links removed: `/sell/private/`, `/sell/dealer/`, `/tools/affordability|pre-approval|insurance|valuation|
+  running-costs/` and `/account/saved-searches/` were in the menus but don't exist (404).
+- Commission talk taken off buyer pages: the homepage trade cards are one quiet line ("Selling cars for a
+  living?"), the footer blurb and trust badge, the desk directory's intro and broker band, and the desk page's
+  "Commission-protected" tag and trust line. The desk page keeps "the dealer pays the commission — the price you
+  see is the price you pay" (it tells the buyer they pay nothing extra). Car pages still show commission to
+  signed-in trade accounts only.
 
 ## Open questions for Sfiso
 - Car requests are demand data. Showing dealers and brokers anonymised demand ("14 buyers want a bakkie under R350k in

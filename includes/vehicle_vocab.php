@@ -87,7 +87,7 @@ function sdVocab(bool $refresh = false): array
         'codes'     => $data['model_codes'] ?? [],   // canonical make => [[regex, model]]
     ];
     foreach ($data['makes'] as $make => $def) {
-        $v['makes'][$make]      = array_keys($def['models'] ?? []);
+        $v['makes'][$make]      = array_map('strval', array_keys($def['models'] ?? []));   // "500", "208" stay text
         $v['make_alias'][$make] = array_merge([$make], $def['aliases'] ?? []);
         $v['make_idx'][sdVocabKey($make)] = $make;
         foreach ($def['aliases'] ?? [] as $a) {
@@ -95,6 +95,7 @@ function sdVocab(bool $refresh = false): array
         }
         $v['model_idx'][$make] = [];
         foreach ($def['models'] ?? [] as $model => $aliases) {
+            $model = (string) $model;
             $v['model_idx'][$make][sdVocabKey($model)] = $model;
             foreach ($aliases as $a) {
                 $v['model_idx'][$make][sdVocabKey($a)] ??= $model;

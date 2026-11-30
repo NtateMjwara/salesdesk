@@ -159,6 +159,29 @@ $mileageMin = isset($_GET['mileage_min']) && ctype_digit((string) $_GET['mileage
 $mileageMax = isset($_GET['mileage_max']) && ctype_digit((string) $_GET['mileage_max'])
     ? (int) $_GET['mileage_max'] : null;
 
+// Buyer search (phase 2): the typed words read the same way the browse pages read them, so a live count
+// ("Show 12 cars") matches the page it leads to. Explicit filters win over words in q.
+require_once __DIR__ . '/../../includes/buyer_search.php';
+$searchX    = sdSearchExtraParams($_GET, $make);   // model, gearbox, 4x4, cab
+$searchText = '';
+if ($q !== '') {
+    $parsed = sdSearchParse($q, 'sdSearchWordHasCars');
+    $pp     = $parsed['params'];
+    if ($make === '' && !empty($pp['make']))           $make = $pp['make'];
+    if ($province === '' && !empty($pp['province']))   $province = $pp['province'];
+    if ($condition === '' && !empty($pp['condition'])) $condition = $pp['condition'];
+    foreach (['price_min' => 'priceMin', 'price_max' => 'priceMax', 'year_min' => 'yearMin', 'year_max' => 'yearMax', 'mileage_max' => 'mileageMax'] as $k => $var) {
+        if (isset($pp[$k]) && $$var === null) $$var = $pp[$k];
+    }
+    $bodyTypes      = array_values(array_unique(array_merge($bodyTypes, $pp['body_type'] ?? [])));
+    $fuelTypes      = array_values(array_unique(array_merge($fuelTypes, $pp['fuel_type'] ?? [])));
+    $transmissionsF = array_values(array_unique(array_merge($transmissionsF, $pp['transmission'] ?? [])));
+    $drivetrainsF   = array_values(array_unique(array_merge($drivetrainsF, $pp['drivetrain'] ?? [])));
+    $searchX        = $searchX + array_intersect_key($pp, array_flip(['model', 'gearbox', 'drive', 'cab']));
+    $searchText     = $parsed['text'];
+    $q              = '';
+}
+
 // Current broker's salesdesk_id (if logged in as broker) — for on_desk flag
 $currentSalesdeskId = 0;
 if (!empty($_SESSION['user_id']) && ($_SESSION['user_role'] ?? '') === 'broker') {
@@ -179,13 +202,10 @@ try {
     $where  = ["c.status = 'active' AND " . sdPublicCarSql('c') . "", "d.is_active = 1"];
     $params = [];
 
-    // ── Text search ────────────────────────────────────────────
-    if ($q) {
-        $where[]  = "(c.make LIKE ? OR c.model LIKE ? OR CONCAT(c.year, ' ', c.make, ' ', c.model) LIKE ?)";
-        $params[] = '%' . $q . '%';
-        $params[] = '%' . $q . '%';
-        $params[] = '%' . $q . '%';
-    }
+    // ── Search-only filters and the leftover search words (includes/buyer_search.php) ──
+    [$searchW, $searchP] = sdSearchExtraWhere($searchX, $searchText, 'c');
+    $where  = array_merge($where, $searchW);
+    $params = array_merge($params, $searchP);
 
     // ── Make ───────────────────────────────────────────────────
     if ($make) {

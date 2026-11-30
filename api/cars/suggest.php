@@ -16,7 +16,7 @@
  * already applies to its own filter option queries.
  *
  * Response JSON:
- *   { suggestions: [ { label: string, type: 'make'|'model'|'body_type' }, ... ] }
+ *   { suggestions: [ { label: string, type: 'search'|'make'|'model'|'body_type', count: int }, ... ] }  (phase 2)
  */
 
 declare(strict_types=1);
@@ -64,64 +64,114 @@ if ($q === '') {
 // Optional: scope suggestions to one broker's desk inventory only.
 $deskId = (int) ($_GET['salesdesk_id'] ?? 0);
 
-try {
-    $pdo  = Database::getInstance();
-    $like = '%' . $q . '%';
+/*
+ * Buyer search (phase 2): suggestions come from the vehicle vocabulary (includes/vehicle_vocab.php) and the
+ * search parser (includes/buyer_search.php), with the number of cars on sale for each, so a buyer jumps
+ * straight to a make, a model or a body type, sees typos fixed ("toyta" → Toyota) and sees how a longer
+ * search was understood ("diesel bakkie under 300k" → Diesel bakkies under R300 000 · 3 cars).
+ * Picking one puts its label in the search box and submits it; the browse page reads it back into filters.
+ * Only suggestions with cars are shown.
+ *
+ * Response JSON:
+ *   { suggestions: [ { label, type: 'search'|'make'|'model'|'body_type', count }, ... ] }
+ */
+require_once __DIR__ . '/../../includes/buyer_search.php';
 
-    // When scoped to a desk, every query below joins broker_inventory
-    // and filters to that salesdesk_id — mirrors broker/index.php's
-    // own $makesStmt / $bodyTypesStmt pattern exactly, so a desk-scoped
-    // suggestion box can never surface a car outside that broker's
-    // own inventory.
+try {
+    $pdo = Database::getInstance();
+
     $deskJoin  = $deskId ? 'JOIN broker_inventory bi ON bi.car_id = c.id AND bi.salesdesk_id = ?' : '';
     $deskParam = $deskId ? [$deskId] : [];
+    $base = "FROM cars c JOIN dealers d ON d.id = c.dealer_id LEFT JOIN addresses a ON a.id = d.address_id {$deskJoin}
+             WHERE c.status = 'active' AND d.is_active = 1 AND " . sdPublicCarSql('c');
 
-    // ── Makes ────────────────────────────────────────────────
-    $stmt = $pdo->prepare("
-        SELECT DISTINCT c.make AS label
-        FROM cars c {$deskJoin}
-        WHERE c.status = 'active' AND " . sdPublicCarSql('c') . " AND c.make LIKE ?
-        ORDER BY c.make
-        LIMIT 5
-    ");
-    $stmt->execute(array_merge($deskParam, [$like]));
-    $makes = array_map(fn($r) => ['label' => $r['label'], 'type' => 'make'], $stmt->fetchAll());
+    // Every make / model / body type on sale with its count (a few hundred rows at most).
+    $st = $pdo->prepare("SELECT c.make, c.model, c.body_type, COUNT(*) AS n {$base} GROUP BY c.make, c.model, c.body_type");
+    $st->execute($deskParam);
+    $rows = $st->fetchAll();
 
-    // ── Make + Model combos ──────────────────────────────────
-    $stmt = $pdo->prepare("
-        SELECT DISTINCT CONCAT(c.make, ' ', c.model) AS label
-        FROM cars c {$deskJoin}
-        WHERE c.status = 'active' AND " . sdPublicCarSql('c') . " AND CONCAT(c.make, ' ', c.model) LIKE ?
-        ORDER BY label
-        LIMIT 6
-    ");
-    $stmt->execute(array_merge($deskParam, [$like]));
-    $models = array_map(fn($r) => ['label' => $r['label'], 'type' => 'model'], $stmt->fetchAll());
+    $makeCount  = [];
+    $bodyCount  = [];
+    foreach ($rows as $r) {
+        $mk = sdVocabMatchMake($r['make']) ?? $r['make'];
+        $makeCount[$mk] = ($makeCount[$mk] ?? 0) + (int) $r['n'];
+        if ($r['body_type']) $bodyCount[$r['body_type']] = ($bodyCount[$r['body_type']] ?? 0) + (int) $r['n'];
+    }
+    // Cars of a model: the model itself and longer names starting with it (Polo → Polo, Polo Vivo), as the filter does.
+    $modelCount = static function (string $make, string $model) use ($rows): int {
+        $n = 0;
+        foreach ($rows as $r) {
+            if ((sdVocabMatchMake($r['make']) ?? $r['make']) !== $make) continue;
+            if (strcasecmp((string) $r['model'], $model) === 0 || stripos((string) $r['model'], $model . ' ') === 0) $n += (int) $r['n'];
+        }
+        return $n;
+    };
 
-    // ── Body types ────────────────────────────────────────────
-    $stmt = $pdo->prepare("
-        SELECT DISTINCT c.body_type AS label
-        FROM cars c {$deskJoin}
-        WHERE c.status = 'active' AND " . sdPublicCarSql('c') . " AND c.body_type IS NOT NULL AND c.body_type LIKE ?
-        ORDER BY c.body_type
-        LIMIT 4
-    ");
-    $stmt->execute(array_merge($deskParam, [$like]));
-    $bodyTypes = array_map(fn($r) => ['label' => $r['label'], 'type' => 'body_type'], $stmt->fetchAll());
+    $parsed = sdSearchParse($q, 'sdSearchWordHasCars');
+    $p      = $parsed['params'];
+    $key    = sdVocabKey($q);
+    $words  = preg_split('/\s+/', sdSearchTidy($q)) ?: [];
+    $last   = sdVocabKey((string) end($words));
 
-    // De-dupe (a make/model string could in principle collide with a
-    // body_type string) while preserving priority order: makes → models
-    // → body types.
-    $seen = [];
-    $suggestions = [];
-    foreach (array_merge($makes, $models, $bodyTypes) as $s) {
-        $key = $s['type'] . '|' . mb_strtolower($s['label']);
-        if (isset($seen[$key])) continue;
-        $seen[$key] = true;
-        $suggestions[] = $s;
+    $out = [];
+    $add = static function (string $label, string $type, int $count) use (&$out): void {
+        if ($count < 1 || isset($out[mb_strtolower($label)])) return;
+        $out[mb_strtolower($label)] = ['label' => $label, 'type' => $type, 'count' => $count];
+    };
+
+    // 1. How a longer search (or one with a typo) was understood: only once every word is understood, so a
+    //    half-typed last word ("toyota hi") doesn't produce a strange suggestion.
+    $concepts = count($p) - (isset($p['model']) ? 1 : 0);
+    if ($p && $parsed['text'] === '' && ($concepts > 1 || $parsed['fixes'] || !isset($p['make']))) {
+        [$w, $v] = sdSearchWhere($parsed, 'c', 'a.province');
+        $c = $pdo->prepare("SELECT COUNT(*) {$base}" . ($w ? ' AND ' . implode(' AND ', $w) : ''));
+        $c->execute(array_merge($deskParam, $v));
+        $add($parsed['label'], 'search', (int) $c->fetchColumn());
     }
 
-    echo json_encode(['suggestions' => $suggestions], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+    // 2. Models: of the make typed so far ("toyota hi" → Hilux, HiAce), or any model starting with the text.
+    $models = [];
+    if (!empty($p['make'])) {
+        // A model typed: it and its longer versions (Polo → Polo Vivo, Polo GTI). A make only: its models,
+        // narrowed by a half-typed last word.
+        $prefix = !empty($p['model']) ? sdVocabKey($p['model']) : ($parsed['text'] !== '' ? $last : '');
+        foreach (sdVocabModels($p['make']) as $m) {
+            if ($prefix === '' || str_starts_with(sdVocabKey($m), $prefix)) $models[] = [$p['make'], $m];
+        }
+    } elseif (mb_strlen($key) >= 2) {
+        foreach (sdVocab()['model_idx'] as $mk => $idx) {
+            foreach ($idx as $k => $m) {
+                if (str_starts_with((string) $k, $key) || str_starts_with(sdVocabKey($mk) . $k, $key)) $models[] = [$mk, $m];
+            }
+        }
+    }
+    $modelHits = [];
+    foreach ($models as [$mk, $m]) {
+        $n = $modelCount($mk, $m);
+        if ($n > 0) $modelHits[$mk . ' ' . $m] = $n;
+    }
+    arsort($modelHits);
+    foreach (array_slice($modelHits, 0, 6, true) as $label => $n) $add($label, 'model', $n);
+
+    // 3. Makes starting with the text, or the make it was read as.
+    $makeHits = [];
+    foreach (!empty($p['make']) ? [] : $makeCount as $mk => $n) {
+        $variants = array_map('sdVocabKey', sdVocabMakeVariants($mk));
+        foreach ($variants as $vk) {
+            if ($key !== '' && str_starts_with($vk, $key)) { $makeHits[$mk] = $n; break; }
+        }
+    }
+    if (!empty($p['make']) && isset($makeCount[$p['make']])) $makeHits[$p['make']] = $makeCount[$p['make']];
+    arsort($makeHits);
+    foreach (array_slice($makeHits, 0, 4, true) as $mk => $n) $add($mk, 'make', $n);
+
+    // 4. Body types starting with the text ("bak" → Bakkie), or the one it was read as.
+    foreach (sdSearchDictionary() as $phrase => [$kind, $value]) {
+        if ($kind === 'body' && $key !== '' && str_starts_with(sdVocabKey($phrase), $key)) $add($value, 'body_type', $bodyCount[$value] ?? 0);
+    }
+    foreach ($p['body_type'] ?? [] as $b) $add($b, 'body_type', $bodyCount[$b] ?? 0);
+
+    echo json_encode(['suggestions' => array_slice(array_values($out), 0, 8)], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
 
 } catch (Throwable $e) {
     error_log('[SalesDesk cars/suggest] ' . $e->getMessage());

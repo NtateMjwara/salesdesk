@@ -709,9 +709,72 @@
       if (!submitBtn.hasAttribute('data-busy-html')) submitBtn.innerHTML = btnHtml;
     }
 
+    /* Phase 3: remember the buyer's details on this device only (localStorage), never on SalesDesk. */
+    var REMEMBER_KEY = 'sd_buyer_details';
+    var remembered = form.querySelector('[data-remembered]');
+    var rememberBox = form.querySelector('[data-remember-me]');
+    function readRemembered() {
+      try { return JSON.parse(window.localStorage.getItem(REMEMBER_KEY) || 'null'); } catch (err) { return null; }
+    }
+    (function fillRemembered() {
+      var saved = readRemembered();
+      if (!saved || !saved.name) return;
+      ['name', 'phone', 'email'].forEach(function (k) {
+        var input = form.querySelector('[name="buyer_' + k + '"]');
+        if (input && !input.value && saved[k]) input.value = saved[k];
+      });
+      if (remembered) remembered.hidden = false;
+    })();
+    form.addEventListener('click', function (e) {
+      if (!e.target.closest('[data-remembered-clear]')) return;
+      try { window.localStorage.removeItem(REMEMBER_KEY); } catch (err) { /* private mode */ }
+      ['name', 'phone', 'email'].forEach(function (k) {
+        var input = form.querySelector('[name="buyer_' + k + '"]');
+        if (input) input.value = '';
+      });
+      if (remembered) remembered.hidden = true;
+      if (rememberBox) rememberBox.checked = false;
+      var first = form.querySelector('[name="buyer_name"]');
+      if (first) first.focus();
+    });
+    function rememberDetails() {
+      try {
+        if (rememberBox && rememberBox.checked) {
+          window.localStorage.setItem(REMEMBER_KEY, JSON.stringify({
+            name:  (form.querySelector('[name="buyer_name"]') || {}).value || '',
+            phone: (form.querySelector('[name="buyer_phone"]') || {}).value || '',
+            email: (form.querySelector('[name="buyer_email"]') || {}).value || ''
+          }));
+        } else {
+          window.localStorage.removeItem(REMEMBER_KEY);
+        }
+      } catch (err) { /* storage unavailable: nothing to remember */ }
+    }
+
+    /* Phase 3: WhatsApp enquiries are saved first, then WhatsApp opens (to the dealership side). */
+    var channelInput = form.querySelector('[data-enquiry-channel]');
+    var lastSubmitter = null;
+    form.addEventListener('click', function (e) {
+      var b = e.target.closest('button[type="submit"]');
+      if (b) lastSubmitter = b;
+    });
+    function openWhatsApp(url, win) {
+      var link = successEl ? successEl.querySelector('[data-success-wa-link]') : null;
+      if (link) link.href = url;
+      if (win && !win.closed) { win.location.href = url; return; }
+      window.location.href = url;                      // phones: opens the WhatsApp app
+    }
+
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       if (globalErr) globalErr.hidden = true;
+      var submitter = e.submitter || lastSubmitter;
+      var viaWhatsApp = !!(submitter && submitter.getAttribute('data-channel') === 'whatsapp');
+      if (channelInput) channelInput.value = viaWhatsApp ? 'whatsapp' : 'form';
+      if (submitter && !submitter.disabled) {          // the spinner goes on the button that was pressed
+        submitBtn = submitter;
+        if (!submitBtn.hasAttribute('data-busy-html')) btnHtml = submitBtn.innerHTML;
+      }
       form.querySelectorAll('.pub-form-error').forEach(function (el) { el.textContent = ''; });
 
       var name    = form.querySelector('[name="buyer_name"]');
@@ -733,18 +796,39 @@
       }
       if (firstBad) { firstBad.focus(); return; }
 
+      // On a computer, open the WhatsApp tab now (still inside the click, so it isn't blocked) and point it at
+      // the chat once the enquiry is saved. Phones go to the app in this tab instead.
+      var waWin = null;
+      if (viaWhatsApp && !window.matchMedia('(pointer: coarse)').matches) {
+        try { waWin = window.open('', '_blank'); } catch (err) { waWin = null; }
+      }
+
       lock(form);                                  // ONCE-1: blocks re-submit until done
-      if (submitBtn) lock(submitBtn, { spinner: true, label: 'Sending…' });
+      if (submitBtn) lock(submitBtn, { spinner: true, label: viaWhatsApp ? 'Saving…' : 'Sending…' });
 
       fetch('/api/leads/submit.php', { method: 'POST', body: new FormData(form) })
         .then(function (r) { return r.json(); })
         .then(function (res) {
           if (res.success) {
+            rememberDetails();
             form.hidden = true;
+            var waText = successEl ? successEl.querySelector('[data-success-wa]') : null;
+            var formText = successEl ? successEl.querySelector('[data-success-form]') : null;
+            if (res.whatsapp_url && waText) { waText.hidden = false; if (formText) formText.hidden = true; }
             if (successEl) { successEl.hidden = false; successEl.focus(); }
             document.querySelectorAll('[data-enquiry-hide-on-success]').forEach(function (el) { el.hidden = true; });
+            if (res.whatsapp_url) openWhatsApp(res.whatsapp_url, waWin);
+            else if (waWin) waWin.close();
             return;
           }
+          if (res.duplicate && res.whatsapp_url) {     // already enquired: still open the chat
+            rememberDetails();
+            resetBtn();
+            showGlobal('You’ve already enquired about this car. Opening WhatsApp…');
+            openWhatsApp(res.whatsapp_url, waWin);
+            return;
+          }
+          if (waWin) waWin.close();
           resetBtn();
           if (res.duplicate)      showGlobal('You’ve already enquired about this car — the seller will be in touch shortly.');
           else if (res.stale)     showGlobal('This listing is no longer available (' + (res.car_status || 'sold') + ').');
@@ -752,6 +836,7 @@
           else                    showGlobal(res.error || 'Something went wrong. Please try again.');
         })
         .catch(function () {
+          if (waWin) waWin.close();
           resetBtn();
           showGlobal('Connection error. Please check your internet and try again.');
         });

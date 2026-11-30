@@ -72,6 +72,8 @@ require_once '../../includes/functions.php';
 require_once '../../includes/session.php';
 require_once '../../includes/desk-seo.php';
 require_once '../../includes/vip_network.php';   // 4a: network-only cars
+require_once '../../includes/enquiry.php';       // phase 3: WhatsApp enquiries go to the dealership side
+require_once '../../includes/price_context.php'; // phase 3: price against similar cars on SalesDesk
 
 applyCachePolicy('public');
 
@@ -618,12 +620,14 @@ $e = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8')
 $mileageDisp = $car['mileage'] !== null && $car['mileage'] !== ''
     ? number_format((int) $car['mileage'], 0, '.', ' ') . ' km' : null;
 
-$brokerPhoneDigits = !empty($deskRow['broker_phone']) ? preg_replace('/\D/', '', (string) $deskRow['broker_phone']) : '';
-$waNumber = $brokerPhoneDigits !== ''
-    ? (str_starts_with($brokerPhoneDigits, '27') ? $brokerPhoneDigits : '27' . ltrim($brokerPhoneDigits, '0'))
-    : '';
-$waMsg  = "Hi, I'm interested in the {$carTitle} listed on SalesDesk for {$priceDisp}. {$shareUrl}";
-$waLink = $waNumber !== '' ? 'https://wa.me/' . $waNumber . '?text=' . rawurlencode($waMsg) : '';
+// Phase 3 (Sfiso, 30 Nov 2026): WhatsApp enquiries are saved as leads first, then open WhatsApp to the sales exec
+// who works the car, or the dealer; never the broker. The number isn't in the page: the lead API returns the link.
+$waContact = $isAvailable ? sdEnquiryWhatsAppContact((int) $car['id']) : null;
+$waWho     = $waContact === null ? '' : (
+    $waContact['role'] === 'exec'
+        ? trim(($waContact['first_name'] !== '' ? $waContact['first_name'] . ', ' : '') . 'sales executive at ' . $car['dealer_name'])
+        : trim(($waContact['first_name'] !== '' ? $waContact['first_name'] . ' at ' : '') . $car['dealer_name'])
+);
 
 $sellerName = $isPlatformCar ? $car['dealer_name'] : $deskRow['desk_name'];
 
@@ -682,8 +686,11 @@ $specs = array_filter([
     ['VAT',              $car['vat_inclusive'] ? 'VAT inclusive' : 'Second-hand goods scheme (margin VAT)'],
 ], fn($row) => $row[1] !== null && $row[1] !== '');
 
+// Phase 3: how the price compares with similar cars on SalesDesk (null when there aren't enough of them).
+$priceCtx = $isAvailable ? sdPriceContext($car) : null;
 $sectionNav = array_filter([
     'overview' => 'Overview',
+    'price'    => $priceCtx ? 'Price' : null,
     'specs'    => 'Specs',
     'features' => 'Features',
     'history'  => 'History',
@@ -849,6 +856,47 @@ ob_start();
         <?php endif; ?>
       </section>
 
+      <?php if ($priceCtx): ?>
+      <!-- Price context (phase 3): only with enough similar cars; "Good price" only when clearly under them -->
+      <section class="cd-card cd-price" id="price" aria-labelledby="cdPriceTitle">
+        <h2 class="cd-card__title" id="cdPriceTitle">How the price compares</h2>
+        <?php if ($priceCtx['good']): ?>
+        <p class="cd-price__verdict"><span class="cd-price__badge"><i class="fa-solid fa-tag" aria-hidden="true"></i> Good price</span>
+          <?= $e(sdRand($priceCtx['below'])) ?> under the middle price of <?= (int) $priceCtx['count'] ?> similar cars on SalesDesk.</p>
+        <?php else: ?>
+        <p class="cd-price__verdict"><?= (int) $priceCtx['count'] ?> similar cars on SalesDesk are priced from
+          <strong><?= $e(sdRand($priceCtx['min'])) ?></strong> to <strong><?= $e(sdRand($priceCtx['max'])) ?></strong>.</p>
+        <?php endif; ?>
+
+        <div class="cd-price__scale" aria-hidden="true">
+          <span class="cd-price__track"></span>
+          <span class="cd-price__mid cd-price__at--<?= (int) (round($priceCtx['median_pos'] / 5) * 5) ?>"></span>
+          <span class="cd-price__marker cd-price__at--<?= (int) (round($priceCtx['position'] / 5) * 5) ?><?= $priceCtx['good'] ? ' is-good' : '' ?>">
+            <span class="cd-price__marker-label">This car</span>
+          </span>
+        </div>
+        <div class="cd-price__ends">
+          <span><?= $e(sdRand(min($priceCtx['min'], $priceCtx['price']))) ?></span>
+          <span>Middle <?= $e(sdRand($priceCtx['median'])) ?></span>
+          <span><?= $e(sdRand(max($priceCtx['max'], $priceCtx['price']))) ?></span>
+        </div>
+        <p class="sr-only">This car is <?= $e(sdRand($priceCtx['price'])) ?>; the middle price of the similar cars is <?= $e(sdRand($priceCtx['median'])) ?>.</p>
+
+        <h3 class="cd-card__subtitle">The most similar cars</h3>
+        <ul class="cd-price__list">
+          <?php foreach ($priceCtx['cars'] as $pc): ?>
+          <li><a href="<?= $e($pc['url']) ?>">
+            <span class="cd-price__car"><?= $e($pc['year'] . ' ' . $pc['model'] . ($pc['variant'] ? ' ' . $pc['variant'] : '')) ?></span>
+            <span class="cd-price__km"><?= $pc['mileage'] !== null ? $e(number_format((int) $pc['mileage'], 0, '.', ' ') . ' km') : '' ?></span>
+            <span class="cd-price__amt"><?= $e(sdRand((float) $pc['price'])) ?></span>
+          </a></li>
+          <?php endforeach; ?>
+        </ul>
+        <p class="cd-price__basis">Similar means: <?= $e($priceCtx['basis']) ?>. Prices are what these cars are listed for on
+          SalesDesk today, not a valuation.</p>
+      </section>
+      <?php endif; ?>
+
       <!-- Specs -->
       <section class="cd-card" id="specs" aria-labelledby="cdSpecsTitle">
         <h2 class="cd-card__title" id="cdSpecsTitle">Specifications</h2>
@@ -986,11 +1034,6 @@ ob_start();
             </div>
             <div class="cd-seller__actions">
               <a href="/<?= $e($deskRow['desk_slug']) ?>/" class="pub-btn pub-btn-ghost pub-btn-sm">View desk</a>
-              <?php if ($waLink && $isAvailable): ?>
-              <a href="<?= $e($waLink) ?>" class="pub-btn pub-btn-whatsapp pub-btn-sm" target="_blank" rel="noopener">
-                <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> WhatsApp
-              </a>
-              <?php endif; ?>
             </div>
           </div>
           <?php endif; ?>
@@ -1030,6 +1073,9 @@ ob_start();
             est. <strong data-fin-mirror><?= $e(sdRand(round($monthlyEst))) ?></strong> p/m
             <i class="fa-solid fa-calculator" aria-hidden="true"></i>
           </a>
+          <?php if ($priceCtx && $priceCtx['good']): ?>
+          <a class="cd-price__badge cd-price__badge--link" href="#price"><i class="fa-solid fa-tag" aria-hidden="true"></i> Good price</a>
+          <?php endif; ?>
           <?php if ($isTradeViewer): ?>
           <div class="cd-enquiry__comm" title="Visible to signed-in trade accounts only">
             <i class="fa-solid fa-hand-holding-dollar" aria-hidden="true"></i> Broker commission <strong><?= $e($commRandDisp) ?></strong>
@@ -1069,6 +1115,12 @@ ob_start();
             <input type="hidden" name="desk_slug"     value="<?= $e($deskSlug) ?>">
             <?php endif; ?>
             <input type="hidden" name="car_slug"      value="<?= $e($carSlug) ?>">
+            <input type="hidden" name="channel"       value="form" data-enquiry-channel>
+
+            <p class="cd-form__remembered" data-remembered hidden>
+              <i class="fa-solid fa-user-check" aria-hidden="true"></i> Filled in from your last enquiry.
+              <button type="button" class="pub-link" data-remembered-clear>Not you? Clear</button>
+            </p>
 
             <div class="cd-form__grid">
               <div class="pub-field">
@@ -1093,11 +1145,11 @@ ob_start();
             </div>
 
             <fieldset class="pub-field cd-form__intent">
-              <legend class="pub-form-label">When are you looking to buy?</legend>
+              <legend class="pub-form-label">When are you looking to buy? <small>(optional)</small></legend>
               <div class="cd-intent">
                 <?php foreach (['within_30d' => 'This month', 'one_to_3mo' => '1–3 months', 'browsing' => 'Just looking'] as $val => $label): ?>
                 <label class="cd-intent__opt">
-                  <input type="radio" name="buyer_intent" value="<?= $val ?>" <?= $val === 'browsing' ? 'checked' : '' ?>>
+                  <input type="radio" name="buyer_intent" value="<?= $val ?>">
                   <span><?= $label ?></span>
                 </label>
                 <?php endforeach; ?>
@@ -1120,21 +1172,32 @@ ob_start();
             </div>
             <div class="pub-form-error" id="consentError"></div>
 
-            <button class="pub-btn pub-btn-primary pub-btn-lg pub-btn-full cd-form__submit" id="enquirySubmit" type="submit">
-              <i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Send enquiry
-            </button>
+            <label class="cd-form__remember">
+              <input type="checkbox" name="remember_me" value="1" checked data-remember-me>
+              <span>Remember my details on this device</span>
+            </label>
 
-            <?php if ($waLink): ?>
-            <a href="<?= $e($waLink) ?>" target="_blank" rel="noopener" class="pub-btn pub-btn-ghost pub-btn-full cd-form__wa">
-              <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Chat on WhatsApp
-            </a>
+            <div class="cd-form__actions<?= $waContact ? ' has-wa' : '' ?>">
+              <?php if ($waContact): ?>
+              <button class="pub-btn pub-btn-whatsapp pub-btn-lg pub-btn-full cd-form__wa" type="submit" data-channel="whatsapp">
+                <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Chat on WhatsApp
+              </button>
+              <?php endif; ?>
+              <button class="pub-btn pub-btn-primary pub-btn-lg pub-btn-full cd-form__submit" id="enquirySubmit" type="submit" data-channel="form">
+                <i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Send enquiry
+              </button>
+            </div>
+            <?php if ($waContact): ?>
+            <p class="cd-form__wa-note">WhatsApp: your enquiry is saved first, then WhatsApp opens to <?= $e($waWho) ?>.</p>
             <?php endif; ?>
           </form>
 
           <div class="cd-success" id="enquirySuccess" tabindex="-1" hidden>
             <span class="cd-success__icon"><i class="fa-solid fa-check" aria-hidden="true"></i></span>
             <h3 class="cd-success__title">Enquiry sent</h3>
-            <p><?= $e($brokerDisplayName === 'SalesDesk' ? $car['dealer_name'] : $brokerDisplayName) ?> will contact you shortly. A confirmation is on its way to your email.</p>
+            <p data-success-form><?= $e($brokerDisplayName === 'SalesDesk' ? $car['dealer_name'] : $brokerDisplayName) ?> will contact you shortly. If you gave your email, a confirmation is on its way.</p>
+            <p data-success-wa hidden>Your enquiry is saved. WhatsApp should open now; if it didn’t,
+              <a class="pub-link" href="#" data-success-wa-link target="_blank" rel="noopener">open WhatsApp</a>.</p>
             <a class="pub-link" href="/cars-for-sale/?make=<?= urlencode($car['make']) ?>">Keep browsing <?= $e($car['make']) ?> <i class="fa-solid fa-arrow-right"></i></a>
           </div>
 
@@ -1181,10 +1244,10 @@ ob_start();
     <strong><?= $e(sdRand((float) $car['price'])) ?></strong>
     <span>est. <span data-fin-mirror><?= $e(sdRand(round($monthlyEst))) ?></span> p/m</span>
   </div>
-  <?php if ($waLink): ?>
-  <a class="pub-btn pub-btn-whatsapp pub-btn-icon" href="<?= $e($waLink) ?>" target="_blank" rel="noopener" aria-label="Chat on WhatsApp">
+  <?php if ($waContact): ?>
+  <button class="pub-btn pub-btn-whatsapp pub-btn-icon" type="button" data-enquiry-focus data-enquiry-hide-on-success aria-label="Enquire on WhatsApp">
     <i class="fa-brands fa-whatsapp" aria-hidden="true"></i>
-  </a>
+  </button>
   <?php endif; ?>
   <button class="pub-btn pub-btn-primary" type="button" data-enquiry-focus data-enquiry-hide-on-success>Enquire now</button>
 </div>

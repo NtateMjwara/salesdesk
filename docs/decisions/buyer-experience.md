@@ -1,6 +1,6 @@
 # Buyer experience plan (agreed 30 Nov 2026)
 
-**Status: phases 1 (30 Nov 2026, 0033) and 2 (30 Nov 2026, branch `claude/buyer-discover`, no migration) built; phases 3–4 next.** The buyer-facing site (homepage, Cars for sale, car page, desks). The
+**Status: phases 1 (0033), 2 (no migration) and 3 (branch `claude/evaluate-connect`, 0035) built, 30 Nov 2026; phase 4 (Compare and Return) next.** The buyer-facing site (homepage, Cars for sale, car page, desks). The
 mobile alignment pass in `public-ux-system.md` is done; this is what comes after it.
 
 ## Why
@@ -148,6 +148,37 @@ Admin → Vehicle names → "Check all cars again" (or run 0033 again). Importer
   "Commission-protected" tag and trust line. The desk page keeps "the dealer pays the commission — the price you
   see is the price you pay" (it tells the buyer they pay nothing extra). Car pages still show commission to
   signed-in trade accounts only.
+
+## Phase 3 as built (30 Nov 2026)
+
+Decided by Sfiso before building: WhatsApp enquiries are recorded as leads first and go to the **dealer or the sales
+exec, never the broker**; price context shows a range plus **"Good price" only**; returning buyers' details are
+remembered **on their own device only**.
+
+**Price context** (`includes/price_context.php`), a "How the price compares" section on the car page (and a "Good price"
+badge by the price when it applies).
+- Similar = same make and model, a year either side, new against new (used and demo together), and for used cars
+  mileage within 30% (at least 20 000 km either way). Needs at least 5 similar cars on sale, or nothing is shown.
+- Shows where the price sits on a scale from the cheapest to the dearest similar car, the middle price, the 6 most
+  similar cars (linked) and, in plain words, what "similar" meant. "Not a valuation" is said on the page.
+- "Good price" only when the car is in the cheapest quarter and at least 7% under the middle price. Nothing is ever
+  called overpriced; a car above the middle just shows the range.
+- Index `cars(make, model, year)` (0035) keeps the lookup fast.
+
+**A lighter enquiry** (car page, `assets/js/public.js`, `api/leads/submit.php`, `includes/enquiry.php`).
+- Required: name, phone, POPIA consent. Email, "when are you buying" and a message are optional.
+- WhatsApp: the buyer fills the same short form and taps "Chat on WhatsApp"; the lead is saved with the same
+  attribution as a form enquiry (desk or `?ref=`, commission locked), then WhatsApp opens with a ready-made message.
+  It goes to the sales exec working the lead (the verified exec who listed the car), else the dealer principal
+  (`profiles.phone`). A dealership with nobody to message (e.g. platform-run, no principal yet) shows the form only.
+  The number is never in the page: the API returns the WhatsApp link after saving. A buyer who already enquired still
+  gets the chat (no second lead). On phones and tablets WhatsApp is the main button; on desktop "Send enquiry" is.
+- The old WhatsApp buttons that went to the broker directly (the broker card and the sticky phone bar) are gone; the
+  sticky bar's WhatsApp button now takes the buyer to the form. The desk storefront's own "WhatsApp the broker about
+  this desk" button is unchanged (not about a specific car).
+- `leads.enquiry_channel` (0035) records form or WhatsApp; dealers and execs see "Chose WhatsApp" on the lead.
+- Remember me: after an enquiry the buyer's name, phone and email are kept in their own browser (localStorage) and
+  filled in next time, with "Not you? Clear". Unticking "Remember my details on this device" forgets them.
 
 ## Open questions for Sfiso
 - Car requests are demand data. Showing dealers and brokers anonymised demand ("14 buyers want a bakkie under R350k in

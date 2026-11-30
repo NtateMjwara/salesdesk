@@ -39,7 +39,11 @@ Desktop stays as designed; each fix is a phone-only rule (≤560px) in the page'
 - **Network hubs** `/desks/{org}/` and `/desks/independent/` had no route and returned 404 (live too): added to
   `.htaccess` §5, with a 301 to the trailing-slash form.
 - desks.css now loads through `sdAsset()` (content hash), so CSS changes reach phones at once.
-Next: the homepage, then /cars-for-sale/ and car detail, then the rest, in that order.
+- **Homepage** (home.css): the body-type and deal-type swipe rows snap to the page gutter instead of the screen edge
+  (`scroll-padding-inline`, as `.home-recent` already had); budget tiles and provinces keep the tablet's two columns on
+  phones; on phones a province tile shows its name and count only (cities and the "—" of an empty province are hidden).
+  "Just listed" stays a stacked 4-card teaser by choice. Desktop is pixel-identical.
+Next: /cars-for-sale/ and car detail, then the rest, in that order.
 
 ## Decisions taken
 - Broker commission shown on car detail only to signed-in trade roles (broker, sales_exec, dealer, admin).

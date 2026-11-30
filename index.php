@@ -708,7 +708,7 @@ ob_start();
           <span class="home-prov__name"><?= htmlspecialchars($provName) ?></span>
           <span class="home-prov__cities"><?= htmlspecialchars($cities) ?></span>
         </span>
-        <span class="home-prov__count"><?= $cnt > 0 ? number_format($cnt) : '—' ?></span>
+        <span class="home-prov__count<?= $cnt > 0 ? '' : ' home-prov__count--none' ?>"><?= $cnt > 0 ? number_format($cnt) : '—' ?></span>
       </a>
       <?php endforeach; ?>
     </div>

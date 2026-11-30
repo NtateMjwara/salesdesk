@@ -54,7 +54,7 @@ c/                    legacy /c/ redirect shims only
 - `php -S` ignores `.htaccess`, so clean URLs and desk slugs won't route. Test through Apache (or a local
   Apache/MariaDB container) when routing matters.
 - Cron: `php cron/crm-alerts.php` (every 15 minutes), `billing-daily.php` (daily 02:15), `nudge-check.php` (daily
-  08:00), `popia-scrub.php` (Sundays 02:00), `motus-weekly.php` (Mondays 04:00), `westvaal-nightly.php` (daily 01:30). All run through `includes/cron.php`; Admin → Scheduled jobs shows their runs,
+  08:00), `popia-scrub.php` (Sundays 02:00), `motus-weekly.php` (Mondays 04:00), `westvaal-nightly.php` (daily 01:30), `broker-stock-weekly.php` (Mondays hourly 07:00–17:00). All run through `includes/cron.php`; Admin → Scheduled jobs shows their runs,
   the exact crontab lines, and has "Run now".
 
 ## Conventions (follow these)
@@ -100,8 +100,8 @@ c/                    legacy /c/ redirect shims only
 
 **Database**
 - New migration = `db/00NN_name.sql`, idempotent (safe to re-run). Register it in `SD_MIGRATIONS` in
-  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0030** (Westvaal
-  stock copy).
+  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0031** (broker stock
+  email).
 - Never drop tables holding real data without Sfiso's say-so. The October 2026 lean-up removed features but kept their tables.
 - Never run anything against production. Use a local copy.
 
@@ -143,6 +143,6 @@ shell, UI kit), 2 (dealer and exec screens) and 3 (broker screens) are built. Ph
 (lists and detail pages, branch `claude/ux-admin`) and part two (Payouts, Plans, Dashboard, Audit, system pages and an
 accessibility pass, branch `claude/ux-admin-2`) are built. Phase 5 (the sweep) part one, the Import hub with Motus-only import
 (0029, branch `claude/import-hub`), is built; part two (the rest of the sweep) is next. The **Westvaal importer** (0030,
-`docs/decisions/brand-importers.md`) is built on top of it.
+`docs/decisions/brand-importers.md`) is built on top of it, and the **weekly broker stock email** (0031, `docs/decisions/broker-stock-emails.md`) on top of that.
 Before going live, see `docs/open-items.md`. The PayFast sandbox round trips and a credentials rotation are still
 outstanding.

@@ -53,6 +53,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect($self . '#on-salesdesk');
     }
 
+    if ($action === 'addresses' && $ready) {
+        [$ok, $msg] = sdWestvaalFillAddresses($adminId);
+        $_SESSION[$ok ? 'flash_ok' : 'flash_error'] = $msg;
+        redirect($self . '#on-salesdesk');
+    }
+
     if ($action === 'add' && $ready) {
         $picks = [];
         foreach ((array) ($_POST['pick'] ?? []) as $hash => $on) {
@@ -150,6 +156,10 @@ ob_start();
             value="<?= htmlspecialchars($name) ?>" aria-label="SalesDesk name for <?= htmlspecialchars($b['name']) ?>">
           <?php else: ?><?= htmlspecialchars($b['name']) ?><?php endif; ?>
           <div class="adm-sub">On Westvaal’s site: <?= htmlspecialchars($b['name']) ?></div>
+          <?php if ($b['state'] !== 'linked'): ?>
+          <div class="adm-sub"><?php if ($b['address']): ?><i class="fa-solid fa-location-dot" aria-hidden="true"></i> <?= htmlspecialchars(sdWestvaalAddressLine($b['address'])) ?><?= $b['address']['how'] === 'contact_page' ? ' <span class="adm-sub">(from Westvaal’s contact page, ' . htmlspecialchars($b['address']['site']) . ')</span>' : '' ?>
+          <?php else: ?><span class="wvb-check-note">No address found: add it on the dealership afterwards.</span><?php endif; ?></div>
+          <?php endif; ?>
         </td>
         <td class="adm-mono"><?= (int) $b['cars'] ?></td>
         <td class="wvb-statecell">
@@ -203,11 +213,21 @@ ob_start();
 <section class="card card-body" id="on-salesdesk">
   <div class="wvb-head">
     <h2 class="ui-card__title">Westvaal dealerships on SalesDesk</h2>
+    <?php $noAddr = array_filter($mine, static fn($d) => $d['address_id'] === null); ?>
+    <div class="wvb-head__actions">
+    <?php if ($noAddr): ?>
+    <?= sdUiPostButton('Fill in ' . count($noAddr) . ' missing address' . (count($noAddr) === 1 ? '' : 'es'), $csrfIn + ['action' => 'addresses'], 'secondary', 'fa-solid fa-location-dot') ?>
+    <?php endif; ?>
     <?php if (count($offline) > 1): ?>
     <?= sdUiPostButton('Bring all ' . count($offline) . ' online', $csrfIn + ['action' => 'online_all'], 'secondary', 'fa-solid fa-power-off',
         sdUiConfirmAttrs('Bring all ' . count($offline) . ' offline Westvaal dealerships online?', 'Their cars show on the marketplace straight away.', 'Bring online', false)) ?>
     <?php endif; ?>
+    </div>
   </div>
+  <?php if ($noAddr): ?>
+  <p class="adm-muted">Addresses come from each branch’s own car pages on westvaal.co.za, or for branches with only demo cars, from
+    Westvaal’s contact page matched on the branch’s name. Addresses already set are never changed.</p>
+  <?php endif; ?>
   <?php if (!$mine): ?>
   <p class="adm-sub">None yet. Dealerships appear here once Westvaal import is switched on for them.</p>
   <?php else: ?>
@@ -218,7 +238,8 @@ ob_start();
       <?php foreach ($mine as $d): ?>
       <tr>
         <td><a href="/app/admin/dealerships-view?id=<?= $d['id'] ?>"><?= htmlspecialchars($d['company_name']) ?></a>
-          <div class="adm-sub"><?= $d['user_id'] === null ? 'Run by SalesDesk' : 'Has a dealer principal' ?></div></td>
+          <div class="adm-sub"><?= $d['user_id'] === null ? 'Run by SalesDesk' : 'Has a dealer principal' ?></div>
+          <div class="adm-sub"><?= $d['address'] !== null ? htmlspecialchars($d['address']) : '<span class="wvb-check-note">No address yet</span>' ?></div></td>
         <td><?= $d['branch'] !== null ? htmlspecialchars($d['branch']) : '<span class="adm-sub">Not linked yet (no Westvaal import)</span>' ?></td>
         <td class="adm-mono"><?= $d['cars'] ?></td>
         <td>

@@ -25,3 +25,6 @@
   .ui-table td.wvb-namecell::before, .ui-table td.wvb-statecell::before { display: block; margin-bottom: 4px; }
   .wvb-comm { grid-template-columns: 1fr 1fr; margin-left: 0; }
 }
+
+.wvb-check-note { color: var(--amber); }
+.wvb-head__actions { display: flex; flex-wrap: wrap; gap: 8px; }

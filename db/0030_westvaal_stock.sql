@@ -65,3 +65,12 @@ CREATE TABLE IF NOT EXISTS `westvaal_crawls` (
   PRIMARY KEY (`id`),
   KEY `idx_wvc_complete` (`complete`, `finished_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Added 30 Nov 2026: each car's branch address, from the car's own page (used-car pages show it; demo pages don't).
+-- Used to give Westvaal dealerships their address. Used cars read before this column existed are queued to be read
+-- again on the next run, so their address is picked up.
+SET @sd_sql = (SELECT IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'westvaal_stock' AND COLUMN_NAME = 'branch_address') = 0,
+  'ALTER TABLE `westvaal_stock` ADD COLUMN `branch_address` JSON NULL COMMENT ''Branch address from the car page: street_line1, suburb, city, province, postal_code'' AFTER `branch_name`', 'DO 0'));
+PREPARE sd_stmt FROM @sd_sql; EXECUTE sd_stmt; DEALLOCATE PREPARE sd_stmt;
+UPDATE `westvaal_stock` SET `detail_fetched_at` = NULL
+WHERE `listing` = 'used' AND `branch_address` IS NULL AND `detail_fetched_at` IS NOT NULL AND `gone_at` IS NULL;

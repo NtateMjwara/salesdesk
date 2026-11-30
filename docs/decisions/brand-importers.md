@@ -71,12 +71,19 @@ Sfiso: prepopulate SalesDesk with the Westvaal dealerships (except Westvaal Secu
 - So offline dealerships keep their branch and their nightly refresh while Westvaal is switched on for them (before
   this, only live dealerships did).
 - Handover to a principal later works as for any admin-managed dealership (Platform controls → Handover).
+- **Addresses** (30 Nov 2026, Sfiso asked). Each branch's address comes from its own used-car pages (the nightly job
+  stores it in `westvaal_stock.branch_address`, a column added to 0030). For branches with only demo cars (demo pages
+  show no address), it comes from Westvaal's contact page (`includes/data/westvaal-locations.php`, 39 sites, read
+  30 Nov 2026), matched on the branch's name: "VW Westvaal Mashishing" gets "Westvaal VW Mashishing". New branch
+  dealerships get their address when they're added; "Fill in missing addresses" on the page does the rest. An
+  address someone already set is never changed. Branches that match neither (e.g. a brand site not on the contact
+  page) are listed for a person to add.
 
 ## Open
 
-- Westvaal branch dealerships have no address yet (the stock pages don't give one): add each one's address so
-  province filters and directions work. They each have their own business account; grouping them under one
-  Westvaal Motor Group account is a later choice.
+- Westvaal branch dealerships each have their own business account; grouping them under one Westvaal Motor Group
+  account is a later choice. The contact-page address list is a snapshot (30 Nov 2026): refresh it if Westvaal
+  opens or moves sites.
 
 - Ask Westvaal for a stock feed (Keyloop already sends one to cars.co.za / AutoTrader) once they're a customer, and
   switch the nightly job to it.

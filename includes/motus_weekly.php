@@ -106,7 +106,8 @@ function sdMotusWeeklyTargets(PDO $pdo): array
 function sdMotusWeeklyRun(string $operator = 'cron', ?int $budgetSeconds = null): array
 {
     $pdo      = Database::getInstance();
-    $budget   = $budgetSeconds ?? (PHP_SAPI === 'cli' ? 3000 : 540);   // "Run now" lives inside a web request
+    $commandLine = function_exists('sdCronIsCommandLine') ? sdCronIsCommandLine() : PHP_SAPI === 'cli';
+    $budget   = $budgetSeconds ?? ($commandLine ? 3000 : 1500);   // web: Run now carried on after answering the browser
     $deadline = microtime(true) + $budget;
     $lines    = [];
     $failed   = 0;

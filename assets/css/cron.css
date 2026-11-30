@@ -39,3 +39,12 @@
   .cj-job__head { flex-direction: column; }
   .cj-job__side { flex-direction: row; align-items: center; }
 }
+
+/* Background runs (long jobs) and the set-up checks. */
+.cj-note {
+  font-size: 12px; color: var(--muted); background: var(--bg); border: 1px solid var(--border);
+  border-radius: var(--r-md); padding: 8px 10px; margin: 0 0 .75rem;
+}
+.cj-checks { margin: .5rem 0 1rem; padding-left: 1.25rem; font-size: 13px; line-height: 1.6; }
+.cj-checks code { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
+.cj-bad { color: var(--red); font-weight: 600; }

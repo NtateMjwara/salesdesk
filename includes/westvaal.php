@@ -416,7 +416,11 @@ function sdWestvaalNightlyRun(string $operator = 'cron', ?int $budgetSeconds = n
         return ['Westvaal stock isn’t installed yet: run 0030 in Admin → Database updates. Nothing to do.'];
     }
     require_once __DIR__ . '/importers/WestvaalImporter.php';
-    $budget   = $budgetSeconds ?? (PHP_SAPI === 'cli' ? 3300 : 540);   // "Run now" lives inside a web request
+    // Command line (the server's cron, or Run now's own process): 55 minutes. Run now carried on by the web
+    // server after answering the browser: 25 minutes, in case the host stops long web processes. Anything left
+    // is picked up by the next run, since every car page read is saved as it goes.
+    $commandLine = function_exists('sdCronIsCommandLine') ? sdCronIsCommandLine() : PHP_SAPI === 'cli';
+    $budget   = $budgetSeconds ?? ($commandLine ? 3300 : 1500);
     $deadline = microtime(true) + $budget;
     // Leave time for the dealership refreshes, which are quick (no network).
     $lines = sdWestvaalCrawl($deadline - min(120, $budget * 0.2));

@@ -153,6 +153,16 @@ audited `cron.run_now`). Each job takes a MySQL `GET_LOCK` so runs never overlap
 skipped), and every run is recorded in `cron_runs` (0028; pruned after 90 days). The page shows the crontab lines for
 this server and warns when a job hasn't been started by cron within 2.5× its schedule.
 
+**Long jobs run in the background** (`'long' => true`: Motus weekly, Westvaal nightly; 30 Nov 2026). The host cuts web
+requests off after about a minute, so "Run now" for these doesn't run them inside the request. `sdCronStartBackground()`
+first starts the job's own `cron/` script as a separate command-line process (`exec`, `--run-now=<user id>`, recorded as
+that superadmin's Run now). If `exec` or a command-line PHP isn't available, `sdCronRunDetached()` answers the browser
+straight away (`fastcgi_finish_request` / `litespeed_finish_request`, or `Connection: close`) and carries on in the same
+web process with a 25-minute budget. The page shows "Running now" while the job's lock is held, reloads itself every
+20 seconds (`assets/js/cron.js`), and marks a run whose lock was let go without finishing as "Stopped before finishing".
+`sdCronCli()` also accepts the CGI build of PHP that many cPanel hosts run cron commands with, and the crontab lines
+use the full path of this site's command-line PHP (`sdCronPhpBinary()`), since a plain `php` there is often older.
+
 `cron/billing-daily.php` (CLI only, daily 02:15): PayFast lapse, expired checkouts, grace windows (`sdGraceDaily`), invoices
 (`sdInvoiceDaily`), VIP repair (`sdVipDaily`). Access to paid features also stops on its own at
 `current_period_end` via `sdSubscriptionGrants()`, even if cron doesn't run.

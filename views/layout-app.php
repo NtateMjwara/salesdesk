@@ -176,8 +176,8 @@ $bodyClass   = 'ui-app' . ($showNav ? ' has-nav' : '') . ($inStaffWs ? ' sd-ws s
   <link rel="stylesheet" href="<?= sdAsset('/assets/css/app-shell.css') ?>">
   <link rel="stylesheet" href="<?= sdAsset('/assets/css/ui.css') ?>">
 
-  <!-- Font Awesome (icons) -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <!-- Icons: self-hosted Font Awesome, only the icons in use (includes/build/build-icons.py) -->
+  <link rel="stylesheet" href="<?= sdAsset('/assets/css/icons.css') ?>">
 
   <!-- Favicons, app icons, manifest (BRAND-1) -->
 <?php require __DIR__ . '/partials/brand-head.php'; ?>

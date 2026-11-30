@@ -22,6 +22,7 @@
 
 require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/functions.php';
+require_once __DIR__ . '/vehicle_vocab.php';
 
 /** Percentage commissions above this are refused (same rule as the step form and the importers). */
 const SD_CAR_MAX_COMMISSION_PERCENT = 30;
@@ -45,8 +46,8 @@ const SD_CAR_SPEC_COLUMNS = [
 function sdCarFieldOptions(): array
 {
     return [
-        'makes'         => ['Acura','Alfa Romeo','Aston Martin','Audi','BAIC','Bentley','BMW','BYD','Cadillac','Changan','Chery','Chevrolet','Chrysler','Citroën','Daihatsu','Datsun','Dodge','Ferrari','Fiat','Ford','Foton','Geely','Genesis','GWM','Haval','Honda','Hyundai','Infiniti','Isuzu','JAC','Jaecoo','Jaguar','Jeep','Jetour','Kia','Lamborghini','Land Rover','LDV','Lexus','Lincoln','Mahindra','Maserati','Mazda','McLaren','Mercedes-Benz','MG','Mini','Mitsubishi','NIO','Nissan','OMODA','Opel','Peugeot','Polestar','Porsche','RAM','Range Rover','Renault','Rivian','Rolls-Royce','SEAT','Skoda','Smart','Ssangyong','Subaru','Suzuki','Tata','Tesla','Toyota','Volkswagen','Volvo','Xpeng','Zeekr'],
-        'body_types'    => ['Sedan','Hatchback','SUV','Bakkie','Coupe','Convertible','Station Wagon','MPV','Minibus','Crossover','Van','Truck'],
+        'makes'         => sdVocabMakes(),
+        'body_types'    => sdVocabBodyTypes(),
         'transmissions' => ['Automatic','Manual','Semi-Automatic','CVT','DSG'],
         'fuel_types'    => ['Petrol','Diesel','Electric','Hybrid','Plug-in Hybrid (PHEV)','Hydrogen','LPG (Autogas)','CNG (Natural Gas)','Flex Fuel (E85/Ethanol)'],
         'drivetrains'   => ['FWD','RWD','AWD','4WD'],
@@ -143,6 +144,14 @@ function sdCarParseDetails(array $p): array
         'vin'          => strtoupper(trim((string) ($p['vin'] ?? ''))),
         'mm_code'      => trim((string) ($p['mm_code'] ?? '')),
     ];
+    // One vehicle vocabulary (0033): "VW" + "Polo Vivo 1.4" is saved as Volkswagen / Polo Vivo / 1.4.
+    if ($v['make'] !== '' && $v['model'] !== '') {
+        $n = sdVocabNormalise($v['make'], $v['model'], $v['variant']);
+        [$v['make'], $v['model'], $v['variant']] = [$n['make'], $n['model'], $n['variant']];
+    }
+    if ($v['body_type'] !== '') {
+        $v['body_type'] = sdVocabBodyType($v['body_type'])[0];
+    }
     $error = null;
     if ($v['make'] === '' || $v['model'] === '' || !$v['year'] || $v['price'] <= 0) {
         $error = 'Please fill in make, model, year, and price.';

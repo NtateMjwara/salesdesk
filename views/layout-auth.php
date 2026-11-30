@@ -43,7 +43,7 @@ $needsDealerSearch = $needsDealerSearch ?? false;
   <link rel="stylesheet" href="<?= sdAsset('/assets/css/global.css') ?>">
   <link rel="stylesheet" href="<?= sdAsset('/assets/css/components.css') ?>">
   <link rel="stylesheet" href="<?= sdAsset('/assets/css/auth.css') ?>">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="stylesheet" href="<?= sdAsset('/assets/css/icons.css') ?>">
 
   <!-- Favicons, app icons, manifest (BRAND-1) -->
 <?php require __DIR__ . '/partials/brand-head.php'; ?>

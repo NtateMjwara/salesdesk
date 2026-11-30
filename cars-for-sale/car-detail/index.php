@@ -704,6 +704,9 @@ $sectionNav = array_filter([
 ]);
 
 $galleryImages = array_values(array_filter($images, 'is_string'));
+if ($galleryImages) {
+    sdPreconnectFor($galleryImages[0]);   // the hero photo's host, connected early
+}
 $wishIds       = array_map('intval', getWishlistCarIds((int) $visitor['id']));
 
 $assetVersion         = $assetVersion ?? date('Ymd');

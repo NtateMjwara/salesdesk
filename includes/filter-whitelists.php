@@ -19,6 +19,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/vehicle_vocab.php';
+
 function sdFuelTypeWhitelist(): array
 {
     return [
@@ -38,52 +40,27 @@ function sdDrivetrainWhitelist(): array
 }
 
 /**
- * Car makes a desk organisation can sell (0013) — same list the dealer
- * upload wizard offers (app/dealer/car-upload.php), so an org's brands
- * always match real cars.make values. Matching against cars.make is
- * case-insensitive (utf8mb4_unicode_ci), so importer values such as
- * "VOLKSWAGEN" still match "Volkswagen".
+ * Car makes (0013, 0033): the vehicle vocabulary's makes (includes/vehicle_vocab.php), the same list
+ * List a car, Edit car, the importers and the organisation brand pickers use, so an org's brands always
+ * match real cars.make values.
  */
 function sdCarMakes(): array
 {
-    return [
-        'Acura','Alfa Romeo','Aston Martin','Audi','BAIC','Bentley','BMW','BYD','Cadillac','Changan',
-        'Chery','Chevrolet','Chrysler','Citroën','Daihatsu','Datsun','Dodge','Ferrari','Fiat','Ford',
-        'Foton','Geely','Genesis','GWM','Haval','Honda','Hyundai','Infiniti','Isuzu','JAC','Jaecoo',
-        'Jaguar','Jeep','Jetour','Kia','Lamborghini','Land Rover','LDV','Lexus','Lincoln','Mahindra',
-        'Maserati','Mazda','McLaren','Mercedes-Benz','MG','Mini','Mitsubishi','NIO','Nissan','OMODA',
-        'Opel','Peugeot','Polestar','Porsche','RAM','Range Rover','Renault','Rivian','Rolls-Royce',
-        'SEAT','Skoda','Smart','Ssangyong','Subaru','Suzuki','Tata','Tesla','Toyota','Volkswagen',
-        'Volvo','Xpeng','Zeekr',
-    ];
+    return sdVocabMakes();
 }
 
-/**
- * Other spellings of a make seen in cars.make (dealer typing, importers),
- * so an org selling "Volkswagen" also matches cars saved as "VW".  (0013)
- * Keys are sdCarMakes() values. Matching is case-insensitive.
- */
+/** Other spellings of each make (e.g. Volkswagen ↔ VW), for cars saved before 0033 tidied them. */
 function sdCarMakeAliases(): array
 {
-    return [
-        'Volkswagen'    => ['VW', 'Volkswagon'],
-        'Mercedes-Benz' => ['Mercedes', 'Mercedes Benz', 'Merc', 'MB'],
-        'Land Rover'    => ['Landrover', 'Land-Rover'],
-        'Range Rover'   => ['Range-Rover'],
-        'Citroën'       => ['Citroen'],
-        'GWM'           => ['Great Wall', 'Great Wall Motors'],
-        'Alfa Romeo'    => ['Alfa'],
-        'Rolls-Royce'   => ['Rolls Royce'],
-        'Ssangyong'     => ['SsangYong', 'KGM'],
-        'Mini'          => ['MINI Cooper'],
-        'Chevrolet'     => ['Chev', 'Chevy'],
-        'Mahindra'      => ['Mahindra & Mahindra'],
-        'OMODA'         => ['Omoda'],
-    ];
+    $out = [];
+    foreach (sdVocabMakes() as $m) {
+        $out[$m] = array_values(array_diff(sdVocabMakeVariants($m), [$m]));
+    }
+    return $out;
 }
 
-/** A brand plus all its aliases. */
+/** A brand plus all its spellings ("Range Rover", saved as a brand before 0033, means Land Rover). */
 function sdMakeVariants(string $make): array
 {
-    return array_values(array_unique(array_merge([$make], sdCarMakeAliases()[$make] ?? [])));
+    return sdVocabMakeVariants($make);
 }

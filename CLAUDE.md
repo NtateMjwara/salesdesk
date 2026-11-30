@@ -100,11 +100,16 @@ c/                    legacy /c/ redirect shims only
   files. Public HTML is `applyCachePolicy('public')` = `private, no-cache` (revalidated on every visit, never stored by a
   CDN). If a CDN or LiteSpeed Cache is ever put in front of the site, keep HTML out of it.
 - Orange buttons use ink text (WCAG AA).
+- **Icons are self-hosted** (`assets/css/icons.css` + `assets/fonts/icons/`), cut down to the icons in use. Using a
+  Font Awesome icon that's new to the site means re-running `python3 includes/build/build-icons.py <fa-6.5.0 package>`
+  (`--check` lists any missing) and uploading the regenerated files. Write icon names out in full, never `'fa-' . $x`.
+- **Vehicle names** go through `includes/vehicle_vocab.php` (`sdVocabNormalise()`, `sdVocabBodyType()`): importers via
+  `vocabNames()` in `NormalizesVehicleFields`, the car form via `sdCarParseDetails()`. Never write a raw make/model.
 
 **Database**
 - New migration = `db/00NN_name.sql`, idempotent (safe to re-run). Register it in `SD_MIGRATIONS` in
-  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0032** (commission
-  locked on the lead). The next new one is 0033.
+  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0033** (the vehicle
+  vocabulary). The next new one is 0034.
 - Never drop tables holding real data without Sfiso's say-so. The October 2026 lean-up removed features but kept their tables.
 - Never run anything against production. Use a local copy.
 
@@ -145,7 +150,8 @@ perks (0024–0025), Enterprise invoicing (0026), and the dynamic /pricing page.
 Live: the **CRM in the portal** v1 (`docs/crm/spec.md`) and Admin → Scheduled jobs (0028), and PayFast billing (live
 mode). Also on `main`: **editing a listed car** (`docs/decisions/car-editing.md`, 0032), sold cars hidden across the
 portal, the broker My desk / Marketplace alignment, and the public mobile pass (`docs/decisions/public-ux-system.md`).
-Next: the buyer experience plan (`docs/decisions/buyer-experience.md`), phase 1 (one vehicle vocabulary).
+Buyer experience plan (`docs/decisions/buyer-experience.md`): phase 1 (one vehicle vocabulary, 0033, Admin → Vehicle
+names, self-hosted icons) is built; phase 2 (Discover: buyer search, separate buyer and pro journeys) is next.
 In progress: the **logged-in UX campaign** (`docs/ux/brief.md`, branch `claude/ux`). Phases 1 (design system, new app
 shell, UI kit), 2 (dealer and exec screens) and 3 (broker screens) are built. Phase 4 (admin) ships in two parts: part one
 (lists and detail pages, branch `claude/ux-admin`) and part two (Payouts, Plans, Dashboard, Audit, system pages and an

@@ -176,9 +176,10 @@ function _renderStatusPage(
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title><?= htmlspecialchars($config['title']) ?> | SalesDesk</title>
-  <link rel="stylesheet" href="/assets/css/global.css">
-  <link rel="stylesheet" href="/assets/css/components.css">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <?php require_once __DIR__ . '/assets.php'; ?>
+  <link rel="stylesheet" href="<?= sdAsset('/assets/css/global.css') ?>">
+  <link rel="stylesheet" href="<?= sdAsset('/assets/css/components.css') ?>">
+  <link rel="stylesheet" href="<?= sdAsset('/assets/css/icons.css') ?>">
   <style>
     body {
       min-height: 100vh; display: flex;

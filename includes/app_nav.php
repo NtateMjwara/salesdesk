@@ -94,6 +94,7 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
                 ]],
                 ['label' => 'System', 'items' => [
                     $i('/app/admin/buyer-data', 'Buyer data', 'fa-solid fa-user-lock'),
+                    $i('/app/admin/vehicle-names', 'Vehicle names', 'fa-solid fa-car-side'),
                     $i('/app/admin/cron', 'Jobs', 'fa-solid fa-clock-rotate-left'),
                     $i('/app/admin/audit', 'Audit', 'fa-solid fa-shield-halved'),
                     $i('/app/admin/migrations', 'Database updates', 'fa-solid fa-database'),

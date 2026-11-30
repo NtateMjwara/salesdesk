@@ -26,7 +26,7 @@ migration numbers) and what's still open.
 | `decisions/brand-importers.md` | Brand importers per dealership: Motus, Westvaal (how each source works, the rules they share) |
 | `decisions/broker-stock-emails.md` | The Monday email of new cars for brokers' desks, opt-out, and how sold cars leave desks |
 | `decisions/car-editing.md` | Editing a listed car: who can edit, imported cars, commission locked on the lead (0032) |
-| `decisions/buyer-experience.md` | The buyer-site plan: five principles, phases (vocabulary, search, price context, Compare, car requests) |
+| `decisions/buyer-experience.md` | The buyer-site plan: five principles, phases; phase 1 built (vehicle vocabulary 0033, Admin → Vehicle names, self-hosted icons) |
 
 **Keeping them current:** when a feature ships, update its decision doc (status, migration, open items) in the same
 branch. Note that `desk-org-seo.md` and the older parts of `superadmin.md` predate the November business-org model.

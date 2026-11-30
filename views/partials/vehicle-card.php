@@ -69,12 +69,29 @@ if (!function_exists('sdVehicleCardUrl')) {
         return $map[(string) $province] ?? (string) $province;
     }
 
+    /**
+     * Remember the host of a photo shown above the fold, so views/layout-public.php can open the
+     * connection to it early (<link rel="preconnect">). Photos stay on the dealers' and feeds' own hosts.
+     */
+    if (!function_exists('sdPreconnectFor')) {
+        function sdPreconnectFor(string $url): void
+        {
+            $p = parse_url($url);
+            if (!empty($p['scheme']) && !empty($p['host']) && in_array($p['scheme'], ['http', 'https'], true)) {
+                $GLOBALS['sdPreconnectOrigins'][$p['scheme'] . '://' . $p['host']] = true;
+            }
+        }
+    }
+
     function sdVehicleCard(array $car, array $opts = []): string
     {
         $e = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 
         $images   = json_decode((string) ($car['image_urls'] ?? '[]'), true) ?: [];
         $thumb    = $images[0] ?? null;
+        if ($thumb && !empty($opts['eager'])) {
+            sdPreconnectFor((string) $thumb);   // the first photos' host, connected early (layout-public)
+        }
         $url      = sdVehicleCardUrl($car, (string) ($opts['ref'] ?? ''));
         $name     = trim(($car['year'] ?? '') . ' ' . ($car['make'] ?? '') . ' ' . ($car['model'] ?? ''));
         $variant  = trim((string) ($car['variant'] ?? ''));

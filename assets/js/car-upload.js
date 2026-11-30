@@ -1,5 +1,6 @@
 /* SalesDesk: "List a car" step form niceties (UX phase 2). The form works without this file:
-   it only adds the "3 photos chosen" label, the live commission preview and the cover-photo swap. */
+   it only adds the "3 photos chosen" label, the live commission preview, the cover-photo swap and the
+   model suggestions for the chosen make. */
 (function () {
   'use strict';
 
@@ -58,6 +59,22 @@
     valueInput.addEventListener('input', update);
     if (priceInput) priceInput.addEventListener('input', update);
     commForm.querySelectorAll('[data-comm-type]').forEach(function (r) { r.addEventListener('change', update); });
+  }
+
+  // Step 1 / Edit car: the model field suggests the chosen make's models (the vehicle vocabulary).
+  var makeSelect = document.querySelector('select[data-model-lists]');
+  var modelList = document.getElementById('model-suggestions');
+  if (makeSelect && modelList) {
+    var lists = {};
+    try { lists = JSON.parse(makeSelect.getAttribute('data-model-lists')) || {}; } catch (e) { lists = {}; }
+    makeSelect.addEventListener('change', function () {
+      modelList.textContent = '';
+      (lists[makeSelect.value] || []).forEach(function (m) {
+        var o = document.createElement('option');
+        o.value = m;
+        modelList.appendChild(o);
+      });
+    });
   }
 
   // Step 6: the big cover image follows the chosen thumbnail.

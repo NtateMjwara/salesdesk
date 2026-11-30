@@ -172,7 +172,6 @@ $waShareLink = 'https://wa.me/?text=' . urlencode($shareTitle . ' — ' . $share
 $googleFontsUrl = 'https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500'
                 . '&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700'
                 . '&family=Sora:wght@500;600;700;800&display=swap';
-$fontAwesomeUrl = 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css';
 ?>
 <!DOCTYPE html>
 <html lang="en-ZA">
@@ -240,22 +239,28 @@ $fontAwesomeUrl = 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css
   <!-- PERF-1: open connections early -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+<?php
+// The hosts of the photos shown first (set by sdPreconnectFor()), at most three, not our own.
+$ownHost = parse_url((string) ($canonicalUrl ?? ''), PHP_URL_HOST) ?: ($_SERVER['HTTP_HOST'] ?? '');
+foreach (array_slice(array_keys($GLOBALS['sdPreconnectOrigins'] ?? []), 0, 3) as $origin):
+    if (parse_url($origin, PHP_URL_HOST) === $ownHost) { continue; } ?>
+  <link rel="preconnect" href="<?= htmlspecialchars($origin) ?>">
+<?php endforeach; ?>
 
   <!-- First-party shell CSS: preloaded, synchronous (nav must paint styled) -->
   <link rel="preload" as="style" href="<?= sdAsset('/assets/css/global.css') ?>">
   <link rel="preload" as="style" href="<?= sdAsset('/assets/css/public-shell.css') ?>">
 
-  <!-- PERF-3 / PERF-4: fonts + icons load async and never block render -->
+  <!-- PERF-3: web fonts load async and never block render -->
   <link rel="stylesheet" href="<?= htmlspecialchars($googleFontsUrl) ?>"
-        media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="<?= $fontAwesomeUrl ?>"
-        crossorigin="anonymous" referrerpolicy="no-referrer"
         media="print" onload="this.media='all'">
   <noscript>
     <link rel="stylesheet" href="<?= htmlspecialchars($googleFontsUrl) ?>">
-    <link rel="stylesheet" href="<?= $fontAwesomeUrl ?>" crossorigin="anonymous" referrerpolicy="no-referrer">
   </noscript>
+
+  <!-- Icons: self-hosted, only the icons SalesDesk uses (includes/build/build-icons.py). ~6 KB
+       compressed instead of Font Awesome's whole kit from cdnjs, so they paint with the page. -->
+  <link rel="stylesheet" href="<?= sdAsset('/assets/css/icons.css') ?>">
 
   <!--
     CSS load order (cascade follows source order):

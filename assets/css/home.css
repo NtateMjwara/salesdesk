@@ -675,55 +675,27 @@
 
 
 /* ══════════════════════════════════════
-   10. TRADE CTA
+   10. FOR BROKERS & DEALERSHIPS
+   Phase 2 (30 Nov 2026): one quiet line instead of two trade sales cards;
+   the professional pages carry the pitch.
    ══════════════════════════════════════ */
-.home-trade {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: clamp(14px, 1.6vw, 22px);
-}
-
-.home-trade__card {
+.home-pro {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 12px;
-  padding: clamp(24px, 3.6vw, 48px);
-  border-radius: var(--r-2xl);
-  overflow: hidden;
-  transition: transform var(--dur-3) var(--ease), box-shadow var(--dur-3) var(--ease);
-}
-
-.home-trade__card:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); }
-
-.home-trade__card--broker {
-  color: var(--on-ink);
-  background:
-    radial-gradient(70% 90% at 100% 100%, rgba(242, 107, 29, .35) 0%, transparent 60%),
-    linear-gradient(150deg, var(--ink-3), var(--ink));
-}
-
-.home-trade__card--dealer {
-  color: var(--text);
-  background:
-    radial-gradient(70% 90% at 100% 100%, rgba(47, 124, 246, .18) 0%, transparent 60%),
-    var(--white);
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  padding: 18px 22px;
   border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--white);
 }
+.home-pro__text { margin: 0; color: var(--muted); }
+.home-pro__text strong { color: var(--text); }
+.home-pro__links { display: flex; flex-wrap: wrap; gap: 8px; }
 
-.home-trade__title {
-  max-width: 480px;
-  font: 700 clamp(22px, 2.2vw, 30px)/1.15 var(--font-d);
-  letter-spacing: -.035em;
-}
-
-.home-trade__card--broker .home-trade__title { color: #fff; }
-
-.home-trade__text { max-width: 460px; margin-bottom: 10px; }
-.home-trade__card--broker .home-trade__text { color: var(--on-ink-2); }
-.home-trade__card--dealer .home-trade__text { color: var(--muted); }
-.home-trade__card--broker .pub-eyebrow { color: var(--accent-2); }
-
-@media (max-width: 800px) {
-  .home-trade { grid-template-columns: 1fr; }
+@media (max-width: 640px) {
+  .home-pro { padding: 16px; }
+  .home-pro__links { width: 100%; }
+  .home-pro__links .pub-btn { flex: 1 1 0; justify-content: center; }
 }

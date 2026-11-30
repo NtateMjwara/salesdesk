@@ -61,7 +61,7 @@ ob_start();
       <i class="fa-solid fa-magnifying-glass err__search-icon" aria-hidden="true"></i>
       <label class="sr-only" for="errSearch">Search cars</label>
       <input class="err__search-input" type="search" id="errSearch" name="q" value="<?= $e($guess) ?>"
-             placeholder="Search make or model" autocomplete="off" enterkeyhint="search"
+             placeholder="Search cars, e.g. Hilux" autocomplete="off" enterkeyhint="search"
              data-typeahead-box="errSearchBox">
       <div id="errSearchBox" class="typeahead-box" role="listbox" aria-label="Search suggestions"></div>
       <button class="pub-btn pub-btn-primary err__search-btn" type="submit">Search</button>

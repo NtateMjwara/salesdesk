@@ -196,8 +196,8 @@ ob_start();
 
     <p class="dk-hero__sub">
       Browse broker organisations by the brands they sell, or find an individual
-      broker by name or province — every desk verified, commission-protected and
-      backed by real dealer stock.
+      broker by name or province — every desk verified and backed by real dealer
+      stock.
     </p>
 
     <form class="dk-search" method="GET" action="/desks/" role="search" data-clean-submit>
@@ -370,8 +370,7 @@ ob_start();
       <h2 class="dk-cta__title" id="dkCtaTitle">Your desk could be on this page.</h2>
       <p class="dk-cta__sub">
         Create a free SalesDesk, join an organisation or stay independent, add cars from
-        verified dealerships, share your link — and earn commission on every deal you source.
-        No stock, no showroom — free to start.
+        verified dealerships and share your link. No stock, no showroom, free to start.
       </p>
     </div>
     <div class="dk-cta__actions">

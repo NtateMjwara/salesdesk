@@ -81,6 +81,10 @@
 .browse-head__sub strong { color: var(--text); }
 .browse-head__dot { color: var(--faint); }
 
+/* Buyer search: a corrected typo ("Showing Toyota Hilux. You typed “toyta hilix”.") */
+.browse-head__typed { margin-top: 6px; font-size: 14px; color: var(--muted); }
+.browse-head__typed strong { color: var(--text); }
+
 .browse-head__live { display: inline-flex; align-items: center; gap: 6px; }
 
 .browse-head__pulse {

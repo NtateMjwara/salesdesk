@@ -63,8 +63,8 @@
     var focusIdx      = -1;
     var abortCtrl     = null;
 
-    var TYPE_ICONS  = { make: 'fa-car', model: 'fa-car-side', body_type: 'fa-shapes' };
-    var TYPE_LABELS = { make: 'Make', model: 'Model', body_type: 'Body type' };
+    var TYPE_ICONS  = { search: 'fa-magnifying-glass', make: 'fa-car', model: 'fa-car-side', body_type: 'fa-shapes' };
+    var TYPE_LABELS = { search: 'Search', make: 'Make', model: 'Model', body_type: 'Body type' };
 
     function esc(str) {
       return String(str)
@@ -83,11 +83,16 @@
       box.innerHTML = items.map(function (item, i) {
         var icon = TYPE_ICONS[item.type] || 'fa-magnifying-glass';
         var typeLabel = TYPE_LABELS[item.type] || '';
-        return '<div class="typeahead-item' + (i === focusIdx ? ' focused' : '') + '"'
-          + ' data-idx="' + i + '" role="option">'
-          + '<i class="fa-solid ' + icon + ' typeahead-icon"></i>'
+        // Phase 2: suggestions carry the number of cars on sale; show it instead of the type.
+        var side = typeof item.count === 'number'
+          ? '<span class="typeahead-count">' + item.count + (item.count === 1 ? ' car' : ' cars') + '</span>'
+          : '<span class="typeahead-type">' + esc(typeLabel) + '</span>';
+        return '<div class="typeahead-item' + (item.type === 'search' ? ' typeahead-item--search' : '')
+          + (i === focusIdx ? ' focused' : '') + '"'
+          + ' data-idx="' + i + '" role="option" aria-label="' + esc(item.label + (typeLabel ? ', ' + typeLabel : '')) + '">'
+          + '<i class="fa-solid ' + icon + ' typeahead-icon" aria-hidden="true"></i>'
           + '<span class="typeahead-label">' + esc(item.label) + '</span>'
-          + '<span class="typeahead-type">' + esc(typeLabel) + '</span>'
+          + side
           + '</div>';
       }).join('');
 

@@ -686,4 +686,5 @@ ob_start();
 $extraCss = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">';
 
 $pageContent = ob_get_clean();
+$navMode = 'pro';   // the professional pages' own navigation (buyer experience phase 2)
 require_once '../views/layout-public.php';

@@ -38,6 +38,10 @@
  *                                browse components set false
  *   bool   $includeHowItWorksCss default true; same idea
  *   string $bodyClass            extra class(es) on <body>
+ *   string $navMode              'buyer' (default) | 'pro': the professional pages (how it works for
+ *                                brokers / dealers / sales execs, pricing) get their own navigation;
+ *                                the buyer site keeps one "For brokers & dealers" entry (buyer
+ *                                experience phase 2, 30 Nov 2026)
  *
  * v7 changes (public UX/UI overhaul):
  *   UX-1   Nav rebuilt: max-width container, inline search with
@@ -105,6 +109,15 @@ $assetVersion   = $assetVersion   ?? date('Ymd');
 $extraCss       = $extraCss       ?? '';
 $extraJs        = $extraJs        ?? [];
 $hideNavSearch  = $hideNavSearch  ?? false;
+$navMode        = ($navMode ?? 'buyer') === 'pro' ? 'pro' : 'buyer';
+// The professional pages, for the pro navigation (also the buyer site's "For brokers & dealers" menu).
+$proLinks = [
+    ['/how-it-works/brokers',    'fa-solid fa-id-card',       'For brokers',      'Run an online showroom of dealer stock'],
+    ['/how-it-works/dealers',    'fa-solid fa-store',         'For dealerships',  'Put your stock in front of brokers'],
+    ['/how-it-works/sales-exec', 'fa-solid fa-user-tie',      'For sales executives', 'Bring your network to your dealership'],
+    ['/pricing',                 'fa-solid fa-tags',          'Pricing',          'Free to start, plans for brokers and businesses'],
+];
+$navPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 $includeBrowseCss     = $includeBrowseCss     ?? true;
 $includeHowItWorksCss = $includeHowItWorksCss ?? true;
 $bodyClass      = trim('sd-public ' . ($bodyClass ?? ''));
@@ -306,7 +319,12 @@ foreach (array_slice(array_keys($GLOBALS['sdPreconnectOrigins'] ?? []), 0, 3) as
 
     <!-- Primary links (hidden ≤ 1100px — drawer takes over) -->
     <nav class="pub-nav__links" aria-label="Main navigation">
-
+<?php if ($navMode === 'pro'): ?>
+      <!-- ── PRO: the professional pages, each a plain link ── -->
+      <?php foreach ($proLinks as [$href, , $label]): ?>
+      <a href="<?= $href ?>" class="pub-nav__trigger pub-nav__link<?= rtrim($navPath, '/') === $href ? ' is-current' : '' ?>"<?= rtrim($navPath, '/') === $href ? ' aria-current="page"' : '' ?>><?= htmlspecialchars(ucfirst(str_replace('For ', '', $label))) ?></a>
+      <?php endforeach; ?>
+<?php else: ?>
       <!-- ── BUY ─────────────────────────────────────────── -->
       <div class="pub-nav__browse">
         <button class="pub-nav__trigger" id="navBuyBtn" type="button"
@@ -341,6 +359,12 @@ foreach (array_slice(array_keys($GLOBALS['sdPreconnectOrigins'] ?? []), 0, 3) as
                 <span class="pub-mega-item-sub">EVs &amp; plug-in hybrids</span>
               </span>
             </a>
+            <a href="/desks/" class="pub-mega-item">
+              <span class="pub-mega-icon"><i class="fa-solid fa-store"></i></span>
+              <span class="pub-mega-item-text">Find a SalesDesk
+                <span class="pub-mega-item-sub">Buy through a broker near you</span>
+              </span>
+            </a>
             <a href="/cars-for-sale/" class="pub-mega-all">
               Browse all cars <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
             </a>
@@ -348,64 +372,7 @@ foreach (array_slice(array_keys($GLOBALS['sdPreconnectOrigins'] ?? []), 0, 3) as
         </div>
       </div>
 
-      <!-- ── SELL ────────────────────────────────────────── -->
-      <div class="pub-nav__browse">
-        <button class="pub-nav__trigger" id="navSellBtn" type="button"
-                aria-haspopup="true" aria-expanded="false" aria-controls="navSellPanel">
-          Sell &amp; earn
-          <span class="pub-chevron" aria-hidden="true"><i class="fa-solid fa-chevron-down"></i></span>
-        </button>
-
-        <div class="pub-mega-panel" id="navSellPanel">
-          <div class="pub-mega-cols">
-            <div class="pub-mega-col">
-              <div class="pub-mega-col-label">Sell your car</div>
-              <a href="/sell/private/" class="pub-mega-item">
-                <span class="pub-mega-icon"><i class="fa-solid fa-user"></i></span>
-                <span class="pub-mega-item-text">Sell privately
-                  <span class="pub-mega-item-sub">List directly to buyers — no dealership cut</span>
-                </span>
-              </a>
-              <a href="/sell/dealer/" class="pub-mega-item">
-                <span class="pub-mega-icon"><i class="fa-solid fa-building-user"></i></span>
-                <span class="pub-mega-item-text">Sell to a dealer
-                  <span class="pub-mega-item-sub">Fast and hassle-free — get an offer</span>
-                </span>
-              </a>
-            </div>
-            <div class="pub-mega-divider" aria-hidden="true"></div>
-            <div class="pub-mega-col">
-              <div class="pub-mega-col-label">Work with SalesDesk</div>
-              <a href="/how-it-works/brokers" class="pub-mega-item">
-                <span class="pub-mega-icon"><i class="fa-solid fa-id-card"></i></span>
-                <span class="pub-mega-item-text">Become a broker
-                  <span class="pub-mega-item-sub">Earn commission — no stock needed</span>
-                </span>
-              </a>
-              <a href="/how-it-works/sales-exec" class="pub-mega-item">
-                <span class="pub-mega-icon"><i class="fa-solid fa-user-tie"></i></span>
-                <span class="pub-mega-item-text">Sales executives
-                  <span class="pub-mega-item-sub">Turn your network into deals</span>
-                </span>
-              </a>
-              <a href="/how-it-works/dealers" class="pub-mega-item">
-                <span class="pub-mega-icon"><i class="fa-solid fa-store"></i></span>
-                <span class="pub-mega-item-text">List as a dealership
-                  <span class="pub-mega-item-sub">Inventory, leads &amp; commission in one place</span>
-                </span>
-              </a>
-              <a href="/pricing" class="pub-mega-item">
-                <span class="pub-mega-icon"><i class="fa-solid fa-tags"></i></span>
-                <span class="pub-mega-item-text">Pricing
-                  <span class="pub-mega-item-sub">Free to start — plans for brokers and dealerships</span>
-                </span>
-              </a>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- ── FINANCE & TOOLS ─────────────────────────────── -->
+      <!-- ── TOOLS ───────────────────────────────────────── -->
       <div class="pub-nav__browse">
         <button class="pub-nav__trigger" id="navToolsBtn" type="button"
                 aria-haspopup="true" aria-expanded="false" aria-controls="navToolsPanel">
@@ -413,76 +380,66 @@ foreach (array_slice(array_keys($GLOBALS['sdPreconnectOrigins'] ?? []), 0, 3) as
           <span class="pub-chevron" aria-hidden="true"><i class="fa-solid fa-chevron-down"></i></span>
         </button>
 
-        <div class="pub-mega-panel" id="navToolsPanel">
-          <div class="pub-mega-cols">
-            <div class="pub-mega-col">
-              <div class="pub-mega-col-label">Finance</div>
-              <a href="/tools/finance-calculator/" class="pub-mega-item">
-                <span class="pub-mega-icon"><i class="fa-solid fa-calculator"></i></span>
-                <span class="pub-mega-item-text">Finance calculator
-                  <span class="pub-mega-item-sub">Estimate monthly repayments</span>
-                </span>
-              </a>
-              <a href="/tools/affordability/" class="pub-mega-item">
-                <span class="pub-mega-icon"><i class="fa-solid fa-wallet"></i></span>
-                <span class="pub-mega-item-text">Affordability check
-                  <span class="pub-mega-item-sub">How much car can you afford?</span>
-                </span>
-              </a>
-              <a href="/tools/pre-approval/" class="pub-mega-item">
-                <span class="pub-mega-icon"><i class="fa-solid fa-file-signature"></i></span>
-                <span class="pub-mega-item-text">Finance pre-approval
-                  <span class="pub-mega-item-sub">Know your budget before you shop</span>
-                </span>
-              </a>
-            </div>
-            <div class="pub-mega-divider" aria-hidden="true"></div>
-            <div class="pub-mega-col">
-              <div class="pub-mega-col-label">Insurance &amp; value</div>
-              <a href="/tools/insurance/" class="pub-mega-item">
-                <span class="pub-mega-icon"><i class="fa-solid fa-shield-halved"></i></span>
-                <span class="pub-mega-item-text">Insurance quotes
-                  <span class="pub-mega-item-sub">Compare cover in minutes</span>
-                </span>
-              </a>
-              <a href="/tools/valuation/" class="pub-mega-item">
-                <span class="pub-mega-icon"><i class="fa-solid fa-magnifying-glass-dollar"></i></span>
-                <span class="pub-mega-item-text">Free car valuation
-                  <span class="pub-mega-item-sub">What's your car worth today?</span>
-                </span>
-              </a>
-              <a href="/tools/compare/" class="pub-mega-item">
-                <span class="pub-mega-icon"><i class="fa-solid fa-scale-balanced"></i></span>
-                <span class="pub-mega-item-text">Compare cars
-                  <span class="pub-mega-item-sub">Up to 3 cars side by side</span>
-                </span>
-              </a>
-              <a href="/tools/running-costs/" class="pub-mega-item">
-                <span class="pub-mega-icon"><i class="fa-solid fa-gas-pump"></i></span>
-                <span class="pub-mega-item-text">Running cost estimator
-                  <span class="pub-mega-item-sub">Fuel, service &amp; tyres</span>
-                </span>
-              </a>
-            </div>
+        <div class="pub-mega-panel pub-mega-panel--single" id="navToolsPanel">
+          <div class="pub-mega-col">
+            <a href="/tools/finance-calculator/" class="pub-mega-item">
+              <span class="pub-mega-icon"><i class="fa-solid fa-calculator"></i></span>
+              <span class="pub-mega-item-text">Finance calculator
+                <span class="pub-mega-item-sub">Estimate monthly repayments</span>
+              </span>
+            </a>
+            <a href="/tools/compare/" class="pub-mega-item">
+              <span class="pub-mega-icon"><i class="fa-solid fa-scale-balanced"></i></span>
+              <span class="pub-mega-item-text">Compare cars
+                <span class="pub-mega-item-sub">Up to 3 cars side by side</span>
+              </span>
+            </a>
           </div>
         </div>
       </div>
 
+      <!-- ── The one way into the professional pages ──── -->
+      <div class="pub-nav__browse pub-nav__browse--pro">
+        <button class="pub-nav__trigger pub-nav__trigger--quiet" id="navProBtn" type="button"
+                aria-haspopup="true" aria-expanded="false" aria-controls="navProPanel">
+          For brokers &amp; dealers
+          <span class="pub-chevron" aria-hidden="true"><i class="fa-solid fa-chevron-down"></i></span>
+        </button>
+
+        <div class="pub-mega-panel pub-mega-panel--single" id="navProPanel">
+          <div class="pub-mega-col">
+            <?php foreach ($proLinks as [$href, $icon, $label, $sub]): ?>
+            <a href="<?= $href ?>" class="pub-mega-item">
+              <span class="pub-mega-icon"><i class="<?= $icon ?>"></i></span>
+              <span class="pub-mega-item-text"><?= htmlspecialchars($label) ?>
+                <span class="pub-mega-item-sub"><?= htmlspecialchars($sub) ?></span>
+              </span>
+            </a>
+            <?php endforeach; ?>
+          </div>
+        </div>
+      </div>
+<?php endif; ?>
     </nav><!-- /pub-nav__links -->
 
     <!-- Right: search, saved, account, CTA, hamburger -->
     <div class="pub-nav__actions">
 
-      <?php if (!$hideNavSearch): ?>
+      <?php if ($navMode === 'pro'): ?>
+      <a href="/cars-for-sale/" class="pub-nav__signin pub-nav__browse-link"><i class="fa-solid fa-car-side" aria-hidden="true"></i> Browse cars</a>
+      <?php endif; ?>
+
+      <?php if (!$hideNavSearch && $navMode === 'buyer'): ?>
       <form class="pub-nav__search" action="/cars-for-sale/" method="get" role="search">
         <i class="fa-solid fa-magnifying-glass pub-nav__search-icon" aria-hidden="true"></i>
         <input class="pub-nav__search-input" type="search" name="q" id="navSearch"
-               placeholder="Search make or model" autocomplete="off"
+               placeholder="Search, e.g. bakkie under 300k" autocomplete="off"
                aria-label="Search cars" data-typeahead-box="navSearchBox">
         <div id="navSearchBox" class="typeahead-box" role="listbox" aria-label="Search suggestions"></div>
       </form>
       <?php endif; ?>
 
+      <?php if ($navMode === 'buyer'): ?>
       <button class="pub-nav__icon-btn pub-nav__search-btn" type="button"
               data-search-open aria-controls="pubSearchSheet" aria-label="Search cars">
         <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
@@ -492,6 +449,7 @@ foreach (array_slice(array_keys($GLOBALS['sdPreconnectOrigins'] ?? []), 0, 3) as
         <i class="fa-<?= $navWishlistCount ? 'solid' : 'regular' ?> fa-heart" aria-hidden="true"></i>
         <span class="pub-nav__count" data-wishlist-count <?= $navWishlistCount ? '' : 'hidden' ?>><?= $navWishlistCount ?></span>
       </a>
+      <?php endif; ?>
 
       <div class="pub-nav__acct-wrap">
         <?php if (!$navLoggedIn): ?>
@@ -527,14 +485,6 @@ foreach (array_slice(array_keys($GLOBALS['sdPreconnectOrigins'] ?? []), 0, 3) as
           <div class="pub-acct-section-label">My activity</div>
           <a href="/account/recently-viewed/" class="pub-acct-item"><i class="fa-solid fa-clock-rotate-left"></i> Recently viewed</a>
           <a href="/account/wishlist/" class="pub-acct-item"><i class="fa-regular fa-heart"></i> Saved cars</a>
-          <a href="/account/saved-searches/" class="pub-acct-item"><i class="fa-regular fa-bookmark"></i> Saved searches</a>
-
-          <div class="pub-acct-divider"></div>
-          <div class="pub-acct-section-label">How it works</div>
-          <a href="/how-it-works/brokers" class="pub-acct-item"><i class="fa-solid fa-id-card"></i> For brokers</a>
-          <a href="/how-it-works/sales-exec" class="pub-acct-item"><i class="fa-solid fa-user-tie"></i> For sales executives</a>
-          <a href="/how-it-works/dealers" class="pub-acct-item"><i class="fa-solid fa-building-user"></i> For dealers</a>
-          <a href="/pricing" class="pub-acct-item"><i class="fa-solid fa-tags"></i> Pricing</a>
 
           <div class="pub-acct-divider"></div>
           <?php if ($navLoggedIn): ?>
@@ -542,15 +492,15 @@ foreach (array_slice(array_keys($GLOBALS['sdPreconnectOrigins'] ?? []), 0, 3) as
           <?php else: ?>
           <div class="pub-acct-buttons">
             <a href="/auth/login" class="pub-btn pub-btn-ghost pub-btn-sm">Sign in</a>
-            <a href="/auth/register" class="pub-btn pub-btn-primary pub-btn-sm">Join free</a>
+            <a href="/auth/register" class="pub-btn pub-btn-primary pub-btn-sm">Join as a broker or dealer</a>
           </div>
           <?php endif; ?>
         </div>
       </div>
 
-      <a href="/sell/private/" class="pub-btn pub-btn-accent pub-btn-sm pub-nav__cta">
-        <i class="fa-solid fa-plus" aria-hidden="true"></i> Sell your car
-      </a>
+      <?php if ($navMode === 'pro' && !$navLoggedIn): ?>
+      <a href="/auth/register" class="pub-btn pub-btn-accent pub-btn-sm pub-nav__cta">Join free</a>
+      <?php endif; ?>
 
       <button class="pub-nav__hamburger" id="pubNavHamburger" type="button"
               aria-label="Open navigation menu" aria-expanded="false" aria-controls="pubMobileNav">
@@ -569,7 +519,7 @@ foreach (array_slice(array_keys($GLOBALS['sdPreconnectOrigins'] ?? []), 0, 3) as
     <form class="pub-search-sheet__form" action="/cars-for-sale/" method="get" role="search">
       <i class="fa-solid fa-magnifying-glass pub-search-sheet__icon" aria-hidden="true"></i>
       <input class="pub-search-sheet__input" type="search" name="q" id="sheetSearch"
-             placeholder="Make, model or keyword" autocomplete="off" enterkeyhint="search"
+             placeholder="e.g. diesel bakkie under 300k" autocomplete="off" enterkeyhint="search"
              aria-label="Search cars" data-typeahead-box="sheetSearchBox">
       <div id="sheetSearchBox" class="typeahead-box" role="listbox" aria-label="Search suggestions"></div>
     </form>
@@ -580,10 +530,10 @@ foreach (array_slice(array_keys($GLOBALS['sdPreconnectOrigins'] ?? []), 0, 3) as
   <div class="pub-search-sheet__body">
     <p class="pub-search-sheet__label">Popular searches</p>
     <div class="pub-search-sheet__chips">
-      <a class="pub-chip" href="/cars-for-sale/?q=Toyota+Hilux">Toyota Hilux</a>
-      <a class="pub-chip" href="/cars-for-sale/?q=Polo">VW Polo</a>
-      <a class="pub-chip" href="/cars-for-sale/?q=Ranger">Ford Ranger</a>
-      <a class="pub-chip" href="/cars-for-sale/?q=Fortuner">Fortuner</a>
+      <a class="pub-chip" href="/cars-for-sale/?make=Toyota&amp;model=Hilux">Toyota Hilux</a>
+      <a class="pub-chip" href="/cars-for-sale/?make=Volkswagen&amp;model=Polo">VW Polo</a>
+      <a class="pub-chip" href="/cars-for-sale/?make=Ford&amp;model=Ranger">Ford Ranger</a>
+      <a class="pub-chip" href="/cars-for-sale/?make=Toyota&amp;model=Fortuner">Fortuner</a>
       <a class="pub-chip" href="/cars-for-sale/?make=BMW">BMW</a>
     </div>
     <p class="pub-search-sheet__label">Shop by</p>
@@ -614,6 +564,19 @@ foreach (array_slice(array_keys($GLOBALS['sdPreconnectOrigins'] ?? []), 0, 3) as
     </div>
 
     <div class="pub-mobile-nav__body">
+<?php if ($navMode === 'pro'): ?>
+      <div class="pub-mobile-nav__links">
+        <?php foreach ($proLinks as [$href, $icon, $label]): ?>
+        <a href="<?= $href ?>" class="pub-mobile-nav__item"<?= rtrim($navPath, '/') === $href ? ' aria-current="page"' : '' ?>><i class="<?= $icon ?>"></i> <?= htmlspecialchars($label) ?></a>
+        <?php endforeach; ?>
+        <?php if ($navLoggedIn): ?>
+        <a href="<?= htmlspecialchars($navDashLink) ?>" class="pub-mobile-nav__item"><i class="fa-solid fa-gauge"></i> My dashboard</a>
+        <?php endif; ?>
+      </div>
+      <a href="/cars-for-sale/" class="pub-mobile-nav__primary pub-mobile-nav__primary--quiet">
+        Browse cars for sale <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+      </a>
+<?php else: ?>
       <a href="/cars-for-sale/" class="pub-mobile-nav__primary">
         Browse all cars <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
       </a>
@@ -627,18 +590,7 @@ foreach (array_slice(array_keys($GLOBALS['sdPreconnectOrigins'] ?? []), 0, 3) as
           <a href="/cars-for-sale/?body_type[]=Bakkie"   class="pub-mobile-nav__item"><i class="fa-solid fa-truck-pickup"></i> Bakkies</a>
           <a href="/cars-for-sale/?body_type[]=SUV"      class="pub-mobile-nav__item"><i class="fa-solid fa-truck-monster"></i> SUVs &amp; 4×4s</a>
           <a href="/cars-for-sale/?fuel_type[]=Electric" class="pub-mobile-nav__item"><i class="fa-solid fa-bolt"></i> Electric vehicles</a>
-        </div>
-      </details>
-
-      <details class="pub-mobile-nav__group">
-        <summary>Sell &amp; earn</summary>
-        <div class="pub-mobile-nav__links">
-          <a href="/sell/private/"            class="pub-mobile-nav__item"><i class="fa-solid fa-user"></i> Sell privately</a>
-          <a href="/sell/dealer/"             class="pub-mobile-nav__item"><i class="fa-solid fa-building-user"></i> Sell to a dealer</a>
-          <a href="/how-it-works/brokers"     class="pub-mobile-nav__item"><i class="fa-solid fa-id-card"></i> Become a broker</a>
-          <a href="/how-it-works/sales-exec"  class="pub-mobile-nav__item"><i class="fa-solid fa-user-tie"></i> Sales executives</a>
-          <a href="/how-it-works/dealers"     class="pub-mobile-nav__item"><i class="fa-solid fa-store"></i> List as a dealership</a>
-          <a href="/pricing"                  class="pub-mobile-nav__item"><i class="fa-solid fa-tags"></i> Pricing</a>
+          <a href="/desks/"                              class="pub-mobile-nav__item"><i class="fa-solid fa-store"></i> Find a SalesDesk</a>
         </div>
       </details>
 
@@ -646,10 +598,7 @@ foreach (array_slice(array_keys($GLOBALS['sdPreconnectOrigins'] ?? []), 0, 3) as
         <summary>Finance &amp; tools</summary>
         <div class="pub-mobile-nav__links">
           <a href="/tools/finance-calculator/" class="pub-mobile-nav__item"><i class="fa-solid fa-calculator"></i> Finance calculator</a>
-          <a href="/tools/affordability/"      class="pub-mobile-nav__item"><i class="fa-solid fa-wallet"></i> Affordability check</a>
-          <a href="/tools/valuation/"          class="pub-mobile-nav__item"><i class="fa-solid fa-magnifying-glass-dollar"></i> Car valuation</a>
           <a href="/tools/compare/"            class="pub-mobile-nav__item"><i class="fa-solid fa-scale-balanced"></i> Compare cars</a>
-          <a href="/tools/insurance/"          class="pub-mobile-nav__item"><i class="fa-solid fa-shield-halved"></i> Insurance quotes</a>
         </div>
       </details>
 
@@ -661,20 +610,31 @@ foreach (array_slice(array_keys($GLOBALS['sdPreconnectOrigins'] ?? []), 0, 3) as
           <?php endif; ?>
           <a href="/account/wishlist/"        class="pub-mobile-nav__item"><i class="fa-regular fa-heart"></i> Saved cars <span data-wishlist-inline><?= $navWishlistCount ? '(' . $navWishlistCount . ')' : '' ?></span></a>
           <a href="/account/recently-viewed/" class="pub-mobile-nav__item"><i class="fa-solid fa-clock-rotate-left"></i> Recently viewed</a>
-          <a href="/account/saved-searches/"  class="pub-mobile-nav__item"><i class="fa-regular fa-bookmark"></i> Saved searches</a>
           <?php if ($navLoggedIn): ?>
           <a href="/auth/logout" class="pub-mobile-nav__item pub-mobile-nav__item--danger"><i class="fa-solid fa-arrow-right-from-bracket"></i> Sign out</a>
           <?php endif; ?>
         </div>
       </details>
+
+      <details class="pub-mobile-nav__group pub-mobile-nav__group--pro">
+        <summary>For brokers &amp; dealers</summary>
+        <div class="pub-mobile-nav__links">
+          <?php foreach ($proLinks as [$href, $icon, $label]): ?>
+          <a href="<?= $href ?>" class="pub-mobile-nav__item"><i class="<?= $icon ?>"></i> <?= htmlspecialchars($label) ?></a>
+          <?php endforeach; ?>
+        </div>
+      </details>
+<?php endif; ?>
     </div>
 
-    <div class="pub-mobile-nav__foot<?= $navLoggedIn ? ' pub-mobile-nav__foot--single' : '' ?>">
+    <div class="pub-mobile-nav__foot<?= ($navLoggedIn || $navMode === 'buyer') ? ' pub-mobile-nav__foot--single' : '' ?>">
       <?php if ($navLoggedIn): ?>
-      <a href="/sell/private/" class="pub-btn pub-btn-accent pub-btn-full"><i class="fa-solid fa-plus"></i> Sell your car</a>
-      <?php else: ?>
+      <a href="<?= htmlspecialchars($navDashLink) ?>" class="pub-btn pub-btn-ghost pub-btn-full"><i class="fa-solid fa-gauge"></i> My dashboard</a>
+      <?php elseif ($navMode === 'pro'): ?>
       <a href="/auth/login" class="pub-btn pub-btn-ghost pub-btn-full">Sign in</a>
       <a href="/auth/register" class="pub-btn pub-btn-primary pub-btn-full">Join free</a>
+      <?php else: ?>
+      <a href="/auth/login" class="pub-btn pub-btn-ghost pub-btn-full">Brokers &amp; dealers: sign in</a>
       <?php endif; ?>
     </div>
 
@@ -733,8 +693,8 @@ foreach (array_slice(array_keys($GLOBALS['sdPreconnectOrigins'] ?? []), 0, 3) as
                alt="SalesDesk" width="161" height="40" loading="lazy">
         </a>
         <p class="sd-footer__desc">
-          South Africa's commission-first car sales network. Verified dealers,
-          independent brokers and buyers — connected through one transparent platform.
+          Cars from verified South African dealerships, with independent
+          brokers to help you buy. Find the car, then talk to a real person.
         </p>
         <div class="sd-footer__socials">
           <a href="https://x.com/salesdesk_za" class="sd-footer__social" aria-label="SalesDesk on X" rel="noopener" target="_blank">
@@ -755,13 +715,13 @@ foreach (array_slice(array_keys($GLOBALS['sdPreconnectOrigins'] ?? []), 0, 3) as
           <a href="/cars-for-sale/?condition=demo" class="sd-footer__link">Demo cars</a>
           <a href="/desks/"                        class="sd-footer__link">Find a SalesDesk</a>
           <a href="/tools/finance-calculator/"     class="sd-footer__link">Finance calculator</a>
+          <a href="/tools/compare/"                class="sd-footer__link">Compare cars</a>
         </div>
       </div>
 
       <div class="sd-footer__col">
-        <div class="sd-footer__col-title">Sell &amp; earn</div>
+        <div class="sd-footer__col-title">For brokers &amp; dealers</div>
         <div class="sd-footer__links">
-          <a href="/sell/private/"            class="sd-footer__link">Sell your car</a>
           <a href="/how-it-works/brokers"     class="sd-footer__link">Brokers</a>
           <a href="/how-it-works/sales-exec"  class="sd-footer__link">Sales executives</a>
           <a href="/how-it-works/dealers"     class="sd-footer__link">Dealers</a>
@@ -774,7 +734,7 @@ foreach (array_slice(array_keys($GLOBALS['sdPreconnectOrigins'] ?? []), 0, 3) as
 
     <div class="sd-footer__trust">
       <span class="sd-footer__badge"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Verified dealerships</span>
-      <span class="sd-footer__badge"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Commissions platform-protected</span>
+      <span class="sd-footer__badge"><i class="fa-solid fa-user-check" aria-hidden="true"></i> Verified brokers</span>
       <span class="sd-footer__badge"><i class="fa-solid fa-lock" aria-hidden="true"></i> POPIA compliant</span>
     </div>
 

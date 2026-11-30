@@ -436,8 +436,8 @@ ob_start();
         <a class="pub-chip pub-chip--on-ink" href="/cars-for-sale/?body_type[]=Bakkie">Bakkies</a>
         <a class="pub-chip pub-chip--on-ink" href="/cars-for-sale/?price_max=200000">Under R200k</a>
         <a class="pub-chip pub-chip--on-ink" href="/cars-for-sale/?body_type[]=SUV">SUVs</a>
-        <a class="pub-chip pub-chip--on-ink" href="/cars-for-sale/?q=Hilux">Toyota Hilux</a>
-        <a class="pub-chip pub-chip--on-ink" href="/cars-for-sale/?transmission[]=Automatic">Automatic</a>
+        <a class="pub-chip pub-chip--on-ink" href="/cars-for-sale/?make=Toyota&amp;model=Hilux">Toyota Hilux</a>
+        <a class="pub-chip pub-chip--on-ink" href="/cars-for-sale/?gearbox=auto">Automatic</a>
       </div>
 
       <ul class="home-hero__trust">
@@ -739,23 +739,17 @@ ob_start();
 <?php endif; ?>
 
 <!-- ════════════════════════════════════════════════
-     TRADE CTA
+     FOR BROKERS & DEALERSHIPS (phase 2: one quiet line; the buyer
+     homepage doesn't sell the trade on commission)
      ════════════════════════════════════════════════ -->
-<section class="pub-section" aria-label="Work with SalesDesk">
+<section class="pub-section" aria-label="For brokers and dealerships">
   <div class="sd-container">
-    <div class="home-trade">
-      <a class="home-trade__card home-trade__card--broker" href="/how-it-works/brokers">
-        <span class="pub-eyebrow">For brokers &amp; side-hustlers</span>
-        <span class="home-trade__title">Earn commission selling cars. No stock, no showroom.</span>
-        <span class="home-trade__text">Pick cars from verified dealers, share your link, and get paid when your buyer drives away. Attribution is tracked for you.</span>
-        <span class="pub-btn pub-btn-accent">Create your SalesDesk <i class="fa-solid fa-arrow-right"></i></span>
-      </a>
-      <a class="home-trade__card home-trade__card--dealer" href="/how-it-works/dealers">
-        <span class="pub-eyebrow">For dealerships</span>
-        <span class="home-trade__title">Put your stock in front of a national sales force.</span>
-        <span class="home-trade__text">Upload inventory once. Brokers and sales executives market it for you — you only pay on results.</span>
-        <span class="pub-btn pub-btn-dark">List your dealership <i class="fa-solid fa-arrow-right"></i></span>
-      </a>
+    <div class="home-pro">
+      <p class="home-pro__text"><strong>Selling cars for a living?</strong> See how SalesDesk works for brokers and dealerships.</p>
+      <div class="home-pro__links">
+        <a class="pub-btn pub-btn-ghost pub-btn-sm" href="/how-it-works/brokers">For brokers</a>
+        <a class="pub-btn pub-btn-ghost pub-btn-sm" href="/how-it-works/dealers">For dealerships</a>
+      </div>
     </div>
   </div>
 </section>

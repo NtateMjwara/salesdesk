@@ -159,6 +159,15 @@
 .pub-nav__trigger.open .pub-chevron,
 .pub-nav__acct-btn.open .pub-chevron { transform: rotate(180deg); }
 
+/* Buyer experience phase 2: the buyer site's one quiet way into the professional pages, and the pro
+   navigation's plain links (layout-public.php, $navMode). */
+.pub-nav__browse--pro { margin-left: 6px; padding-left: 8px; border-left: 1px solid var(--border); }
+.pub-nav__trigger--quiet { color: var(--muted); }
+a.pub-nav__link { text-decoration: none; }
+.pub-nav__link.is-current { color: var(--p); background: var(--p-light); }
+.pub-nav__browse-link { gap: 8px; text-decoration: none; }
+.pub-nav__browse-link i { color: var(--muted); }
+
 
 /* ══════════════════════════════════════
    4. MEGA PANELS
@@ -824,6 +833,8 @@
     linear-gradient(160deg, var(--ink-3), var(--ink));
 }
 
+.pub-mobile-nav__primary--quiet { margin-top: 16px; color: var(--text); background: var(--bg); }
+
 .pub-mobile-nav__group { border-bottom: 1px solid var(--border); }
 
 .pub-mobile-nav__group > summary {
@@ -909,7 +920,8 @@
   .pub-nav .pub-nav__links,
   .pub-nav .pub-nav__search,
   .pub-nav .pub-nav__acct-wrap,
-  .pub-nav .pub-nav__cta { display: none; }
+  .pub-nav .pub-nav__cta,
+  .pub-nav .pub-nav__browse-link { display: none; }
 
   .pub-nav .pub-nav__hamburger,
   .pub-nav .pub-nav__search-btn { display: inline-flex; }

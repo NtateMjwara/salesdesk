@@ -20,6 +20,8 @@
  *   string $canonicalUrl, bool $metaRobotsNoindex
  *   string $layoutVariant   'wide' (default) | 'narrow'
  *   bool   $showBreadcrumb, array $breadcrumbs [[label, href|null], …]
+ *   bool   $breadcrumbBack  a "Back" link before "Home" (30 Nov 2026): goes back when the visitor came
+ *                           from another SalesDesk page, otherwise up one breadcrumb (public.js §14)
  *   string $shareUrl, $shareTitle
  *   string $assetVersion    cache-buster for page $extraCss (default: today).
  *                           Shell CSS/JS use sdAsset() content hashes (CACHE-2).
@@ -96,6 +98,7 @@ $metaRobotsNoindex = $metaRobotsNoindex ?? false;
 $layoutVariant  = $layoutVariant  ?? 'wide';
 $showBreadcrumb = $showBreadcrumb ?? false;
 $breadcrumbs    = $breadcrumbs    ?? [];
+$breadcrumbBack = $breadcrumbBack ?? false;
 $shareUrl       = $shareUrl       ?? $canonicalUrl;
 $shareTitle     = $shareTitle     ?? $pageTitle;
 $assetVersion   = $assetVersion   ?? date('Ymd');
@@ -678,7 +681,17 @@ $fontAwesomeUrl = 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css
      BREADCRUMB (optional)   (public-shell.css §11)
      ══════════════════════════════════════════════════════ -->
 <?php if ($showBreadcrumb && !empty($breadcrumbs)): ?>
-<nav class="pub-breadcrumb sd-container" aria-label="Breadcrumb">
+<nav class="pub-breadcrumb sd-container<?= $breadcrumbBack ? ' has-back' : '' ?>" aria-label="Breadcrumb">
+  <?php if ($breadcrumbBack):
+    // Without JavaScript (or arriving from outside SalesDesk) "Back" goes up one level: the nearest crumb with a link.
+    $backHref = '/';
+    foreach ($breadcrumbs as $crumb) { if (!empty($crumb[1])) { $backHref = $crumb[1]; } }
+  ?>
+  <a class="pub-breadcrumb__back" href="<?= htmlspecialchars($backHref) ?>" data-history-back>
+    <i class="fa-solid fa-chevron-left" aria-hidden="true"></i> Back
+  </a>
+  <span class="pub-breadcrumb__divider" aria-hidden="true"></span>
+  <?php endif; ?>
   <ol class="pub-breadcrumb__list">
     <li><a href="/">Home</a></li>
     <?php foreach ($breadcrumbs as $crumb): ?>

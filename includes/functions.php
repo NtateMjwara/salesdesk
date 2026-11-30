@@ -525,7 +525,11 @@ function requireOrgRole(string $minimumRole): void
 function applyCachePolicy(string $type): void
 {
     match ($type) {
-        'public' => header('Cache-Control: public, max-age=300, stale-while-revalidate=60'),
+        // CACHE-2 (30 Nov 2026): public pages are personal too (session cookie, signed-in nav, saved cars),
+        // and a 5-minute "public" copy let browsers and any CDN show an old page with old asset URLs.
+        // "private, no-cache": the browser may keep a copy but must ask the server every time; shared
+        // caches (Cloudflare, LiteSpeed) never store the page. CSS/JS stay cached for a year via sdAsset().
+        'public' => header('Cache-Control: private, no-cache'),
         'api'    => header('Cache-Control: no-store'),
         default  => header('Cache-Control: no-store, no-cache, must-revalidate, private'),
     };

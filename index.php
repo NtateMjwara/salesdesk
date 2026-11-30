@@ -400,9 +400,10 @@ $includeBrowseCss     = false;
 $includeHowItWorksCss = false;
 
 $assetVersion = $assetVersion ?? date('Ymd');
-$extraCss     = '<link rel="stylesheet" href="/assets/css/hero-search.css?v=' . $assetVersion . '">' . "\n"
-              . '<link rel="stylesheet" href="/assets/css/desks.css?v=' . $assetVersion . '">' . "\n"
-              . '<link rel="stylesheet" href="/assets/css/home.css?v=' . $assetVersion . '">' . "\n";
+require_once __DIR__ . '/includes/assets.php';   // CACHE-2: content-hash URLs, never a date
+$extraCss     = '<link rel="stylesheet" href="' . sdAsset('/assets/css/hero-search.css') . '">' . "\n"
+              . '<link rel="stylesheet" href="' . sdAsset('/assets/css/desks.css') . '">' . "\n"
+              . '<link rel="stylesheet" href="' . sdAsset('/assets/css/home.css') . '">' . "\n";
 $extraJs      = ['/assets/js/home.js'];
 
 ob_start();

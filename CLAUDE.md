@@ -95,7 +95,10 @@ c/                    legacy /c/ redirect shims only
   filter or empty-state styles; one primary button per screen; nothing under 12 px; tap targets at least 44 px.
   Navigation per role lives in `includes/app_nav.php` (sidebar on desktop, bottom tab bar + More sheet on phones).
 - Extensionless internal links (`/app/dealer/leads`, not `.php`).
-- Assets in the app layout use `sdAsset()` (content-hash URLs).
+- **Every local CSS/JS URL goes through `sdAsset()`** (content hash), on every page and layout, public ones included. Never
+  `?v=date(...)` or `$assetVersion`: `.htaccess` caches any `?v=` URL for a year, so a date reused all day served stale
+  files. Public HTML is `applyCachePolicy('public')` = `private, no-cache` (revalidated on every visit, never stored by a
+  CDN). If a CDN or LiteSpeed Cache is ever put in front of the site, keep HTML out of it.
 - Orange buttons use ink text (WCAG AA).
 
 **Database**

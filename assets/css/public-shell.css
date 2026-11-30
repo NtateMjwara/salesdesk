@@ -982,6 +982,33 @@
   text-overflow: ellipsis;
 }
 
+/* "Back" before "Home" ($breadcrumbBack, 30 Nov 2026). It stays put while a long trail scrolls sideways. */
+.pub-breadcrumb.has-back {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pub-breadcrumb.has-back .pub-breadcrumb__list { flex: 1 1 auto; }
+.pub-breadcrumb__back {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text) !important;
+  white-space: nowrap;
+}
+.pub-breadcrumb__back i { font-size: 10px; transition: transform var(--dur-1); }
+.pub-breadcrumb__back:hover { color: var(--p) !important; }
+.pub-breadcrumb__back:hover i { transform: translateX(-2px); }
+.pub-breadcrumb__divider {
+  flex: none;
+  width: 1px;
+  height: 14px;
+  background: var(--border2, var(--border));
+}
+
 
 /* ══════════════════════════════════════
    12. PAGE SHELLS
@@ -1188,6 +1215,7 @@
   .sd-footer__legal a { display: inline-block; padding-block: 8px; }
   .pub-breadcrumb__list a,
   .pub-breadcrumb__list span { display: inline-block; padding-block: 7px; }
+  .pub-breadcrumb__back { padding-block: 10px; padding-right: 4px; }   /* thumb-sized tap target */
   .pub-mobile-nav__head .pub-nav__brand { padding-block: 10px; }
   .pub-nav__brand { min-height: 44px; }
 }

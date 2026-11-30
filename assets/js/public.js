@@ -22,6 +22,7 @@
  *  12.  Section nav       [data-scrollspy] a[href^="#"] (click + spy)
  *  13.  Scroll reveal     .pub-reveal
  *  13b. GET forms        [data-autosubmit], [data-clean-submit], .sort-form
+ *  14.  Back link        [data-history-back] — breadcrumb "Back" (30 Nov 2026)
  *
  * v3 (public UX/UI overhaul): rewritten around data attributes; no more
  * inline onclick handlers or inline style writes. Loaded with `defer`
@@ -1144,6 +1145,24 @@
     if (e.key === '/' && !isTypingTarget(e.target)) {
       var s = document.getElementById('navSearch') || document.getElementById('hq');
       if (s && s.offsetParent !== null) { e.preventDefault(); s.focus(); }
+    }
+  });
+
+
+  /* ══════════════════════════════════════
+     14. BACK LINK  [data-history-back]
+     The breadcrumb's "Back": when the visitor came from another SalesDesk page, go back there (their
+     filters and scroll position come back with it). Arriving from Google, a shared link or a new tab,
+     the link's own href (one breadcrumb level up) is followed instead, so "Back" never leaves the site.
+     ══════════════════════════════════════ */
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest('[data-history-back]');
+    if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    var sameSite = false;
+    try { sameSite = !!document.referrer && new URL(document.referrer).origin === window.location.origin; } catch (err) { sameSite = false; }
+    if (sameSite && window.history.length > 1) {
+      e.preventDefault();
+      window.history.back();
     }
   });
 

@@ -43,7 +43,14 @@ Desktop stays as designed; each fix is a phone-only rule (≤560px) in the page'
   (`scroll-padding-inline`, as `.home-recent` already had); budget tiles and provinces keep the tablet's two columns on
   phones; on phones a province tile shows its name and count only (cities and the "—" of an empty province are hidden).
   "Just listed" stays a stacked 4-card teaser by choice. Desktop is pixel-identical.
-Next: /cars-for-sale/ and car detail, then the rest, in that order.
+- **Cars for sale** (browse.css, cars-for-sale/index.php): shares the toolbar fix above; the "30 cars from verified
+  dealerships" line no longer has a flex gap inside it. Filter sheet and pager checked on phones.
+- **Breadcrumb "Back"** (`$breadcrumbBack = true`, layout-public.php + public-shell.css + public.js §14): a "Back" link
+  before "Home". It goes back when the visitor came from another SalesDesk page, otherwise (Google, a shared link,
+  no JavaScript) up one breadcrumb. On: /cars-for-sale/. Next: car detail.
+- **Caching (CACHE-2):** the last date-versioned asset links (homepage, car detail, 404, auth layout) now use
+  `sdAsset()`, and public pages are sent `private, no-cache` instead of `public, max-age=300`. See CLAUDE.md.
+Next: car detail, then the rest, in that order.
 
 ## Decisions taken
 - Broker commission shown on car detail only to signed-in trade roles (broker, sales_exec, dealer, admin).

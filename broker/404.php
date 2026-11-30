@@ -38,7 +38,8 @@ $includeBrowseCss     = false;
 $includeHowItWorksCss = false;
 
 $assetVersion = $assetVersion ?? date('Ymd');
-$extraCss     = '<link rel="stylesheet" href="/assets/css/desks.css?v=' . $assetVersion . '">' . "\n";
+require_once __DIR__ . '/../includes/assets.php';   // CACHE-2: content-hash URLs, never a date
+$extraCss     = '<link rel="stylesheet" href="' . sdAsset('/assets/css/desks.css') . '">' . "\n";
 
 $e = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 

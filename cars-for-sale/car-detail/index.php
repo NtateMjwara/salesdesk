@@ -706,7 +706,8 @@ $galleryImages = array_values(array_filter($images, 'is_string'));
 $wishIds       = array_map('intval', getWishlistCarIds((int) $visitor['id']));
 
 $assetVersion         = $assetVersion ?? date('Ymd');
-$extraCss             = '<link rel="stylesheet" href="/assets/css/car-detail.css?v=' . $assetVersion . '">' . "\n"
+require_once __DIR__ . '/../../includes/assets.php';   // CACHE-2: content-hash URLs, never a date
+$extraCss             = '<link rel="stylesheet" href="' . sdAsset('/assets/css/car-detail.css') . '">' . "\n"
                       . ($coverImg ? '<link rel="preload" as="image" href="' . $e($coverImg) . '">' . "\n" : '');
 $includeBrowseCss     = false;
 $includeHowItWorksCss = false;

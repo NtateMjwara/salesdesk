@@ -729,6 +729,7 @@ $openSection = [
 ];
 
 $showBreadcrumb = true;
+$breadcrumbBack = true;   // "Back" before "Home" (30 Nov 2026)
 $breadcrumbs    = $currentParams
     ? [['Cars for sale', '/cars-for-sale/'], [$h1, null]]
     : [['Cars for sale', null]];
@@ -753,7 +754,7 @@ ob_start();
     <div class="browse-head__text">
       <h1 class="browse-head__title"><?= htmlspecialchars($h1) ?></h1>
       <p class="browse-head__sub">
-        <strong><?= number_format($total) ?></strong> <?= $total === 1 ? 'car' : 'cars' ?> from verified dealerships
+        <span><strong><?= number_format($total) ?></strong> <?= $total === 1 ? 'car' : 'cars' ?> from verified dealerships</span>
         <span class="browse-head__dot" aria-hidden="true">·</span>
         <span class="browse-head__live"><span class="browse-head__pulse" aria-hidden="true"></span> Updated live</span>
       </p>

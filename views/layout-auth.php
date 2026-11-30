@@ -26,7 +26,8 @@
 $pageTitle        = $pageTitle        ?? 'SalesDesk';
 $cardContent      = $cardContent      ?? '';
 $cardMaxWidth     = $cardMaxWidth     ?? '520px';
-$assetVersion     = $assetVersion     ?? date('Ymd');
+$assetVersion     = $assetVersion     ?? date('Ymd');   // legacy; assets below use sdAsset() (CACHE-2)
+require_once __DIR__ . '/../includes/assets.php';
 $needsOTP         = $needsOTP         ?? false;
 $needsLocations   = $needsLocations   ?? false;
 $needsDealerSearch = $needsDealerSearch ?? false;
@@ -39,9 +40,9 @@ $needsDealerSearch = $needsDealerSearch ?? false;
   <meta name="csrf-token" content="<?= htmlspecialchars(function_exists('generateCSRFToken') ? generateCSRFToken() : '') ?>">
   <title><?= htmlspecialchars($pageTitle) ?> | SalesDesk</title>
 
-  <link rel="stylesheet" href="/assets/css/global.css?v=<?= $assetVersion ?>">
-  <link rel="stylesheet" href="/assets/css/components.css?v=<?= $assetVersion ?>">
-  <link rel="stylesheet" href="/assets/css/auth.css?v=<?= $assetVersion ?>">
+  <link rel="stylesheet" href="<?= sdAsset('/assets/css/global.css') ?>">
+  <link rel="stylesheet" href="<?= sdAsset('/assets/css/components.css') ?>">
+  <link rel="stylesheet" href="<?= sdAsset('/assets/css/auth.css') ?>">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 
   <!-- Favicons, app icons, manifest (BRAND-1) -->
@@ -53,14 +54,14 @@ $needsDealerSearch = $needsDealerSearch ?? false;
     in $cardContent executes. Previously it was at the bottom of <body>,
     causing a "initOTPWidget is not defined" ReferenceError on OTP pages.
   -->
-  <script src="/assets/js/global.js?v=<?= $assetVersion ?>"></script>
+  <script src="<?= sdAsset('/assets/js/global.js') ?>"></script>
 
   <?php if ($needsLocations): ?>
-  <script src="/assets/js/sa-locations.js?v=<?= $assetVersion ?>"></script>
+  <script src="<?= sdAsset('/assets/js/sa-locations.js') ?>"></script>
   <?php endif; ?>
 
   <?php if ($needsDealerSearch): ?>
-  <script src="/assets/js/dealer-search.js?v=<?= $assetVersion ?>"></script>
+  <script src="<?= sdAsset('/assets/js/dealer-search.js') ?>"></script>
   <?php endif; ?>
 
   <style>

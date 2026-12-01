@@ -1,7 +1,7 @@
 # Public site refining pass (branch `claude/public-refine`, 1 Dec 2026)
 
-No migration. Builds on `claude/push-copy`: this zip already contains the push-copy versions of `pricing.php` and
-the how-it-works pages, so upload this one after (or instead of) the push-copy zip, never before it.
+No migration. **Builds on `claude/push-copy`: upload the push-copy zip first, then this one.** This zip's
+`pricing.php` and how-it-works pages need the push-copy `includes/pricing.php`, so this zip alone would break them.
 Upload each file to the same path from the site root.
 
 | File | What changed |

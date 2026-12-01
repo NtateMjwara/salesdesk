@@ -1,0 +1,21 @@
+/* Reach (app/broker/reach.php, app/admin/reach.php). Uses tokens.css + ui.css. */
+
+.reach-note { margin-bottom: 24px; }
+.reach-plan__text { margin: 0 0 14px; }
+
+.reach-form { margin-top: 24px; }
+.reach-form__actions { display: flex; justify-content: flex-start; }
+.reach-form__remove { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+
+.reach-levels { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.reach-levels li { display: flex; align-items: center; gap: 12px; font-size: 14px; color: var(--text); }
+.reach-levels li .ui-pill { min-width: 112px; justify-content: center; }
+.reach-levels__note { margin: 14px 0 0; font-size: 13px; color: var(--muted); line-height: 1.55; }
+
+/* Admin: Reach checks */
+.reach-check { margin-bottom: 16px; }
+.reach-check__link { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; word-break: break-all; }
+.reach-check__facts { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0 14px; font-size: 14px; color: var(--text2); }
+.reach-check__row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: end; }
+@media (min-width: 720px) { .reach-check__row { grid-template-columns: minmax(0, 220px) auto auto; } }
+.reach-check__row .ui-field { margin: 0; }

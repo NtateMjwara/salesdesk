@@ -103,6 +103,16 @@ const SD_CRON_JOBS = [
         'lock'   => 'sd_cron_car_requests',
         'log'    => 'car-requests.log',
     ],
+    'reach_nightly' => [
+        'label'  => 'Reach badges (nightly)',
+        'what'   => 'Works out each broker’s reach (verified followers plus desk views) and leads over 90 days, and their Silver, Gold or Platinum badge. Sends verified accounts back for their 90-day check.',
+        'script' => 'cron/reach-nightly.php',
+        'cron'   => '20 3 * * *',
+        'when'   => 'Daily 03:20',
+        'every'  => 1440,
+        'lock'   => 'sd_cron_reach',
+        'log'    => 'reach.log',
+    ],
 ];
 const SD_CRON_KEEP_DAYS = 90;
 const SD_CRON_OUTPUT_MAX = 60000;   // characters kept per run
@@ -157,6 +167,9 @@ function sdCronJobWork(string $job, string $operator): array
         case 'car_requests_daily':
             require_once $inc . '/car_requests.php';
             return sdCarRequestsRun();
+        case 'reach_nightly':
+            require_once $inc . '/reach.php';
+            return sdReachRunNightly();
     }
     throw new InvalidArgumentException("Unknown job: {$job}");
 }

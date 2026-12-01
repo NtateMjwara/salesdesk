@@ -1,0 +1,85 @@
+# Paid distribution: dealers and execs push cars to brokers' desks
+
+**Status: decided in discussion with Sfiso, 1 Dec 2026. Not built.** Open items at the end must be settled before a
+build spec. Not a pivot: the commission model stays as it is for Free brokers, and paid distribution is added for
+paying brokers.
+
+## Why
+Today brokers find cars and earn commission when one sells. Paid distribution adds the reverse: dealerships and sales
+execs pay to place cars on the desks of brokers who can market them. Brokers on paid plans earn from that placement,
+which rewards brokers who can show real reach (followers, traffic, leads), not only those who close sales.
+
+## Decided
+
+**Plans (brokers)**
+
+| | Free | Pro | Third tier (name and price open) |
+|---|---|---|---|
+| Pays SalesDesk | Nothing | Monthly subscription | Monthly subscription |
+| Earns | Commission on cars they list | Commission on cars they list, plus push fees | The same as Pro |
+| Can receive pushes | No | Yes | Yes |
+| Push price | n/a | Fixed: R0.50 per car per 30 days | Set by the broker |
+| Most pushed cars on the desk at once | n/a | 25 000 | Open |
+
+- Pro and the third tier keep every commission privilege: they can still list any car themselves for commission (open
+  marketplace rule unchanged). They just don't have to.
+
+**Pushing**
+- A dealership (principal, or operator in the workspace) or a sales exec chooses a car and a broker's desk and pushes it.
+  Each desk is a separate push: the same car to 3 desks = 3 push fees.
+- **The broker accepts each push.** Credit is held when the car is pushed and charged only when the broker accepts. A
+  push the broker doesn't answer within 3 days lapses and the credit is released. (Brokers will need "accept all from
+  this dealer" as a bulk action on the pending list, still one charge per car.)
+- **A car that's already on that desk can't be pushed to it**, including a car the broker added themselves. So a car a
+  broker picked for commission can't be turned into a cheaper push.
+- **30 days per placement, renewed automatically**: after 30 days the push fee is charged again from credit, with no
+  new acceptance, until the dealer or exec stops it, the broker removes it, or the car sells.
+- **No commission on a pushed car for that desk.** If a pushed car sells through the desk it was pushed to, that broker
+  earns no commission on it. Leads are still attributed to the desk (for the broker's performance figures).
+- **No label.** Pushed cars look the same as any other car on SalesDesk. The broker terms will say brokers must declare
+  paid promotion in their own social media posts; that is their responsibility.
+
+**Money**
+- **Prepaid credit.** Dealerships and execs top up credit, and pushes draw on it; there are no per-car payments.
+  Payments move to **Stitch** (collection and payouts to brokers), replacing PayFast.
+- **Exec credit: either.** An exec can top up their own credit, and a dealership can also let its execs spend the
+  dealership's credit.
+- **Push fees go to the broker, minus SalesDesk's platform fee of 10%** (the same as on commission): a 50c push pays the
+  broker 45c.
+- **Minimum payout**: brokers are paid once their balance reaches a minimum (amount open), to their own bank account,
+  with the four-eyes rule on payouts.
+- Price excludes VAT, like all SalesDesk prices, until SalesDesk registers for VAT.
+- Sfiso's position: SalesDesk keeps working to meet every legal and regulatory requirement as it comes up (e.g. holding
+  dealers' credit and paying it out to brokers).
+
+**Brokers market their reach**
+- Brokers can show their social media accounts and follower counts on their profile, for dealers choosing where to
+  push. Next to them: what SalesDesk measures itself (desk views, leads, response time, sales). Follower counts are
+  shown as self-reported until checked.
+- An influencer's challenge is to show that value to dealers. SalesDesk gives them the tools; it doesn't guarantee
+  pushes.
+
+**Proposed defaults (not yet confirmed by Sfiso)**
+- No refunds within a placement's 30 days: a car that sells or is removed by the dealer comes off the desk at once.
+- If credit runs out, pushed cars stay until their paid 30 days end, then come off.
+- If a broker drops from Pro to Free, each pushed car comes off when its paid 30 days end and doesn't renew.
+
+## Open items
+1. Name and price of the third tier; its maximum pushed cars; any minimum or maximum on the price a broker sets.
+2. Pro subscription price (today R99/month) under the new model.
+3. The minimum payout amount, and how often payouts run.
+4. If the broker removes an accepted pushed car mid-placement: is the dealer refunded for the unused days?
+5. How dealers find brokers: a directory of Pro and third-tier desks with reach and performance, filters (area, brands,
+   body types), sorting.
+6. Moving from PayFast to Stitch (broker and business subscriptions are live on PayFast), and confirming Stitch will
+   onboard SalesDesk for payouts.
+7. Whether Business Pro / Enterprise include any pushes or credit each month, or pushing is always paid on top.
+8. Interaction with existing features: the weekly broker stock email, VIP network-only stock, buyer demand (could
+   suggest which desks to push to), and desk car limits on Free.
+
+## Risks noted in discussion
+- At 50c, pushing costs dealers far less than a commission, so dealers may push widely to avoid commission. Brokers
+  accepting each push, and the third tier's own pricing, are the brakes.
+- Small payouts cost money to send: hence the platform fee and minimum payout.
+- Collecting money from dealers and paying it to brokers may need registration as a third-party payment provider; to
+  confirm with Stitch and SalesDesk's bank before launch.

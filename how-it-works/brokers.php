@@ -105,7 +105,7 @@ ob_start();
         <div class="bpv2-stage">
           <svg viewBox="0 0 880 500" xmlns="http://www.w3.org/2000/svg">
             <!-- source dealership nodes on the left -->
-            <g font-family="IBM Plex Mono, monospace" font-size="12" fill="rgba(255,255,255,0.55)">
+            <g font-family="DM Mono, monospace" font-size="12" fill="rgba(255,255,255,0.55)">
               <rect x="20" y="80" width="150" height="42" rx="8" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.14)"/>
               <text x="38" y="105">Dealership A</text>
 
@@ -135,10 +135,10 @@ ob_start();
               <circle cx="368" cy="88" r="4.5" fill="#F2A93B"/>
               <circle cx="384" cy="88" r="4.5" fill="#39C56A"/>
               <rect x="410" y="80" width="290" height="16" rx="7" fill="rgba(255,255,255,0.08)"/>
-              <text x="420" y="92.5" font-family="IBM Plex Mono, monospace" font-size="11" fill="rgba(255,255,255,0.55)">salesdesk.co.za/yourname</text>
+              <text x="420" y="92.5" font-family="DM Mono, monospace" font-size="11" fill="rgba(255,255,255,0.55)">salesdesk.co.za/yourname</text>
 
-              <text x="352" y="138" font-family="Space Grotesk, sans-serif" font-size="18" font-weight="600" fill="#FFFFFF">Your Motors Marketplace</text>
-              <text x="352" y="159" font-family="Inter, sans-serif" font-size="12" fill="rgba(255,255,255,0.5)">142 vehicles &middot; browse, filter, enquire</text>
+              <text x="352" y="138" font-family="Sora, sans-serif" font-size="18" font-weight="600" fill="#FFFFFF">Your Motors Marketplace</text>
+              <text x="352" y="159" font-family="DM Sans, sans-serif" font-size="12" fill="rgba(255,255,255,0.5)">142 vehicles &middot; browse, filter, enquire</text>
 
               <!-- vehicle grid -->
               <g>
@@ -332,13 +332,13 @@ ob_start();
     <div class="bpv2-team-diagram">
       <svg viewBox="0 0 520 160" xmlns="http://www.w3.org/2000/svg">
         <circle cx="60" cy="80" r="26" fill="#0B1220"/>
-        <text x="60" y="84" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" fill="#F2A93B">YOU</text>
+        <text x="60" y="84" text-anchor="middle" font-family="DM Mono, monospace" font-size="10" fill="#F2A93B">YOU</text>
         <g stroke="#F2A93B" stroke-width="1.3" opacity="0.45">
           <line x1="86" y1="80" x2="220" y2="30"/>
           <line x1="86" y1="80" x2="220" y2="80"/>
           <line x1="86" y1="80" x2="220" y2="130"/>
         </g>
-        <g font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#59616D">
+        <g font-family="DM Mono, monospace" font-size="10.5" fill="#59616D">
           <circle cx="240" cy="30" r="16" fill="#F4F5F8" stroke="#E3E6EC"/>
           <text x="264" y="34">Dealer network</text>
           <circle cx="240" cy="80" r="16" fill="#F4F5F8" stroke="#E3E6EC"/>
@@ -709,7 +709,7 @@ ob_start();
 
 
 <?php
-$extraCss = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">'
+$extraCss = ''   // site fonts come from layout-public.php (Dec 2026: no extra Google Fonts)
           . '<link rel="stylesheet" href="' . htmlspecialchars(sdAsset('/assets/css/how-it-works-brokers.css')) . '">';
 $extraJs  = ['/assets/js/how-it-works-brokers.js'];
 

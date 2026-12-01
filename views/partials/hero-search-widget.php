@@ -11,6 +11,10 @@
  *     The card keeps its own layout only (title, two-column Make / Province, "More filters", the button).
  *   – Lists come from includes/vehicle_taxonomy.php (conditions, provinces, body types, fuel, price steps).
  *
+ * v5.1 (Dec 2026, Sfiso): no title (the whole hero fits on the first screen); the fields sit in
+ *   .hs__scroll (all but the keyword, whose suggestions must not be clipped), which keeps the card's closed height when "More filters" opens and scrolls inside
+ *   instead, so the hero never grows. The button and Clear stay put below it.
+ *
  * v4: a real <form method="get" action="/cars-for-sale/"> (works without JavaScript, native selects),
  *   live makes with counts, the shared typeahead, live "Show N cars" (assets/js/home.js).
  *
@@ -26,13 +30,12 @@ require_once __DIR__ . '/filter-fields.php';
 $hs = ['static' => true];   // the hero's fields are always open and don't submit on change
 ?>
 <form class="hs" id="heroSearch" action="/cars-for-sale/" method="get" role="search"
-      aria-labelledby="hsTitle" data-total="<?= (int) $totalCars ?>">
+      aria-label="Find your next car" data-total="<?= (int) $totalCars ?>">
 
-  <div class="hs__head">
-    <h2 class="hs__title" id="hsTitle">Find your next car</h2>
-  </div>
-
+  <?php /* Keyword stays above the scrolling part: its suggestions list must not be clipped by it. */ ?>
   <?= sdFfKeyword('', ['id' => 'hq']) ?>
+
+  <div class="hs__scroll" data-hs-scroll>
   <?= sdFfCondition('', $hs) ?>
   <?= sdFfPrice(null, null, $hs) ?>
 
@@ -57,6 +60,7 @@ $hs = ['static' => true];   // the hero's fields are always open and don't submi
       <?= sdFfTransmission([], $hs) ?>
     </div>
   </details>
+  </div>
 
   <button class="pub-btn pub-btn-accent pub-btn-lg pub-btn-full hs__submit" type="submit">
     <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>

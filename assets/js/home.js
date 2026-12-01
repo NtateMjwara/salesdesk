@@ -134,4 +134,31 @@
   window.addEventListener('pageshow', syncState);
   syncState();
 
+  /* 5. Stable hero (v5.1, Dec 2026): the fields keep their closed height when "More filters" opens and
+        scroll inside the card, so the hero never grows. The lock is measured with "More" closed. */
+  var scroller = form.querySelector('[data-hs-scroll]');
+  var more     = form.querySelector('.hs__more');
+  function lockHeight() {
+    if (!scroller) return;
+    var wasOpen = more && more.open;
+    if (wasOpen) more.open = false;
+    scroller.style.removeProperty('--hs-lock');
+    var h = scroller.offsetHeight;
+    if (wasOpen) more.open = true;
+    if (h > 0) scroller.style.setProperty('--hs-lock', h + 'px');
+  }
+  if (scroller) {
+    lockHeight();
+    var rt = null;
+    window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(lockHeight, 150); });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(lockHeight);
+    if (more) {
+      more.addEventListener('toggle', function () {
+        // Opening: bring the new filters into view inside the card. Closing: back to the top.
+        var top = more.open ? more.offsetTop - scroller.offsetTop - 6 : 0;
+        scroller.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+      });
+    }
+  }
+
 })();

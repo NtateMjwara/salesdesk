@@ -10,26 +10,45 @@
 
 .hs {
   position: relative;
-  display: grid;
-  gap: 16px;
-  padding: clamp(18px, 2.2vw, 28px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: clamp(16px, 1.8vw, 24px);
   color: var(--text);
   background: var(--white);
   border-radius: var(--r-2xl);
   box-shadow: 0 40px 80px -24px rgba(0, 0, 0, .5), 0 0 0 1px rgba(255, 255, 255, .06);
 }
 
-.hs__head { margin-bottom: -2px; }
+/* The fields. home.js locks this to its closed height (--hs-lock), so opening "More filters" scrolls
+   inside the card instead of making the hero taller. On wide screens the card is also capped to the
+   space left under the header, so the button is on the first screen. */
+.hs__scroll {
+  display: grid;
+  gap: 14px;
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: var(--hs-lock, none);
+  margin-inline: -4px;           /* room for focus rings and the scrollbar */
+  padding: 2px 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  /* Scroll shadows: a soft edge appears at the bottom (or top) only while there is more to scroll. */
+  background:
+    linear-gradient(var(--white) 30%, rgba(255, 255, 255, 0)) top / 100% 24px no-repeat local,
+    linear-gradient(rgba(255, 255, 255, 0), var(--white) 70%) bottom / 100% 24px no-repeat local,
+    radial-gradient(farthest-side at 50% 0, rgba(10, 22, 40, .14), transparent) top / 100% 10px no-repeat scroll,
+    radial-gradient(farthest-side at 50% 100%, rgba(10, 22, 40, .14), transparent) bottom / 100% 10px no-repeat scroll;
+}
 
-.hs__title {
-  font-family: var(--font-d);
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: -.025em;
+@media (min-width: 1001px) {
+  .hs { max-height: max(460px, calc(100svh - var(--nav-h) - 36px)); }
 }
 
 /* The shared fields sit straight on the card: no sidebar frame. */
 .hs .filter-section { padding: 0; border: 0; }
+.hs > .filter-section { position: relative; z-index: 2; }   /* keyword: its suggestions overlay the fields */
 .hs .filter-section-label { margin-bottom: 8px; }
 
 .hs__grid {
@@ -117,5 +136,4 @@
 /* Landscape phones / short viewports: the card must not push the fold two screens down. */
 @media (max-height: 520px) and (orientation: landscape) {
   .hs { gap: 10px; padding: 16px; }
-  .hs__title { font-size: 18px; }
 }

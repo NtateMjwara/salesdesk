@@ -61,10 +61,11 @@
      width of its widest option, so an `auto`/`1fr` track would refuse to
      shrink and push the hero wider than the phone. */
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 480px);
-  align-items: center;
+  /* HERO-TOP-1 (Dec 2026, Sfiso): content starts at the top, a small responsive gap under the header,
+     so the whole hero (copy and search card) fits on the first screen. */
+  align-items: start;
   gap: clamp(32px, 5vw, 80px);
-  /* HERO-PAD-1: 20px less top and bottom than v3 at every width */
-  padding-block: clamp(16px, calc(5.5vw - 20px), 60px) clamp(24px, calc(6vw - 20px), 68px);
+  padding-block: clamp(8px, .8vw, 14px) clamp(18px, 2vw, 28px);   /* ≈10px under the header on a laptop */
 }
 
 .home-hero__live {
@@ -105,7 +106,7 @@
 }
 
 .home-hero__title {
-  margin: 22px 0 18px;
+  margin: 18px 0 16px;
   font-family: var(--font-d);
   font-size: var(--fs-4xl);
   font-weight: 700;
@@ -176,7 +177,7 @@
 }
 
 @media (max-width: 640px) {
-  .home-hero__inner { padding-block: 16px 20px; gap: 24px; }
+  .home-hero__inner { padding-block: 10px 20px; gap: 20px; }
   .home-hero__title { margin: 16px 0 12px; }
   .home-hero__popular { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 20px calc(var(--page-gutter) * -1) 0; padding-inline: var(--page-gutter); }
   .home-hero__popular::-webkit-scrollbar { display: none; }

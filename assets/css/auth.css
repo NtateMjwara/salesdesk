@@ -37,9 +37,34 @@
   background: var(--bg);
 }
 
-/* The card itself is defined in layout-auth.php inline style
-   (max-width is dynamic via $cardMaxWidth variable).
-   These extend it. */
+/* Auth page frame (Dec 2026): the site header on top (views/partials/public-header.php), the card centred in
+   the space below it. Was an inline <style> in layout-auth.php; the logo inside the card was removed. */
+.sd-auth { background: var(--bg); }
+
+.auth-main {
+  min-height: calc(100svh - var(--nav-h));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(16px, 4vw, 48px) 16px;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 520px;
+  padding: 2rem 2.25rem 2.25rem;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  box-shadow: var(--shadow-lg);
+}
+.auth-card--narrow { max-width: 460px; }
+.auth-card--wide   { max-width: 520px; }
+
+@media (max-width: 480px) {
+  .auth-main { align-items: flex-start; }
+  .auth-card { padding: 1.5rem 1.25rem 1.75rem; }
+}
 .auth-heading { margin-bottom: 1.5rem; }
 .auth-heading h1 {
   font-family: var(--serif);

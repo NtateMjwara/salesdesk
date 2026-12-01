@@ -123,7 +123,7 @@ ob_start();
             </g>
 
             <!-- labeled promoter nodes -->
-            <g font-family="IBM Plex Mono, monospace" font-size="12.5" fill="#EDEFF3">
+            <g font-family="DM Mono, monospace" font-size="12.5" fill="#EDEFF3">
               <circle cx="330" cy="70" r="5" fill="#F2A93B"/>
               <text x="342" y="66">Finance broker</text>
 
@@ -158,8 +158,8 @@ ob_start();
               <animate attributeName="r" values="48;66;48" dur="3.2s" repeatCount="indefinite"/>
               <animate attributeName="opacity" values="0.35;0;0.35" dur="3.2s" repeatCount="indefinite"/>
             </circle>
-            <text x="130" y="304" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#F2A93B" letter-spacing="0.5">YOUR</text>
-            <text x="130" y="320" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#F2A93B" letter-spacing="0.5">INVENTORY</text>
+            <text x="130" y="304" text-anchor="middle" font-family="DM Mono, monospace" font-size="10.5" fill="#F2A93B" letter-spacing="0.5">YOUR</text>
+            <text x="130" y="320" text-anchor="middle" font-family="DM Mono, monospace" font-size="10.5" fill="#F2A93B" letter-spacing="0.5">INVENTORY</text>
           </svg>
         </div>
       </div>
@@ -519,7 +519,7 @@ ob_start();
 
 
 <?php
-$extraCss = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">'
+$extraCss = ''   // site fonts come from layout-public.php (Dec 2026: no extra Google Fonts)
           . '<link rel="stylesheet" href="' . htmlspecialchars(sdAsset('/assets/css/how-it-works-dealers.css')) . '">';
 
 $pageContent = ob_get_clean();

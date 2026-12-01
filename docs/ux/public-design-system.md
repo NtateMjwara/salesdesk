@@ -15,8 +15,9 @@ Where this file and older notes disagree, this file wins. Branch `claude/public-
 - Open panels hang **flush from the header's bottom edge**: square top corners, no top border, no shadow above,
   so header and panel read as one surface (`public-shell.css` §4, FLUSH-1).
 - Guests see **Sign in** and **Sign up** (account menu and phone menu). Never "Join as a broker or dealer".
-- Sign-in and sign-up screens (`views/layout-auth.php`) keep their focused card without the site header (open
-  question for Sfiso).
+- Sign-in, sign-up, password reset and email verification (`views/layout-auth.php`) have the same header (Sfiso,
+  1 Dec 2026) and no logo inside the card. The header is one partial for both layouts:
+  `views/partials/public-header.php` with its state in `views/partials/public-nav-state.php`.
 
 ## 2. One vehicle taxonomy
 `includes/vehicle_taxonomy.php` is the only place public pages get vehicle lists and labels from. It sits on the
@@ -38,6 +39,15 @@ condition, price, make, body type tiles, year, mileage, fuel, transmission, driv
   `browse.css`, the hero card's layout in `hero-search.css`.
 - Fields are 44 px tall (tap target) and use 16 px text on touch screens (no iOS zoom).
 
+## 3b. The homepage hero (Sfiso, 1 Dec 2026)
+- The whole hero (copy and search card) fits on the first screen: content starts at the top, about 10px under the
+  header (`clamp(8px, .8vw, 14px)`), not vertically centred; the search card has no title.
+- The hero never changes height. The card's fields (all but the keyword) sit in a scrolling area locked to its
+  closed height (`--hs-lock`, set by `home.js`); opening "More filters" scrolls inside the card, with soft
+  shadows at the edges while there's more to see. The button and Clear stay in place. On wide screens the card is
+  also capped to the space under the header.
+- The keyword field stays above the scrolling area so its suggestions list isn't cut off.
+
 ## 4. Components (use these, don't make new ones)
 - Buttons: `.pub-btn` + `-primary` (blue) / `-accent` (orange, ink text) / `-ghost` / `-soft` / `-dark` /
   `-on-ink` / `-whatsapp`, sizes `-sm` / `-lg`, `-full`. One primary action per view.
@@ -49,6 +59,10 @@ condition, price, make, body type tiles, year, mileage, fuel, transmission, driv
 - No inline `<style>`, `<script>`, `style=""` or `on*=""`. The cookie banner and the finance calculator were the
   last public pages with inline blocks; both now use files (`cookie-consent.css/.js`,
   `finance-calculator.css/.js`). Still to do: `/how-it-works/sales-exec` (inline `style=""` throughout).
+
+- Fonts: Sora (headings, `--font-d`), DM Sans (text, `--sans`), DM Mono (labels, `--mono`) on every public page,
+  the how-it-works pages included (they used Space Grotesk, Inter and IBM Plex Mono until Dec 2026). Their own
+  colours (the dark "pitch" look) stay.
 
 ## 5. Words and numbers
 - Thousands are separated with a space, South African style: "1 412 cars", "R 349 900", "25 000"

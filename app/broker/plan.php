@@ -208,6 +208,9 @@ ob_start();
         <?= $pc === null ? 'Unlimited cars on your desk' : sdLimitText($pc) . ' cars on your desk' ?></li>
       <li><i class="fa-solid fa-building" aria-hidden="true"></i>
         <?= $pn === null ? 'Join unlimited business networks' : 'Join up to ' . sdLimitText($pn, 'max_networks') . ' business networks' ?></li>
+      <?php $pdm = sdPlanLimit($p, 'demand_detail'); ?>
+      <li><i class="fa-solid fa-chart-line" aria-hidden="true"></i>
+        <?= ($pdm === null || $pdm > 0) ? 'Full buyer demand: by province, make and budget' : 'Buyer demand: the top 3 searches' ?></li>
       <li><i class="fa-solid fa-sack-dollar" aria-hidden="true"></i> Earn commission on every sale</li>
     </ul>
 

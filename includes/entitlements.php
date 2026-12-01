@@ -43,6 +43,9 @@ const SD_LIMIT_KEYS = [
     'max_network_brokers' => ['audience' => 'organization', 'label' => 'Brokers in network',      'type' => 'count', 'fallback' => 5],
     'can_invite_brokers'  => ['audience' => 'organization', 'label' => 'Invite brokers',          'type' => 'bool',  'fallback' => 0],
     'vip_perks'           => ['audience' => 'organization', 'label' => 'VIP network perks',       'type' => 'bool',  'fallback' => 0],
+    // 0037: buyer demand (includes/buyer_demand.php). Off = the top 3 groups only; on = the full report.
+    'demand_detail'       => ['audience' => 'broker',       'label' => 'Full buyer demand',       'type' => 'bool',  'fallback' => 0],
+    'biz_demand_detail'   => ['audience' => 'organization', 'label' => 'Full buyer demand',       'type' => 'bool',  'fallback' => 0],
 ];
 
 const SD_ACCOUNT_TYPES = ['broker', 'organization'];

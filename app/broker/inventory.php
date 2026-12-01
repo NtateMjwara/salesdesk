@@ -47,6 +47,7 @@ require_once '../../includes/entitlements.php';
 require_once '../../includes/plan_grace.php';
 require_once '../../includes/vip_network.php';   // 4a
 require_once '../../includes/ui.php';            // UX phase 3: shared components
+require_once '../../includes/vehicle_vocab.php'; // Marketplace body type filter
 
 applyCachePolicy('auth');
 requireLogin();
@@ -94,7 +95,7 @@ $csrf         = generateCSRFToken();
 function invBackQs(string $raw): string
 {
     parse_str($raw, $in);
-    $keep = array_intersect_key($in, array_flip(['tab', 'q', 'make', 'province', 'comm_type', 'net', 'sort', 'page']));
+    $keep = array_intersect_key($in, array_flip(['tab', 'q', 'make', 'body', 'price_max', 'province', 'comm_type', 'net', 'sort', 'page']));
     $keep = array_filter(array_map(static fn ($v) => is_string($v) ? mb_substr($v, 0, 80) : '', $keep), 'strlen');
     return http_build_query($keep);
 }
@@ -208,6 +209,10 @@ $tab = $_GET['tab'] ?? 'market'; // 'market' | 'desk'
 // ── Marketplace filters ───────────────────────────────────────
 $q         = trim($_GET['q']         ?? '');
 $make      = trim($_GET['make']      ?? '');
+// Buyer demand links (1 Dec 2026): body type and "up to" price.
+$body      = in_array($_GET['body'] ?? '', sdVocabBodyTypes(), true) ? (string) $_GET['body'] : '';
+$priceMax  = max(0, min(100000000, (int) ($_GET['price_max'] ?? 0)));
+$priceMaxQ = $priceMax > 0 ? (string) $priceMax : '';
 $province  = trim($_GET['province']  ?? '');
 $commType  = trim($_GET['comm_type'] ?? '');
 // 4a: 'mine' = every business whose network I'm in; an id = one of them
@@ -217,7 +222,7 @@ $net       = $net === 'mine' || in_array((int) $net, $myOrgs, true) ? $net : '';
 $sort      = trim($_GET['sort']      ?? 'commission_desc');
 $page      = max(1, (int) ($_GET['page'] ?? 1));
 $mktBackQs = http_build_query(array_filter([
-    'tab' => 'market', 'q' => $q, 'make' => $make, 'province' => $province,
+    'tab' => 'market', 'q' => $q, 'make' => $make, 'body' => $body, 'price_max' => $priceMaxQ, 'province' => $province,
     'comm_type' => $commType, 'net' => $net, 'sort' => $sort, 'page' => $page > 1 ? $page : null,
 ], static fn ($v) => $v !== null && $v !== ''));
 $perPage   = 12;
@@ -317,6 +322,8 @@ if ($make)     {   // 0013: include alternative spellings (Volkswagen ↔ VW)
     $mktWhere[]  = 'c.make IN (' . implode(',', array_fill(0, count($variants), '?')) . ')';
     array_push($mktParams, ...$variants);
 }
+if ($body)     { $mktWhere[] = "c.body_type = ?";           $mktParams[] = $body; }
+if ($priceMax) { $mktWhere[] = "c.price <= ?";              $mktParams[] = $priceMax; }
 if ($province) { $mktWhere[] = "a.province = ?";            $mktParams[] = $province; }
 if ($commType) { $mktWhere[] = "c.commission_type = ?";     $mktParams[] = $commType; }
 // 4a: network-only cars for members of their business only
@@ -535,18 +542,25 @@ if ($deskTotal > 0) {
 <?php endif; ?>
 
 <?php
-$fields = [$makeField($allMakes), $commField];
+$fields = [$makeField($allMakes),
+    ['name' => 'body', 'label' => 'Body type', 'options' => ['' => 'Any body type'] + array_combine(sdVocabBodyTypes(), sdVocabBodyTypes())],
+    ['name' => 'price_max', 'label' => 'Price up to', 'options' => ['' => 'Any price'] + array_combine(
+        array_map('strval', [150000, 250000, 350000, 500000, 750000, 1000000]),
+        array_map(static fn(int $n): string => 'Up to R' . number_format($n, 0, '.', ' '), [150000, 250000, 350000, 500000, 750000, 1000000]))],
+    ['name' => 'province', 'label' => 'Province', 'options' => ['' => 'Any province'] + array_combine(
+        $mkProv = ['Eastern Cape', 'Free State', 'Gauteng', 'KwaZulu-Natal', 'Limpopo', 'Mpumalanga', 'North West', 'Northern Cape', 'Western Cape'], $mkProv)],
+    $commField];
 if ($netField) { $fields[] = $netField; }
 $fields[] = ['name' => 'sort', 'label' => 'Sort by', 'options' => [
     '' => 'Highest commission', 'newest' => 'Newest first', 'fewest_brokers' => 'Fewest brokers sharing',
     'price_asc' => 'Price: low to high', 'price_desc' => 'Price: high to low']];
-$filterParams = ['tab' => 'market', 'q' => $q, 'make' => $make, 'comm_type' => $commType, 'net' => $net, 'sort' => $sort === 'commission_desc' ? '' : $sort];
+$filterParams = ['tab' => 'market', 'q' => $q, 'make' => $make, 'body' => $body, 'price_max' => $priceMaxQ, 'province' => $province, 'comm_type' => $commType, 'net' => $net, 'sort' => $sort === 'commission_desc' ? '' : $sort];
 echo sdUiFilterBar([
     'action' => '/app/broker/inventory', 'params' => $filterParams,
     'search' => ['name' => 'q', 'placeholder' => 'Search make or model'],
     'fields' => $fields, 'keep' => ['tab'], 'count' => $totalMkt, 'noun' => ['car', 'cars'],
 ]);
-$filtered = $q !== '' || $make !== '' || $commType !== '' || $net !== '';
+$filtered = $q !== '' || $make !== '' || $body !== '' || $priceMax > 0 || $province !== '' || $commType !== '' || $net !== '';
 ?>
 
 <?php if (empty($mktCars)): ?>
@@ -558,7 +572,7 @@ $filtered = $q !== '' || $make !== '' || $commType !== '' || $net !== '';
   <?php $cardMode = 'market'; foreach ($mktCars as $car) { require __DIR__ . '/../../views/partials/broker/car-card.php'; } ?>
 </div>
 <?= sdUiPager($page, $totalPages, static fn(int $p): string => '/app/broker/inventory?' . http_build_query(array_filter(
-    ['q' => $q, 'make' => $make, 'comm_type' => $commType, 'net' => $net, 'sort' => $sort === 'commission_desc' ? '' : $sort, 'page' => $p > 1 ? $p : ''],
+    ['q' => $q, 'make' => $make, 'body' => $body, 'price_max' => $priceMaxQ, 'province' => $province, 'comm_type' => $commType, 'net' => $net, 'sort' => $sort === 'commission_desc' ? '' : $sort, 'page' => $p > 1 ? $p : ''],
     static fn($v) => $v !== '' && $v !== null))) ?>
 <?php endif; ?>
 <?php endif; /* tab */ ?>

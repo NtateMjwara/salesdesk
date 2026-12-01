@@ -132,7 +132,7 @@ Broker (person) ── 1 desk ── lists any car (open marketplace)
 
 ## Data model
 - `plans` (code, audience `broker|organization`, name, tagline, price_cents, billing_interval, is_default, is_active, sort_order). **Built (0019).**
-- `plan_limits` (plan_id, limit_key, limit_value; NULL = unlimited, booleans 0/1). Keys: `max_desk_cars`, `max_networks`, `max_dealerships`, `max_network_brokers`, `can_invite_brokers`, `vip_perks`. **Built (0019).**
+- `plan_limits` (plan_id, limit_key, limit_value; NULL = unlimited, booleans 0/1). Keys: `max_desk_cars`, `max_networks`, `max_dealerships`, `max_network_brokers`, `can_invite_brokers`, `vip_perks`. **Built (0019).** Added later: `demand_detail` (brokers) and `biz_demand_detail` (businesses): the full buyer demand report, else the top 3 (0037, `docs/decisions/buyer-experience.md` §Buyer demand).
 - `subscriptions`: one current row per account (account_type, account_id, plan_id, status `active|comped|past_due|cancelled`, current_period_end, provider, provider_ref, note, updated_by). No row = default (Free). History is in audit_logs. **Built (0019).** **0022 adds** `amount_cents`, `cancel_at_period_end`, `last_payment_at`, `last_failed_at` and index (provider, provider_ref).
 - `account_limit_overrides` (account_type, account_id, limit_key, limit_value, reason, set_by, set_at). **Built (0019).**
 - **Built (0020):** `organizations.owner_user_id` nullable, FK `ON DELETE SET NULL` (admin-managed businesses). Kept: `accepting_applications`, slug, logo, verification. Still to drop later: `brands`, `agent_car_limit`.

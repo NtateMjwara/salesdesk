@@ -19,6 +19,7 @@ require_once '../../includes/entitlements.php';
 require_once '../../includes/plan_grace.php';   // 3b: downgrade window banner
 require_once '../../includes/broker_today.php'; // UX phase 3: What's new feed
 require_once '../../includes/ui.php';
+require_once '../../includes/buyer_demand.php';   // buyer demand card (1 Dec 2026)
 
 applyCachePolicy('auth');
 requireLogin();
@@ -144,7 +145,10 @@ $earningsPending = (float) $earningsStmt->fetchColumn();
 
 // ── Render ────────────────────────────────────────────────────
 $pageTitle   = 'Today';
-$pageStyles  = ['/assets/css/plans.css', '/assets/css/today.css', '/assets/css/broker-today.css'];
+$pageStyles  = ['/assets/css/plans.css', '/assets/css/today.css', '/assets/css/broker-today.css', '/assets/css/demand.css'];
+
+// Buyer demand: the top groups (anonymous, groups of 3+), shown to every plan.
+$demandTop = array_slice(sdBuyerDemand()['groups'], 0, SD_DEMAND_TEASER);
 $brokerName  = trim(($desk['first_name'] ?? '') . ' ' . ($desk['last_name'] ?? '')) ?: $desk['display_name'];
 $firstName   = explode(' ', $brokerName)[0];
 $graceState  = sdBrokerDeskState($userId);   // 3b
@@ -242,6 +246,22 @@ ob_start();
   </div>
   <?php endif; ?>
 </section>
+
+<?php if ($demandTop): ?>
+<section class="dm-today" aria-labelledby="btDemand">
+  <div class="today-head">
+    <h2 class="ui-section-title" id="btDemand">Buyers are looking for</h2>
+    <a class="today-head__more" href="/app/broker/demand">Buyer demand</a>
+  </div>
+  <div class="ui-list">
+    <?php foreach ($demandTop as $g): $dn = (int) $g['count']; ?>
+    <?= sdUiRow(['icon' => $g['body_type'] !== '' ? 'fa-solid fa-car-side' : 'fa-solid fa-car', 'title' => sdDemandGroupLabel($g),
+        'sub' => $dn . ' buyer' . ($dn === 1 ? '' : 's'), 'meta' => [sdDemandStockCount($g, ['salesdesk_id' => $salesdeskId]) . ' on your desk'],
+        'href' => sdDemandMarketplaceUrl($g)]) ?>
+    <?php endforeach; ?>
+  </div>
+</section>
+<?php endif; ?>
 
 <?php if (!$netsIn && !$netsWait && !$netsInv && $openCount): ?>
 <div class="ui-list bt-net">

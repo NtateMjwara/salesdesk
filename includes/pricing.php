@@ -157,9 +157,15 @@ function sdPricingFeature(string $key, ?int $value): array
                                   : ($value === 0 ? 'No broker network' : 'Up to ' . $n . ' broker' . ($value === 1 ? '' : 's') . ' in your network'), 'fa-people-group'],
         'can_invite_brokers'  => [$on ? 'Invite brokers to your network' : 'Brokers apply to join your network', 'fa-envelope-open-text'],
         'vip_perks'           => [$on ? 'VIP network perks' : 'No VIP network perks', 'fa-crown'],
+        'demand_detail', 'biz_demand_detail'
+                              => [$on ? 'Full buyer demand: by province, make and budget' : 'Buyer demand: the top 3 searches', 'fa-chart-line'],
         default               => [(SD_LIMIT_KEYS[$key]['label'] ?? $key) . ': ' . sdLimitText($value, $key), 'fa-check'],
     };
     // "Brokers apply to join" is how Free works, not a missing feature.
+    // The top 3 is a free feature, not a missing one.
+    if (($key === 'demand_detail' || $key === 'biz_demand_detail') && !$on) {
+        $on = true;
+    }
     if ($key === 'can_invite_brokers' && !$on) {
         $on = true;
         $icon = 'fa-user-check';

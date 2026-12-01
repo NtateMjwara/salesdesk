@@ -1,7 +1,7 @@
 # Paid distribution: dealers and execs push cars to brokers' desks
 
-**Status: decided 1 Dec 2026. Steps 1 (0038) and 2 (0039) built, 1 Dec 2026; steps 3–6 to build (see the build
-plan).** The open items left don't block step 3. Not a pivot: the commission model stays as it is for Free brokers, and paid distribution is added for
+**Status: decided 1 Dec 2026. Steps 1 (0038), 2 (0039) and 3 (0040) built, 1 Dec 2026; steps 4–6 to build (see the
+build plan).** Not a pivot: the commission model stays as it is for Free brokers, and paid distribution is added for
 paying brokers.
 
 ## Why
@@ -65,6 +65,8 @@ which rewards brokers who can show real reach (followers, traffic, leads), not o
   Payments move to **Stitch** (collection and payouts to brokers), replacing PayFast.
 - **Exec credit: either.** An exec can top up their own credit, and a dealership can also let its execs spend the
   dealership's credit.
+- **Credit rules (Sfiso, 1 Dec 2026):** one balance per business (all its dealerships share it), plus one per exec;
+  smallest top-up **R100**; **no refunds, no expiry**; the business turns each exec on with a **monthly limit**.
 - **Push fees go to the broker, minus SalesDesk's platform fee of 10%** (the same as on commission): a 50c push pays the
   broker 45c.
 - **Minimum payout R500, paid once a month**, to the broker's own bank account, with the four-eyes rule on payouts.
@@ -153,6 +155,28 @@ which rewards brokers who can show real reach (followers, traffic, leads), not o
 - Tables: `broker_social_accounts`, `broker_reach`.
 - Not yet: showing the badge to dealers. That comes with the desk directory in step 4.
 
+## Step 3 as built (1 Dec 2026, 0040)
+- **Dealers: Dealership → Push credit** (`/app/dealer/credit`) and **execs: You → Push credit** (`/app/exec/credit`), in
+  the menus once paid distribution launches. Balance (promotional part shown, spent first), credit set aside for pushes
+  waiting for an Elite broker, invoices to pay, and the statement (who spent each push).
+- **Top-ups**: the business owner (or the principal of a one-dealership business: the same rule as billing) or the exec
+  asks for an amount from R100. SalesDesk issues an EFT invoice (`SDC-YYYY-NNNNN`, due in 7 days), emails it with the
+  bank details, and shows it at `/app/billing/topup?id=` (printable). Only Business Pro / Enterprise businesses and their
+  execs can top up, and only after launch.
+- **Execs**: the owner turns each verified exec on with a monthly limit (R), sees what each spent this month, and can
+  turn them off. Holds count against the limit; a released hold gives it back.
+- **Superadmins: Money → Push credit** (`/app/admin/credit`): record the EFT payment (reference needed; credit added)
+  or cancel an invoice; award promotional credit to a business or exec (reason needed, up to R10 000 at a time, works
+  before launch for pilots); every balance and totals. Recording payments and awarding credit need the step-up code.
+- **Spending API for step 4** (`includes/credit.php`): `sdCreditCharge()` (Pro: charged at once), `sdCreditHold()` then
+  `sdCreditCaptureHold()` / `sdCreditReleaseHold()` (Elite: set aside until the broker answers), `sdCreditSpendable()`
+  (balance, or what's left of an exec's monthly limit). Promotional credit is spent first. Every movement is a ledger
+  row with the balance after it; the ledger always adds up to the balance (checked in testing).
+- Tables: `credit_accounts`, `credit_holds`, `credit_ledger`, `credit_topups`, `credit_exec_access`. Everything audited
+  (`credit.*`); owners and execs are notified of credit added and of access granted.
+- No refunds, so there's no refund screen. A payment recorded by mistake can't be undone on screen yet; that would be a
+  database correction (rare; worth a proper "reverse" action if it ever happens).
+
 ## Build plan (proposed 1 Dec 2026)
 
 Most of this can be built **before Stitch**, on what exists: payouts to brokers already run by manual EFT with the
@@ -164,7 +188,7 @@ added when the money arrives. Stitch then replaces the manual steps.
 |---|---|---|
 | 1 ✓ | Plans: Elite plan (R199), the new plan settings (pushed-car cap, dealership cap, own price, accepts pushes, can push for businesses), /pricing and Plan pages | — |
 | 2 ✓ | Reach: brokers add their social accounts and follower counts; admin verification queue; nightly badge job; badge and numbers on the desk profile | — |
-| 3 | Credit: balances for dealerships and execs, a ledger (top-ups, holds, charges, releases), EFT top-up invoices, statements; dealership lets execs spend its credit; superadmins award promotional credit | — |
+| 3 ✓ | Credit: balances for dealerships and execs, a ledger (top-ups, holds, charges, releases), EFT top-up invoices, statements; dealership lets execs spend its credit; superadmins award promotional credit | — |
 | 4 | Pushing: a directory of Pro and Elite desks (Elite first, filters, badges); push one or many cars to one or many desks; Elite pending list with accept / accept all / 3-day lapse; 30-day renewals job (brokers can stop renewal); "already on the desk" rule; no commission on a pushed car's lead for that desk | Steps 1, 3 |
 | 5 | Broker earnings: push earnings (minus 10%) on the Earnings page; R500 minimum, paid monthly; push earnings join Admin → Payouts | Step 4 |
 | 6 | Stitch: card / pay-by-bank top-ups and subscriptions, automatic payouts; retire PayFast | A Stitch account and API access; open item 3 |

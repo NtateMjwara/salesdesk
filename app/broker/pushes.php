@@ -63,6 +63,7 @@ ob_start();
 <div class="ui-stats">
   <?= sdUiStat((string) $counts['active'], 'On your desk', $maxCars === null ? 'No limit' : 'Up to ' . number_format((int) $maxCars, 0, '.', ' '), null, 'blue') ?>
   <?= sdUiStat($fmt($price), 'Your price', $chooses ? 'Per car per 30 days · you set it' : 'Per car per 30 days (Pro)', null, 'green') ?>
+  <?php $earn = sdPushEarningsSummary($userId); if (sdPushEarningsReady()): ?><?= sdUiStat($fmt($earn['unpaid']), 'Earned, not paid yet', 'Paid monthly from R500 · see Earnings', '/app/broker/earnings#push') ?><?php endif; ?>
   <?php if ($chooses): ?><?= sdUiStat((string) $counts['pending'], 'Waiting for you', 'Answer within ' . SD_PUSH_ANSWER_DAYS . ' days', null, $counts['pending'] ? 'amber' : '') ?><?php endif; ?>
 </div>
 
@@ -92,7 +93,7 @@ ob_start();
     foreach ($byDealer as $dealerId => $rows): ?>
 <section class="ui-card push-card" aria-label="<?= htmlspecialchars($rows[0]['company_name']) ?>">
   <h2 class="ui-card__title"><?= htmlspecialchars($rows[0]['company_name']) ?> · <?= count($rows) ?> car<?= count($rows) === 1 ? '' : 's' ?></h2>
-  <p class="push-fine">You’d earn <?= $fmt((int) round(array_sum(array_map(static fn($r) => (int) $r['price_cents'], $rows)) * 0.9)) ?> for 30 days (after SalesDesk’s 10%), renewed every 30 days until either side stops it.</p>
+  <p class="push-fine">You’d earn <?= $fmt(array_sum(array_map(static fn($r) => sdPushFeeSplit((int) $r['price_cents'])[1], $rows))) ?> for 30 days (after SalesDesk’s 10%), renewed every 30 days until either side stops it.</p>
   <?php if (count($rows) > 1): ?>
   <?= sdUiPostButton('Accept all ' . count($rows), ['csrf_token' => $csrf, 'action' => 'accept_all', 'dealer_id' => (string) $dealerId], 'secondary', 'fa-solid fa-check', '', $self) ?>
   <?php endif; ?>

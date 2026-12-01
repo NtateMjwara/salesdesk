@@ -18,6 +18,8 @@ require_once '../../includes/functions.php';
 require_once '../../includes/vip_network.php';   // 4a: network bonus
 require_once '../../includes/csrf.php';
 require_once '../../includes/ui.php';   // UX phase 3: shared components
+require_once '../../includes/entitlements.php';    // 0042: sdPushLaunched()
+require_once '../../includes/push_earnings.php';   // 0042: push fees and monthly payouts
 
 applyCachePolicy('auth');
 requireLogin();
@@ -122,16 +124,42 @@ $totals = $totals->fetch();
 
 // ── Load payouts ──────────────────────────────────────────────
 $payoutsStmt = $pdo->prepare("
-    SELECT p.id, p.amount, p.status, p.reference_number, p.processed_at, p.scheduled_at,
-           ba.bank_name, ba.account_number
+    SELECT p.id, p.amount, p.status, p.reference_number, p.processed_at, p.scheduled_at, p.created_at,
+           ba.bank_name, ba.account_number,
+           c.year, c.make, c.model
     FROM payouts p
     LEFT JOIN bank_accounts ba ON ba.id = p.bank_account_id
+    LEFT JOIN commissions cm ON cm.id = p.commission_id
+    LEFT JOIN leads l ON l.id = cm.lead_id
+    LEFT JOIN cars c ON c.id = l.car_id
     WHERE p.broker_id = ?
     ORDER BY p.created_at DESC
     LIMIT 20
 ");
 $payoutsStmt->execute([$userId]);
 $payouts = $payoutsStmt->fetchAll();
+foreach ($payouts as &$po) {
+    $po['for'] = $po['make'] ? 'Commission · ' . trim($po['year'] . ' ' . $po['make'] . ' ' . $po['model']) : 'Commission';
+}
+unset($po);
+
+// ── 0042: push fees (paid distribution step 5) ───────────────
+// Shown once paid distribution is live, or earlier to a broker who already has push earnings (a pilot).
+$pushSum    = sdPushEarningsSummary($userId);
+$pushOn     = sdPushEarningsReady() && (sdPushLaunched() || $pushSum['any']);
+$pushMonths = $pushOn ? sdPushEarningsByMonth($userId) : [];
+if ($pushOn) {
+    foreach (sdPushPayoutsForBroker($userId) as $pp) {
+        $payouts[] = [
+            'amount' => (int) $pp['net_cents'] / 100, 'status' => $pp['status'], 'reference_number' => $pp['reference_number'],
+            'processed_at' => $pp['processed_at'], 'scheduled_at' => $pp['created_at'], 'created_at' => $pp['created_at'],
+            'bank_name' => $pp['bank_name'], 'account_number' => $pp['account_number'],
+            'for' => 'Push fees · ' . sdPushMonthLabel((string) $pp['period_month']),
+        ];
+    }
+    usort($payouts, static fn($a, $b) => strcmp((string) $b['created_at'], (string) $a['created_at']));
+    $payouts = array_slice($payouts, 0, 30);
+}
 
 // SA banks list.
 $saBanks = [
@@ -172,12 +200,12 @@ ob_start();
 
 <section class="be-summary" aria-label="Summary">
   <div class="be-summary__main">
-    <span class="be-summary__label">Owed to you</span>
+    <span class="be-summary__label"><?= $pushOn ? 'Commission owed to you' : 'Owed to you' ?></span>
     <span class="be-summary__amount"><?= formatZAR($owed) ?></span>
     <span class="be-summary__sub"><?= $owedN ? $owedN . ' commission' . ($owedN === 1 ? '' : 's') . ' on the way' : 'Nothing waiting right now' ?></span>
   </div>
   <div class="be-summary__side">
-    <span class="be-summary__label">Paid to you</span>
+    <span class="be-summary__label"><?= $pushOn ? 'Commission paid to you' : 'Paid to you' ?></span>
     <span class="be-summary__paid"><?= formatZAR($paid) ?></span>
     <span class="be-summary__sub"><?= (int) $totals['count_paid'] ?> commission<?= (int) $totals['count_paid'] === 1 ? '' : 's' ?> all time</span>
   </div>
@@ -212,16 +240,79 @@ ob_start();
   <?php endif; ?>
 </section>
 
+<?php if ($pushOn):
+    $nextRun  = sdPushNextPayoutDate()->format('j M Y');
+    $shortBy  = SD_PUSH_PAYOUT_MIN_CENTS - $pushSum['unpaid'];
+    $pushNext = $pushSum['unpaid'] <= 0 ? 'Nothing waiting right now'
+        : ($shortBy <= 0 ? 'In the payout prepared on ' . $nextRun
+                         : sdPushMoney($shortBy) . ' more to reach the ' . sdPushMoney(SD_PUSH_PAYOUT_MIN_CENTS) . ' minimum. It carries over until then.'); ?>
+<section class="be-section" id="push" aria-labelledby="bePush">
+  <h2 class="ui-section-title" id="bePush">Push fees</h2>
+  <?php if ($pushSum['failed'] > 0): ?>
+  <div class="alert alert-error be-alert" role="alert">
+    <i class="fa-solid fa-circle-exclamation alert-icon" aria-hidden="true"></i>
+    <div><strong>A push fee payout of <?= $e(sdPushMoney($pushSum['failed'])) ?> didn’t go through.</strong> Check your bank account below; SalesDesk pays it again once it’s right. <a href="#bank">Check it now</a></div>
+  </div>
+  <?php endif; ?>
+  <section class="be-summary" aria-label="Push fees summary">
+    <div class="be-summary__main">
+      <span class="be-summary__label">Earned, not paid yet</span>
+      <span class="be-summary__amount"><?= $e(sdPushMoney($pushSum['unpaid'])) ?></span>
+      <span class="be-summary__sub"><?= $e($pushNext) ?></span>
+      <?php if ($pushSum['on_way'] > 0): ?>
+      <span class="be-summary__sub">Plus <?= $e(sdPushMoney($pushSum['on_way'])) ?> on its way to your bank</span>
+      <?php endif; ?>
+    </div>
+    <div class="be-summary__side">
+      <span class="be-summary__label">Push fees paid to you</span>
+      <span class="be-summary__paid"><?= $e(sdPushMoney($pushSum['paid'])) ?></span>
+      <span class="be-summary__sub"><?= (int) $pushSum['paid_n'] ?> payout<?= (int) $pushSum['paid_n'] === 1 ? '' : 's' ?> all time</span>
+    </div>
+  </section>
+  <p class="be-how">You earn the push fee for each car a dealership pays to put on your desk, for every 30 days it stays, less
+    SalesDesk’s <?= SD_PUSH_FEE_PCT ?>% fee. It counts the moment the 30 days are paid for. On the 1st of each month SalesDesk
+    pays what you earned up to the end of the previous month into your bank account, when it’s
+    <?= $e(sdPushMoney(SD_PUSH_PAYOUT_MIN_CENTS)) ?> or more; less carries over to the next month.</p>
+  <?php if (empty($pushMonths)): ?>
+  <?= sdUiEmpty('No push fees yet', 'When a dealership pushes a car to your desk, what you earn shows here.',
+      [['See pushed cars', '/app/broker/pushes', 'secondary']], 'fa-solid fa-coins') ?>
+  <?php else: ?>
+  <div class="ui-table-wrap">
+    <table class="ui-table">
+      <thead><tr><th>Earned in</th><th class="is-num">Placements</th><th class="is-num">To you</th><th>Status</th></tr></thead>
+      <tbody>
+      <?php foreach ($pushMonths as $m):
+          $n = (int) $m['periods'];
+          $status = (int) $m['paid_n'] === $n ? sdUiPill('paid')
+              : ((int) $m['failed_n'] > 0 ? sdUiPill('failed', 'Payout failed')
+              : ((int) $m['unpaid_n'] === $n ? ($m['ym'] === date('Y-m') ? sdUiPill('earning', 'Earning this month', 'grey') : sdUiPill('carried', 'Carried over', 'amber'))
+              : ((int) $m['unpaid_n'] === 0 && (int) $m['paid_n'] === 0 ? sdUiPill('scheduled', 'Payout on its way', 'blue') : sdUiPill('part', 'Part paid', 'blue')))); ?>
+      <tr>
+        <td class="is-primary" data-label=""><?= $e(sdPushMonthLabel((string) $m['ym'])) ?></td>
+        <td class="is-num" data-label="Placements"><?= $n ?></td>
+        <td class="is-num" data-label="To you"><strong class="be-net"><?= $e(sdPushMoney((int) $m['net'])) ?></strong>
+          <span class="be-gross"><?= $e(sdPushMoney((int) $m['gross'])) ?> less <?= $e(sdPushMoney((int) $m['fee'])) ?> fee</span></td>
+        <td data-label="Status"><?= $status ?></td>
+      </tr>
+      <?php endforeach; ?>
+      </tbody>
+    </table>
+  </div>
+  <?php endif; ?>
+</section>
+<?php endif; ?>
+
 <?php if (!empty($payouts)): ?>
 <section class="be-section" aria-labelledby="bePay">
   <h2 class="ui-section-title" id="bePay">Payouts</h2>
   <div class="ui-table-wrap">
     <table class="ui-table">
-      <thead><tr><th class="is-num">Amount</th><th>Paid into</th><th>Reference</th><th>Status</th><th>Date</th></tr></thead>
+      <thead><tr><th class="is-num">Amount</th><th>For</th><th>Paid into</th><th>Reference</th><th>Status</th><th>Date</th></tr></thead>
       <tbody>
       <?php foreach ($payouts as $p): ?>
       <tr>
         <td class="is-primary is-num" data-label=""><?= formatZAR((float) $p['amount']) ?></td>
+        <td data-label="For"><?= $e($p['for']) ?></td>
         <td data-label="Paid into"><?= $e($p['bank_name'] ?? '—') ?><?= $p['account_number'] ? ' ···' . $e(substr($p['account_number'], -4)) : '' ?></td>
         <td data-label="Reference" class="be-mono"><?= $e($p['reference_number'] ?? '—') ?></td>
         <td data-label="Status"><?= $p['status'] === 'paid' ? sdUiPill('paid') : ($p['status'] === 'failed' ? sdUiPill('failed') : sdUiPill('scheduled', ucfirst((string) $p['status']), 'blue')) ?></td>
@@ -266,7 +357,7 @@ ob_start();
           <?= sdUiField('Account number', '<input class="ui-input" type="text" id="account_number" name="account_number" required maxlength="20" inputmode="numeric" autocomplete="off" placeholder="Digits only" value="' . $e($val('account_number')) . '">', 'account_number', $bankAccount ? 'Enter the full number again to change it.' : '') ?>
           <?= sdUiField('Branch code', '<input class="ui-input" type="text" id="branch_code" name="branch_code" required maxlength="6" inputmode="numeric" placeholder="e.g. 250655" value="' . $e($val('branch_code')) . '">', 'branch_code') ?>
         </div>
-        <p class="ui-field__help"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Used only to pay your commission. Never shared.</p>
+        <p class="ui-field__help"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Used only to pay your commission<?= $pushOn ? ' and push fees' : '' ?>. Never shared.</p>
         <div class="ui-card__actions"><button class="ui-btn ui-btn--primary" type="submit"><i class="fa-solid fa-check" aria-hidden="true"></i><span>Save bank account</span></button></div>
       </form>
     </details>

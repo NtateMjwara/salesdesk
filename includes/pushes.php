@@ -23,6 +23,7 @@ require_once __DIR__ . '/functions.php';
 require_once __DIR__ . '/entitlements.php';
 require_once __DIR__ . '/credit.php';
 require_once __DIR__ . '/reach.php';
+require_once __DIR__ . '/push_earnings.php';   // 0042: each paid period's fee and the broker's share
 
 const SD_PUSH_PERIOD_DAYS   = 30;
 const SD_PUSH_ANSWER_DAYS   = 3;
@@ -419,6 +420,15 @@ function sdPushActivate(int $pushId, array $split): void
 
 function sdPushRecordPeriod(array $p, array $split): void
 {
+    // 0042: the broker's earnings (price minus the 10% fee) are fixed with the period. Before 0042 runs, 0042's own
+    // backfill works them out.
+    if (sdPushEarningsReady()) {
+        [$fee, $net] = sdPushFeeSplit((int) $p['price_cents']);
+        Database::getInstance()->prepare("INSERT INTO push_periods (push_id, broker_user_id, period_start, period_end, price_cents, paid_cents, promo_cents, fee_cents, net_cents, created_at)
+                                          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())")
+            ->execute([(int) $p['id'], (int) $p['broker_user_id'], $p['period_start'], $p['period_end'], (int) $p['price_cents'], $split['paid'], $split['promo'], $fee, $net]);
+        return;
+    }
     Database::getInstance()->prepare("INSERT INTO push_periods (push_id, broker_user_id, period_start, period_end, price_cents, paid_cents, promo_cents, created_at)
                                       VALUES (?, ?, ?, ?, ?, ?, ?, NOW())")
         ->execute([(int) $p['id'], (int) $p['broker_user_id'], $p['period_start'], $p['period_end'], (int) $p['price_cents'], $split['paid'], $split['promo']]);

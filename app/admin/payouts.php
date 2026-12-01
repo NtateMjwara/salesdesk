@@ -32,6 +32,7 @@ require_once '../../includes/ui.php';
 require_once '../../includes/mailer.php';
 require_once '../../includes/response.php';
 require_once '../../includes/superadmin.php';
+require_once '../../includes/push_earnings.php';   // 0042: brokers' push fee payouts (monthly)
 
 applyCachePolicy('auth');
 requireRole('admin');
@@ -78,6 +79,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             null, ['attempted' => $action], $adminId);
         $_SESSION['flash_error'] = $why;
         redirect('/app/admin/payouts.php');
+    }
+
+    // ── 0042: push fee payouts (monthly, from R500) ───────────
+    // Four-eyes here: nobody pays a payout to themselves or one that includes cars they pushed (sdPushPayoutBlock()).
+    if (str_starts_with($action, 'push_')) {
+        $ppId = (int) ($_POST['push_payout_id'] ?? 0);
+        if ($action === 'push_prepare') {
+            [$made, $lines] = sdPushPayoutsPrepare($adminId);
+            [$ok, $msg] = [true, $made ? $made . ' push fee payout' . ($made === 1 ? '' : 's') . ' scheduled. ' . end($lines)
+                                       : 'No new push fee payouts. ' . end($lines)];
+        } elseif ($action === 'push_mark_paid') {
+            [$ok, $msg] = $encryptionEnabled
+                ? sdPushPayoutMarkPaid($ppId, (string) ($_POST['reference_number'] ?? ''), $adminId)
+                : [false, 'Live payouts are disabled until bank account encryption is configured.'];
+        } elseif ($action === 'push_mark_failed') {
+            [$ok, $msg] = sdPushPayoutMarkFailed($ppId, (string) ($_POST['error_message'] ?? ''), $adminId);
+        } elseif ($action === 'push_retry') {
+            [$ok, $msg] = sdPushPayoutRetry($ppId, $adminId);
+        } else {
+            [$ok, $msg] = [false, 'Unknown action.'];
+        }
+        $_SESSION[$ok ? 'flash_ok' : 'flash_error'] = $msg;
+        redirect('/app/admin/payouts.php#push');
     }
 
     // ── Approve commission ────────────────────────────────────
@@ -449,6 +473,14 @@ $totalsStmt = $pdo->prepare("
 $totalsStmt->execute($commScopeParams);
 $totals = $totalsStmt->fetch();
 
+// 0042: push fee payouts. Platform-wide (they aren't tied to a dealership), so superadmins only.
+$pushPayoutsOn = $canAct && sdPushEarningsReady();
+$pushTotals    = $pushPayoutsOn ? sdPushPayoutTotals() : [];
+$pushScheduled = $pushPayoutsOn ? sdPushPayoutsAdmin('scheduled') : [];
+$pushFailed    = $pushPayoutsOn ? sdPushPayoutsAdmin('failed') : [];
+$pushPaid      = $pushPayoutsOn ? sdPushPayoutsAdmin('paid') : [];
+$ppName = static fn(array $r): string => trim(($r['first_name'] ?? '') . ' ' . ($r['last_name'] ?? '')) ?: (string) $r['broker_email'];
+
 // ── Render ────────────────────────────────────────────────────
 ob_start();
 ?>
@@ -717,7 +749,117 @@ ob_start();
 </div>
 <?php endif; ?>
 
+<?php if ($pushPayoutsOn): ?>
+<!-- ══════════════════════════════════
+     0042: Push fee payouts (monthly)
+     ══════════════════════════════════ -->
+<h2 class="ui-section-title" id="push">Push fee payouts <span class="adm-count"><?= count($pushScheduled) ?></span></h2>
+<p class="adm-sub adm-gap">Brokers earn each push fee less SalesDesk’s <?= SD_PUSH_FEE_PCT ?>% fee. On the 1st of each month every broker
+  with <?= htmlspecialchars(sdPushMoney(SD_PUSH_PAYOUT_MIN_CENTS)) ?> or more earned by the end of last month gets one payout here; less carries
+  over. Pay it by EFT into the account shown. Nobody can pay a payout to themselves or one that includes cars they pushed.</p>
+<div class="ui-stats">
+  <?= sdUiStat(sdPushMoney($pushTotals['scheduled']), 'Push fees to pay', $pushTotals['scheduled_n'] . ' payout' . ($pushTotals['scheduled_n'] === 1 ? '' : 's')) ?>
+  <?= sdUiStat(sdPushMoney($pushTotals['carry']), 'Waiting from earlier months', $pushTotals['carry_n'] . ' broker' . ($pushTotals['carry_n'] === 1 ? '' : 's') . ' under R500 or no bank account') ?>
+  <?= sdUiStat(sdPushMoney($pushTotals['month']), 'Earned this month', 'Paid out on ' . sdPushNextPayoutDate()->format('j M')) ?>
+  <?= sdUiStat(sdPushMoney($pushTotals['fees_30d']), 'SalesDesk fees, 30 days', 'Paid in 30 days: ' . sdPushMoney($pushTotals['paid_30d'])) ?>
+</div>
+<div class="adm-gap">
+  <?= sdUiPostButton('Prepare last month’s payouts', [CSRF_TOKEN_NAME => generateCSRFToken(), 'action' => 'push_prepare'], 'secondary', 'fa-solid fa-rotate',
+      sdUiConfirmAttrs('Prepare push fee payouts now?', 'The monthly job does this on the 1st. Running it again is safe: nothing is scheduled twice.', 'Prepare', false)) ?>
+</div>
 
+<?php if (empty($pushScheduled)): ?>
+<?= sdUiEmpty('No push fee payouts to pay.', 'The monthly job schedules them on the 1st.', [], 'fa-solid fa-circle-check', 'done') ?>
+<?php else: ?>
+<div class="ui-table-wrap adm-gap">
+  <table class="ui-table">
+    <thead><tr><th>Broker</th><th>For</th><th>Bank</th><th>Amount</th><th>Pay</th><th><span class="sr-only">More</span></th></tr></thead>
+    <tbody>
+    <?php foreach ($pushScheduled as $pp): $block = sdPushPayoutBlock((int) $pp['id'], $adminId); ?>
+    <tr>
+      <td><div><?= htmlspecialchars($ppName($pp)) ?></div><div class="adm-sub"><?= htmlspecialchars($pp['broker_email']) ?></div></td>
+      <td>Push fees · <?= htmlspecialchars(sdPushMonthLabel((string) $pp['period_month'])) ?>
+        <div class="adm-sub"><?= (int) $pp['periods'] ?> placements<?= (int) $pp['retry_count'] ? ' · retry ' . (int) $pp['retry_count'] : '' ?></div></td>
+      <td><?= htmlspecialchars((string) ($pp['bank_name'] ?? '—')) ?><br><span class="adm-sub">···<?= htmlspecialchars(substr((string) ($pp['account_number'] ?? ''), -4)) ?></span></td>
+      <td class="is-num"><?= htmlspecialchars(sdPushMoney((int) $pp['net_cents'])) ?>
+        <div class="adm-sub"><?= htmlspecialchars(sdPushMoney((int) $pp['gross_cents'])) ?> less <?= htmlspecialchars(sdPushMoney((int) $pp['fee_cents'])) ?> fee</div>
+        <?php if ((int) $pp['promo_net_cents'] > 0): ?><div class="adm-sub"><?= htmlspecialchars(sdPushMoney((int) $pp['promo_net_cents'])) ?> funded by SalesDesk (promotional credit)</div><?php endif; ?></td>
+      <td>
+        <?php if ($block): ?>
+        <span class="adm-sub" title="Four-eyes rule"><?= htmlspecialchars($block) ?></span>
+        <?php elseif ($encryptionEnabled): ?>
+        <form method="POST" class="ui-actions" <?= sdUiConfirmAttrs('Mark this push fee payout as paid?', 'Check the EFT reference first: the broker sees it on their earnings.', 'Mark paid', false) ?>>
+          <?= csrf_hidden_field() ?>
+          <input type="hidden" name="action" value="push_mark_paid">
+          <input type="hidden" name="push_payout_id" value="<?= (int) $pp['id'] ?>">
+          <label class="sr-only" for="ppref-<?= (int) $pp['id'] ?>">EFT reference</label>
+          <input class="ui-input adm-ref" type="text" id="ppref-<?= (int) $pp['id'] ?>" name="reference_number" maxlength="100" required placeholder="EFT reference">
+          <button class="ui-btn ui-btn--secondary" type="submit">Mark paid</button>
+        </form>
+        <?php else: ?>
+        <button class="ui-btn ui-btn--ghost" type="button" disabled title="Encryption not configured">Mark paid</button>
+        <?php endif; ?>
+      </td>
+      <td>
+        <?= sdUiReasonSheet('Mark failed', [CSRF_TOKEN_NAME => generateCSRFToken(), 'action' => 'push_mark_failed', 'push_payout_id' => (int) $pp['id']], [
+              'title' => 'Mark this payout as failed?', 'field' => 'error_message', 'required' => true,
+              'detail' => 'The broker is asked to check their bank details, and the payout moves to the retry list.',
+              'placeholder' => 'e.g. EFT returned: invalid account number', 'ok' => 'Mark failed and notify']) ?>
+      </td>
+    </tr>
+    <?php endforeach; ?>
+    </tbody>
+  </table>
+</div>
+<?php endif; ?>
+
+<?php if (!empty($pushFailed)): ?>
+<h3 class="ui-section-title">Failed push fee payouts <span class="adm-count"><?= count($pushFailed) ?></span></h3>
+<div class="ui-table-wrap adm-gap">
+  <table class="ui-table">
+    <thead><tr><th>Broker</th><th>For</th><th>Amount</th><th>Error</th><th>Action</th></tr></thead>
+    <tbody>
+    <?php foreach ($pushFailed as $pp): $block = sdPushPayoutBlock((int) $pp['id'], $adminId); ?>
+    <tr>
+      <td><?= htmlspecialchars($ppName($pp)) ?><div class="adm-sub"><?= htmlspecialchars($pp['broker_email']) ?></div></td>
+      <td>Push fees · <?= htmlspecialchars(sdPushMonthLabel((string) $pp['period_month'])) ?></td>
+      <td class="is-num"><?= htmlspecialchars(sdPushMoney((int) $pp['net_cents'])) ?></td>
+      <td><?= htmlspecialchars((string) ($pp['error_message'] ?? '')) ?></td>
+      <td>
+        <?php if ($block): ?>
+        <span class="adm-sub" title="Four-eyes rule"><?= htmlspecialchars($block) ?></span>
+        <?php else: ?>
+        <?= sdUiPostButton('Retry', [CSRF_TOKEN_NAME => generateCSRFToken(), 'action' => 'push_retry', 'push_payout_id' => (int) $pp['id']], 'secondary', '',
+            sdUiConfirmAttrs('Pay this again?', 'It’s scheduled again, into the broker’s current bank account.', 'Retry', false)) ?>
+        <?php endif; ?>
+      </td>
+    </tr>
+    <?php endforeach; ?>
+    </tbody>
+  </table>
+</div>
+<?php endif; ?>
+
+<?php if (!empty($pushPaid)): ?>
+<h3 class="ui-section-title">Push fees paid <span class="adm-sub">last 30 days</span></h3>
+<div class="ui-table-wrap">
+  <table class="ui-table">
+    <thead><tr><th>Broker</th><th>For</th><th>Net paid</th><th>EFT reference</th><th>Paid on</th></tr></thead>
+    <tbody>
+    <?php foreach ($pushPaid as $pp): ?>
+    <tr>
+      <td><?= htmlspecialchars($pp['broker_email']) ?></td>
+      <td>Push fees · <?= htmlspecialchars(sdPushMonthLabel((string) $pp['period_month'])) ?></td>
+      <td class="is-num"><?= htmlspecialchars(sdPushMoney((int) $pp['net_cents'])) ?></td>
+      <td class="is-num"><?= htmlspecialchars((string) ($pp['reference_number'] ?? '—')) ?></td>
+      <td><?= $pp['processed_at'] ? date('d M Y', strtotime((string) $pp['processed_at'])) : '—' ?></td>
+    </tr>
+    <?php endforeach; ?>
+    </tbody>
+  </table>
+</div>
+<?php endif; ?>
+<?php endif; ?>
 
 <?php
 $pageContent = ob_get_clean();

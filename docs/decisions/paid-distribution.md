@@ -1,8 +1,8 @@
 # Paid distribution: dealers and execs push cars to brokers' desks
 
-**Status: decided 1 Dec 2026. Steps 1–4 built (0038–0041), 1 Dec 2026; steps 5 (broker earnings and payouts) and 6
-(Stitch) to build. Paid distribution can launch (offer Elite) once step 5 is in, so brokers see and receive what they
-earn.** Not a pivot: the commission model stays as it is for Free brokers, and paid distribution is added for
+**Status: decided 1 Dec 2026. Steps 1–5 built (0038–0042), 1 Dec 2026; step 6 (Stitch) to build. Paid distribution
+can launch now (tick "Offered" on Elite in Admin → Plans): brokers see what they earn and are paid monthly by EFT until
+Stitch.** Not a pivot: the commission model stays as it is for Free brokers, and paid distribution is added for
 paying brokers.
 
 ## Why
@@ -38,8 +38,8 @@ which rewards brokers who can show real reach (followers, traffic, leads), not o
   execs, push every month and pay from credit. **Business Free can't push**, and neither can its execs, even with credit
   of their own. No pushes are included free with any plan.
 - **Admins can award free pushes** as promotional credit, case by case; never by default (Sfiso, 1 Dec 2026).
-  Proposed: superadmins only, with a reason, recorded in the audit log; the broker still earns the normal push fee
-  (minus the platform fee), paid by SalesDesk, because a Pro broker can't refuse the push.
+  Superadmins only, with a reason, recorded in the audit log (step 3). **The broker still earns the normal push fee
+  (minus the platform fee), paid by SalesDesk**, because a Pro broker can't refuse the push (Sfiso, 1 Dec 2026).
 - **Enterprise is now R4 500 / month** (was R12 000; Sfiso, 1 Dec 2026). Business Pro stays R3 000.
 
 **Pushing**
@@ -72,6 +72,11 @@ which rewards brokers who can show real reach (followers, traffic, leads), not o
   broker 45c.
 - **Minimum payout R500, paid once a month**, to the broker's own bank account, with the four-eyes rule on payouts.
   A balance under R500 carries over to the next month.
+- **A push fee counts as earned the moment its 30 days are paid for** (there are no refunds), so it joins that month's
+  payout (Sfiso, 1 Dec 2026).
+- **Four-eyes on push payouts** (Sfiso, 1 Dec 2026): there's no "closer" as with commission, so the rule is no
+  self-interest: a superadmin can't pay a push payout to themselves, or one that includes cars they pushed (e.g. from a
+  dealer workspace). Works with one superadmin.
 - Price excludes VAT, like all SalesDesk prices, until SalesDesk registers for VAT.
 - Sfiso's position: SalesDesk keeps working to meet every legal and regulatory requirement as it comes up (e.g. holding
   dealers' credit and paying it out to brokers).
@@ -207,6 +212,32 @@ which rewards brokers who can show real reach (followers, traffic, leads), not o
 - Every paid 30-day period is recorded (`push_periods`: price, bought vs promotional credit) for step 5's earnings.
 - Tables: `car_pushes`, `push_periods`, `broker_push_prices`; columns `broker_inventory.push_id`, `leads.push_id`.
 
+## Step 5 as built (1 Dec 2026, 0042)
+- **Earnings fixed with each period**: every paid 30-day period (`push_periods`) records SalesDesk's 10% fee and the
+  broker's share (`fee_cents`, `net_cents`; `sdPushFeeSplit()`, the fee rounded to the cent: 50c → 5c fee, 45c to the
+  broker). Periods paid with promotional credit earn the same; the payout shows how much of it SalesDesk funds.
+  0042 works out the split for periods paid before it ran.
+- **Brokers: Business → Earnings** (`/app/broker/earnings#push`), once paid distribution is live (or earlier for a broker
+  who already has push earnings, e.g. a pilot): earned and not paid yet (with when it's paid, or how much more reaches
+  R500), on its way, paid to date; earnings by month (placements, push fees less the fee, status: earning this month /
+  carried over / on its way / paid / failed). The Payouts list now shows commission and push fee payouts together, with
+  what each was for. A failed push payout asks the broker to check their bank account. Pushed cars shows "Earned, not
+  paid yet" linking there.
+- **Monthly job** "Push fee payouts (monthly)", 1st at 05:40 (`cron/push-payouts-monthly.php`): one payout per broker
+  for everything earned before the 1st and not paid out, when it's R500 or more. Less carries over. A broker owed R500+
+  without a bank account is reminded (in-app and email, once a month) and the money carries over. Safe to run again
+  (one payout per broker per month; periods are linked to the payout that pays them). Brokers are told when a payout is
+  scheduled, paid (with the EFT reference) or fails.
+- **Superadmins: Money → Payouts**, new "Push fee payouts" section (superadmins only; it's platform-wide): to pay, waiting
+  from earlier months, earned this month, SalesDesk's fees in 30 days; "Prepare last month's payouts" (the monthly job,
+  by hand); each payout with the bank, amount (push fees less the fee, SalesDesk-funded part): Mark paid (EFT reference),
+  Mark failed (reason), Retry (into the broker's current bank account), and paid in the last 30 days. The same step-up
+  code and the same "bank encryption must be on" gate as commission payouts. Four-eyes as above, enforced in
+  `sdPushPayoutBlock()`; refusals are audited.
+- Every action is audited (`push_payout.scheduled`, `.paid`, `.failed`, `.retry_scheduled`, `.four_eyes_blocked`).
+- Table: `push_payouts`; columns `push_periods.fee_cents`, `net_cents`, `payout_id`.
+- Not yet: Stitch paying brokers automatically (step 6). Until then a superadmin pays each monthly payout by EFT.
+
 ## Build plan (proposed 1 Dec 2026)
 
 Most of this can be built **before Stitch**, on what exists: payouts to brokers already run by manual EFT with the
@@ -220,7 +251,7 @@ added when the money arrives. Stitch then replaces the manual steps.
 | 2 ✓ | Reach: brokers add their social accounts and follower counts; admin verification queue; nightly badge job; badge and numbers on the desk profile | — |
 | 3 ✓ | Credit: balances for dealerships and execs, a ledger (top-ups, holds, charges, releases), EFT top-up invoices, statements; dealership lets execs spend its credit; superadmins award promotional credit | — |
 | 4 ✓ | Pushing: a directory of Pro and Elite desks (Elite first, filters, badges); push one or many cars to one or many desks; Elite pending list with accept / accept all / 3-day lapse; 30-day renewals job (brokers can stop renewal); "already on the desk" rule; no commission on a pushed car's lead for that desk | Steps 1, 3 |
-| 5 | Broker earnings: push earnings (minus 10%) on the Earnings page; R500 minimum, paid monthly; push earnings join Admin → Payouts | Step 4 |
+| 5 ✓ | Broker earnings: push earnings (minus 10%) on the Earnings page; R500 minimum, paid monthly; push earnings join Admin → Payouts | Step 4 |
 | 6 | Stitch: card / pay-by-bank top-ups and subscriptions, automatic payouts; retire PayFast | A Stitch account and API access; open item 3 |
 
 Each of steps 1–5 is about the size of one buyer-experience phase, each with its own migration; step 6 is the largest

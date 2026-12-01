@@ -40,6 +40,11 @@ $needsDealerSearch = $needsDealerSearch ?? false;
   <meta name="csrf-token" content="<?= htmlspecialchars(function_exists('generateCSRFToken') ? generateCSRFToken() : '') ?>">
   <title><?= htmlspecialchars($pageTitle) ?> | SalesDesk</title>
 
+  <!-- Fonts (moved out of global.css's render-blocking @import, Dec 2026) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,500;1,9..144,300&family=DM+Sans:wght@300;400;500;600&display=swap">
+
   <link rel="stylesheet" href="<?= sdAsset('/assets/css/global.css') ?>">
   <link rel="stylesheet" href="<?= sdAsset('/assets/css/components.css') ?>">
   <link rel="stylesheet" href="<?= sdAsset('/assets/css/auth.css') ?>">

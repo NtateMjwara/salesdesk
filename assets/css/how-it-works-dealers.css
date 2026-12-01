@@ -12,10 +12,10 @@
   --dpv2-line:       #E3E6EC;
   --dpv2-text-1:     #0F1620;
   --dpv2-text-2:     #59616D;
-  --dpv2-text-3:     #93989F;
+  --dpv2-text-3:     #686D76;   /* Dec 2026: was #93989F (2.9:1); WCAG AA */
   --dpv2-amber:      #F2A93B;
   --dpv2-amber-deep: #D9800F;
-  --dpv2-green:      #1E8E5A;
+  --dpv2-green:      #13714A;   /* Dec 2026: was #1E8E5A (3.8:1 on the tints); WCAG AA */
   --dpv2-green-tint: #EAF7EF;
   --dpv2-green-line: #C8ECD7;
   --dpv2-radius:     14px;
@@ -55,13 +55,13 @@
 /* ───────── Buttons ───────── */
 .dpv2-btn{display:inline-flex; align-items:center; gap:8px; padding:11px 22px; border-radius:9px; font-size:13.5px; font-weight:600; font-family:'Inter',sans-serif; cursor:pointer; text-decoration:none; transition:opacity .15s, transform .15s;}
 .dpv2-btn:hover{opacity:0.9; transform:translateY(-1px); text-decoration:none;}
-.dpv2-btn-primary{background:var(--dpv2-amber); color:var(--dpv2-ink); border:none;}
+.dpv2-btn-primary,.dpv2-page a.dpv2-btn-primary{background:var(--dpv2-amber); color:var(--dpv2-ink); border:none;}   /* ink on orange (WCAG AA) */
 .dpv2-btn-ghost{background:transparent; color:#fff; border:1px solid rgba(255,255,255,0.28);}
 .dpv2-btn-ghost-dark{background:transparent; color:#fff; border:1px solid rgba(255,255,255,0.28);}
 
 /* ───────── Ink bands ───────── */
 .dpv2-band{background:var(--dpv2-ink-soft); color:#fff; padding:3.2rem 0;}
-.dpv2-kicker{font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:0.14em; text-transform:uppercase; color:rgba(255,255,255,0.45); margin-bottom:0.9rem;}
+.dpv2-kicker{font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:0.14em; text-transform:uppercase; color:rgba(255,255,255,0.62); margin-bottom:0.9rem;}
 .dpv2-band h2{font-size:25px; font-weight:600; color:#fff; max-width:560px; margin-bottom:1rem;}
 .dpv2-band p{font-size:15px; color:rgba(255,255,255,0.68); max-width:580px; line-height:1.75;}
 .dpv2-channels{display:flex; flex-wrap:wrap; gap:8px; margin-top:1.4rem;}

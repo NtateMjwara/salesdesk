@@ -12,11 +12,11 @@
   --bpv2-line:       #E3E6EC;
   --bpv2-text-1:     #0F1620;
   --bpv2-text-2:     #59616D;
-  --bpv2-text-3:     #93989F;
+  --bpv2-text-3:     #686D76;   /* Dec 2026: was #93989F (2.9:1); WCAG AA */
   --bpv2-amber:      #F2A93B;
   --bpv2-amber-deep: #D9800F;
   --bpv2-amber-tint: #FFF3DE;
-  --bpv2-green:      #1E8E5A;
+  --bpv2-green:      #13714A;   /* Dec 2026: was #1E8E5A (3.8:1 on the tints); WCAG AA */
   --bpv2-green-tint: #EAF7EF;
   --bpv2-green-line: #C8ECD7;
   --bpv2-radius:     14px;
@@ -55,17 +55,17 @@
 /* ───────── Buttons ───────── */
 .bpv2-btn{display:inline-flex; align-items:center; gap:8px; padding:11px 22px; border-radius:9px; font-size:13.5px; font-weight:600; font-family:'Inter',sans-serif; cursor:pointer; text-decoration:none; transition:opacity .15s, transform .15s;}
 .bpv2-btn:hover{opacity:0.9; transform:translateY(-1px); text-decoration:none;}
-.bpv2-btn-primary{background:var(--bpv2-amber); color:var(--bpv2-ink); border:none;}
+.bpv2-btn-primary,.bpv2-page a.bpv2-btn-primary{background:var(--bpv2-amber); color:var(--bpv2-ink); border:none;}   /* ink on orange (WCAG AA); 'a' beats .bpv2-page a */
 .bpv2-btn-ghost{background:transparent; color:#fff; border:1px solid rgba(255,255,255,0.28);}
 
 /* ───────── Ink bands ───────── */
 .bpv2-band{background:var(--bpv2-ink-soft); color:#fff; padding:3.2rem 0;}
-.bpv2-kicker{font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:0.14em; text-transform:uppercase; color:rgba(255,255,255,0.45); margin-bottom:0.9rem;}
+.bpv2-kicker{font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:0.14em; text-transform:uppercase; color:rgba(255,255,255,0.62); margin-bottom:0.9rem;}
 .bpv2-band h2{font-size:25px; font-weight:600; color:#fff; max-width:560px; margin-bottom:1rem;}
 .bpv2-band p{font-size:15px; color:rgba(255,255,255,0.68); max-width:580px; line-height:1.75;}
 .bpv2-barrier-grid{display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:1.8rem;}
 .bpv2-barrier{background:rgba(255,255,255,0.04); border:1px solid var(--bpv2-ink-line); border-radius:12px; padding:1.1rem 1.2rem;}
-.bpv2-old{font-size:13px; color:rgba(255,255,255,0.45); text-decoration:line-through; text-decoration-color:rgba(255,255,255,0.3); margin-bottom:4px;}
+.bpv2-old{font-size:13px; color:rgba(255,255,255,0.62); text-decoration:line-through; text-decoration-color:rgba(255,255,255,0.3); margin-bottom:4px;}
 .bpv2-new{font-size:14px; font-weight:600; color:var(--bpv2-amber);}
 
 /* ───────── Generic sections ───────── */
@@ -133,7 +133,7 @@
 .bpv2-sf-card-img{height:74px; background:linear-gradient(135deg,#1e293b,#334155); display:flex; align-items:center; justify-content:center; color:rgba(255,255,255,0.3); font-size:22px;}
 .bpv2-sf-card-body{padding:10px;}
 .bpv2-sf-card-name{font-family:'Space Grotesk',sans-serif; font-size:12px; font-weight:700; color:var(--bpv2-text-1);}
-.bpv2-sf-card-price{font-family:'Space Grotesk',sans-serif; font-size:14px; font-weight:800; color:var(--bpv2-amber-deep); margin-top:2px;}
+.bpv2-sf-card-price{font-family:'Space Grotesk',sans-serif; font-size:14px; font-weight:800; color:#9A5A00; margin-top:2px;}   /* AA on the surface (amber-deep was 2.7:1) */
 
 /* ───────── Commission calculator ───────── */
 .bpv2-calc-card{background:var(--bpv2-surface); border:1px solid var(--bpv2-line); border-radius:16px; padding:1.8rem; margin-top:0.4rem;}

@@ -151,9 +151,9 @@ $pageTitle     = sdSeoTitle(
 );
 $ogTitle       = 'Find a Broker — SalesDesk Directory';
 $ogDescription = $province
-    ? 'Car broker organisations and desks in ' . $province . ': ' . number_format($totalDesks)
+    ? 'Car broker organisations and desks in ' . $province . ': ' . number_format($totalDesks, 0, '.', ' ')
       . ' broker' . ($totalDesks === 1 ? '' : 's') . ' selling cars from verified dealers. Find a trusted SalesDesk near you.'
-    : 'Browse ' . number_format($orgCount) . ' car broker organisation' . ($orgCount === 1 ? '' : 's')
+    : 'Browse ' . number_format($orgCount, 0, '.', ' ') . ' car broker organisation' . ($orgCount === 1 ? '' : 's')
       . ' and ' . number_format((int) $globalStats['desk_count'])
       . ' broker desks across South Africa. Find a trusted SalesDesk near you.';
 
@@ -232,7 +232,7 @@ ob_start();
 
     <ul class="dk-hero__stats">
       <?php if ($orgCount > 0): ?>
-      <li><strong><?= number_format($orgCount) ?></strong> organisation<?= $orgCount === 1 ? '' : 's' ?></li>
+      <li><strong><?= number_format($orgCount, 0, '.', ' ') ?></strong> organisation<?= $orgCount === 1 ? '' : 's' ?></li>
       <?php endif; ?>
       <li><strong><?= number_format((int) $globalStats['desk_count']) ?></strong> active brokers</li>
       <li><strong><?= number_format((int) $globalStats['listing_count']) ?></strong> cars on desks</li>
@@ -278,7 +278,7 @@ ob_start();
 
   <div class="dk-toolbar">
     <p class="dk-toolbar__count">
-      <strong><?= number_format($totalDesks) ?></strong>
+      <strong><?= number_format($totalDesks, 0, '.', ' ') ?></strong>
       broker<?= $totalDesks === 1 ? '' : 's' ?><?= $province ? ' in ' . $e($province) : '' ?><?= $q ? ' matching “' . $e($q) . '”' : '' ?>
     </p>
 

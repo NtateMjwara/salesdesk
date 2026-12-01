@@ -134,7 +134,8 @@ Admin → Vehicle names → "Check all cars again" (or run 0033 again). Importer
   with cars), the make or model being typed ("toyota hi" → Toyota Hilux), and, once every word is understood, the
   whole search restated ("Diesel bakkies under R400 000 · 3 cars"). Placeholders show the kind of search that works.
 
-**Separate buyer and professional journeys** (`views/layout-public.php`, `$navMode`).
+**Separate buyer and professional journeys** (`views/layout-public.php`, `$navMode`). *Superseded 1 Dec 2026: Sfiso asked
+for one header on every public page; the pro navigation is retired (see `docs/ux/public-design-system.md`).*
 - Buyer navigation: Buy a car (now with Find a SalesDesk), Finance & tools, and one quieter "For brokers &
   dealers" menu (brokers, dealerships, sales executives, pricing). "Sell & earn" and the orange "Sell your car"
   button are gone. The drawer has the same, with the pro links in one closed group; its footer offers only

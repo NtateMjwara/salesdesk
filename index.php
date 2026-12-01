@@ -288,6 +288,17 @@ try {
                       ->fetchAll(PDO::FETCH_KEY_PAIR));
 } catch (Throwable) { $bodyCounts = []; }
 try {
+    // Same query and cache as /cars-for-sale/, so the hero's year list matches the sidebar's.
+    $yearRange = sdCache('browse_year_range', 120, static fn() => $pdo->query("
+        SELECT MIN(c.year) AS min_year, MAX(c.year) AS max_year
+        FROM cars c
+        JOIN dealers d ON d.id = c.dealer_id
+        WHERE c.status = 'active' AND " . sdPublicCarSql('c') . " AND d.is_active = 1
+    ")->fetch());
+} catch (Throwable) { $yearRange = []; }
+$yearFloor   = (int) ($yearRange['min_year'] ?? (int) date('Y') - 10);
+$yearCeiling = (int) ($yearRange['max_year'] ?? (int) date('Y'));
+try {
     $verifiedDealers = (int) sdCache('home_verified_dealers', 120, static fn() => (int) $pdo->query("SELECT COUNT(*) FROM dealers WHERE is_active = 1 AND verification_status = 'verified'")->fetchColumn());
 } catch (Throwable) { $verifiedDealers = 0; }
 
@@ -319,17 +330,15 @@ $provinces = [
     'Northern Cape' => 'Kimberley · Upington',
 ];
 
-// ── Body-type tiles (label => filter value) ───────────────────
-$bodyTiles = [
-    'SUV'         => 'SUVs & 4×4s',
-    'Bakkie'      => 'Bakkies',
-    'Hatchback'   => 'Hatchbacks',
-    'Sedan'       => 'Sedans',
-    'Crossover'   => 'Crossovers',
-    'MPV'         => 'Family & MPV',
-    'Coupe'       => 'Coupes',
-    'Station Wagon' => 'Wagons',
-];
+// ── Body-type tiles (filter value => label): the taxonomy's first eight (includes/vehicle_taxonomy.php) ──
+require_once __DIR__ . '/includes/vehicle_taxonomy.php';
+$bodyTiles = array_map(static fn ($l) => $l[1], array_slice(SD_TAX_BODY_TYPES, 0, 8, true));
+// Counts per canonical type (a car saved before 0033 tidied it, e.g. "Hatch", counts as a Hatchback).
+$bodyTileCounts = [];
+foreach ($bodyCounts as $raw => $n) {
+    $c = sdTaxBodyCanonical((string) $raw);
+    $bodyTileCounts[$c] = ($bodyTileCounts[$c] ?? 0) + (int) $n;
+}
 
 // ── Budget tiles ──────────────────────────────────────────────
 $budgetTiles = [
@@ -345,7 +354,7 @@ require_once __DIR__ . '/views/partials/body-type-icon.php';
 
 $wishIds     = array_map('intval', $wishlistIds ?? []);
 $hasActivity = !empty($recentlyViewed) || !empty($wishlistCars) || !empty($savedSearches);
-$fmtTotal    = number_format($totalCars);
+$fmtTotal    = number_format($totalCars, 0, '.', ' ');
 
 // ── Page meta ──────────────────────────────────────────────────
 $siteUrl       = defined('SITE_URL') ? SITE_URL : 'https://salesdesk.co.za';
@@ -406,7 +415,7 @@ ob_start();
 
       <ul class="home-hero__trust">
         <li><i class="fa-solid fa-circle-check" aria-hidden="true"></i>
-          <span><strong><?= $verifiedDealers > 0 ? number_format($verifiedDealers) . ' verified' : 'Verified' ?></strong> dealerships</span></li>
+          <span><strong><?= $verifiedDealers > 0 ? number_format($verifiedDealers, 0, '.', ' ') . ' verified' : 'Verified' ?></strong> dealerships</span></li>
         <li><i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
           <span><strong>POPIA</strong> compliant enquiries</span></li>
         <!--<li><i class="fa-solid fa-hand-holding-dollar" aria-hidden="true"></i>
@@ -430,16 +439,16 @@ ob_start();
       <div>
         <h2 class="pub-section__title pub-section__title--sm" id="homeBodyTitle">Browse by body type</h2>
       </div>
-      <a href="/cars-for-sale/" class="pub-link pub-section__link">All <?= $fmtTotal ?> cars <i class="fa-solid fa-arrow-right"></i></a>
+      <a href="/cars-for-sale/" class="pub-btn pub-btn-ghost pub-section__link">All <?= $fmtTotal ?> cars <i class="fa-solid fa-arrow-right"></i></a>
     </div>
 
     <div class="home-bodies">
       <?php foreach ($bodyTiles as $val => $label):
-        $cnt = (int) ($bodyCounts[$val] ?? 0); ?>
+        $cnt = (int) ($bodyTileCounts[$val] ?? 0); ?>
       <a class="home-body" href="/cars-for-sale/?body_type[]=<?= urlencode($val) ?>">
         <?= sdBodyTypeIcon($val, 'home-body__icon') ?>
         <span class="home-body__label"><?= htmlspecialchars($label) ?></span>
-        <span class="home-body__count"><?= $cnt > 0 ? number_format($cnt) . ' car' . ($cnt === 1 ? '' : 's') : 'Browse' ?></span>
+        <span class="home-body__count"><?= $cnt > 0 ? number_format($cnt, 0, '.', ' ') . ' car' . ($cnt === 1 ? '' : 's') : 'Browse' ?></span>
       </a>
       <?php endforeach; ?>
     </div>
@@ -644,7 +653,7 @@ ob_start();
         $cnt = (int) ($conditionCounts[$val] ?? 0); ?>
       <a class="home-cond home-cond--<?= $val ?> pub-reveal" href="/cars-for-sale/?condition=<?= $val ?>">
         <span class="home-cond__icon"><i class="fa-solid <?= $icon ?>" aria-hidden="true"></i></span>
-        <span class="home-cond__count"><?= $cnt > 0 ? number_format($cnt) . ' available' : 'Browse' ?></span>
+        <span class="home-cond__count"><?= $cnt > 0 ? number_format($cnt, 0, '.', ' ') . ' available' : 'Browse' ?></span>
         <span class="home-cond__title"><?= $title ?> cars</span>
         <span class="home-cond__desc"><?= $desc ?></span>
         <span class="home-cond__cta">Shop <?= strtolower($title) ?> <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
@@ -673,7 +682,7 @@ ob_start();
           <span class="home-prov__name"><?= htmlspecialchars($provName) ?></span>
           <span class="home-prov__cities"><?= htmlspecialchars($cities) ?></span>
         </span>
-        <span class="home-prov__count<?= $cnt > 0 ? '' : ' home-prov__count--none' ?>"><?= $cnt > 0 ? number_format($cnt) : '—' ?></span>
+        <span class="home-prov__count<?= $cnt > 0 ? '' : ' home-prov__count--none' ?>"><?= $cnt > 0 ? number_format($cnt, 0, '.', ' ') : '—' ?></span>
       </a>
       <?php endforeach; ?>
     </div>
@@ -691,7 +700,7 @@ ob_start();
         <span class="pub-eyebrow">Desk organisations</span>
         <h2 class="pub-section__title" id="homeOrgsTitle">Shop by brand network</h2>
       </div>
-      <a href="/desks/" class="pub-link pub-section__link">All organisations <i class="fa-solid fa-arrow-right"></i></a>
+      <a href="/desks/" class="pub-btn pub-btn-ghost pub-section__link">All organisations <i class="fa-solid fa-arrow-right"></i></a>
     </div>
     <div class="dk-grid">
       <?php foreach ($topOrgs as $org): ?>

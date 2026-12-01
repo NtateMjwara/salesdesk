@@ -19,7 +19,18 @@ removed in the Oct 2026 lean-up.)
 - views/partials/vehicle-card.php → sdVehicleCard($car, ['wishlisted','ref','variant'=>'compact','eager','heading'])
 - views/partials/body-type-icon.php → sdBodyTypeIcon($bodyType, $class)
 - layout-public.php optional vars: $hideNavSearch, $includeBrowseCss, $includeHowItWorksCss, $bodyClass, $extraJs,
-  $navMode ('buyer' default | 'pro' for the professional pages, buyer experience phase 2)
+  $navMode (ignored since Dec 2026: one header everywhere)
+- views/partials/filter-fields.php → sdFfKeyword/Condition/Price/Make/BodyTypes/Year/Mileage/Fuel/Transmission/
+  Drivetrain/Province/Select: the one set of car-search controls (Cars for sale, desk storefront, hero)
+- includes/vehicle_taxonomy.php → body type order and labels, conditions, provinces, price/mileage steps
+
+## Refining pass (Dec 2026, branch `claude/public-refine`)
+The rules now live in `docs/ux/public-design-system.md`. Done: "Sign up" replaces "Join as a broker or dealer";
+one header on every public page; menus open on click and hang flush from the header; section "see all" links are
+pills; the hero search is built from the same filter fields as Cars for sale; one vehicle taxonomy; filter field
+styles moved from browse.css to public.css §19; the cookie banner and finance calculator lost their inline
+style/script; Google Fonts @import removed from global.css; contrast fixes (--faint, WhatsApp green, how-it-works
+greys and greens); thousands separated by a space.
 
 ## JS (data-attribute driven, public.js)
 [data-wishlist], [data-share-open|copy|close], [data-lightbox-images]+[data-lightbox-open], [data-carousel],

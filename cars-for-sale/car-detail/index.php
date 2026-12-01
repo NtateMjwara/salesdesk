@@ -520,7 +520,7 @@ function sd_format_expiry(?string $date, ?int $km): string
 {
     $parts = [];
     if ($date) $parts[] = date('M Y', strtotime($date));
-    if ($km)   $parts[] = number_format($km) . ' km';
+    if ($km)   $parts[] = number_format($km, 0, '.', ' ') . ' km';
     if (!$parts) return '—';
     return implode(' or ', $parts) . (count($parts) > 1 ? ' — whichever comes first' : '');
 }
@@ -1050,7 +1050,7 @@ ob_start();
               <span class="cd-seller__id">
                 <span class="cd-seller__role">Dealership</span>
                 <span class="cd-seller__name"><?= $e($car['dealer_name']) ?>
-                  <?php if ($car['dealer_verification'] === 'verified'): ?><i class="fa-solid fa-circle-check cd-verified" title="Verified dealer" aria-label="Verified dealer"></i><?php endif; ?>
+                  <?php if ($car['dealer_verification'] === 'verified'): ?><i class="fa-solid fa-circle-check cd-verified" role="img" title="Verified dealer" aria-label="Verified dealer"></i><?php endif; ?>
                 </span>
                 <?php if ($dealerLoc): ?><span class="cd-seller__sub"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> <?= $e($dealerLoc) ?></span><?php endif; ?>
               </span>
@@ -1226,7 +1226,7 @@ ob_start();
         <span class="pub-eyebrow">Same dealership</span>
         <h2 class="pub-section__title pub-section__title--sm" id="cdRelTitle">More from <?= $e($car['dealer_name']) ?></h2>
       </div>
-      <a class="pub-link pub-section__link" href="/cars-for-sale/?dealer=<?= (int) $car['dealer_id'] ?>">View all <i class="fa-solid fa-arrow-right"></i></a>
+      <a class="pub-btn pub-btn-ghost pub-section__link" href="/cars-for-sale/?dealer=<?= (int) $car['dealer_id'] ?>">View all <i class="fa-solid fa-arrow-right"></i></a>
     </div>
     <div class="vc-grid vc-grid--4">
       <?php foreach ($relatedCars as $rel) {

@@ -20,6 +20,10 @@
  *     instantly (.is-instant) instead of animating both.
  *   – A click straight after hover-open no longer slams the panel shut.
  *
+ * v4 (Dec 2026, Sfiso): menus open on click only, never on hover (a click
+ *   toggles, a click outside or Escape closes). Panels hang flush from the
+ *   bottom of the header (public-shell.css §4).
+ *
  * Loaded with `defer` from layout-public.php.
  */
 (function () {
@@ -30,7 +34,6 @@
 
   /* Keep in sync with the 1100px collapse point in public-shell.css §10 */
   var NAV_DESKTOP_MQ = window.matchMedia('(min-width: 1101px)');
-  var HOVER_MQ       = window.matchMedia('(hover: hover) and (pointer: fine)');
   var VIEWPORT_PAD   = 12;
   var LOCK_CLASS     = 'pub-scroll-lock';
 
@@ -62,13 +65,12 @@
   nav.querySelectorAll('.pub-nav__browse, .pub-nav__acct-wrap').forEach(function (wrap) {
     var btn   = wrap.querySelector('button[aria-haspopup="true"]');
     var panel = wrap.querySelector('.pub-mega-panel');
-    if (btn && panel) zones.push({ wrap: wrap, btn: btn, panel: panel, timer: null });
+    if (btn && panel) zones.push({ wrap: wrap, btn: btn, panel: panel });
   });
 
   function isOpen(z) { return z.panel.classList.contains('open'); }
 
   function closeZone(z) {
-    clearTimeout(z.timer);
     z.btn.classList.remove('open');
     z.btn.setAttribute('aria-expanded', 'false');
     z.panel.classList.remove('open');
@@ -102,8 +104,7 @@
     if (shift !== 0) panel.style.setProperty('--pub-panel-shift', shift + 'px');
   }
 
-  function openZone(z, viaHover) {
-    clearTimeout(z.timer);
+  function openZone(z) {
     if (isOpen(z)) return;
 
     function show() {
@@ -111,8 +112,6 @@
       z.btn.classList.add('open');
       z.btn.setAttribute('aria-expanded', 'true');
       z.panel.classList.add('open');
-      z.openedAt  = Date.now();
-      z.viaHover  = !!viaHover;
       fitPanel(z.panel);
     }
 
@@ -125,38 +124,21 @@
   }
 
   zones.forEach(function (z) {
+    // Click toggles (v4: click only, no hover).
     z.btn.addEventListener('click', function (e) {
       e.stopPropagation();
-      if (!isOpen(z)) { openZone(z, false); return; }
-      // A hover just opened it: the click that follows is the same intent
-      // ("show me this menu"), so don't immediately toggle it shut.
-      if (z.viaHover && Date.now() - z.openedAt < 700) { z.viaHover = false; return; }
-      closeZone(z);
+      if (isOpen(z)) closeZone(z); else openZone(z);
     });
 
     z.panel.addEventListener('click', function (e) {
       if (!e.target.closest('a')) e.stopPropagation();
     });
 
-    // Hover intent (desktop pointers only)
-    z.wrap.addEventListener('mouseenter', function () {
-      if (!HOVER_MQ.matches || !NAV_DESKTOP_MQ.matches) return;
-      clearTimeout(z.timer);
-      // Another menu already open → follow the pointer without delay.
-      var delay = zones.some(function (o) { return o !== z && isOpen(o); }) ? 0 : 90;
-      z.timer = setTimeout(function () { openZone(z, true); }, delay);
-    });
-    z.wrap.addEventListener('mouseleave', function () {
-      if (!HOVER_MQ.matches || !NAV_DESKTOP_MQ.matches) return;
-      clearTimeout(z.timer);
-      z.timer = setTimeout(function () { closeZone(z); }, 180);
-    });
-
     // Arrow-down from trigger moves into the panel
     z.btn.addEventListener('keydown', function (e) {
       if (e.key !== 'ArrowDown') return;
       e.preventDefault();
-      openZone(z, false);
+      openZone(z);
       var first = z.panel.querySelector('a, button');
       if (first) first.focus();
     });

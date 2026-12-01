@@ -322,6 +322,7 @@
   text-wrap: pretty;
 }
 
+/* Section "see all" links are always the ghost pill (Dec 2026: one look on every section head). */
 .pub-section__link { flex-shrink: 0; }
 
 /* Horizontal rail — scroll-snap row that becomes a grid on desktop */
@@ -1545,7 +1546,6 @@ a.active-filter-tag__dismiss:hover { background: rgba(15, 76, 158, .12); opacity
 
 /* ── Touch ergonomics ────────────────────────────────────────────── */
 @media (pointer: coarse) {
-  .pub-section__link { display: inline-flex; padding-block: 10px; }
   .fin__row input[type="range"] { height: 28px; }
   .pub-chip { min-height: 36px; }
 }
@@ -1662,3 +1662,209 @@ input[type="submit"][data-busy] { opacity: .78; }
   .creq-form__send { grid-template-columns: minmax(0, 1fr); }
   .creq-form__send .pub-btn { width: 100%; }
 }
+
+
+/* ══════════════════════════════════════
+   19. FILTER FIELDS   (Dec 2026)
+   One look for every car search: the /cars-for-sale/ sidebar, the desk storefront sidebar and the
+   homepage hero all render views/partials/filter-fields.php. Moved here from browse.css; the
+   sidebar's own frame (padding, dividers) stays in browse.css, the hero's layout in hero-search.css.
+   ══════════════════════════════════════ */
+.filter-section { position: relative; }
+
+.filter-section-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+details.filter-section > summary.filter-section-label {
+  margin: -2px 0;
+  padding: 2px 0;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+details.filter-section > summary::-webkit-details-marker { display: none; }
+
+details.filter-section > summary::after {
+  content: '\f078';
+  margin-left: auto;
+  font-family: 'Font Awesome 6 Free';
+  font-weight: 900;
+  font-size: 10px;
+  color: var(--faint);
+  transition: transform var(--dur-2) var(--ease);
+}
+
+details.filter-section[open] > summary { margin-bottom: 12px; }
+details.filter-section[open] > summary::after { transform: rotate(180deg); }
+
+.filter-section__count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  font-size: 10.5px;
+  color: var(--p);
+  background: var(--p-light);
+  border-radius: var(--r-full);
+}
+
+
+.search-input-wrap { position: relative; }
+
+.search-input-wrap > i {
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 13px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.search-input-sidebar,
+.filter-select,
+.min-max-input {
+  width: 100%;
+  min-width: 0;          /* a select's min-content is its widest option */
+  height: 44px;          /* tap target (Dec 2026: was 42) */
+  padding: 0 12px;
+  font: 500 14px/1.2 var(--sans);
+  color: var(--text);
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  outline: none;
+  -webkit-appearance: none;
+  appearance: none;
+  transition: border-color var(--dur-1), box-shadow var(--dur-1), background var(--dur-1);
+}
+
+.search-input-sidebar { padding-left: 36px; }
+
+.search-input-sidebar:focus,
+.filter-select:focus,
+.min-max-input:focus { background: var(--white); border-color: var(--p-mid); box-shadow: 0 0 0 4px var(--p-ring); }
+
+.filter-select {
+  padding-right: 32px;
+  cursor: pointer;
+  text-overflow: ellipsis;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5l5-5' fill='none' stroke='%235b6b82' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 11px center;
+}
+
+.filter-select:has(option:checked:not([value=""])) {
+  color: var(--p-dark);
+  background-color: var(--p-light);
+  border-color: var(--p-b);
+}
+
+.min-max-row,
+.year-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+}
+
+.year-row { grid-template-columns: 1fr 1fr; }
+
+.min-max-sep { color: var(--faint); font-size: 13px; }
+
+.filter-segment { display: flex; }
+.filter-segment .pub-segment__opt { flex: 1; }
+.filter-segment .pub-segment__opt span { width: 100%; justify-content: center; padding: 0 6px; }
+
+.chip-row,
+.condition-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  font: 500 13px/1 var(--sans);
+  color: var(--text2);
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--r-full);
+  cursor: pointer;
+  user-select: none;
+  transition: border-color var(--dur-1), background var(--dur-1), color var(--dur-1);
+}
+
+.filter-chip:hover { border-color: var(--border2); color: var(--text); }
+
+.filter-chip.active,
+.filter-chip:has(input:checked) {
+  color: var(--p);
+  background: var(--p-light);
+  border-color: var(--p-b);
+  font-weight: 600;
+}
+
+.filter-chip:has(input:focus-visible) { box-shadow: 0 0 0 3px var(--p-ring); }
+
+.body-tile-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.body-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 4px 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--text2);
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  cursor: pointer;
+  transition: border-color var(--dur-1), background var(--dur-1), color var(--dur-1);
+}
+
+.body-tile span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+
+.body-tile__icon { width: 46px; height: 20px; color: var(--muted); }
+
+.body-tile:hover { border-color: var(--border2); color: var(--text); }
+
+.body-tile.active,
+.body-tile:has(input:checked) { color: var(--p); background: var(--p-light); border-color: var(--p-b); }
+
+.body-tile.active .body-tile__icon,
+.body-tile:has(input:checked) .body-tile__icon { color: var(--p); }
+
+.body-tile.active .body-tile__icon circle,
+.body-tile:has(input:checked) .body-tile__icon circle { fill: var(--p-light); }
+
+.body-tile:has(input:focus-visible) { box-shadow: 0 0 0 3px var(--p-ring); }
+
+/* Touch screens: 16px text in the fields so iOS doesn't zoom in on focus (was sidebar-only). */
+@media (max-width: 1024px), (pointer: coarse) {
+  .search-input-sidebar, .filter-select, .min-max-input { font-size: 16px; }
+}
+
+/* Links inside running text are underlined, not told apart by colour alone (WCAG 1.4.1, Dec 2026). */
+.creq-form__consent a,
+.pub-form-consent a { text-decoration: underline; text-underline-offset: 2px; }

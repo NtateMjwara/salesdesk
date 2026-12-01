@@ -38,10 +38,10 @@
  *                                browse components set false
  *   bool   $includeHowItWorksCss default true; same idea
  *   string $bodyClass            extra class(es) on <body>
- *   string $navMode              'buyer' (default) | 'pro': the professional pages (how it works for
- *                                brokers / dealers / sales execs, pricing) get their own navigation;
- *                                the buyer site keeps one "For brokers & dealers" entry (buyer
- *                                experience phase 2, 30 Nov 2026)
+ *   string $navMode              ignored since Dec 2026: every public page uses the same header
+ *                                (Sfiso: "the header of the homepage, cars for sale and car detail,
+ *                                everywhere"). The professional pages are reached through the
+ *                                "For brokers & dealers" menu. Pages may still set it; it does nothing.
  *
  * v7 changes (public UX/UI overhaul):
  *   UX-1   Nav rebuilt: max-width container, inline search with
@@ -88,6 +88,7 @@
 // ── Defaults ──────────────────────────────────────────────────
 require_once __DIR__ . '/../includes/structured-data.php';
 require_once __DIR__ . '/../includes/assets.php';   // CACHE-2: sdAsset() content-hash URLs
+require_once __DIR__ . '/../includes/vehicle_taxonomy.php';   // body type labels in the mobile menu
 
 $pageTitle      = $pageTitle      ?? 'SalesDesk';
 $siteName       = $siteName       ?? 'SalesDesk';
@@ -109,7 +110,7 @@ $assetVersion   = $assetVersion   ?? date('Ymd');
 $extraCss       = $extraCss       ?? '';
 $extraJs        = $extraJs        ?? [];
 $hideNavSearch  = $hideNavSearch  ?? false;
-$navMode        = ($navMode ?? 'buyer') === 'pro' ? 'pro' : 'buyer';
+$navMode        = 'buyer';   // one header for the whole public site (Dec 2026); $navMode from pages is ignored
 // The professional pages, for the pro navigation (also the buyer site's "For brokers & dealers" menu).
 $proLinks = [
     ['/how-it-works/brokers',    'fa-solid fa-id-card',       'For brokers',      'Run an online showroom of dealer stock'],
@@ -288,6 +289,7 @@ foreach (array_slice(array_keys($GLOBALS['sdPreconnectOrigins'] ?? []), 0, 3) as
   <link rel="stylesheet" href="<?= sdAsset('/assets/css/global.css') ?>">
   <link rel="stylesheet" href="<?= sdAsset('/assets/css/public-shell.css') ?>">
   <link rel="stylesheet" href="<?= sdAsset('/assets/css/public.css') ?>">
+  <link rel="stylesheet" href="<?= sdAsset('/assets/css/cookie-consent.css') ?>">
   <?php if ($includeBrowseCss): ?>
   <link rel="stylesheet" href="<?= sdAsset('/assets/css/browse.css') ?>">
   <?php endif; ?>
@@ -319,12 +321,6 @@ foreach (array_slice(array_keys($GLOBALS['sdPreconnectOrigins'] ?? []), 0, 3) as
 
     <!-- Primary links (hidden ≤ 1100px — drawer takes over) -->
     <nav class="pub-nav__links" aria-label="Main navigation">
-<?php if ($navMode === 'pro'): ?>
-      <!-- ── PRO: the professional pages, each a plain link ── -->
-      <?php foreach ($proLinks as [$href, , $label]): ?>
-      <a href="<?= $href ?>" class="pub-nav__trigger pub-nav__link<?= rtrim($navPath, '/') === $href ? ' is-current' : '' ?>"<?= rtrim($navPath, '/') === $href ? ' aria-current="page"' : '' ?>><?= htmlspecialchars(ucfirst(str_replace('For ', '', $label))) ?></a>
-      <?php endforeach; ?>
-<?php else: ?>
       <!-- ── BUY ─────────────────────────────────────────── -->
       <div class="pub-nav__browse">
         <button class="pub-nav__trigger" id="navBuyBtn" type="button"
@@ -419,17 +415,12 @@ foreach (array_slice(array_keys($GLOBALS['sdPreconnectOrigins'] ?? []), 0, 3) as
           </div>
         </div>
       </div>
-<?php endif; ?>
     </nav><!-- /pub-nav__links -->
 
-    <!-- Right: search, saved, account, CTA, hamburger -->
+    <!-- Right: search, saved, account, hamburger -->
     <div class="pub-nav__actions">
 
-      <?php if ($navMode === 'pro'): ?>
-      <a href="/cars-for-sale/" class="pub-nav__signin pub-nav__browse-link"><i class="fa-solid fa-car-side" aria-hidden="true"></i> Browse cars</a>
-      <?php endif; ?>
-
-      <?php if (!$hideNavSearch && $navMode === 'buyer'): ?>
+      <?php if (!$hideNavSearch): ?>
       <form class="pub-nav__search" action="/cars-for-sale/" method="get" role="search">
         <i class="fa-solid fa-magnifying-glass pub-nav__search-icon" aria-hidden="true"></i>
         <input class="pub-nav__search-input" type="search" name="q" id="navSearch"
@@ -439,7 +430,6 @@ foreach (array_slice(array_keys($GLOBALS['sdPreconnectOrigins'] ?? []), 0, 3) as
       </form>
       <?php endif; ?>
 
-      <?php if ($navMode === 'buyer'): ?>
       <button class="pub-nav__icon-btn pub-nav__search-btn" type="button"
               data-search-open aria-controls="pubSearchSheet" aria-label="Search cars">
         <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
@@ -449,7 +439,6 @@ foreach (array_slice(array_keys($GLOBALS['sdPreconnectOrigins'] ?? []), 0, 3) as
         <i class="fa-<?= $navWishlistCount ? 'solid' : 'regular' ?> fa-heart" aria-hidden="true"></i>
         <span class="pub-nav__count" data-wishlist-count <?= $navWishlistCount ? '' : 'hidden' ?>><?= $navWishlistCount ?></span>
       </a>
-      <?php endif; ?>
 
       <div class="pub-nav__acct-wrap">
         <?php if (!$navLoggedIn): ?>
@@ -492,15 +481,11 @@ foreach (array_slice(array_keys($GLOBALS['sdPreconnectOrigins'] ?? []), 0, 3) as
           <?php else: ?>
           <div class="pub-acct-buttons">
             <a href="/auth/login" class="pub-btn pub-btn-ghost pub-btn-sm">Sign in</a>
-            <a href="/auth/register" class="pub-btn pub-btn-primary pub-btn-sm">Join as a broker or dealer</a>
+            <a href="/auth/register" class="pub-btn pub-btn-primary pub-btn-sm">Sign up</a>
           </div>
           <?php endif; ?>
         </div>
       </div>
-
-      <?php if ($navMode === 'pro' && !$navLoggedIn): ?>
-      <a href="/auth/register" class="pub-btn pub-btn-accent pub-btn-sm pub-nav__cta">Join free</a>
-      <?php endif; ?>
 
       <button class="pub-nav__hamburger" id="pubNavHamburger" type="button"
               aria-label="Open navigation menu" aria-expanded="false" aria-controls="pubMobileNav">
@@ -564,19 +549,6 @@ foreach (array_slice(array_keys($GLOBALS['sdPreconnectOrigins'] ?? []), 0, 3) as
     </div>
 
     <div class="pub-mobile-nav__body">
-<?php if ($navMode === 'pro'): ?>
-      <div class="pub-mobile-nav__links">
-        <?php foreach ($proLinks as [$href, $icon, $label]): ?>
-        <a href="<?= $href ?>" class="pub-mobile-nav__item"<?= rtrim($navPath, '/') === $href ? ' aria-current="page"' : '' ?>><i class="<?= $icon ?>"></i> <?= htmlspecialchars($label) ?></a>
-        <?php endforeach; ?>
-        <?php if ($navLoggedIn): ?>
-        <a href="<?= htmlspecialchars($navDashLink) ?>" class="pub-mobile-nav__item"><i class="fa-solid fa-gauge"></i> My dashboard</a>
-        <?php endif; ?>
-      </div>
-      <a href="/cars-for-sale/" class="pub-mobile-nav__primary pub-mobile-nav__primary--quiet">
-        Browse cars for sale <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
-      </a>
-<?php else: ?>
       <a href="/cars-for-sale/" class="pub-mobile-nav__primary">
         Browse all cars <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
       </a>
@@ -587,8 +559,8 @@ foreach (array_slice(array_keys($GLOBALS['sdPreconnectOrigins'] ?? []), 0, 3) as
           <a href="/cars-for-sale/?condition=new"        class="pub-mobile-nav__item"><i class="fa-solid fa-star"></i> New cars</a>
           <a href="/cars-for-sale/?condition=used"       class="pub-mobile-nav__item"><i class="fa-solid fa-car"></i> Pre-owned cars</a>
           <a href="/cars-for-sale/?condition=demo"       class="pub-mobile-nav__item"><i class="fa-solid fa-car-side"></i> Demo cars</a>
-          <a href="/cars-for-sale/?body_type[]=Bakkie"   class="pub-mobile-nav__item"><i class="fa-solid fa-truck-pickup"></i> Bakkies</a>
-          <a href="/cars-for-sale/?body_type[]=SUV"      class="pub-mobile-nav__item"><i class="fa-solid fa-truck-monster"></i> SUVs &amp; 4×4s</a>
+          <a href="/cars-for-sale/?body_type[]=Bakkie"   class="pub-mobile-nav__item"><i class="fa-solid fa-truck-pickup"></i> <?= htmlspecialchars(SD_TAX_BODY_TYPES['Bakkie'][1]) ?></a>
+          <a href="/cars-for-sale/?body_type[]=SUV"      class="pub-mobile-nav__item"><i class="fa-solid fa-truck-monster"></i> <?= htmlspecialchars(SD_TAX_BODY_TYPES['SUV'][1]) ?></a>
           <a href="/cars-for-sale/?fuel_type[]=Electric" class="pub-mobile-nav__item"><i class="fa-solid fa-bolt"></i> Electric vehicles</a>
           <a href="/desks/"                              class="pub-mobile-nav__item"><i class="fa-solid fa-store"></i> Find a SalesDesk</a>
         </div>
@@ -624,17 +596,14 @@ foreach (array_slice(array_keys($GLOBALS['sdPreconnectOrigins'] ?? []), 0, 3) as
           <?php endforeach; ?>
         </div>
       </details>
-<?php endif; ?>
     </div>
 
-    <div class="pub-mobile-nav__foot<?= ($navLoggedIn || $navMode === 'buyer') ? ' pub-mobile-nav__foot--single' : '' ?>">
+    <div class="pub-mobile-nav__foot<?= $navLoggedIn ? ' pub-mobile-nav__foot--single' : '' ?>">
       <?php if ($navLoggedIn): ?>
       <a href="<?= htmlspecialchars($navDashLink) ?>" class="pub-btn pub-btn-ghost pub-btn-full"><i class="fa-solid fa-gauge"></i> My dashboard</a>
-      <?php elseif ($navMode === 'pro'): ?>
-      <a href="/auth/login" class="pub-btn pub-btn-ghost pub-btn-full">Sign in</a>
-      <a href="/auth/register" class="pub-btn pub-btn-primary pub-btn-full">Join free</a>
       <?php else: ?>
-      <a href="/auth/login" class="pub-btn pub-btn-ghost pub-btn-full">Brokers &amp; dealers: sign in</a>
+      <a href="/auth/login" class="pub-btn pub-btn-ghost pub-btn-full">Sign in</a>
+      <a href="/auth/register" class="pub-btn pub-btn-primary pub-btn-full">Sign up</a>
       <?php endif; ?>
     </div>
 
@@ -818,11 +787,9 @@ foreach (array_slice(array_keys($GLOBALS['sdPreconnectOrigins'] ?? []), 0, 3) as
 <?php endforeach; ?>
 
 <?php
-// CKC-1: cookie consent banner. Renders identical, visitor-agnostic
-// markup on every request; visibility is decided client-side, so this is
-// safe on pages using applyCachePolicy('public').
-require_once __DIR__ . '/partials/cookie-consent-banner.php';
-?>
+// CKC-1: cookie consent banner. Visibility is decided by its script (assets/js/cookie-consent.js).
+require_once __DIR__ . '/partials/cookie-consent-banner.php'; ?>
+<script src="<?= sdAsset('/assets/js/cookie-consent.js') ?>" defer></script>
 
 </body>
 </html>

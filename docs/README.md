@@ -9,6 +9,7 @@ Start with `/CLAUDE.md` (stack, conventions, rules). Then read what the task nee
 | `decision-log.md` | You want the history and the reason behind a rule, or what's still undecided |
 | `open-items.md` | Before going live, or when picking up loose ends |
 | `crm/brief.md` | Working on the CRM (the next project) |
+| `ux/public-design-system.md` | Any public page: one header, the vehicle taxonomy, the shared filter fields, components, numbers, contrast, performance |
 | `sa-locator.md` | Editing the South African location dataset (`sa-locator.js`) |
 
 ## Decision docs (`decisions/`)

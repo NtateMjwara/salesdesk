@@ -55,9 +55,9 @@ $people  = (int) ($sum['verified'] ?? 0);
     Cars on desk is how many of your cars each broker shows right now.</p>
 
   <div class="dash-totals">
-    <div class="dash-total"><span class="dash-total__num"><?= number_format($perf['totals']['views']) ?></span><span class="dash-total__label">Views</span></div>
-    <div class="dash-total"><span class="dash-total__num"><?= number_format($perf['totals']['leads'] + $perf['other']['leads']) ?></span><span class="dash-total__label">Leads</span></div>
-    <div class="dash-total"><span class="dash-total__num"><?= number_format($perf['totals']['sales'] + $perf['other']['sales']) ?></span><span class="dash-total__label">Sales</span></div>
+    <div class="dash-total"><span class="dash-total__num"><?= number_format($perf['totals']['views'], 0, '.', ' ') ?></span><span class="dash-total__label">Views</span></div>
+    <div class="dash-total"><span class="dash-total__num"><?= number_format($perf['totals']['leads'] + $perf['other']['leads'], 0, '.', ' ') ?></span><span class="dash-total__label">Leads</span></div>
+    <div class="dash-total"><span class="dash-total__num"><?= number_format($perf['totals']['sales'] + $perf['other']['sales'], 0, '.', ' ') ?></span><span class="dash-total__label">Sales</span></div>
     <div class="dash-total"><span class="dash-total__num"><?= $fmtR($perf['totals']['commission'] + $perf['other']['commission']) ?></span><span class="dash-total__label">Commission</span></div>
   </div>
 

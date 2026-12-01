@@ -523,5 +523,4 @@ $extraCss = '<link rel="preconnect" href="https://fonts.googleapis.com"><link re
           . '<link rel="stylesheet" href="' . htmlspecialchars(sdAsset('/assets/css/how-it-works-dealers.css')) . '">';
 
 $pageContent = ob_get_clean();
-$navMode = 'pro';   // the professional pages' own navigation (buyer experience phase 2)
 require_once '../views/layout-public.php';

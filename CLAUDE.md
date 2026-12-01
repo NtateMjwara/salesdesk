@@ -113,7 +113,11 @@ c/                    legacy /c/ redirect shims only
   directory figures, filter options) go through `sdCache()` (`includes/cache.php`, 2 minutes).
 - **Buyer search** (`q`) goes through `includes/buyer_search.php`: browse pages redirect with `sdSearchRedirectUrl()`,
   APIs use `sdSearchParse()` / `sdSearchWhere()`. A page with a car search must also honour `model`, `gearbox`, `drive`,
-  `cab` (`sdSearchExtraParams()` / `sdSearchExtraWhere()`). Professional pages set `$navMode = 'pro'`.
+  `cab` (`sdSearchExtraParams()` / `sdSearchExtraWhere()`).
+- **Public design system** (`docs/ux/public-design-system.md`, Dec 2026): one header on every public page (click-only
+  menus, flush panels; `$navMode` is ignored), vehicle lists and labels only from `includes/vehicle_taxonomy.php`,
+  car-search controls only from `views/partials/filter-fields.php`, section "see all" links as the ghost pill,
+  thousands separated by a space, WCAG AA contrast.
 - **Car enquiries by WhatsApp** are saved as leads first (`api/leads/submit.php`, `channel=whatsapp`) and go to the sales
   exec working the lead or the dealer (`includes/enquiry.php`), **never the broker**. Never put a dealer or exec number
   in a public page. Price context comes only from `sdPriceContext()` (`includes/price_context.php`): never label a car

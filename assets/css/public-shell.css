@@ -159,14 +159,10 @@
 .pub-nav__trigger.open .pub-chevron,
 .pub-nav__acct-btn.open .pub-chevron { transform: rotate(180deg); }
 
-/* Buyer experience phase 2: the buyer site's one quiet way into the professional pages, and the pro
-   navigation's plain links (layout-public.php, $navMode). */
+/* The one quiet way into the professional pages ("For brokers & dealers"). Since Dec 2026 every
+   public page uses this header; the separate pro navigation was retired. */
 .pub-nav__browse--pro { margin-left: 6px; padding-left: 8px; border-left: 1px solid var(--border); }
 .pub-nav__trigger--quiet { color: var(--muted); }
-a.pub-nav__link { text-decoration: none; }
-.pub-nav__link.is-current { color: var(--p); background: var(--p-light); }
-.pub-nav__browse-link { gap: 8px; text-decoration: none; }
-.pub-nav__browse-link i { color: var(--muted); }
 
 
 /* ══════════════════════════════════════
@@ -184,24 +180,32 @@ a.pub-nav__link { text-decoration: none; }
  * uses ease-in and is a little quicker, so it gets out of the way.
  * Switching straight from one open panel to another skips the wipe
  * (.is-instant, set by public-nav.js) — the new panel just appears.
+ *
+ * FLUSH-1 (Dec 2026, Sfiso): panels hang straight from the header's bottom
+ * edge, square at the top (no top border or radius, no shadow above), so
+ * the header and the open panel read as one surface. Menus open on click
+ * only (public-nav.js v4), so the hover bridge is gone.
+ * top: the wrap is centred in the header, so 50% of the wrap + half the
+ * header height lands on the header's bottom edge (-1px covers its border).
  */
 .pub-mega-panel {
   --pub-panel-shift: 0px;
   --pub-drop-in:  .26s cubic-bezier(.2, .7, .25, 1);
   --pub-drop-out: .18s cubic-bezier(.45, 0, .8, .4);
   position: absolute;
-  top: calc(100% + 12px);
+  top: calc(50% + var(--nav-h) / 2 - 1px);
   left: 50%;
   z-index: var(--z-dropdown);
   min-width: 280px;
   padding: 14px;
   background: var(--white);
   border: 1px solid var(--border);
-  border-radius: var(--r-xl);
+  border-top: 0;
+  border-radius: 0 0 var(--r-xl) var(--r-xl);
   box-shadow: var(--shadow-xl);
   visibility: hidden;
   opacity: 0;
-  transform: translate(calc(-50% + var(--pub-panel-shift)), -4px);
+  transform: translate(calc(-50% + var(--pub-panel-shift)), 0);
   clip-path: inset(0 -90px 100% -90px);
   transition:
     clip-path  var(--pub-drop-out),
@@ -214,7 +218,7 @@ a.pub-nav__link { text-decoration: none; }
   visibility: visible;
   opacity: 1;
   transform: translate(calc(-50% + var(--pub-panel-shift)), 0);
-  clip-path: inset(-20px -90px -130px -90px);
+  clip-path: inset(0 -90px -130px -90px);   /* nothing above the header's edge: no seam */
   z-index: calc(var(--z-dropdown) + 1);   /* above a panel that's still rolling up */
   transition:
     clip-path  var(--pub-drop-in),
@@ -228,16 +232,6 @@ a.pub-nav__link { text-decoration: none; }
 @media (prefers-reduced-motion: reduce) {
   .pub-mega-panel,
   .pub-mega-panel.open { transition: visibility 0s, opacity .1s linear; }
-}
-
-/* Hover bridge so the pointer can travel from trigger to panel */
-.pub-mega-panel::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: -14px;
-  height: 14px;
 }
 
 /* Single-column panel (Buy a car) */
@@ -557,11 +551,6 @@ a.pub-nav__link { text-decoration: none; }
   font-size: 15px;
 }
 
-.pub-nav__cta {
-  margin-left: 6px;
-  white-space: nowrap;
-}
-
 
 /* ══════════════════════════════════════
    6. ACCOUNT PANEL
@@ -572,10 +561,10 @@ a.pub-nav__link { text-decoration: none; }
   width: 280px;
   min-width: 0;
   padding: 8px;
-  transform: translateY(-4px);
+  transform: none;
 }
 
-.pub-mega-panel.pub-acct-panel.open { transform: translateY(0); }
+.pub-mega-panel.pub-acct-panel.open { transform: none; }
 
 .pub-acct-head {
   display: flex;
@@ -833,7 +822,6 @@ a.pub-nav__link { text-decoration: none; }
     linear-gradient(160deg, var(--ink-3), var(--ink));
 }
 
-.pub-mobile-nav__primary--quiet { margin-top: 16px; color: var(--text); background: var(--bg); }
 
 .pub-mobile-nav__group { border-bottom: 1px solid var(--border); }
 
@@ -919,9 +907,7 @@ a.pub-nav__link { text-decoration: none; }
   /* .pub-nav prefix: .pub-btn (public.css, loaded later) must not win */
   .pub-nav .pub-nav__links,
   .pub-nav .pub-nav__search,
-  .pub-nav .pub-nav__acct-wrap,
-  .pub-nav .pub-nav__cta,
-  .pub-nav .pub-nav__browse-link { display: none; }
+  .pub-nav .pub-nav__acct-wrap { display: none; }
 
   .pub-nav .pub-nav__hamburger,
   .pub-nav .pub-nav__search-btn { display: inline-flex; }

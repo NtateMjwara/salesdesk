@@ -77,14 +77,19 @@
   }
 
   /* 3. Visual state */
+  // v5 (Dec 2026): the fields are the shared filter fields (views/partials/filter-fields.php). Their
+  // "set" look comes from CSS (:has(input:checked), a select with a value); here we only keep the
+  // .active class in step for browsers without :has(), and count what's chosen under "More filters".
+  var moreBody = form.querySelector('.hs__more-body');
   function syncState() {
-    form.querySelectorAll('select').forEach(function (s) { s.classList.toggle('is-set', s.value !== ''); });
-    var more = 0;
-    form.querySelectorAll('.hs__chip input').forEach(function (c) {
-      c.closest('.hs__chip').classList.toggle('is-active', c.checked);
-      if (c.checked) more++;
+    form.querySelectorAll('.filter-chip input, .body-tile input').forEach(function (c) {
+      c.parentNode.classList.toggle('active', c.checked);
     });
-    ['year_min', 'year_max'].forEach(function (n) { if (form.elements[n] && form.elements[n].value) more++; });
+    var more = 0;
+    if (moreBody) {
+      moreBody.querySelectorAll('input:checked').forEach(function () { more++; });
+      moreBody.querySelectorAll('select').forEach(function (s) { if (s.value) more++; });
+    }
     if (moreCnt) { moreCnt.textContent = more; moreCnt.hidden = more === 0; }
   }
 
@@ -106,6 +111,7 @@
   }
   guardRange('price_min', 'price_max');
   guardRange('year_min', 'year_max');
+  guardRange('mileage_min', 'mileage_max');
 
   /* 2. Clean submit — disable empty fields so they are not serialised */
   form.addEventListener('submit', function () {

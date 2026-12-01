@@ -172,7 +172,7 @@ ob_start();
     <?php if ($cat['ready'] && count($cat['audiences']) > 1): ?>
     <div class="pr-switch" role="group" aria-label="Show pricing for" data-pr-switch data-initial="<?= htmlspecialchars($initial) ?>">
       <?php foreach (SD_PRICING_AUDIENCES as $aud => $meta): if (empty($cat['audiences'][$aud]['plans'])) continue; ?>
-      <a class="pr-switch__btn" href="?for=<?= $meta['anchor'] ?>#<?= $meta['anchor'] ?>" data-pr-target="<?= $meta['anchor'] ?>"
+      <a class="pr-switch__btn" role="button" href="?for=<?= $meta['anchor'] ?>#<?= $meta['anchor'] ?>" data-pr-target="<?= $meta['anchor'] ?>"
          aria-pressed="<?= $initial === $meta['anchor'] ? 'true' : 'false' ?>">For <?= strtolower($meta['label']) ?></a>
       <?php endforeach; ?>
     </div>
@@ -422,5 +422,4 @@ if ($cat['ready']) {
 echo renderFaqSchema($faqs);
 
 $pageContent = ob_get_clean();
-$navMode = 'pro';   // the professional pages' own navigation (buyer experience phase 2)
 require_once 'views/layout-public.php';

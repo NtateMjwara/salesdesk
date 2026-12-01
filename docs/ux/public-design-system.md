@@ -1,0 +1,75 @@
+# SalesDesk public site: design system rules (Dec 2026)
+
+Sfiso, 1 Dec 2026: "Absolute UX/UI refining. Not redesigning. Refining. User experience is king."
+These rules govern every public page (everything on `views/layout-public.php`). The logged-in portal has its own
+system (`docs/ux/brief.md`, `/app/admin/ui-kit`); both share the tokens in `assets/css/global.css`.
+Where this file and older notes disagree, this file wins. Branch `claude/public-refine`.
+
+## 1. One header, everywhere
+- Every public page uses the same header: the one on the homepage, Cars for sale and car pages
+  (Buy a car · Finance & tools · For brokers & dealers · search · saved cars · Sign in · account menu).
+  The separate "pro" navigation of the how-it-works and pricing pages was retired; `$navMode` is ignored.
+- The homepage hides the header search (`$hideNavSearch`) only because the hero search sits right under it.
+- Menus open **on click**, never on hover. A second click, a click outside or Escape closes them
+  (`assets/js/public-nav.js` v4).
+- Open panels hang **flush from the header's bottom edge**: square top corners, no top border, no shadow above,
+  so header and panel read as one surface (`public-shell.css` §4, FLUSH-1).
+- Guests see **Sign in** and **Sign up** (account menu and phone menu). Never "Join as a broker or dealer".
+- Sign-in and sign-up screens (`views/layout-auth.php`) keep their focused card without the site header (open
+  question for Sfiso).
+
+## 2. One vehicle taxonomy
+`includes/vehicle_taxonomy.php` is the only place public pages get vehicle lists and labels from. It sits on the
+vehicle vocabulary (`includes/vehicle_vocab.php`, 0033), which decides what a make, model or body type *is*; the
+taxonomy decides how it is *shown*.
+- Body types: display order, singular label (filters, chips) and plural label (homepage tiles, menus):
+  SUV / "SUVs & 4×4s", Bakkie / "Bakkies", Hatchback, Sedan, Crossover, MPV / "Family & MPV", Coupe,
+  Station wagon / "Wagons", Convertible, Minibus, Van, Truck. A car saved with an old spelling ("Hatch") shows
+  and counts as its canonical type.
+- Conditions (Any · Used · New · Demo), the nine provinces, fuel / transmission / drivetrain lists, price steps
+  (R50k … R2m) and mileage steps, with one formatter each (`sdTaxPriceLabel()` "R1.5m", `sdTaxKmLabel()` "30k km").
+- URL values never change (`body_type[]=SUV`, `condition=used`); only labels come from here.
+
+## 3. One set of filter fields
+`views/partials/filter-fields.php` renders every car-search control: keyword (with the shared typeahead),
+condition, price, make, body type tiles, year, mileage, fuel, transmission, drivetrain, province.
+- Used by the Cars for sale sidebar, the desk storefront sidebar and the homepage hero search, so they have the
+  same labels, placeholders, options and look. Styles: `public.css` §19 "Filter fields"; the sidebar frame stays in
+  `browse.css`, the hero card's layout in `hero-search.css`.
+- Fields are 44 px tall (tap target) and use 16 px text on touch screens (no iOS zoom).
+
+## 4. Components (use these, don't make new ones)
+- Buttons: `.pub-btn` + `-primary` (blue) / `-accent` (orange, ink text) / `-ghost` / `-soft` / `-dark` /
+  `-on-ink` / `-whatsapp`, sizes `-sm` / `-lg`, `-full`. One primary action per view.
+- **Section "see all" links are always the ghost pill**: `pub-btn pub-btn-ghost pub-section__link`
+  ("All 1 412 cars →", "View all", "All organisations"). No bare text links in section heads.
+- Chips `.pub-chip`, segmented control `.pub-segment`, badges `.pub-badge`, vehicle card `sdVehicleCard()`,
+  body type icon `sdBodyTypeIcon()`, empty state `.pub-empty`, pagination, sort control and active-filter chips
+  (`public.css`).
+- No inline `<style>`, `<script>`, `style=""` or `on*=""`. The cookie banner and the finance calculator were the
+  last public pages with inline blocks; both now use files (`cookie-consent.css/.js`,
+  `finance-calculator.css/.js`). Still to do: `/how-it-works/sales-exec` (inline `style=""` throughout).
+
+## 5. Words and numbers
+- Thousands are separated with a space, South African style: "1 412 cars", "R 349 900", "25 000"
+  (`number_format($n, 0, '.', ' ')`; the live counts in JavaScript use `en-ZA`).
+- Body types, conditions and provinces use the taxonomy's labels; prices use `sdTaxPriceLabel()` in filters and
+  chips.
+
+## 6. Accessibility (WCAG 2.1 AA)
+- Text contrast at least 4.5:1. `--faint` is now `#5f6e85` (was `#7d8ba1`, 3.4:1); WhatsApp buttons are
+  `#117a3b` with white text (was `#1fb855`, 2.6:1). Orange buttons use ink text.
+- Links inside running text are underlined (consent lines in forms).
+- Every control has a name: icon-only buttons and range sliders carry `aria-label`.
+- After this pass every public page tested scores 100 for accessibility in Lighthouse.
+
+## 7. Performance
+- Fonts: the render-blocking Google Fonts `@import` in `global.css` was removed. Public pages load their fonts
+  asynchronously (`layout-public.php`); the portal and auth layouts link theirs in `<head>`.
+- Every local CSS/JS URL through `sdAsset()`; public HTML `private, no-cache`; `.htaccess` compresses and caches
+  assets for a year.
+- Photos are the dealers' own (SalesDesk doesn't host them), so they can't be resized; cards set width/height,
+  `loading="lazy"` and `decoding="async"`, and a car page's first photo is `fetchpriority="high"`. Layout shift is
+  0 on every page tested.
+- Lab results (Lighthouse, mobile, local copy, 1 Dec 2026): see the handover. The biggest remaining wins are
+  outside the pages: minified CSS/JS (no build step today) and the dealers' photo sizes.

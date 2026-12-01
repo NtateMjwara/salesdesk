@@ -714,5 +714,4 @@ $extraCss = '<link rel="preconnect" href="https://fonts.googleapis.com"><link re
 $extraJs  = ['/assets/js/how-it-works-brokers.js'];
 
 $pageContent = ob_get_clean();
-$navMode = 'pro';   // the professional pages' own navigation (buyer experience phase 2)
 require_once '../views/layout-public.php';

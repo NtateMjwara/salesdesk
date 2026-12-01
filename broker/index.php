@@ -96,6 +96,8 @@ require_once '../includes/visitor.php';
 require_once '../includes/functions.php';
 require_once '../includes/session.php';
 require_once '../includes/filter-whitelists.php';
+require_once '../includes/vehicle_taxonomy.php';
+require_once '../views/partials/filter-fields.php';
 require_once '../includes/buyer_search.php';
 require_once '../includes/desk-seo.php';
 require_once '../includes/structured-data.php';
@@ -546,18 +548,16 @@ $deskUrlFor = static function (array $set = [], array $remove = []) use ($curren
     return $deskPath . ($qs !== '' ? '?' . $qs : '');
 };
 
-$fmtR  = static fn(int $n): string => $n >= 1000000
-    ? 'R' . rtrim(rtrim(number_format($n / 1000000, 2), '0'), '.') . 'm'
-    : 'R' . number_format($n / 1000) . 'k';
-$fmtKm = static fn(int $n): string => number_format($n / 1000) . 'k km';
+$fmtR  = 'sdTaxPriceLabel';   // includes/vehicle_taxonomy.php
+$fmtKm = 'sdTaxKmLabel';
 
 $chips = [];
 if ($q)         $chips[] = ['“' . $q . '”', $deskUrlFor(['q' => null])];
-if ($condition) $chips[] = [ucfirst($condition), $deskUrlFor(['condition' => null])];
+if ($condition) $chips[] = [SD_TAX_CONDITIONS[$condition] ?? ucfirst($condition), $deskUrlFor(['condition' => null])];
 if ($make)      $chips[] = [$make, $deskUrlFor(['make' => null, 'model' => null])];
 foreach (sdSearchExtraChips($searchX) as [$label, $key]) $chips[] = [$label, $deskUrlFor([$key => null])];
 $typedAs = $typed !== '' ? sdSearchParse($typed)['label'] : '';
-foreach ($bodyTypesSelected as $v) $chips[] = [$v, $deskUrlFor([], ['body_type' => $v])];
+foreach ($bodyTypesSelected as $v) $chips[] = [sdTaxBodyLabel($v), $deskUrlFor([], ['body_type' => $v])];
 if ($priceMin !== null || $priceMax !== null) {
     $chips[] = [
         $priceMin !== null && $priceMax !== null ? $fmtR($priceMin) . ' – ' . $fmtR($priceMax)
@@ -583,12 +583,8 @@ foreach ($drivetrains as $v)   $chips[] = [$v, $deskUrlFor([], ['drivetrain' => 
 if ($province) $chips[] = [$province, $deskUrlFor(['province' => null])];
 
 // ── Filter presets / open sections (same shape as /cars-for-sale/) ──
-$pricePresets   = [50000, 100000, 150000, 200000, 250000, 300000, 400000, 500000, 600000, 750000, 1000000, 1500000, 2000000];
-$mileagePresets = [10000, 30000, 50000, 80000, 100000, 150000, 200000];
-foreach ([$priceMin, $priceMax] as $v)     if ($v !== null && !in_array($v, $pricePresets, true))   $pricePresets[] = $v;
-foreach ([$mileageMin, $mileageMax] as $v) if ($v !== null && !in_array($v, $mileagePresets, true)) $mileagePresets[] = $v;
-sort($pricePresets);
-sort($mileagePresets);
+$pricePresets   = sdTaxStepsWith(SD_TAX_PRICE_STEPS, [$priceMin, $priceMax]);       // includes/vehicle_taxonomy.php
+$mileagePresets = sdTaxStepsWith(SD_TAX_MILEAGE_STEPS, [$mileageMin, $mileageMax]);
 
 $openSection = [
     'condition' => true,
@@ -778,7 +774,7 @@ echo renderLocalBusinessSchema(
         <h2 class="ds-inventory__title" id="dsInvTitle">Cars on this desk</h2>
         <p class="ds-inventory__sub">
           <?php if ($deskCars > 0): ?>
-          <strong><?= number_format($deskCars) ?></strong> car<?= $deskCars === 1 ? '' : 's' ?> from verified dealerships, listed by <?= $e($brokerName) ?>
+          <strong><?= number_format($deskCars, 0, '.', ' ') ?></strong> car<?= $deskCars === 1 ? '' : 's' ?> from verified dealerships, listed by <?= $e($brokerName) ?>
           <?php else: ?>
           <?= $e($brokerName) ?> is still adding cars to this desk
           <?php endif; ?>
@@ -831,151 +827,29 @@ echo renderLocalBusinessSchema(
 
           <div class="sidebar-card__body">
 
-            <div class="filter-section filter-section--static">
-              <label class="filter-section-label" for="sidebarSearch">Keyword</label>
-              <div class="search-input-wrap">
-                <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-                <input class="search-input-sidebar" type="search" name="q" id="sidebarSearch"
-                       placeholder="e.g. Hilux 4x4 auto" value="<?= $e($q) ?>"
-                       autocomplete="off" enterkeyhint="search"
-                       data-typeahead-box="sidebarSearchBox"
-                       data-typeahead-params='{"salesdesk_id": <?= (int) $salesdeskId ?>}'>
-                <div id="sidebarSearchBox" class="typeahead-box" role="listbox" aria-label="Search suggestions"></div>
-              </div>
-            </div>
-
-            <details class="filter-section" <?= $openSection['condition'] ? 'open' : '' ?>>
-              <summary class="filter-section-label">Condition</summary>
-              <div class="pub-segment filter-segment" role="radiogroup" aria-label="Condition">
-                <?php foreach (['' => 'Any', 'used' => 'Used', 'new' => 'New', 'demo' => 'Demo'] as $val => $label): ?>
-                <label class="pub-segment__opt">
-                  <input type="radio" name="condition" value="<?= $val ?>" data-autosubmit <?= $condition === $val ? 'checked' : '' ?>>
-                  <span><?= $label ?></span>
-                </label>
-                <?php endforeach; ?>
-              </div>
-            </details>
-
-            <details class="filter-section" <?= $openSection['price'] ? 'open' : '' ?>>
-              <summary class="filter-section-label">Price</summary>
-              <div class="min-max-row">
-                <select class="filter-select" name="price_min" aria-label="Minimum price" data-autosubmit>
-                  <option value="">No min</option>
-                  <?php foreach ($pricePresets as $pp): ?>
-                  <option value="<?= $pp ?>" <?= $priceMin === $pp ? 'selected' : '' ?>><?= $fmtR($pp) ?></option>
-                  <?php endforeach; ?>
-                </select>
-                <span class="min-max-sep" aria-hidden="true">–</span>
-                <select class="filter-select" name="price_max" aria-label="Maximum price" data-autosubmit>
-                  <option value="">No max</option>
-                  <?php foreach ($pricePresets as $pp): ?>
-                  <option value="<?= $pp ?>" <?= $priceMax === $pp ? 'selected' : '' ?>><?= $fmtR($pp) ?></option>
-                  <?php endforeach; ?>
-                </select>
-              </div>
-            </details>
-
-            <?php if (!empty($makes)): ?>
-            <details class="filter-section" <?= $openSection['make'] ? 'open' : '' ?>>
-              <summary class="filter-section-label">Make</summary>
-              <select class="filter-select" name="make" aria-label="Make" data-autosubmit>
-                <option value="">All makes</option>
-                <?php foreach ($makes as $m): ?>
-                <option value="<?= $e($m) ?>" <?= $make === $m ? 'selected' : '' ?>><?= $e($m) ?></option>
-                <?php endforeach; ?>
-              </select>
-            </details>
-            <?php endif; ?>
-
-            <?php if (!empty($bodyTypes)): ?>
-            <details class="filter-section" <?= $openSection['body'] ? 'open' : '' ?>>
-              <summary class="filter-section-label">Body type</summary>
-              <div class="body-tile-grid">
-                <?php foreach ($bodyTypes as $bt): $on = in_array($bt, $bodyTypesSelected, true); ?>
-                <label class="body-tile <?= $on ? 'active' : '' ?>">
-                  <input class="sr-only" type="checkbox" name="body_type[]" value="<?= $e($bt) ?>" data-autosubmit <?= $on ? 'checked' : '' ?>>
-                  <?= sdBodyTypeIcon($bt, 'body-tile__icon') ?>
-                  <span><?= $e($bt) ?></span>
-                </label>
-                <?php endforeach; ?>
-              </div>
-            </details>
-            <?php endif; ?>
-
-            <details class="filter-section" <?= $openSection['year'] ? 'open' : '' ?>>
-              <summary class="filter-section-label">Year</summary>
-              <div class="min-max-row">
-                <select class="filter-select" name="year_min" aria-label="Year from" data-autosubmit>
-                  <option value="">From</option>
-                  <?php for ($y = $yearCeiling; $y >= $yearFloor; $y--): ?>
-                  <option value="<?= $y ?>" <?= $yearMin === $y ? 'selected' : '' ?>><?= $y ?></option>
-                  <?php endfor; ?>
-                </select>
-                <span class="min-max-sep" aria-hidden="true">–</span>
-                <select class="filter-select" name="year_max" aria-label="Year to" data-autosubmit>
-                  <option value="">To</option>
-                  <?php for ($y = $yearCeiling; $y >= $yearFloor; $y--): ?>
-                  <option value="<?= $y ?>" <?= $yearMax === $y ? 'selected' : '' ?>><?= $y ?></option>
-                  <?php endfor; ?>
-                </select>
-              </div>
-            </details>
-
-            <details class="filter-section" <?= $openSection['mileage'] ? 'open' : '' ?>>
-              <summary class="filter-section-label">Mileage</summary>
-              <div class="min-max-row">
-                <select class="filter-select" name="mileage_min" aria-label="Minimum mileage" data-autosubmit>
-                  <option value="">No min</option>
-                  <?php foreach ($mileagePresets as $mm): ?>
-                  <option value="<?= $mm ?>" <?= $mileageMin === $mm ? 'selected' : '' ?>><?= $fmtKm($mm) ?></option>
-                  <?php endforeach; ?>
-                </select>
-                <span class="min-max-sep" aria-hidden="true">–</span>
-                <select class="filter-select" name="mileage_max" aria-label="Maximum mileage" data-autosubmit>
-                  <option value="">No max</option>
-                  <?php foreach ($mileagePresets as $mm): ?>
-                  <option value="<?= $mm ?>" <?= $mileageMax === $mm ? 'selected' : '' ?>><?= $fmtKm($mm) ?></option>
-                  <?php endforeach; ?>
-                </select>
-              </div>
-            </details>
-
-            <?php
-            $chipGroups = [
-                ['fuel',  'Fuel type',    'fuel_type[]',    $fuelTypeWhitelist,     $fuelTypes],
-                ['trans', 'Transmission', 'transmission[]', $transmissionWhitelist, $transmissions],
-                ['drive', 'Drivetrain',   'drivetrain[]',   $drivetrainWhitelist,   $drivetrains],
-            ];
-            foreach ($chipGroups as [$key, $title, $name, $options, $selected]): ?>
-            <details class="filter-section" <?= $openSection[$key] ? 'open' : '' ?>>
-              <summary class="filter-section-label"><?= $title ?><?php if ($selected): ?> <span class="filter-section__count"><?= count($selected) ?></span><?php endif; ?></summary>
-              <div class="chip-row">
-                <?php foreach ($options as $opt): $on = in_array($opt, $selected, true); ?>
-                <label class="filter-chip <?= $on ? 'active' : '' ?>">
-                  <input class="sr-only" type="checkbox" name="<?= $name ?>" value="<?= $e($opt) ?>" data-autosubmit <?= $on ? 'checked' : '' ?>>
-                  <?= $e($opt) ?>
-                </label>
-                <?php endforeach; ?>
-              </div>
-            </details>
-            <?php endforeach; ?>
-
-            <?php if (!empty($provinces)): ?>
-            <details class="filter-section" <?= $openSection['province'] ? 'open' : '' ?>>
-              <summary class="filter-section-label">Province</summary>
-              <select class="filter-select" name="province" aria-label="Province" data-autosubmit>
-                <option value="">All provinces</option>
-                <?php foreach ($provinces as $pv): ?>
-                <option value="<?= $e($pv) ?>" <?= $province === $pv ? 'selected' : '' ?>><?= $e($pv) ?></option>
-                <?php endforeach; ?>
-              </select>
-            </details>
-            <?php endif; ?>
+            <?php // One set of filter fields for every car search (views/partials/filter-fields.php, Dec 2026).
+            $ff = ['autosubmit' => true];
+            echo sdFfKeyword($q, ['id' => 'sidebarSearch', 'typeahead_params' => json_encode(['salesdesk_id' => (int) $salesdeskId])]);
+            echo sdFfCondition($condition, $ff + ['open' => $openSection['condition']]);
+            echo sdFfPrice($priceMin, $priceMax, $ff + ['open' => $openSection['price']]);
+            if (!empty($makes)) {
+                echo sdFfMake($makes, $make, $ff + ['open' => $openSection['make']]);
+            }
+            echo sdFfBodyTypes($bodyTypes, $bodyTypesSelected, $ff + ['open' => $openSection['body']]);
+            echo sdFfYear($yearMin, $yearMax, $yearFloor, $yearCeiling, $ff + ['open' => $openSection['year']]);
+            echo sdFfMileage($mileageMin, $mileageMax, $ff + ['open' => $openSection['mileage']]);
+            echo sdFfFuel($fuelTypes, $ff + ['open' => $openSection['fuel']]);
+            echo sdFfTransmission($transmissions, $ff + ['open' => $openSection['trans']]);
+            echo sdFfDrivetrain($drivetrains, $ff + ['open' => $openSection['drive']]);
+            if (!empty($provinces)) {
+                echo sdFfProvince($provinces, $province, $ff + ['open' => $openSection['province']]);
+            }
+            ?>
           </div>
 
           <div class="sidebar-card__footer">
             <button type="submit" class="pub-btn pub-btn-primary pub-btn-full filter-apply-btn">
-              <span data-filter-apply-label>Show <?= number_format($total) ?> <?= $total === 1 ? 'car' : 'cars' ?></span>
+              <span data-filter-apply-label>Show <?= number_format($total, 0, '.', ' ') ?> <?= $total === 1 ? 'car' : 'cars' ?></span>
             </button>
           </div>
         </form>
@@ -996,8 +870,8 @@ echo renderLocalBusinessSchema(
 
           <p class="results-bar__count">
             <?php if ($total > 0): ?>
-            <span class="results-bar__count-num"><?= number_format($firstShown) ?>–<?= number_format($lastShown) ?></span>
-            of <?= number_format($total) ?>
+            <span class="results-bar__count-num"><?= number_format($firstShown, 0, '.', ' ') ?>–<?= number_format($lastShown, 0, '.', ' ') ?></span>
+            of <?= number_format($total, 0, '.', ' ') ?>
             <?php else: ?>
             No results
             <?php endif; ?>

@@ -162,18 +162,18 @@ $siteUrl = defined('SITE_URL') ? SITE_URL : 'https://salesdesk.co.za';
 
 if ($isIndependent) {
     $primary       = 'Independent Car Brokers in ' . ($province ?: 'South Africa');
-    $ogDescription = 'Independent car brokers on SalesDesk: ' . number_format($hubStats['desk_count'])
+    $ogDescription = 'Independent car brokers on SalesDesk: ' . number_format($hubStats['desk_count'], 0, '.', ' ')
                    . ' desks' . ($province ? ' including ' . $province : ' across South Africa')
-                   . ', ' . number_format($hubStats['car_count'])
+                   . ', ' . number_format($hubStats['car_count'], 0, '.', ' ')
                    . ' cars from verified dealers, any make. Pick a broker and enquire directly.';
 } else {
     $primary       = $hubName . ($brands !== '' && mb_stripos($hubName, $brands) === false ? ' — ' . $brands : '')
                    . ' Car Brokers' . ($province ? ' in ' . $province : '');
     $provList      = array_slice($provinces, 0, 3);
     $ogDescription = 'Find a ' . ($brands !== '' ? $brands . ' ' : '') . 'car broker from ' . $hubName . ': '
-                   . number_format($hubStats['desk_count']) . ' desk' . ($hubStats['desk_count'] === 1 ? '' : 's')
+                   . number_format($hubStats['desk_count'], 0, '.', ' ') . ' desk' . ($hubStats['desk_count'] === 1 ? '' : 's')
                    . ($provList ? ' in ' . implode(', ', $provList) . ($provinceTotal > 3 ? ' and more' : '') : '')
-                   . ', ' . number_format($hubStats['car_count']) . ' cars in stock. Compare desks and enquire directly.';
+                   . ', ' . number_format($hubStats['car_count'], 0, '.', ' ') . ' cars in stock. Compare desks and enquire directly.';
 }
 $pageTitle     = sdSeoTitle($primary, ['SalesDesk'], 60);
 $ogTitle       = $hubName . ' — SalesDesk';
@@ -290,8 +290,8 @@ if ($org) {
     </form>
 
     <ul class="dk-hero__stats">
-      <li><strong><?= number_format($hubStats['desk_count']) ?></strong> desk<?= $hubStats['desk_count'] === 1 ? '' : 's' ?></li>
-      <li><strong><?= number_format($hubStats['car_count']) ?></strong> cars in stock</li>
+      <li><strong><?= number_format($hubStats['desk_count'], 0, '.', ' ') ?></strong> desk<?= $hubStats['desk_count'] === 1 ? '' : 's' ?></li>
+      <li><strong><?= number_format($hubStats['car_count'], 0, '.', ' ') ?></strong> cars in stock</li>
       <?php if ($provinceTotal > 0): ?>
       <li><strong><?= $provinceTotal ?></strong> province<?= $provinceTotal === 1 ? '' : 's' ?></li>
       <?php endif; ?>
@@ -307,7 +307,7 @@ if ($org) {
        ══════════════════════════════════ -->
   <div class="dk-toolbar">
     <p class="dk-toolbar__count">
-      <strong><?= number_format($totalDesks) ?></strong>
+      <strong><?= number_format($totalDesks, 0, '.', ' ') ?></strong>
       desk<?= $totalDesks === 1 ? '' : 's' ?><?= $province ? ' in ' . $e($province) : '' ?><?= $q ? ' matching “' . $e($q) . '”' : '' ?>
     </p>
 

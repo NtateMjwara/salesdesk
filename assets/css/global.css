@@ -31,14 +31,13 @@
  *   UTL-2  .sd-container, .visually-hidden alias, [hidden] guard and
  *          reduced-motion global guard added.
  *
- * NOTE: the Google Fonts @import below is still render-blocking.
- * layout-app.php depends on it (it has no font <link> of its own), so
- * it stays until layout-app.php gets the same async font <link> that
- * layout-public.php already uses. Tracked for the Phase 5 sweep.
+ *   PERF   (Dec 2026) Google Fonts @import removed: each layout links its own fonts.
  */
 
-/* ── Google Fonts (single load) ────────────────────────── */
-@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,500;1,9..144,300&family=DM+Sans:wght@300;400;500;600&display=swap');
+/* ── Google Fonts ──────────────────────────────────────── */
+/* PERF (Dec 2026): the @import that was here blocked the first paint of every page (public, app and auth),
+   and on public pages it loaded fonts the public site never uses. Each layout now links its own fonts:
+   layout-public.php (async, Sora + DM Sans + DM Mono), layout-app.php and layout-auth.php (this same set). */
 
 /* ── Design tokens ─────────────────────────────────────── */
 :root {
@@ -72,7 +71,7 @@
   --text:        #0f1b2d;
   --text2:       #334155;
   --muted:       #5b6b82;
-  --faint:       #7d8ba1;   /* v3: was #94a3b8 (2.6:1) — now ≥3:1 on white */
+  --faint:       #5f6e85;   /* Dec 2026: was #7d8ba1 (3.4:1, failed AA for the small notes that use it); now ≥4.6:1 on white and the light greys */
 
   /* Surface */
   --bg:          #f4f6fa;
@@ -107,8 +106,8 @@
   --pur-b:       #ede9fe;
 
   /* Brand third-party */
-  --whatsapp:    #1fb855;
-  --whatsapp-dk: #169447;
+  --whatsapp:    #117a3b;   /* Dec 2026: was #1fb855 (white text 2.6:1); now 5.4:1, WCAG AA */
+  --whatsapp-dk: #0d6630;
 
   /* Typography */
   --mono:        'DM Mono', ui-monospace, monospace;

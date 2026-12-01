@@ -1088,7 +1088,6 @@ ob_start();
 $crPrefill = ['make' => $make, 'model' => $searchX['model'] ?? '', 'body_type' => $bodyTypesSelected[0] ?? '',
               'condition_type' => $condition, 'price_min' => $priceMin, 'price_max' => $priceMax, 'province' => $province];
 $crDeskId  = null;
-$crMakes   = array_keys($makes);
 $crPrices  = $pricePresets;
 ?>
       <?php $crEmpty = true; require __DIR__ . '/../views/partials/car-request-form.php'; ?>
@@ -1144,7 +1143,6 @@ $crPrices  = $pricePresets;
 $crPrefill = ['make' => $make, 'model' => $searchX['model'] ?? '', 'body_type' => $bodyTypesSelected[0] ?? '',
               'condition_type' => $condition, 'price_min' => $priceMin, 'price_max' => $priceMax, 'province' => $province];
 $crDeskId  = null;
-$crMakes   = array_keys($makes);
 $crPrices  = $pricePresets;
 ?>
       <?php $crEmpty = false; require __DIR__ . '/../views/partials/car-request-form.php'; ?>

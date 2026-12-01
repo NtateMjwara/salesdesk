@@ -123,6 +123,16 @@ const SD_CRON_JOBS = [
         'lock'   => 'sd_cron_pushes',
         'log'    => 'pushes.log',
     ],
+    'push_payouts_monthly' => [
+        'label'  => 'Push fee payouts (monthly)',
+        'what'   => 'On the 1st, schedules a payout for every broker with R500 or more in push fees earned by the end of last month (after the 10% fee). Smaller balances carry over; brokers without a bank account are reminded. Superadmins then pay them in Admin → Payouts.',
+        'script' => 'cron/push-payouts-monthly.php',
+        'cron'   => '40 5 1 * *',
+        'when'   => 'Monthly, 1st at 05:40',
+        'every'  => 44640,
+        'lock'   => 'sd_cron_push_payouts',
+        'log'    => 'push-payouts.log',
+    ],
 ];
 const SD_CRON_KEEP_DAYS = 90;
 const SD_CRON_OUTPUT_MAX = 60000;   // characters kept per run
@@ -183,6 +193,9 @@ function sdCronJobWork(string $job, string $operator): array
         case 'pushes_hourly':
             require_once $inc . '/pushes.php';
             return sdPushesRun();
+        case 'push_payouts_monthly':
+            require_once $inc . '/push_earnings.php';
+            return sdPushPayoutsRunMonthly();
     }
     throw new InvalidArgumentException("Unknown job: {$job}");
 }

@@ -54,7 +54,7 @@ c/                    legacy /c/ redirect shims only
 - `php -S` ignores `.htaccess`, so clean URLs and desk slugs won't route. Test through Apache (or a local
   Apache/MariaDB container) when routing matters.
 - Cron: `php cron/crm-alerts.php` (every 15 minutes), `billing-daily.php` (daily 02:15), `nudge-check.php` (daily
-  08:00), `popia-scrub.php` (Sundays 02:00), `motus-weekly.php` (Mondays 04:00), `westvaal-nightly.php` (daily 01:30), `broker-stock-weekly.php` (Mondays hourly 07:00–17:00), `car-requests.php` (daily 07:40), `reach-nightly.php` (daily 03:20), `pushes-hourly.php` (hourly at :07). All run through `includes/cron.php`; Admin → Scheduled jobs shows their runs,
+  08:00), `popia-scrub.php` (Sundays 02:00), `motus-weekly.php` (Mondays 04:00), `westvaal-nightly.php` (daily 01:30), `broker-stock-weekly.php` (Mondays hourly 07:00–17:00), `car-requests.php` (daily 07:40), `reach-nightly.php` (daily 03:20), `pushes-hourly.php` (hourly at :07), `push-payouts-monthly.php` (1st of the month, 05:40). All run through `includes/cron.php`; Admin → Scheduled jobs shows their runs,
   the exact crontab lines, and has "Run now".
 
 ## Conventions (follow these)
@@ -119,8 +119,8 @@ c/                    legacy /c/ redirect shims only
 
 **Database**
 - New migration = `db/00NN_name.sql`, idempotent (safe to re-run). Register it in `SD_MIGRATIONS` in
-  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0041** (pushes). The
-  next new one is 0042.
+  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0042** (push payouts). The
+  next new one is 0043.
 - Never drop tables holding real data without Sfiso's say-so. The October 2026 lean-up removed features but kept their tables.
 - Never run anything against production. Use a local copy.
 
@@ -170,7 +170,8 @@ Free sees the top 3 groups, paid plans the full report, groups under 3 buyers ne
 launch; push plan settings; Enterprise R4 500) and step 2 (0039: reach badges, `includes/reach.php`, Admin → Reach
 checks, nightly job) and step 3 (0040: push credit, `includes/credit.php`, EFT top-up invoices, exec limits,
 Admin → Push credit) and step 4 (0041: pushing, `includes/pushes.php`, Push cars / Pushed cars pages, hourly renewals,
-no commission on pushed placements). Steps 5–6 next. Buyer emails go through `includes/buyer_mail.php` (hourly limit per IP, unsubscribe headers).
+no commission on pushed placements) and step 5 (0042: push earnings, `includes/push_earnings.php`, R500 monthly payouts
+in Admin → Payouts). Step 6 (Stitch) next; paid distribution can launch. Buyer emails go through `includes/buyer_mail.php` (hourly limit per IP, unsubscribe headers).
 In progress: the **logged-in UX campaign** (`docs/ux/brief.md`, branch `claude/ux`). Phases 1 (design system, new app
 shell, UI kit), 2 (dealer and exec screens) and 3 (broker screens) are built. Phase 4 (admin) ships in two parts: part one
 (lists and detail pages, branch `claude/ux-admin`) and part two (Payouts, Plans, Dashboard, Audit, system pages and an

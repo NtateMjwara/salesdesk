@@ -16,6 +16,8 @@
  *     sdPricingCta(), so the page is sent with Cache-Control: private.
  *   • JSON-LD: one schema.org Service per audience with an Offer per plan,
  *     plus FAQPage (same answers as the visible FAQ).
+ *   • Paid distribution copy (headline, fee band, push FAQs) switches on by
+ *     itself when Elite is ticked "Offered" (sdPricingPushFacts()['live']).
  *
  * Styles: assets/css/pricing.css · Script: assets/js/pricing.js (audience
  * switch; without JS both audiences show, one under the other).
@@ -36,6 +38,7 @@ require_once 'includes/assets.php';   // sdAsset() for the stylesheet link
 header('Cache-Control: private, no-cache, max-age=0');
 
 $cat  = sdPricingCatalogue();
+$push = sdPricingPushFacts($cat);   // launch copy: live once Elite is "Offered" in Admin → Plans
 $role = !empty($_SESSION['user_id']) ? (string) ($_SESSION['user_role'] ?? '') : '';
 $fee  = $cat['fee_percent'];
 
@@ -94,11 +97,23 @@ $faqs[] = ['Is SalesDesk free to use?',
         ? 'Yes. Brokers and dealerships can join and use SalesDesk on the Free plan with no card and no contract. Paid plans are optional and only add room to grow.'
         : 'Yes. Brokers and dealerships can join SalesDesk free of charge, with no card and no contract.'];
 $faqs[] = ['How does SalesDesk make money?',
-    'A platform fee of ' . $fee . '% is deducted from the broker’s commission when a sale pays out. Dealerships are not charged the fee. Optional paid plans add more cars, networks and network tools.'];
+    $push['live']
+        ? 'SalesDesk takes a platform fee from what brokers earn: ' . $fee . '% of commission when a sale pays out, and ' . $push['fee'] . '% of push fees when a placement is paid. Dealerships pay no fee on top. Optional paid plans add more cars, networks and network tools.'
+        : 'A platform fee of ' . $fee . '% is deducted from the broker’s commission when a sale pays out. Dealerships are not charged the fee. Optional paid plans add more cars, networks and network tools.'];
+if ($push['live']) {
+    $faqs[] = ['What are push fees?',
+        'Dealerships on ' . $push['push_plans'] . ', and their sales executives, can pay to put cars on the desks of ' . $push['receive_plans'] . ' brokers. '
+        . 'On a Pro desk a push costs ' . $push['price'] . ' a car per 30 days and the car goes straight on. ' . $push['elite'] . ' brokers set their own price and choose which pushes to accept. '
+        . 'The broker earns the push fee less SalesDesk’s ' . $push['fee'] . '% (' . $push['net'] . ' of a ' . $push['price'] . ' push), paid monthly once ' . $push['payout_min'] . ' or more is due. '
+        . 'A pushed car earns no commission on the desk it was pushed to.'];
+    $faqs[] = ['How do dealerships pay for pushes?',
+        'From prepaid push credit. Top up from R100 and pay online or by EFT; each push draws on your credit, and a placement renews every 30 days until you stop it. '
+        . 'A business can let each sales executive spend its credit up to a monthly limit, and executives can also top up their own. Credit doesn’t expire and isn’t refunded.'];
+}
 $faqs[] = ['Do prices include VAT?', 'No. All prices are shown excluding VAT.'];
 if ($hasOnline) {
     $faqs[] = ['How do I pay for a paid plan?',
-        'Upgrade from the Plan page in your account. Plans sold online are billed monthly by card through PayFast, and you can cancel any time — you keep the plan until the end of the month you’ve paid for.'];
+        'Upgrade from the Plan page in your account. Plans sold online are billed monthly by card, and you can cancel any time — you keep the plan until the end of the month you’ve paid for.'];
 }
 if ($hasInvoiced) {
     $names = implode(' and ', array_map(static fn ($p) => $p['name'], array_filter($bizPlans, static fn ($p) => $p['is_invoiced'])));
@@ -119,7 +134,9 @@ if ($hasVip) {
 // ── Page meta ────────────────────────────────────────────────────
 $pageTitle      = 'Pricing | SalesDesk';
 $ogTitle        = 'SalesDesk pricing — free to start for brokers and dealerships';
-$ogDescription  = 'Start free on SalesDesk. Brokers earn commission on every sale; dealerships pay commission only when a car sells. Paid plans add more cars, networks and VIP network tools.';
+$ogDescription  = $push['live']
+    ? 'Start free on SalesDesk. Brokers earn commission on every sale, and on ' . $push['receive_plans'] . ' push fees from dealerships. Dealerships pay commission only on a sale, or push cars to the desks they choose.'
+    : 'Start free on SalesDesk. Brokers earn commission on every sale; dealerships pay commission only when a car sells. Paid plans add more cars, networks and VIP network tools.';
 $canonicalUrl   = (defined('SITE_URL') ? SITE_URL : '') . '/pricing';
 $shareUrl       = $canonicalUrl;
 $shareTitle     = $ogTitle;
@@ -138,11 +155,19 @@ ob_start();
 <section class="pr-hero">
   <div class="sd-container pr-hero__inner">
     <span class="pr-eyebrow">Pricing</span>
+    <?php if ($push['live']): ?>
+    <h1 class="pr-hero__title">Start free. Earn on every sale — and on your reach.</h1>
+    <p class="pr-hero__sub">
+      Brokers earn commission when a car sells. On <?= htmlspecialchars($push['receive_plans']) ?>, dealerships also pay to put cars on your desk.
+      Dealerships pay commission only on a sale, or push cars to the desks they choose.
+    </p>
+    <?php else: ?>
     <h1 class="pr-hero__title">Start free. Upgrade when you need more room.</h1>
     <p class="pr-hero__sub">
       Brokers earn commission on every car they sell. Dealerships pay commission only when a car sells.
       Paid plans are optional.
     </p>
+    <?php endif; ?>
 
     <?php if ($cat['ready'] && count($cat['audiences']) > 1): ?>
     <div class="pr-switch" role="group" aria-label="Show pricing for" data-pr-switch data-initial="<?= htmlspecialchars($initial) ?>">
@@ -178,9 +203,15 @@ ob_start();
         <?= $isBroker ? 'Sell cars without owning stock' : 'Get a national sales force for your stock' ?>
       </h2>
       <p class="pr-sec-sub">
+        <?php if ($push['live']): ?>
+        <?= $isBroker
+            ? 'Add cars from verified dealerships to your desk and earn commission when they sell. On ' . htmlspecialchars($push['receive_plans']) . ', dealerships also pay to put cars on your desk.'
+            : 'List your cars once. Brokers across the country bring you buyers: pay commission only on a sale, or push cars to the desks you choose.' ?>
+        <?php else: ?>
         <?= $isBroker
             ? 'Add cars from verified dealerships to your desk, share them and earn commission when they sell.'
             : 'List your cars once. Brokers across the country bring you buyers, and you pay commission only on a sale.' ?>
+        <?php endif; ?>
       </p>
     </div>
 
@@ -293,7 +324,9 @@ ob_start();
             <tr>
               <th scope="row">Platform fee</th>
               <?php foreach ($plans as $p): ?>
-              <td<?= $p['featured'] ? ' class="is-featured"' : '' ?>><?= $isBroker ? $fee . '% of commission' : 'None' ?></td>
+              <td<?= $p['featured'] ? ' class="is-featured"' : '' ?>><?= !$isBroker ? 'None'
+                  : (empty($p['cells']['max_pushed_cars']['on']) ? $fee . '% of commission'
+                  : ($fee === $push['fee'] ? $fee . '% of commission and push fees' : $fee . '% of commission, ' . $push['fee'] . '% of push fees')) ?></td>
               <?php endforeach; ?>
             </tr>
             <tr>
@@ -321,10 +354,21 @@ ob_start();
     </div>
     <div class="pr-fee__text">
       <h2 class="pr-fee__title">We earn when you earn</h2>
+      <?php if ($push['live']): ?>
+      <p>
+        <?php if ($fee === $push['fee']): ?>
+        SalesDesk takes <?= $fee ?>% of what brokers earn: of commission when a sale pays out, and of push fees when a placement is paid.
+        <?php else: ?>
+        SalesDesk takes <?= $fee ?>% of a broker’s commission when a sale pays out, and <?= $push['fee'] ?>% of push fees when a placement is paid.
+        <?php endif; ?>
+        Dealerships pay no fee on top: a commission or a push costs exactly the price shown, and there’s no cost per lead.
+      </p>
+      <?php else: ?>
       <p>
         On every plan, SalesDesk takes <?= $fee ?>% of the broker’s commission when a sale pays out.
         Dealerships aren’t charged the fee, there’s no cost per lead, and no one pays anything for a car that doesn’t sell.
       </p>
+      <?php endif; ?>
     </div>
   </div>
 </section>

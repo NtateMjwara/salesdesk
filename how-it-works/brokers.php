@@ -1,12 +1,17 @@
 <?php
 /**
  * SalesDesk — How It Works: Auto Brokers / Promoters
- * Route: /how-it-works/brokers.php
+ * Route: /how-it-works/brokers
  *
  * Repositioned pitch (v2): SalesDesk as your own vehicle marketplace —
  * "own a marketplace without owning a vehicle" — rather than a plain
  * commission/affiliate explainer.
  *
+ * Paid distribution (push fees): the "Get paid for your reach" section, the
+ * calculator's Push fees tab and the push FAQs show once Elite is ticked
+ * "Offered" in Admin → Plans (sdPricingPushFacts()['live']).
+ *
+ * Styles: assets/css/how-it-works-brokers.css · Script: assets/js/how-it-works-brokers.js
  * No auth required. Wired into layout-public.php (nav + real site footer).
  */
 
@@ -16,6 +21,7 @@ require_once '../includes/security.php';
 require_once '../includes/visitor.php';
 require_once '../includes/functions.php';
 require_once '../includes/session.php';
+require_once '../includes/assets.php';   // sdAsset()
 
 applyCachePolicy('public');
 $visitor = initVisitorSession();
@@ -23,7 +29,7 @@ $visitor = initVisitorSession();
 $pageTitle     = 'How It Works for Brokers | SalesDesk';
 $ogTitle       = 'Own a Vehicle Marketplace — Without Owning a Vehicle | SalesDesk';
 $ogDescription = 'Build your own automotive business using inventory from verified dealerships across South Africa. No stock, no premises, no employees, no capital — just your network.';
-$canonicalUrl  = (defined('SITE_URL') ? SITE_URL : 'https://salesdesk.co.za') . '/how-it-works/brokers.php';
+$canonicalUrl  = (defined('SITE_URL') ? SITE_URL : 'https://salesdesk.co.za') . '/how-it-works/brokers';
 $layoutVariant  = 'wide';
 $showBreadcrumb = true;
 $breadcrumbs    = [
@@ -32,8 +38,10 @@ $breadcrumbs    = [
 ];
 
 $defaultFee = 10;
-$pricingLine = 'Free';            // Pricing page: "Free plan, or Pro from R149/month (optional)"
+$pricingLine = 'Free';            // Pricing page: "Free plan, or Pro from R99/month (optional)"
 $freeCars    = null;              // Free plan's desk-car limit (brokers)
+$push        = ['live' => false]; // paid distribution launch copy (sdPricingPushFacts())
+$pushPlans   = [];                // broker plans that receive pushes, for the reach section
 try {
     require_once '../includes/database.php';
     require_once '../includes/functions.php';
@@ -45,6 +53,14 @@ try {
     $pricingLine = sdPricingSummaryLine($pricingCat, 'broker');
     $freeCars    = sdPricingFreeLimit($pricingCat, 'broker', 'max_desk_cars');
     $paidPlan    = $pricingCat['audiences']['broker']['from_paid'] ?? null;
+    $push        = sdPricingPushFacts($pricingCat);
+    if ($push['live']) {
+        foreach ($pricingCat['audiences']['broker']['plans'] as $p) {
+            if (!empty($p['cells']['max_pushed_cars']['on'])) {
+                $pushPlans[] = $p;
+            }
+        }
+    }
 } catch (Throwable) {}
 $paidPlan = $paidPlan ?? null;
 
@@ -52,38 +68,6 @@ ob_start();
 ?>
 
 <div class="bpv2-page">
-
-<!-- ═══════════════════════════════════════════════════════
-     ROLE SWITCHER (sitewide pattern — unchanged colours)
-     ═══════════════════════════════════════════════════════ --
-<div class="bpv2-wrap" style="padding-top:1.6rem;">
-  <div style="display:flex;gap:8px;justify-content:center;margin-bottom:0;flex-wrap:wrap;">
-    <a href="/how-it-works/brokers.php"
-       style="display:inline-flex;align-items:center;gap:6px;padding:8px 18px;
-              background:#0f4c9e;color:#fff;border-radius:999px;
-              font-size:13px;font-weight:700;text-decoration:none;font-family:'Space Grotesk',sans-serif;">
-      <i class="fa-solid fa-id-card"></i> Brokers
-    </a>
-    <a href="/how-it-works/dealers.php"
-       style="display:inline-flex;align-items:center;gap:6px;padding:8px 18px;
-              background:#fff;color:#64748b;border:1.5px solid #e2e8f0;
-              border-radius:999px;font-size:13px;font-weight:600;text-decoration:none;
-              transition:all .18s;font-family:'Space Grotesk',sans-serif;"
-       onmouseover="this.style.borderColor='#0f4c9e';this.style.color='#0f4c9e'"
-       onmouseout="this.style.borderColor='#e2e8f0';this.style.color='#64748b'">
-      <i class="fa-solid fa-building-user"></i> Dealers
-    </a>
-    <a href="/how-it-works/sales-exec.php"
-       style="display:inline-flex;align-items:center;gap:6px;padding:8px 18px;
-              background:#fff;color:#64748b;border:1.5px solid #e2e8f0;
-              border-radius:999px;font-size:13px;font-weight:600;text-decoration:none;
-              transition:all .18s;font-family:'Space Grotesk',sans-serif;"
-       onmouseover="this.style.borderColor='#0f4c9e';this.style.color='#0f4c9e'"
-       onmouseout="this.style.borderColor='#e2e8f0';this.style.color='#64748b'">
-      <i class="fa-solid fa-user-tie"></i> Sales Executives
-    </a>
-  </div>
-</div>-->
 
 <!-- ═══════════════════════════════════════════════════════
      HERO — row on desktop (text left / storefront right),
@@ -108,10 +92,10 @@ ob_start();
         </div>
 
         <div class="bpv2-hero-actions">
-          <a href="/auth/register.php" class="bpv2-btn bpv2-btn-primary">
+          <a href="/auth/register" class="bpv2-btn bpv2-btn-primary">
             <i class="fa-solid fa-rocket"></i> Create my free SalesDesk
           </a>
-          <a href="/c/" class="bpv2-btn bpv2-btn-ghost">
+          <a href="/cars-for-sale/" class="bpv2-btn bpv2-btn-ghost">
             Browse available cars
           </a>
         </div>
@@ -151,7 +135,7 @@ ob_start();
               <circle cx="368" cy="88" r="4.5" fill="#F2A93B"/>
               <circle cx="384" cy="88" r="4.5" fill="#39C56A"/>
               <rect x="410" y="80" width="290" height="16" rx="7" fill="rgba(255,255,255,0.08)"/>
-              <text x="420" y="92.5" font-family="IBM Plex Mono, monospace" font-size="11" fill="rgba(255,255,255,0.55)">yourname.salesdesk.co.za</text>
+              <text x="420" y="92.5" font-family="IBM Plex Mono, monospace" font-size="11" fill="rgba(255,255,255,0.55)">salesdesk.co.za/yourname</text>
 
               <text x="352" y="138" font-family="Space Grotesk, sans-serif" font-size="18" font-weight="600" fill="#FFFFFF">Your Motors Marketplace</text>
               <text x="352" y="159" font-family="Inter, sans-serif" font-size="12" fill="rgba(255,255,255,0.5)">142 vehicles &middot; browse, filter, enquire</text>
@@ -209,7 +193,7 @@ ob_start();
       <div class="bpv2-barrier"><div class="bpv2-old">Invest in vehicles</div><div class="bpv2-new">Invest in relationships</div></div>
       <div class="bpv2-barrier"><div class="bpv2-old">Manage inventory</div><div class="bpv2-new">Choose which vehicles to feature</div></div>
       <div class="bpv2-barrier"><div class="bpv2-old">Pay overheads</div><div class="bpv2-new">Grow your audience</div></div>
-      <div class="bpv2-barrier"><div class="bpv2-old">Chase a salary</div><div class="bpv2-new">Earn a commission per sale</div></div>
+      <div class="bpv2-barrier"><div class="bpv2-old">Chase a salary</div><div class="bpv2-new"><?= $push['live'] ? 'Earn on every sale, and on your reach' : 'Earn a commission per sale' ?></div></div>
     </div>
   </div>
 </section>
@@ -338,13 +322,13 @@ ob_start();
 <hr class="bpv2-divider">
 
 <!-- ═══════════════════════════════════════════════════════
-     SCALE BEYOND YOURSELF
+     SELL FOR THE NETWORKS YOU TRUST (brokers never own or create organisations)
      ═══════════════════════════════════════════════════════ -->
 <section class="bpv2-section">
   <div class="bpv2-wrap">
-    <div class="bpv2-kicker-light">Scale beyond yourself</div>
-    <h2 class="bpv2-title">Build more than a marketplace. Build an organisation.</h2>
-    <p class="bpv2-lead">As your SalesDesk grows, invite other promoters to join your organisation. Create your own sales team, monitor performance, and share opportunities — whether you stay a solo entrepreneur or build a nationwide network.</p>
+    <div class="bpv2-kicker-light">Business networks</div>
+    <h2 class="bpv2-title">Sell for the dealerships and brands you trust.</h2>
+    <p class="bpv2-lead">Dealerships and brands run their own broker networks on SalesDesk. Join the ones you sell for: VIP networks add perks such as network-only stock, a bonus on top of commission and a VIP badge on your desk. Joining a network never limits what else you can list — how many you can join depends on your plan (<a href="/pricing#brokers">see pricing</a>).</p>
     <div class="bpv2-team-diagram">
       <svg viewBox="0 0 520 160" xmlns="http://www.w3.org/2000/svg">
         <circle cx="60" cy="80" r="26" fill="#0B1220"/>
@@ -356,11 +340,11 @@ ob_start();
         </g>
         <g font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#59616D">
           <circle cx="240" cy="30" r="16" fill="#F4F5F8" stroke="#E3E6EC"/>
-          <text x="264" y="34">Promoter</text>
+          <text x="264" y="34">Dealer network</text>
           <circle cx="240" cy="80" r="16" fill="#F4F5F8" stroke="#E3E6EC"/>
-          <text x="264" y="84">Promoter</text>
+          <text x="264" y="84">Brand network</text>
           <circle cx="240" cy="130" r="16" fill="#F4F5F8" stroke="#E3E6EC"/>
-          <text x="264" y="134">Promoter</text>
+          <text x="264" y="134">Dealer network</text>
         </g>
         <g stroke="#F2A93B" stroke-width="1" opacity="0.3">
           <line x1="256" y1="30" x2="360" y2="15"/>
@@ -380,117 +364,146 @@ ob_start();
 
 <hr class="bpv2-divider">
 
+<?php if ($push['live']): ?>
 <!-- ═══════════════════════════════════════════════════════
-     WHAT YOU CAN EARN
+     GET PAID FOR YOUR REACH (paid distribution)
      ═══════════════════════════════════════════════════════ -->
-<section class="bpv2-section-tight">
+<section class="bpv2-section" id="push-fees">
   <div class="bpv2-wrap">
-    <div class="bpv2-kicker-light">Your potential return</div>
-    <h2 class="bpv2-title" style="font-size:21px;">See what you could earn.</h2>
-    <p class="bpv2-lead" style="margin-bottom:1.4rem;">Move the sliders to match a real listing — the numbers update as you go.</p>
+    <div class="bpv2-kicker-light">Paid distribution</div>
+    <h2 class="bpv2-title">Get paid for your reach, not only your sales.</h2>
+    <p class="bpv2-lead">On <?= htmlspecialchars($push['receive_plans']) ?>, dealerships pay to put their cars on your desk. You earn for every 30 days a car stays on, whether or not it sells. Your own picks still earn commission as before.</p>
 
-    <div class="bpv2-calc-card">
-      <div class="bpv2-calc-controls">
-        <div class="bpv2-calc-field">
-          <label>Car sale price</label>
-          <input type="range" id="bpv2CalcPrice" min="50000" max="2000000" step="25000" value="350000">
-          <div class="bpv2-calc-range-labels"><span>R50k</span><span>R2m</span></div>
-          <div class="bpv2-calc-value" id="bpv2CalcPriceDisplay">R&nbsp;350&nbsp;000</div>
+    <div class="bpv2-push-plans">
+      <?php foreach ($pushPlans as $pp): ?>
+      <div class="bpv2-push-plan">
+        <div class="bpv2-push-plan-head">
+          <span class="bpv2-push-plan-name"><?= htmlspecialchars($pp['name']) ?></span>
+          <span class="bpv2-push-plan-price"><?= htmlspecialchars($pp['price_text'] . $pp['per_text']) ?></span>
         </div>
-        <div class="bpv2-calc-field">
-          <label>Commission rate</label>
-          <input type="range" id="bpv2CalcComm" min="0.5" max="5" step="0.5" value="2.5">
-          <div class="bpv2-calc-range-labels"><span>0.5%</span><span>5%</span></div>
-          <div class="bpv2-calc-value" id="bpv2CalcCommDisplay">2.5%</div>
-        </div>
+        <ul class="bpv2-push-plan-list">
+          <?php foreach ($pp['features'] as $f): if (!in_array($f['key'], ['max_pushed_cars', 'max_push_dealers', 'push_control'], true)) continue; ?>
+          <li><i class="fa-solid fa-check" aria-hidden="true"></i><span><?= htmlspecialchars($f['text']) ?></span></li>
+          <?php endforeach; ?>
+        </ul>
       </div>
+      <?php endforeach; ?>
+    </div>
 
-      <div class="bpv2-calc-toggle">
-        <label class="bpv2-calc-radio">
-          <input type="radio" name="bpv2CalcType" value="single" checked> Single deal
-        </label>
-        <label class="bpv2-calc-radio">
-          <input type="radio" name="bpv2CalcType" value="monthly"> Monthly (<span id="bpv2DealsPerMonth">3</span> deals)
-        </label>
-      </div>
-
-      <div class="bpv2-calc-deals-wrap" id="bpv2MonthlySliderWrap">
-        <input type="range" id="bpv2CalcDeals" min="1" max="20" step="1" value="3">
-        <div class="bpv2-calc-range-labels"><span>1 deal</span><span>20 deals</span></div>
-      </div>
-
-      <div class="bpv2-calc-results">
-        <div class="bpv2-calc-result">
-          <span>Gross commission</span>
-          <strong id="bpv2CalcGross">—</strong>
-        </div>
-        <div class="bpv2-calc-result">
-          <span>Platform fee (<?= $defaultFee ?>%)</span>
-          <strong id="bpv2CalcFee" class="bpv2-calc-neg">—</strong>
-        </div>
-        <div class="bpv2-calc-result bpv2-calc-highlight">
-          <span>You receive</span>
-          <strong id="bpv2CalcNet">—</strong>
-        </div>
-      </div>
-      <p class="bpv2-calc-note">Illustrative only. Actual commission is set by the dealer and varies per listing. EFT paid within 7 business days of deal confirmation.</p>
+    <div class="bpv2-push-facts">
+      <div class="bpv2-push-fact"><strong>You keep <?= 100 - (int) $push['fee'] ?>%</strong><span><?= htmlspecialchars($push['net']) ?> of every <?= htmlspecialchars($push['price']) ?> push. SalesDesk’s fee is <?= (int) $push['fee'] ?>%, the same as on commission.</span></div>
+      <div class="bpv2-push-fact"><strong>Paid monthly</strong><span>Into your own bank account once <?= htmlspecialchars($push['payout_min']) ?> or more is due. Less carries over to the next month.</span></div>
+      <div class="bpv2-push-fact"><strong>Reach badges</strong><span>Silver, Gold and Platinum, from your verified followers and the leads your desk brings in. Dealers see your badge and numbers when they choose where to push.</span></div>
+      <div class="bpv2-push-fact"><strong>No commission on pushes</strong><span>A pushed car earns no commission on the desk it was pushed to. The push fee is what it pays you.</span></div>
     </div>
   </div>
 </section>
 
-<script>
-(function () {
-  var priceEl     = document.getElementById('bpv2CalcPrice');
-  var commEl      = document.getElementById('bpv2CalcComm');
-  var dealsEl     = document.getElementById('bpv2CalcDeals');
-  var pDisp       = document.getElementById('bpv2CalcPriceDisplay');
-  var cDisp       = document.getElementById('bpv2CalcCommDisplay');
-  var dDisp       = document.getElementById('bpv2DealsPerMonth');
-  var grossEl     = document.getElementById('bpv2CalcGross');
-  var feeEl       = document.getElementById('bpv2CalcFee');
-  var netEl       = document.getElementById('bpv2CalcNet');
-  var typeRadios  = document.querySelectorAll('input[name="bpv2CalcType"]');
-  var monthlyWrap = document.getElementById('bpv2MonthlySliderWrap');
-  var fee         = <?= $defaultFee ?>;
+<hr class="bpv2-divider">
 
-  function fmt(n) {
-    return 'R\u00a0' + Math.round(n).toLocaleString('en-ZA');
-  }
+<?php endif; ?>
+<!-- ═══════════════════════════════════════════════════════
+     WHAT YOU CAN EARN
+     ═══════════════════════════════════════════════════════ -->
+<?php /* Commission tab always; Push fees tab once paid distribution is live.
+         Script: assets/js/how-it-works-brokers.js (reads data-fee / data-push-*). */ ?>
+<section class="bpv2-section-tight">
+  <div class="bpv2-wrap">
+    <div class="bpv2-kicker-light">Your potential return</div>
+    <h2 class="bpv2-title bpv2-title-sm">See what you could earn.</h2>
+    <p class="bpv2-lead bpv2-lead-calc">Move the sliders to match a real listing — the numbers update as you go.</p>
 
-  function calc() {
-    var price = parseFloat(priceEl.value);
-    var comm  = parseFloat(commEl.value);
-    var type  = document.querySelector('input[name="bpv2CalcType"]:checked').value;
-    var deals = parseInt(dealsEl.value, 10);
-    var mult  = type === 'monthly' ? deals : 1;
+    <div class="bpv2-calc-card" data-bpv2-calc
+         data-fee="<?= (int) $defaultFee ?>"
+         <?php if ($push['live']): ?>data-push-fee="<?= (int) $push['fee'] ?>" data-push-price="<?= (int) SD_PUSH_FEE_CENTS ?>"<?php endif; ?>>
 
-    var gross  = price * (comm / 100) * mult;
-    var feeAmt = gross * (fee / 100);
-    var net    = gross - feeAmt;
+      <?php if ($push['live']): ?>
+      <div class="bpv2-calc-toggle bpv2-calc-mode" role="radiogroup" aria-label="Earnings from">
+        <label class="bpv2-calc-radio">
+          <input type="radio" name="bpv2CalcMode" value="commission" checked> Commission on sales
+        </label>
+        <label class="bpv2-calc-radio">
+          <input type="radio" name="bpv2CalcMode" value="push"> Push fees (<?= htmlspecialchars($push['receive_plans']) ?>)
+        </label>
+      </div>
+      <?php endif; ?>
 
-    pDisp.textContent   = 'R\u00a0' + Math.round(price).toLocaleString('en-ZA');
-    cDisp.textContent   = comm.toFixed(1) + '%';
-    dDisp.textContent   = deals;
-    grossEl.textContent = fmt(gross);
-    feeEl.textContent   = '\u2212\u00a0' + fmt(feeAmt);
-    netEl.textContent   = fmt(net);
-  }
+      <div data-bpv2-panel="commission">
+        <div class="bpv2-calc-controls">
+          <div class="bpv2-calc-field">
+            <label for="bpv2CalcPrice">Car sale price</label>
+            <input type="range" id="bpv2CalcPrice" min="50000" max="2000000" step="25000" value="350000">
+            <div class="bpv2-calc-range-labels"><span>R50k</span><span>R2m</span></div>
+            <div class="bpv2-calc-value" id="bpv2CalcPriceDisplay">R&nbsp;350&nbsp;000</div>
+          </div>
+          <div class="bpv2-calc-field">
+            <label for="bpv2CalcComm">Commission rate</label>
+            <input type="range" id="bpv2CalcComm" min="0.5" max="5" step="0.5" value="2.5">
+            <div class="bpv2-calc-range-labels"><span>0.5%</span><span>5%</span></div>
+            <div class="bpv2-calc-value" id="bpv2CalcCommDisplay">2.5%</div>
+          </div>
+        </div>
 
-  [priceEl, commEl, dealsEl].forEach(function (el) {
-    el.addEventListener('input', calc);
-  });
+        <div class="bpv2-calc-toggle">
+          <label class="bpv2-calc-radio">
+            <input type="radio" name="bpv2CalcType" value="single" checked> Single deal
+          </label>
+          <label class="bpv2-calc-radio">
+            <input type="radio" name="bpv2CalcType" value="monthly"> Monthly (<span id="bpv2DealsPerMonth">3</span> deals)
+          </label>
+        </div>
 
-  typeRadios.forEach(function (r) {
-    r.addEventListener('change', function () {
-      monthlyWrap.style.display = r.value === 'monthly' ? 'block' : 'none';
-      calc();
-    });
-  });
+        <div class="bpv2-calc-deals-wrap" id="bpv2MonthlySliderWrap" hidden>
+          <input type="range" id="bpv2CalcDeals" min="1" max="20" step="1" value="3" aria-label="Deals per month">
+          <div class="bpv2-calc-range-labels"><span>1 deal</span><span>20 deals</span></div>
+        </div>
 
-  monthlyWrap.style.display = 'none';
-  calc();
-})();
-</script>
+        <div class="bpv2-calc-results">
+          <div class="bpv2-calc-result">
+            <span>Gross commission</span>
+            <strong id="bpv2CalcGross">—</strong>
+          </div>
+          <div class="bpv2-calc-result">
+            <span>Platform fee (<?= (int) $defaultFee ?>%)</span>
+            <strong id="bpv2CalcFee" class="bpv2-calc-neg">—</strong>
+          </div>
+          <div class="bpv2-calc-result bpv2-calc-highlight">
+            <span>You receive</span>
+            <strong id="bpv2CalcNet">—</strong>
+          </div>
+        </div>
+        <p class="bpv2-calc-note">Illustrative only. Actual commission is set by the dealer and varies per listing. EFT paid within 7 business days of deal confirmation.</p>
+      </div>
+
+      <?php if ($push['live']): ?>
+      <div data-bpv2-panel="push" hidden>
+        <div class="bpv2-calc-field bpv2-calc-field-wide">
+          <label for="bpv2PushCars">Pushed cars on your desk</label>
+          <input type="range" id="bpv2PushCars" min="100" max="25000" step="100" value="1000">
+          <div class="bpv2-calc-range-labels"><span>100</span><span>25 000</span></div>
+          <div class="bpv2-calc-value" id="bpv2PushCarsDisplay">1&nbsp;000 cars at <?= htmlspecialchars($push['price']) ?></div>
+        </div>
+
+        <div class="bpv2-calc-results">
+          <div class="bpv2-calc-result">
+            <span>Push fees per 30 days</span>
+            <strong id="bpv2PushGross">—</strong>
+          </div>
+          <div class="bpv2-calc-result">
+            <span>Platform fee (<?= (int) $push['fee'] ?>%)</span>
+            <strong id="bpv2PushFee" class="bpv2-calc-neg">—</strong>
+          </div>
+          <div class="bpv2-calc-result bpv2-calc-highlight">
+            <span>You receive</span>
+            <strong id="bpv2PushNet">—</strong>
+          </div>
+        </div>
+        <p class="bpv2-calc-note">Illustrative only, at the Pro price of <?= htmlspecialchars($push['price']) ?> a car per 30 days; <?= htmlspecialchars($push['elite']) ?> brokers set their own price. Dealers choose which desks to push to, so pushes aren’t guaranteed. Paid monthly once <?= htmlspecialchars($push['payout_min']) ?> or more is due.</p>
+      </div>
+      <?php endif; ?>
+    </div>
+  </div>
+</section>
 
 <!-- ═══════════════════════════════════════════════════════
      WHAT IT COSTS
@@ -502,8 +515,13 @@ ob_start();
       <tr><td class="bpv2-cost-label">Setup and registration</td><td class="bpv2-cost-val bpv2-green">Free</td></tr>
       <tr><td class="bpv2-cost-label">Monthly plan</td><td class="bpv2-cost-val bpv2-green"><?= htmlspecialchars($pricingLine) ?> — <a href="/pricing">see pricing</a></td></tr>
       <tr><td class="bpv2-cost-label">Stock or capital required</td><td class="bpv2-cost-val bpv2-green">None — you never own the vehicles</td></tr>
+      <?php if ($push['live']): ?>
+      <tr><td class="bpv2-cost-label">Platform fee</td><td class="bpv2-cost-val"><?= (int) $defaultFee ?>% of your commission at payout<?= (int) $push['fee'] === (int) $defaultFee ? ', and of push fees' : ', and ' . (int) $push['fee'] . '% of push fees' ?></td></tr>
+      <tr><td class="bpv2-cost-label">Cost per lead that doesn't close</td><td class="bpv2-cost-val bpv2-green">R0 — you never pay for leads</td></tr>
+      <?php else: ?>
       <tr><td class="bpv2-cost-label">Platform fee</td><td class="bpv2-cost-val"><?= $defaultFee ?>% deducted from your commission at payout</td></tr>
       <tr><td class="bpv2-cost-label">Cost per lead that doesn't close</td><td class="bpv2-cost-val bpv2-green">R0 — you only earn on concluded sales</td></tr>
+      <?php endif; ?>
     </table>
   </div>
 </section>
@@ -539,7 +557,7 @@ ob_start();
 <section class="bpv2-section-tight">
   <div class="bpv2-wrap">
     <div class="bpv2-kicker-light">Your commission is protected</div>
-    <h2 class="bpv2-title" style="font-size:21px;">Recognised from first enquiry to final payout.</h2>
+    <h2 class="bpv2-title bpv2-title-sm">Recognised from first enquiry to final payout.</h2>
     <div class="bpv2-trust-strip">
       <span class="bpv2-trust-pill"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Attribution locked at first enquiry</span>
       <span class="bpv2-trust-pill"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>POPIA compliant</span>
@@ -570,12 +588,12 @@ ob_start();
           'No. SalesDesk is designed for independent promoters who act as lead generators, not sellers. You\'re connecting buyers with dealerships — the dealer handles the actual transaction, finance, and legal transfer. No licence, certification, or automotive background is required.'
         ],
         [
-          'What if a buyer contacts the dealer directly after clicking my link?',
-          'Your attribution is locked the moment the buyer submits an enquiry through your tracked link. If they later call the dealer directly, the lead is already recorded under your code. The dealer cannot reassign it — attribution is immutable once set.'
+          'What if a buyer contacts the dealer directly after enquiring through my desk?',
+          'Your attribution is locked the moment the buyer submits an enquiry through your desk. If they later call the dealer directly, the lead is already recorded under your desk. The dealer cannot reassign it — attribution is immutable once set.'
         ],
         [
-          'What if two promoters share the same car?',
-          'Each promoter gets their own unique tracking code for every car they add. Attribution goes to whichever promoter\'s link the buyer clicked first. If a buyer was already attributed to someone else, a later click from another promoter\'s link doesn\'t override that — first click wins.'
+          'What if two brokers share the same car?',
+          'Each broker shares the car from their own desk. The lead goes to the desk the buyer enquires through: if a buyer looks at the car on one desk and then enquires through another, the desk they enquired through gets the lead. Once the enquiry is submitted, it\'s locked to that desk and can\'t be moved.'
         ],
         [
           'How many vehicles can I have on my SalesDesk at once?',
@@ -583,26 +601,45 @@ ob_start();
               ? 'On the Free plan you can have up to ' . number_format($freeCars, 0, '.', ' ') . ' cars on your desk at once.'
                 . ($paidPlan ? ' ' . htmlspecialchars($paidPlan['name']) . ' raises the limit — <a href="/pricing#brokers">see pricing</a>.' : '')
               : 'There is no limit on the cars you can have on your desk. <a href="/pricing#brokers">See pricing</a>.')
+          . ($push['live'] ? ' Cars dealerships push to your desk don\'t count towards your own limit.' : '')
         ],
         [
           'Is there a monthly fee or subscription?',
           'You can join and run your desk on the Free plan with no monthly fee.'
-          . ($paidPlan ? ' ' . htmlspecialchars($paidPlan['name']) . ' (' . htmlspecialchars(sdPriceText((int) $paidPlan['price_cents'])) . '/month, optional) adds more room — <a href="/pricing#brokers">see pricing</a>.' : '')
-          . ' On every plan we take our platform fee (' . $defaultFee . '%) only when a deal closes and commission is paid out. If you don\'t earn, we don\'t earn.'
+          . ($push['live']
+              ? ' ' . htmlspecialchars($push['receive_plans']) . ' are optional monthly plans that add more room and push fees from dealerships — <a href="/pricing#brokers">see pricing</a>.'
+                . ' Our platform fee comes out of what you earn: ' . $defaultFee . '% of commission when a deal pays out, and ' . (int) $push['fee'] . '% of push fees. If you don\'t earn, we don\'t earn.'
+              : ($paidPlan ? ' ' . htmlspecialchars($paidPlan['name']) . ' (' . htmlspecialchars(sdPriceText((int) $paidPlan['price_cents'])) . '/month, optional) adds more room — <a href="/pricing#brokers">see pricing</a>.' : '')
+                . ' On every plan we take our platform fee (' . $defaultFee . '%) only when a deal closes and commission is paid out. If you don\'t earn, we don\'t earn.')
         ],
         [
           'How and when do I actually get paid?',
           'Once a dealer marks your lead as closed, a commission record is generated automatically. Our admin team reviews and approves the payout — usually the same day — and processes the EFT to your registered bank account within 7 business days.'
+          . ($push['live'] ? ' Push fees are paid once a month, to the same bank account, when ' . htmlspecialchars($push['payout_min']) . ' or more is due; less carries over to the next month.' : '')
         ],
         [
-          'Can I build a team, or invite other promoters to join me?',
-          'Yes. As your SalesDesk grows you can create an organisation, invite other promoters, share opportunities, and monitor performance across your whole team from one dashboard — whether you stay solo or build a nationwide network.'
+          'Can I join a dealership\'s or brand\'s network?',
+          'Yes. Dealerships and brands run their own broker networks on SalesDesk. Apply to join the ones you sell for; once approved you get the network\'s perks, such as network-only stock and a bonus on top of commission. Organisations belong to dealerships and brands, so brokers join networks rather than run them, and joining never limits what else you can list.'
         ],
         [
           'What happens if a car I\'ve added gets sold or pulled by the dealer?',
           'If a dealer marks a car as sold or removes it from the marketplace, it\'s automatically hidden from your SalesDesk and no new enquiries can be submitted on it. Any leads you already generated before that point remain attributed to you.'
         ],
       ];
+      if ($push['live']) {
+          $faqs[] = [
+            'What are push fees?',
+            'On ' . htmlspecialchars($push['receive_plans']) . ', dealerships and their sales executives can pay to put cars on your desk. On Pro a push is ' . htmlspecialchars($push['price']) . ' a car per 30 days; on ' . htmlspecialchars($push['elite']) . ' you set your own price. You keep the push fee less our ' . (int) $push['fee'] . '% fee (' . htmlspecialchars($push['net']) . ' of a ' . htmlspecialchars($push['price']) . ' push), for every 30 days the car stays on your desk, whether or not it sells.'
+          ];
+          $faqs[] = [
+            'Can I refuse a pushed car?',
+            'On Pro, pushes go straight onto your desk. On ' . htmlspecialchars($push['elite']) . ' you choose which pushes to accept, and a push you don\'t answer within 3 days lapses. On both plans a pushed car stays for the 30 days the dealer paid for; you can stop it renewing, and it comes off when those 30 days end.'
+          ];
+          $faqs[] = [
+            'Do I earn commission on a pushed car?',
+            'Not on the desk it was pushed to: the push fee is what that placement pays you. Leads on it still count towards your figures and reach badge. A car can\'t be pushed to a desk it\'s already on, so cars you picked yourself keep earning commission as before.'
+          ];
+      }
       foreach ($faqs as [$q, $a]):
       ?>
       <details class="bpv2-faq-item">
@@ -625,14 +662,14 @@ ob_start();
 <section class="bpv2-section-tight">
   <div class="bpv2-wrap">
     <div class="bpv2-cross-grid">
-      <a href="/how-it-works/dealers.php" class="bpv2-cross-card">
+      <a href="/how-it-works/dealers" class="bpv2-cross-card">
         <div class="bpv2-cross-icon"><i class="fa-solid fa-building-user"></i></div>
         <div>
           <div class="bpv2-cross-title">How it works for dealers</div>
           <div class="bpv2-cross-desc">List your inventory and tap into the promoter network.</div>
         </div>
       </a>
-      <a href="/how-it-works/sales-exec.php" class="bpv2-cross-card">
+      <a href="/how-it-works/sales-exec" class="bpv2-cross-card">
         <div class="bpv2-cross-icon"><i class="fa-solid fa-user-tie"></i></div>
         <div>
           <div class="bpv2-cross-title">How it works for sales execs</div>
@@ -657,10 +694,10 @@ ob_start();
         Every successful automotive business starts with a single customer. No stock, no premises, no employees, no capital investment — just your ambition, your network, and a marketplace that's entirely your own.
       </div>
       <div class="bpv2-cta-actions">
-        <a href="/auth/register.php" class="bpv2-btn bpv2-btn-primary">
+        <a href="/auth/register" class="bpv2-btn bpv2-btn-primary">
           <i class="fa-solid fa-rocket"></i> Create my free SalesDesk
         </a>
-        <a href="/auth/login.php" class="bpv2-btn bpv2-btn-ghost">
+        <a href="/auth/login" class="bpv2-btn bpv2-btn-ghost">
           Sign in
         </a>
       </div>
@@ -670,237 +707,11 @@ ob_start();
 
 </div><!-- /bpv2-page -->
 
-<style>
-  .bpv2-page{
-    --bpv2-ink:        #0B1220;
-    --bpv2-ink-soft:   #16213A;
-    --bpv2-ink-line:   rgba(255,255,255,0.10);
-    --bpv2-paper:      #FFFFFF;
-    --bpv2-surface:    #F4F5F8;
-    --bpv2-line:       #E3E6EC;
-    --bpv2-text-1:     #0F1620;
-    --bpv2-text-2:     #59616D;
-    --bpv2-text-3:     #93989F;
-    --bpv2-amber:      #F2A93B;
-    --bpv2-amber-deep: #D9800F;
-    --bpv2-amber-tint: #FFF3DE;
-    --bpv2-green:      #1E8E5A;
-    --bpv2-green-tint: #EAF7EF;
-    --bpv2-green-line: #C8ECD7;
-    --bpv2-radius:     14px;
-
-    font-family:'Inter',system-ui,sans-serif;
-    color:var(--bpv2-text-1);
-    background:var(--bpv2-paper);
-    line-height:1.6;
-    font-size:16px;
-  }
-  .bpv2-page *,.bpv2-page *::before,.bpv2-page *::after{box-sizing:border-box;}
-  .bpv2-page h1,.bpv2-page h2,.bpv2-page h3{font-family:'Space Grotesk',sans-serif; letter-spacing:-0.01em; margin:0;}
-  .bpv2-page p{margin:0;}
-  .bpv2-page ul{list-style:none;}
-  .bpv2-mono{font-family:'IBM Plex Mono',monospace; letter-spacing:0.02em;}
-  .bpv2-page a{color:inherit;}
-
-  .bpv2-wrap{max-width:1080px; margin:0 auto; padding:0 2rem;}
-  .bpv2-page section{position:relative;}
-
-  /* ───────── Hero ───────── */
-  .bpv2-hero{background:var(--bpv2-ink); color:#fff; padding:2.4rem 0 3.2rem; overflow:hidden; margin-top:1.6rem;}
-  .bpv2-hero-grid{display:grid; grid-template-columns:1.05fr 1fr; gap:48px; align-items:center;}
-  .bpv2-eyebrow{display:inline-flex; align-items:center; gap:8px; font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:0.14em; text-transform:uppercase; color:var(--bpv2-amber); margin-bottom:1.3rem;}
-  .bpv2-eyebrow .bpv2-dot{width:6px; height:6px; border-radius:50%; background:var(--bpv2-amber); display:inline-block;}
-  .bpv2-hero-copy h1{font-size:36px; font-weight:600; line-height:1.16; letter-spacing:-0.02em; margin-bottom:1.2rem;}
-  .bpv2-hero-copy h1 em{font-style:normal; color:var(--bpv2-amber);}
-  .bpv2-hero-sub{font-size:15.5px; color:rgba(255,255,255,0.72); line-height:1.7; margin-bottom:1.8rem; max-width:520px;}
-  .bpv2-build-strip{display:flex; flex-wrap:wrap; gap:8px 20px; font-family:'IBM Plex Mono',monospace; font-size:12px; color:rgba(255,255,255,0.55); margin-bottom:1.8rem;}
-  .bpv2-build-strip b{color:var(--bpv2-amber); font-weight:600;}
-  .bpv2-hero-actions{display:flex; gap:10px; flex-wrap:wrap;}
-
-  .bpv2-hero-visual{width:100%;}
-  .bpv2-stage svg{width:100%; height:auto; display:block; max-width:520px; margin:0 auto;}
-
-  /* ───────── Buttons ───────── */
-  .bpv2-btn{display:inline-flex; align-items:center; gap:8px; padding:11px 22px; border-radius:9px; font-size:13.5px; font-weight:600; font-family:'Inter',sans-serif; cursor:pointer; text-decoration:none; transition:opacity .15s, transform .15s;}
-  .bpv2-btn:hover{opacity:0.9; transform:translateY(-1px); text-decoration:none;}
-  .bpv2-btn-primary{background:var(--bpv2-amber); color:var(--bpv2-ink); border:none;}
-  .bpv2-btn-ghost{background:transparent; color:#fff; border:1px solid rgba(255,255,255,0.28);}
-
-  /* ───────── Ink bands ───────── */
-  .bpv2-band{background:var(--bpv2-ink-soft); color:#fff; padding:3.2rem 0;}
-  .bpv2-kicker{font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:0.14em; text-transform:uppercase; color:rgba(255,255,255,0.45); margin-bottom:0.9rem;}
-  .bpv2-band h2{font-size:25px; font-weight:600; color:#fff; max-width:560px; margin-bottom:1rem;}
-  .bpv2-band p{font-size:15px; color:rgba(255,255,255,0.68); max-width:580px; line-height:1.75;}
-  .bpv2-barrier-grid{display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:1.8rem;}
-  .bpv2-barrier{background:rgba(255,255,255,0.04); border:1px solid var(--bpv2-ink-line); border-radius:12px; padding:1.1rem 1.2rem;}
-  .bpv2-old{font-size:13px; color:rgba(255,255,255,0.45); text-decoration:line-through; text-decoration-color:rgba(255,255,255,0.3); margin-bottom:4px;}
-  .bpv2-new{font-size:14px; font-weight:600; color:var(--bpv2-amber);}
-
-  /* ───────── Generic sections ───────── */
-  .bpv2-section{padding:3.4rem 0;}
-  .bpv2-section-tight{padding:2.6rem 0;}
-  .bpv2-kicker-light{font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:0.14em; text-transform:uppercase; color:var(--bpv2-text-3); margin-bottom:0.9rem;}
-  .bpv2-title{font-size:25px; font-weight:600; color:var(--bpv2-ink); max-width:620px; margin-bottom:0.9rem;}
-  .bpv2-lead{font-size:15px; color:var(--bpv2-text-2); max-width:640px; line-height:1.75; margin-bottom:1.6rem; display:block;}
-  .bpv2-divider{border:none; border-top:1px solid var(--bpv2-line); max-width:1080px; margin:0 auto;}
-
-  /* ───────── Feature grid ───────── */
-  .bpv2-feature-grid{display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:1.6rem;}
-  .bpv2-feature{display:flex; align-items:flex-start; gap:10px; background:var(--bpv2-surface); border:1px solid var(--bpv2-line); border-radius:10px; padding:0.9rem 1rem;}
-  .bpv2-feature svg{width:16px; height:16px; stroke:var(--bpv2-amber-deep); fill:none; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0; margin-top:2px;}
-  .bpv2-feature span{font-size:13.5px; color:var(--bpv2-text-1); font-weight:500;}
-
-  /* ───────── Chips ───────── */
-  .bpv2-chip-field{display:flex; flex-wrap:wrap; gap:10px; margin-top:1.6rem;}
-  .bpv2-chip{display:inline-flex; align-items:center; gap:7px; font-size:13px; font-weight:500; color:var(--bpv2-ink); background:var(--bpv2-surface); border:1px solid var(--bpv2-line); border-radius:24px; padding:9px 15px;}
-  .bpv2-chip .bpv2-chip-dot{width:6px; height:6px; border-radius:50%; background:var(--bpv2-amber-deep); flex-shrink:0;}
-  .bpv2-chip.bpv2-ghost{color:var(--bpv2-text-3); border-style:dashed; background:transparent;}
-
-  /* ───────── Steps ───────── */
-  .bpv2-flow-list{display:flex; flex-direction:column; margin-top:1.6rem;}
-  .bpv2-flow-step{display:flex; align-items:flex-start; gap:18px; padding:1.15rem 0; border-bottom:1px solid var(--bpv2-line);}
-  .bpv2-flow-step:last-child{border-bottom:none;}
-  .bpv2-step-num{font-family:'IBM Plex Mono',monospace; font-size:12px; font-weight:600; width:32px; height:32px; border-radius:50%; background:var(--bpv2-ink); color:var(--bpv2-amber); display:flex; align-items:center; justify-content:center; flex-shrink:0; margin-top:1px;}
-  .bpv2-step-body strong{display:block; font-size:14.5px; font-weight:600; color:var(--bpv2-ink); margin-bottom:3px;}
-  .bpv2-step-body span{font-size:13.5px; color:var(--bpv2-text-2); line-height:1.65;}
-
-  /* ───────── Why different cards ───────── */
-  .bpv2-nb-grid{display:grid; grid-template-columns:repeat(2,1fr); gap:12px; margin-top:1.6rem;}
-  .bpv2-nb-card{background:var(--bpv2-ink); color:#fff; border-radius:12px; padding:1.2rem 1.3rem;}
-  .bpv2-nb-tag{font-family:'IBM Plex Mono',monospace; font-size:10.5px; color:var(--bpv2-amber); text-transform:uppercase; letter-spacing:0.08em; margin-bottom:6px; display:block;}
-  .bpv2-nb-title{font-size:15px; font-weight:600;}
-
-  /* ───────── Team diagram ───────── */
-  .bpv2-team-diagram{display:flex; align-items:center; justify-content:center; margin-top:1.8rem; padding:1.6rem; background:var(--bpv2-surface); border:1px solid var(--bpv2-line); border-radius:14px;}
-  .bpv2-team-diagram svg{width:100%; max-width:520px; height:auto;}
-
-  /* ───────── Split grid (feature + storefront illustration) ───────── */
-  .bpv2-split-grid{display:grid; grid-template-columns:1.1fr 0.9fr; gap:44px; align-items:center;}
-  .bpv2-split-visual{display:flex; flex-direction:column; align-items:center; gap:12px;}
-  .bpv2-visual-caption{font-size:11.5px; color:var(--bpv2-text-3); text-align:center; max-width:300px;}
-
-  /* ───────── Storefront illustration ───────── */
-  .bpv2-storefront-mock{width:100%; max-width:320px; background:var(--bpv2-paper); border:1px solid var(--bpv2-line); border-radius:16px; overflow:hidden; box-shadow:0 16px 40px rgba(11,18,32,.12);}
-  .bpv2-sf-browserbar{background:var(--bpv2-surface); border-bottom:1px solid var(--bpv2-line); padding:10px 14px; display:flex; align-items:center; gap:8px;}
-  .bpv2-sf-dot{width:9px; height:9px; border-radius:50%; flex-shrink:0;}
-  .bpv2-sf-dot-r{background:#FC5C57;}
-  .bpv2-sf-dot-a{background:#FDBC40;}
-  .bpv2-sf-dot-g{background:#33C748;}
-  .bpv2-sf-url{flex:1; background:var(--bpv2-paper); border:1px solid var(--bpv2-line); border-radius:6px; padding:3px 10px; font-family:'IBM Plex Mono',monospace; font-size:10px; color:var(--bpv2-text-3);}
-  .bpv2-sf-hero{background:linear-gradient(140deg, var(--bpv2-ink) 0%, var(--bpv2-ink-soft) 100%); padding:20px; color:#fff;}
-  .bpv2-sf-avatar{width:42px; height:42px; border-radius:50%; background:linear-gradient(135deg,#3b82f6,#1d4ed8); display:flex; align-items:center; justify-content:center; font-family:'Space Grotesk',sans-serif; font-size:15px; font-weight:700; margin-bottom:10px;}
-  .bpv2-sf-name{font-family:'Space Grotesk',sans-serif; font-size:15px; font-weight:700; margin-bottom:2px;}
-  .bpv2-sf-loc{font-size:11px; color:rgba(255,255,255,0.55);}
-  .bpv2-sf-stats{display:flex; gap:18px; margin-top:14px;}
-  .bpv2-sf-stats div{text-align:center;}
-  .bpv2-sf-stats strong{display:block; font-family:'Space Grotesk',sans-serif; font-size:16px; font-weight:700;}
-  .bpv2-sf-stats span{font-size:9.5px; color:rgba(255,255,255,0.5);}
-  .bpv2-sf-body{padding:16px;}
-  .bpv2-sf-label{font-family:'Space Grotesk',sans-serif; font-size:11.5px; font-weight:700; color:var(--bpv2-text-1); margin-bottom:10px;}
-  .bpv2-sf-card{background:var(--bpv2-surface); border:1px solid var(--bpv2-line); border-radius:10px; overflow:hidden;}
-  .bpv2-sf-card-img{height:74px; background:linear-gradient(135deg,#1e293b,#334155); display:flex; align-items:center; justify-content:center; color:rgba(255,255,255,0.3); font-size:22px;}
-  .bpv2-sf-card-body{padding:10px;}
-  .bpv2-sf-card-name{font-family:'Space Grotesk',sans-serif; font-size:12px; font-weight:700; color:var(--bpv2-text-1);}
-  .bpv2-sf-card-price{font-family:'Space Grotesk',sans-serif; font-size:14px; font-weight:800; color:var(--bpv2-amber-deep); margin-top:2px;}
-
-  /* ───────── Commission calculator ───────── */
-  .bpv2-calc-card{background:var(--bpv2-surface); border:1px solid var(--bpv2-line); border-radius:16px; padding:1.8rem; margin-top:0.4rem;}
-  .bpv2-calc-controls{display:grid; grid-template-columns:1fr 1fr; gap:28px; margin-bottom:1.4rem;}
-  .bpv2-calc-field label{display:block; font-family:'IBM Plex Mono',monospace; font-size:10.5px; font-weight:600; letter-spacing:0.06em; text-transform:uppercase; color:var(--bpv2-text-3); margin-bottom:10px;}
-  .bpv2-calc-field input[type="range"]{width:100%; accent-color:var(--bpv2-amber-deep);}
-  .bpv2-calc-range-labels{display:flex; justify-content:space-between; font-size:11px; color:var(--bpv2-text-3); margin-top:4px;}
-  .bpv2-calc-value{font-family:'Space Grotesk',sans-serif; font-size:19px; font-weight:700; color:var(--bpv2-ink); margin-top:8px;}
-  .bpv2-calc-toggle{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:1rem;}
-  .bpv2-calc-radio{display:flex; align-items:center; gap:8px; padding:11px 15px; background:var(--bpv2-paper); border:1px solid var(--bpv2-line); border-radius:9px; cursor:pointer; font-size:13px; color:var(--bpv2-text-1);}
-  .bpv2-calc-radio input{accent-color:var(--bpv2-amber-deep);}
-  .bpv2-calc-deals-wrap{margin-bottom:1.4rem;}
-  .bpv2-calc-deals-wrap input[type="range"]{width:100%; accent-color:var(--bpv2-amber-deep);}
-  .bpv2-calc-results{display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin-bottom:0.9rem;}
-  .bpv2-calc-result{background:var(--bpv2-paper); border:1px solid var(--bpv2-line); border-radius:12px; padding:14px; text-align:center;}
-  .bpv2-calc-result span{display:block; font-size:11px; color:var(--bpv2-text-3); margin-bottom:6px;}
-  .bpv2-calc-result strong{font-family:'Space Grotesk',sans-serif; font-size:18px; font-weight:700; color:var(--bpv2-ink);}
-  .bpv2-calc-result strong.bpv2-calc-neg{color:#C0392B;}
-  .bpv2-calc-result.bpv2-calc-highlight{background:var(--bpv2-ink); border-color:var(--bpv2-ink);}
-  .bpv2-calc-result.bpv2-calc-highlight span{color:rgba(255,255,255,0.55);}
-  .bpv2-calc-result.bpv2-calc-highlight strong{color:var(--bpv2-amber);}
-  .bpv2-calc-note{font-size:11px; color:var(--bpv2-text-3); text-align:center;}
-
-  /* ───────── Cost table ───────── */
-  .bpv2-cost-table{width:100%; border:1px solid var(--bpv2-line); border-radius:12px; overflow:hidden; margin-top:1.6rem; border-collapse:separate; border-spacing:0;}
-  .bpv2-cost-table tr td{padding:13px 18px; font-size:13.5px; border-bottom:1px solid var(--bpv2-line);}
-  .bpv2-cost-table tr:last-child td{border-bottom:none;}
-  .bpv2-cost-table tr:nth-child(odd) td{background:var(--bpv2-paper);}
-  .bpv2-cost-table tr:nth-child(even) td{background:var(--bpv2-surface);}
-  .bpv2-cost-label{color:var(--bpv2-text-2); width:48%;}
-  .bpv2-cost-val{color:var(--bpv2-ink); font-weight:600;}
-  .bpv2-cost-val.bpv2-green{color:var(--bpv2-green);}
-
-  /* ───────── Who grid ───────── */
-  .bpv2-who-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:1.6rem;}
-  .bpv2-who-chip{background:var(--bpv2-surface); border:1px solid var(--bpv2-line); border-radius:10px; padding:0.9rem 1rem; text-align:center;}
-  .bpv2-w-name{font-size:13px; font-weight:600; color:var(--bpv2-ink);}
-
-  /* ───────── Trust pills ───────── */
-  .bpv2-trust-strip{display:flex; gap:8px; flex-wrap:wrap; margin-top:1.5rem; margin-bottom:1rem;}
-  .bpv2-trust-pill{display:inline-flex; align-items:center; gap:6px; font-size:11.5px; font-weight:600; color:var(--bpv2-green); background:var(--bpv2-green-tint); border:1px solid var(--bpv2-green-line); border-radius:20px; padding:6px 12px;}
-  .bpv2-trust-pill svg{width:12px; height:12px; stroke:var(--bpv2-green); fill:none; stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0;}
-  .bpv2-attr-note{font-size:13px; color:var(--bpv2-text-2); line-height:1.75; margin-top:1rem; background:var(--bpv2-surface); border:1px solid var(--bpv2-line); border-radius:10px; padding:1.1rem 1.3rem;}
-
-  /* ───────── FAQ ───────── */
-  .bpv2-faq-list{margin-top:1.6rem;}
-  .bpv2-faq-item{border:1px solid var(--bpv2-line); border-radius:12px; margin-bottom:8px; background:var(--bpv2-paper); overflow:hidden;}
-  .bpv2-faq-item summary{padding:16px 18px; font-size:14px; font-weight:600; color:var(--bpv2-ink); cursor:pointer; list-style:none; display:flex; justify-content:space-between; align-items:center; gap:12px; user-select:none;}
-  .bpv2-faq-item summary::-webkit-details-marker{display:none;}
-  .bpv2-faq-icon{font-size:11px; color:var(--bpv2-text-3); flex-shrink:0; transition:transform .2s ease;}
-  .bpv2-faq-item[open] .bpv2-faq-icon{transform:rotate(45deg); color:var(--bpv2-amber-deep);}
-  .bpv2-faq-item[open]{border-color:#F4D9A6;}
-  .bpv2-faq-answer{padding:0 18px 16px; font-size:13px; color:var(--bpv2-text-2); line-height:1.75; border-top:1px solid var(--bpv2-line);}
-
-  /* ───────── Cross-links ───────── */
-  .bpv2-cross-grid{display:grid; grid-template-columns:1fr 1fr; gap:12px;}
-  .bpv2-cross-card{display:flex; gap:14px; padding:18px; background:var(--bpv2-paper); border:1px solid var(--bpv2-line); border-radius:14px; text-decoration:none; box-shadow:0 1px 2px rgba(11,18,32,.04); transition:box-shadow .18s;}
-  .bpv2-cross-card:hover{box-shadow:0 8px 20px rgba(11,18,32,.08); text-decoration:none;}
-  .bpv2-cross-icon{width:40px; height:40px; border-radius:10px; background:var(--bpv2-surface); display:flex; align-items:center; justify-content:center; color:var(--bpv2-amber-deep); font-size:15px; flex-shrink:0;}
-  .bpv2-cross-title{font-size:13.5px; font-weight:700; color:var(--bpv2-ink); margin-bottom:3px; font-family:'Space Grotesk',sans-serif;}
-  .bpv2-cross-desc{font-size:12px; color:var(--bpv2-text-2); line-height:1.5;}
-
-  /* ───────── CTA ───────── */
-  .bpv2-cta-band{background:var(--bpv2-ink); color:#fff; padding:3.4rem 0;}
-  .bpv2-cta-inner{background:linear-gradient(135deg, var(--bpv2-ink-soft) 0%, var(--bpv2-ink) 100%); border:1px solid var(--bpv2-ink-line); border-radius:18px; padding:2.4rem;}
-  .bpv2-cta-title{font-size:22px; font-weight:600; color:#fff; margin-bottom:0.7rem; letter-spacing:-0.01em; font-family:'Space Grotesk',sans-serif;}
-  .bpv2-cta-body{font-size:14px; color:rgba(255,255,255,0.68); line-height:1.75; margin-bottom:1.6rem; max-width:520px;}
-  .bpv2-cta-actions{display:flex; gap:10px; flex-wrap:wrap;}
-
-  /* ───────── Responsive ───────── */
-  @media (max-width:960px){
-    .bpv2-hero-grid{grid-template-columns:1fr; gap:32px;}
-    .bpv2-hero-visual{order:2;}
-    .bpv2-stage svg{max-width:460px;}
-    .bpv2-split-grid{grid-template-columns:1fr; gap:32px;}
-    .bpv2-split-visual{order:2;}
-  }
-  @media (max-width:680px){
-    .bpv2-wrap{padding:0 1.25rem;}
-    .bpv2-hero-copy h1{font-size:27px;}
-    .bpv2-barrier-grid{grid-template-columns:1fr;}
-    .bpv2-feature-grid{grid-template-columns:1fr;}
-    .bpv2-nb-grid{grid-template-columns:1fr;}
-    .bpv2-who-grid{grid-template-columns:1fr 1fr;}
-    .bpv2-cta-inner{padding:1.8rem;}
-    .bpv2-band h2,.bpv2-title{font-size:21px;}
-    .bpv2-cross-grid{grid-template-columns:1fr;}
-    .bpv2-calc-controls{grid-template-columns:1fr; gap:18px;}
-    .bpv2-calc-toggle{grid-template-columns:1fr;}
-    .bpv2-calc-results{grid-template-columns:1fr;}
-  }
-
-  @media print{
-    .bpv2-hero,.bpv2-band,.bpv2-cta-band{background:var(--bpv2-ink) !important; -webkit-print-color-adjust:exact; print-color-adjust:exact;}
-  }
-</style>
 
 <?php
-$extraCss = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">';
+$extraCss = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">'
+          . '<link rel="stylesheet" href="' . htmlspecialchars(sdAsset('/assets/css/how-it-works-brokers.css')) . '">';
+$extraJs  = ['/assets/js/how-it-works-brokers.js'];
 
 $pageContent = ob_get_clean();
 $navMode = 'pro';   // the professional pages' own navigation (buyer experience phase 2)

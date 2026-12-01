@@ -29,6 +29,7 @@ require_once __DIR__ . '/entitlements.php';
 require_once __DIR__ . '/billing.php';      // SD_INVOICED_PLAN_CODES, sdBillingAvailable()
 require_once __DIR__ . '/plan_grace.php';   // SD_GRACE_DAYS
 require_once __DIR__ . '/invoicing.php';    // SD_INVOICE_DUE_DAYS
+require_once __DIR__ . '/push_earnings.php'; // SD_PUSH_FEE_PCT, SD_PUSH_PAYOUT_MIN_CENTS (launch copy)
 
 /** Where the public "Talk to us" buttons send people. */
 const SD_PRICING_SALES_EMAIL_DEFAULT = 'sales@salesdesk.co.za';
@@ -269,6 +270,61 @@ function sdPricingCta(array $plan, string $role, array $cat): array
     return $plan['is_free']
         ? ['href' => '/auth/register', 'label' => 'Join free', 'note' => 'No card needed.', 'mailto' => false]
         : ['href' => '/auth/register', 'label' => 'Start free, then upgrade', 'note' => 'Create your free account, then upgrade from your Plan page.', 'mailto' => false];
+}
+
+/**
+ * Paid distribution facts for the public pages' launch copy (/pricing, how-it-works).
+ * 'live' is false until Elite is ticked "Offered" in Admin → Plans (sdPushLaunched()): until then the pages keep
+ * their commission-only copy, so launching stays a single tick. Plan names come from the live catalogue.
+ *
+ * @return array{live: bool, price: string, net: string, fee: int, payout_min: string,
+ *               receive_plans: string, push_plans: string, elite: string}
+ */
+function sdPricingPushFacts(array $cat): array
+{
+    // A business plan named like a broker plan ("Pro") reads as "Business Pro", so the two never get mixed up.
+    $brokerNames = array_map(static fn ($p) => $p['name'], $cat['audiences']['broker']['plans'] ?? []);
+    $names = static function (string $audience, string $key) use ($cat, $brokerNames): string {
+        $out = [];
+        foreach ($cat['audiences'][$audience]['plans'] ?? [] as $p) {
+            if (!empty($p['cells'][$key]['on'])) {
+                $out[] = ($audience === 'organization' && in_array($p['name'], $brokerNames, true) ? 'Business ' : '') . $p['name'];
+            }
+        }
+        return implode(' and ', $out);
+    };
+    $live = false;
+    try {
+        $live = $cat['ready'] && sdPushLaunched();
+    } catch (Throwable) {}
+
+    [$fee, $net] = sdPushFeeSplit(SD_PUSH_FEE_CENTS);
+    $receive = $live ? $names('broker', 'max_pushed_cars') : '';
+    $push    = $live ? $names('organization', 'can_push') : '';
+    $elite   = '';
+    if ($live) {
+        foreach ($cat['audiences']['broker']['plans'] ?? [] as $p) {
+            if ($p['code'] === SD_ELITE_PLAN_CODE) {
+                $elite = $p['name'];
+            }
+        }
+    }
+    return [
+        'live'          => $live && $receive !== '' && $push !== '',
+        'price'         => sdPricingCents(SD_PUSH_FEE_CENTS),
+        'net'           => sdPricingCents($net),
+        'fee'           => SD_PUSH_FEE_PCT,
+        'payout_min'    => sdPriceText(SD_PUSH_PAYOUT_MIN_CENTS),
+        'receive_plans' => $receive !== '' ? $receive : 'Pro and Elite',
+        'push_plans'    => $push !== '' ? $push : 'Business Pro and Enterprise',
+        'elite'         => $elite !== '' ? $elite : 'Elite',
+    ];
+}
+
+/** "50c" under a rand, "R1.50" from a rand up. */
+function sdPricingCents(int $cents): string
+{
+    return $cents < 100 ? $cents . 'c' : sdPriceText($cents);
 }
 
 /**

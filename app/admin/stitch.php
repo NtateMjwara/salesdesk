@@ -95,7 +95,7 @@ ob_start();
 <?php if (!$check): ?>
 <?= sdUiEmpty('Not checked yet', 'Press Check connection: SalesDesk signs in to Stitch for each product and reads what it relies on. Nothing is charged.', [], 'fa-solid fa-circle-check') ?>
 <?php else: ?>
-<p class="adm-sub adm-gap">Checked <?= $e(date('j M Y, H:i', (int) $check['at'])) ?>. Send a screenshot of anything marked “Fix” to whoever maintains SalesDesk: it says exactly what to fix.</p>
+<p class="adm-sub adm-gap">Checked <?= $e(sdLocalTime((int) $check['at'], 'j M Y, H:i')) ?>. Send a screenshot of anything marked “Fix” to whoever maintains SalesDesk: it says exactly what to fix.</p>
 <div class="ui-table-wrap adm-gap">
   <table class="ui-table">
     <thead><tr><th>Area</th><th>What</th><th>Result</th><th>Detail</th></tr></thead>
@@ -124,7 +124,7 @@ ob_start();
     <tbody>
     <?php foreach ($payments as $p): ?>
     <tr>
-      <td class="adm-sub"><?= $e(date('j M, H:i', strtotime((string) $p['created_at']))) ?></td>
+      <td class="adm-sub"><?= $e(sdLocalTime((string) $p['created_at'])) ?></td>
       <td><?= $e($purposeLbl[$p['purpose']] ?? $p['purpose']) ?> #<?= (int) $p['purpose_id'] ?><div class="adm-sub adm-mono"><?= $e(substr((string) $p['stitch_id'], -12)) ?></div></td>
       <td class="adm-sub"><?= $e($p['email'] ?? '—') ?></td>
       <td class="is-num"><?= $e(formatZAR(((int) $p['amount_cents']) / 100)) ?></td>
@@ -151,7 +151,7 @@ ob_start();
     <tbody>
     <?php foreach ($events as $ev): $bad = str_starts_with((string) $ev['outcome'], 'error') || str_starts_with((string) $ev['outcome'], 'rejected') || str_starts_with((string) $ev['outcome'], 'failed') || str_contains((string) $ev['outcome'], 'not applied'); ?>
     <tr>
-      <td class="adm-sub"><?= $e(date('j M, H:i', strtotime((string) $ev['received_at']))) ?></td>
+      <td class="adm-sub"><?= $e(sdLocalTime((string) $ev['received_at'])) ?></td>
       <td class="adm-mono"><?= $e($ev['event_type']) ?></td>
       <td class="adm-mono adm-sub"><?= $e(substr((string) $ev['resource_id'], -16)) ?></td>
       <?php if (str_starts_with((string) $ev['event_type'], 'refused')): ?>

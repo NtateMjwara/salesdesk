@@ -104,7 +104,8 @@ Stitch allows 120 lookups a minute) and expired after 3 days; card subscriptions
 many PayFast subscribers are left; set-up steps; **Check connection** (reaching Stitch Express, signing in for payments
 and for subscriptions, payment links readable, return address registered, webhook secret saved, which bank account
 withdrawals go to, subscriptions readable; nothing is created or charged); **Connect to Stitch**; every online payment
-and webhook with what was done, plus every request Stitch refused (a subscription or payment link that couldn't be started) with Stitch's own reason; a superadmin who hits a refusal also sees the reason on screen. Both buttons need the step-up code.
+and webhook with what was done, plus every request Stitch refused (a subscription or payment link that couldn't be started) with Stitch's own reason; a superadmin who hits a refusal also sees the reason on screen. Both buttons need the step-up code. Times on the page are South African time (`sdLocalTime()` in `includes/functions.php`, 1 Dec 2026;
+the database stores the server's time, UTC).
 
 ## Open items
 1. **Card subscriptions need Stitch.** Ask Stitch to enable recurring card payments (the

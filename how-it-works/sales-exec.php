@@ -1,11 +1,12 @@
 <?php
 /**
  * SalesDesk — How It Works: Sales Executives
- * Route: /how-it-works/sales-exec.php
+ * Route: /how-it-works/sales-exec
  *
  * Informational page explaining the sales executive role,
  * the dealer approval flow, personal performance tracking,
  * and how execs fit into the broader platform.
+ * Paid distribution: the "push cars" line shows once Elite is ticked "Offered" in Admin → Plans.
  * No auth required.
  */
 
@@ -19,10 +20,17 @@ require_once '../includes/session.php';
 applyCachePolicy('public');
 $visitor = initVisitorSession();
 
+$push = ['live' => false];   // paid distribution launch copy (sdPricingPushFacts())
+try {
+    require_once '../includes/database.php';
+    require_once '../includes/pricing.php';
+    $push = sdPricingPushFacts(sdPricingCatalogue());
+} catch (Throwable) {}
+
 $pageTitle     = 'How It Works for Sales Executives | SalesDesk';
 $ogTitle       = 'Upload Cars, Manage Leads, Build Your Track Record | SalesDesk';
 $ogDescription = 'Sales executives on SalesDesk upload inventory on behalf of their dealership, manage their own lead pipeline, and build a personal performance record that belongs to them.';
-$canonicalUrl  = (defined('SITE_URL') ? SITE_URL : 'https://salesdesk.co.za') . '/how-it-works/sales-exec.php';
+$canonicalUrl  = (defined('SITE_URL') ? SITE_URL : 'https://salesdesk.co.za') . '/how-it-works/sales-exec';
 $layoutVariant  = 'narrow';
 $showBreadcrumb = true;
 $breadcrumbs    = [
@@ -38,7 +46,7 @@ ob_start();
      ═══════════════════════════════════════════════════════ -->
 <div style="display:flex;gap:8px;justify-content:center;margin-bottom:2rem;flex-wrap:wrap;"
      class="pub-anim">
-  <a href="/how-it-works/brokers.php"
+  <a href="/how-it-works/brokers"
      style="display:inline-flex;align-items:center;gap:6px;padding:8px 18px;
             background:var(--white);color:var(--muted);border:1.5px solid var(--border);
             border-radius:var(--r-full);font-size:13px;font-weight:600;text-decoration:none;
@@ -47,7 +55,7 @@ ob_start();
      onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--muted)'">
     <i class="fa-solid fa-id-card"></i> Brokers
   </a>
-  <a href="/how-it-works/dealers.php"
+  <a href="/how-it-works/dealers"
      style="display:inline-flex;align-items:center;gap:6px;padding:8px 18px;
             background:var(--white);color:var(--muted);border:1.5px solid var(--border);
             border-radius:var(--r-full);font-size:13px;font-weight:600;text-decoration:none;
@@ -56,7 +64,7 @@ ob_start();
      onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--muted)'">
     <i class="fa-solid fa-building-user"></i> Dealers
   </a>
-  <a href="/how-it-works/sales-exec.php"
+  <a href="/how-it-works/sales-exec"
      style="display:inline-flex;align-items:center;gap:6px;padding:8px 18px;
             background:var(--amber);color:#fff;border-radius:var(--r-full);
             font-size:13px;font-weight:700;text-decoration:none;font-family:var(--font-d);">
@@ -91,12 +99,12 @@ ob_start();
   </p>
 
   <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-bottom:1.25rem;">
-    <a href="/auth/register.php" class="pub-btn pub-btn-primary"
+    <a href="/auth/register" class="pub-btn pub-btn-primary"
        style="padding:14px 36px;font-size:15px;font-family:var(--font-d);
               background:var(--amber);">
       <i class="fa-solid fa-user-tie"></i> Join your dealership
     </a>
-    <a href="/how-it-works/dealers.php" class="pub-btn pub-btn-ghost"
+    <a href="/how-it-works/dealers" class="pub-btn pub-btn-ghost"
        style="padding:14px 24px;font-size:14px;">
       I'm a dealer principal
     </a>
@@ -322,7 +330,7 @@ ob_start();
               align-items:flex-start;font-size:13px;color:var(--amber);">
     <i class="fa-solid fa-triangle-exclamation" style="flex-shrink:0;margin-top:1px;"></i>
     <span><strong>Is your dealership not on SalesDesk yet?</strong> Ask your principal to register
-    first at <a href="/auth/register.php" style="color:var(--amber);">salesdesk.co.za/auth/register.php</a>.
+    first at <a href="/auth/register" style="color:var(--amber);">salesdesk.co.za/auth/register</a>.
     You can only link to an existing dealership account.</span>
   </div>
 </div>
@@ -440,7 +448,7 @@ ob_start();
         </div>
       </div>
       <div style="padding:16px;">
-        <?php foreach ([
+        <?php foreach (array_merge([
           'Upload car listings on behalf of the dealership',
           'Edit and pause your own listings',
           'View and manage leads on your uploaded cars',
@@ -449,7 +457,9 @@ ob_start();
           'View your personal analytics dashboard',
           'Update your profile, photo, and contact details',
           'Link to a new dealership if you change employers',
-        ] as $item): ?>
+        ], $push['live'] ? [
+          'Push cars to brokers’ desks from your own credit, or your dealership’s when it allows (' . htmlspecialchars($push['push_plans']) . ')',
+        ] : []) as $item): ?>
         <div style="display:flex;gap:10px;align-items:flex-start;padding:7px 0;
                     border-bottom:1px solid var(--border);">
           <i class="fa-solid fa-check" style="color:var(--green);font-size:11px;
@@ -675,7 +685,7 @@ ob_start();
           separate SalesDesk broker account. Your exec history and broker history are
           tracked separately and don't interfere with each other.
         </p>
-        <a href="/how-it-works/brokers.php"
+        <a href="/how-it-works/brokers"
            style="font-size:13px;color:var(--p);font-weight:600;text-decoration:none;">
           See how it works for brokers →
         </a>
@@ -739,9 +749,9 @@ ob_start();
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:3rem;"
      class="pub-reveal">
   <?php foreach ([
-    ['/how-it-works/brokers.php', 'fa-id-card', 'var(--p)', 'var(--p-light)', 'var(--p-b)',
+    ['/how-it-works/brokers', 'fa-id-card', 'var(--p)', 'var(--p-light)', 'var(--p-b)',
      'How it works for brokers', 'Earn commission independently — no stock required.'],
-    ['/how-it-works/dealers.php', 'fa-building-user', 'var(--green)', 'var(--gr-bg)', 'var(--gr-b)',
+    ['/how-it-works/dealers', 'fa-building-user', 'var(--green)', 'var(--gr-bg)', 'var(--gr-b)',
      'How it works for dealers', 'Show your principal how the dealer side of SalesDesk works.'],
   ] as [$href, $icon, $color, $bg, $border, $title, $desc]): ?>
   <a href="<?= $href ?>"
@@ -782,18 +792,18 @@ ob_start();
       Register your sales executive account, link to your dealership,
       and start building a performance record that's entirely yours.
     </p>
-    <a href="/auth/register.php" class="pub-btn pub-btn-primary"
+    <a href="/auth/register" class="pub-btn pub-btn-primary"
        style="padding:16px 48px;font-size:16px;font-family:var(--font-d);
               background:#fff;color:var(--amber);display:inline-flex;">
       <i class="fa-solid fa-user-tie"></i> Join your dealership
     </a>
     <div style="margin-top:14px;font-size:12px;color:rgba(255,255,255,.45);">
       Already registered?
-      <a href="/auth/login.php" style="color:rgba(255,255,255,.7);">Sign in to your exec portal</a>
+      <a href="/auth/login" style="color:rgba(255,255,255,.7);">Sign in to your exec portal</a>
     </div>
     <div style="margin-top:8px;font-size:12px;color:rgba(255,255,255,.35);">
       Your dealership needs to be on SalesDesk first.
-      <a href="/how-it-works/dealers.php" style="color:rgba(255,255,255,.6);">
+      <a href="/how-it-works/dealers" style="color:rgba(255,255,255,.6);">
         Share this with your principal →
       </a>
     </div>

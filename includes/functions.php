@@ -20,6 +20,28 @@ require_once __DIR__ . '/money_controls.php';   // 0016: four-eyes payouts
 // TOKEN / ID GENERATORS
 // ============================================================
 
+/** South African time, for showing times to people (Dec 2026). */
+const SD_LOCAL_TZ = 'Africa/Johannesburg';
+
+/**
+ * A stored time shown in South African time. Database times are written in the server's time zone (UTC on the
+ * host), so a raw date() shows UTC. $when: a Unix timestamp or a 'Y-m-d H:i:s' value from the database.
+ */
+function sdLocalTime(int|string|null $when, string $format = 'j M, H:i'): string
+{
+    if ($when === null || $when === '') {
+        return '';
+    }
+    try {
+        $dt = is_int($when)
+            ? (new DateTimeImmutable('@' . $when))
+            : new DateTimeImmutable($when, new DateTimeZone(date_default_timezone_get()));
+        return $dt->setTimezone(new DateTimeZone(SD_LOCAL_TZ))->format($format);
+    } catch (Throwable) {
+        return is_string($when) ? $when : '';
+    }
+}
+
 function generateToken(): string
 {
     return bin2hex(random_bytes(32));

@@ -121,10 +121,39 @@ which rewards brokers who can show real reach (followers, traffic, leads), not o
    name), and response time as a figure dealers see.
 3. Moving from PayFast to Stitch (broker and business subscriptions are live on PayFast), and confirming Stitch will
    onboard SalesDesk for payouts.
-4. Launch copy: /pricing's headline ("Brokers earn commission…") and "We earn when you earn" section, the how-it-works
-   pages and the FAQ describe commission only; rewrite them for push fees when Elite is offered.
+4. ~~Launch copy~~ Done 1 Dec 2026 (branch `claude/push-copy`, see "Launch copy as built" below).
 5. Interaction with existing features: the weekly broker stock email, VIP network-only stock, buyer demand (could
    suggest which desks to push to), and desk car limits on Free.
+
+
+## Launch copy as built (1 Dec 2026, branch `claude/push-copy`, no migration)
+Wording decided by Sfiso, 1 Dec 2026. Every push line appears **by itself when Elite is ticked "Offered"**
+(`sdPricingPushFacts()['live']` in `includes/pricing.php`); until then the pages read as before, so launch stays one tick.
+Prices, fee, R500 minimum and plan names come from the code and the live plan catalogue, never typed into the copy.
+- **/pricing**: headline "Start free. Earn on every sale — and on your reach."; sub: brokers earn commission, and on
+  Pro and Elite dealerships also pay to put cars on their desk; dealerships pay commission only on a sale, or push cars to
+  the desks they choose. "We earn when you earn" keeps its title: 10% of what brokers earn (commission when a sale pays
+  out, push fees when a placement is paid); dealerships pay no fee on top, no cost per lead. Comparison table: the
+  platform fee row reads "10% of commission and push fees" for Pro and Elite. FAQ: "How does SalesDesk make money?"
+  rewritten, new "What are push fees?" and "How do dealerships pay for pushes?". The plan FAQ no longer names PayFast.
+- **Push prices in public copy**: Pro's 50c a car per 30 days is published; Elite is "brokers set their own price", with
+  no range (the R0.50–R50 range is still a proposed default).
+- **/how-it-works/brokers**: new "Get paid for your reach" section (each receiving plan's push lines, you keep 90%, paid
+  monthly from R500, reach badges, no commission on pushes); the calculator gets a **Push fees** tab (100–25 000 pushed
+  cars at the Pro price, less 10%: 1 000 cars = R450, 25 000 = R11 250 per 30 days; "pushes aren't guaranteed"); three
+  push FAQs (what they are, refusing one, commission).
+- **/how-it-works/dealers**: new "Push your cars" section (Pro desks 50c, Elite desks the broker's price and acceptance,
+  prepaid credit from R100, no commission on that desk); push row in the cost table; three push FAQs.
+- **/how-it-works/sales-exec**: one "what you can do" line (push from own or the dealership's credit).
+- A business plan named like a broker plan reads "Business Pro" in this copy.
+- Fixed at the same time (wrong whatever the launch): the broker and dealer pages said **first click wins**
+  (it's last click, locked at enquiry); the broker page said brokers can **create an organisation** and invite promoters
+  (replaced by joining dealership and brand networks); `.php` and `/c/` links, a dead `/dealers.php` button (now
+  "See pricing"), `.php` canonical URLs, and the sitemap listing `.php` how-it-works URLs plus `/brokers.php` and
+  `/dealers.php` (which don't exist). The broker and dealer pages' inline `<style>` and calculator `<script>` moved to
+  `assets/css/how-it-works-brokers.css`, `how-it-works-dealers.css` and `assets/js/how-it-works-brokers.js`.
+- Still open: the sales exec page is styled with inline `style=""` throughout (move out when it's next reworked); the
+  dealer hero's "5,000+ promoter storefronts / 50,000+ social storefronts" figures are not SalesDesk's real numbers.
 
 ## Step 1 as built (1 Dec 2026, 0038)
 - **The Elite plan** (`broker_elite`, R199/month) exists but is **not offered**. Elite and the push settings stay off

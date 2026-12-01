@@ -113,6 +113,16 @@ const SD_CRON_JOBS = [
         'lock'   => 'sd_cron_reach',
         'log'    => 'reach.log',
     ],
+    'pushes_hourly' => [
+        'label'  => 'Pushes (hourly)',
+        'what'   => 'Renews pushed cars whose 30 days are up (from the same credit), ends them when renewal is off, credit runs out or the car is no longer for sale, and lapses Elite pushes not answered within 3 days (credit returned).',
+        'script' => 'cron/pushes-hourly.php',
+        'cron'   => '7 * * * *',
+        'when'   => 'Every hour at :07',
+        'every'  => 60,
+        'lock'   => 'sd_cron_pushes',
+        'log'    => 'pushes.log',
+    ],
 ];
 const SD_CRON_KEEP_DAYS = 90;
 const SD_CRON_OUTPUT_MAX = 60000;   // characters kept per run
@@ -170,6 +180,9 @@ function sdCronJobWork(string $job, string $operator): array
         case 'reach_nightly':
             require_once $inc . '/reach.php';
             return sdReachRunNightly();
+        case 'pushes_hourly':
+            require_once $inc . '/pushes.php';
+            return sdPushesRun();
     }
     throw new InvalidArgumentException("Unknown job: {$job}");
 }

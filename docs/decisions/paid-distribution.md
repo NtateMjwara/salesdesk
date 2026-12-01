@@ -1,7 +1,8 @@
 # Paid distribution: dealers and execs push cars to brokers' desks
 
-**Status: decided 1 Dec 2026. Steps 1 (0038), 2 (0039) and 3 (0040) built, 1 Dec 2026; steps 4–6 to build (see the
-build plan).** Not a pivot: the commission model stays as it is for Free brokers, and paid distribution is added for
+**Status: decided 1 Dec 2026. Steps 1–4 built (0038–0041), 1 Dec 2026; steps 5 (broker earnings and payouts) and 6
+(Stitch) to build. Paid distribution can launch (offer Elite) once step 5 is in, so brokers see and receive what they
+earn.** Not a pivot: the commission model stays as it is for Free brokers, and paid distribution is added for
 paying brokers.
 
 ## Why
@@ -111,8 +112,8 @@ which rewards brokers who can show real reach (followers, traffic, leads), not o
 
 ## Open items
 1. Reach badges: revisit the thresholds once real brokers' numbers are in. (TikTok counts: Sfiso, 1 Dec 2026.)
-2. How dealers find brokers: a directory of Pro and Elite desks (Elite first) with reach and performance, filters
-   (area, brands, body types, badge), sorting.
+2. Desk directory, later: filters by brands and body types the broker specialises in (today: province, badge, plan,
+   name), and response time as a figure dealers see.
 3. Moving from PayFast to Stitch (broker and business subscriptions are live on PayFast), and confirming Stitch will
    onboard SalesDesk for payouts.
 4. Launch copy: /pricing's headline ("Brokers earn commission…") and "We earn when you earn" section, the how-it-works
@@ -177,6 +178,35 @@ which rewards brokers who can show real reach (followers, traffic, leads), not o
 - No refunds, so there's no refund screen. A payment recorded by mistake can't be undone on screen yet; that would be a
   database correction (rare; worth a proper "reverse" action if it ever happens).
 
+## Step 4 as built (1 Dec 2026, 0041)
+- **Dealers and execs: Sell → Push cars** (`/app/dealer/push`, `/app/exec/push`), in the menu after launch, for Business
+  Pro / Enterprise. Three steps: **choose desks** (directory of Pro and Elite desks: Elite first, then by reach; badge,
+  reach, leads in 90 days, price, places left; filters: name, province, badge, Elite only) → **choose cars** (the
+  dealership's cars for sale, search, select all) → **review** (per desk: cars, price, Pro straight on / Elite waits for
+  the broker, what's skipped and why; total; which credit pays) → **Push**. Nothing is charged before Push.
+  Tabs: On desks (renews / won't renew, Stop renewal / Renew again), Waiting (Elite), Ended (declined, lapsed, ended,
+  with the reason).
+- **Who pays**: anyone who can make changes in the dealership's workspace pays from the business's credit; an exec pays
+  from their own credit or, when allowed, the business's (monthly limit). If credit runs short, as many cars as it
+  covers are pushed and the rest are reported.
+- **Brokers: Sell → Pushed cars** (`/app/broker/pushes`): Elite answers pushes (Accept, Decline, Accept all from a
+  dealership, with what they'd earn) and sets their price (R0.50–R50; new pushes use it, running placements keep
+  theirs). Pro and Elite see cars on their desk with the date each renews and can stop renewal. "Remove" on My desk is
+  refused for a pushed car until its paid 30 days end.
+- **Rules in code** (`includes/pushes.php`): a car already on the desk (picked or pushed) can't be pushed to it; Pro caps
+  (25 000 cars, 50 dealerships, execs counting as their dealership) from the plan settings; renewal is charged at the
+  price the car was pushed at, from the same credit and by the same person (so an exec's limit still applies); whoever
+  stopped renewal is the only side that can turn it back on.
+- **Hourly job** "Pushes (hourly)" at :07 (`cron/pushes-hourly.php`): renews placements whose 30 days are up, or ends them
+  (renewal stopped, not enough credit, broker off Pro/Elite, business off Business Pro/Enterprise); ends placements whose
+  car is no longer for sale (no refund); lapses Elite pushes unanswered after 3 days (credit returned).
+- **No commission on pushed cars**: when a lead comes in on a pushed placement, it is locked at R0 commission (no network
+  bonus) and marked; closing it creates no commission. Dealers, execs and the broker see "Pushed car · no commission"
+  on the lead.
+- **The broker's own desk limit** doesn't count pushed cars, and the downgrade clean-up never pauses them.
+- Every paid 30-day period is recorded (`push_periods`: price, bought vs promotional credit) for step 5's earnings.
+- Tables: `car_pushes`, `push_periods`, `broker_push_prices`; columns `broker_inventory.push_id`, `leads.push_id`.
+
 ## Build plan (proposed 1 Dec 2026)
 
 Most of this can be built **before Stitch**, on what exists: payouts to brokers already run by manual EFT with the
@@ -189,7 +219,7 @@ added when the money arrives. Stitch then replaces the manual steps.
 | 1 ✓ | Plans: Elite plan (R199), the new plan settings (pushed-car cap, dealership cap, own price, accepts pushes, can push for businesses), /pricing and Plan pages | — |
 | 2 ✓ | Reach: brokers add their social accounts and follower counts; admin verification queue; nightly badge job; badge and numbers on the desk profile | — |
 | 3 ✓ | Credit: balances for dealerships and execs, a ledger (top-ups, holds, charges, releases), EFT top-up invoices, statements; dealership lets execs spend its credit; superadmins award promotional credit | — |
-| 4 | Pushing: a directory of Pro and Elite desks (Elite first, filters, badges); push one or many cars to one or many desks; Elite pending list with accept / accept all / 3-day lapse; 30-day renewals job (brokers can stop renewal); "already on the desk" rule; no commission on a pushed car's lead for that desk | Steps 1, 3 |
+| 4 ✓ | Pushing: a directory of Pro and Elite desks (Elite first, filters, badges); push one or many cars to one or many desks; Elite pending list with accept / accept all / 3-day lapse; 30-day renewals job (brokers can stop renewal); "already on the desk" rule; no commission on a pushed car's lead for that desk | Steps 1, 3 |
 | 5 | Broker earnings: push earnings (minus 10%) on the Earnings page; R500 minimum, paid monthly; push earnings join Admin → Payouts | Step 4 |
 | 6 | Stitch: card / pay-by-bank top-ups and subscriptions, automatic payouts; retire PayFast | A Stitch account and API access; open item 3 |
 

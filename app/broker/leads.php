@@ -16,6 +16,7 @@ require_once '../../includes/security.php';
 require_once '../../includes/session.php';
 require_once '../../includes/database.php';
 require_once '../../includes/functions.php';
+require_once '../../includes/entitlements.php';   // 0041: sdBiPushReady() (pushed-car leads)
 require_once '../../includes/csrf.php';
 require_once '../../includes/vip_network.php';   // 4a: network bonus
 require_once '../../includes/crm.php';           // 0027: stage history, status labels
@@ -55,7 +56,7 @@ foreach ($countStmt->fetchAll() as $row) {
 // Status-only columns. Buyer contact details, the buyer's message and dealer notes are deliberately absent.
 $leadColumns = "
     l.id, l.uuid, l.buyer_name, l.buyer_intent, l.status, l.status_updated_at,
-    l.attributed_at, l.created_at,
+    l.attributed_at, l.created_at, " . (sdBiPushReady() ? 'l.push_id,' : 'NULL AS push_id,') . "
     " . (sdVipReady() ? 'l.network_bonus_type, l.network_bonus_value, cm.network_bonus,' : 'NULL AS network_bonus_type, NULL AS network_bonus_value, 0 AS network_bonus,') . "
     c.make, c.model, c.year, c.price,
     d.company_name AS dealer_name,
@@ -170,6 +171,7 @@ ob_start();
         <div class="lead-detail__pills">
           <?= sdUiPill($ld['status']) ?>
           <?php if ($ld['buyer_intent'] === 'within_30d'): ?><?= sdUiPill('hot', 'Buying within 30 days', 'green') ?><?php endif; ?>
+          <?php if (!empty($ld['push_id'])): /* 0041 */ ?><?= sdUiPill('pushed', 'Pushed car · no commission', 'purple') ?><?php endif; ?>
         </div>
       </header>
 
@@ -212,7 +214,7 @@ ob_start();
             <div><dt>Credited to you</dt><dd><?= $fmtDate($ld['attributed_at'], 'j M Y, H:i') ?></dd></div>
             <div><dt>Lead reference</dt><dd class="bl-mono"><?= $e(strtoupper(substr((string) $ld['uuid'], 0, 8))) ?></dd></div>
           </dl>
-          <p class="ui-field__help">Locked: if this buyer buys the car, the commission is yours.</p>
+          <p class="ui-field__help"><?= !empty($ld['push_id']) ? 'This car was pushed to your desk: the dealership paid you the push fee, so there’s no commission on it.' : 'Locked: if this buyer buys the car, the commission is yours.' ?></p>
         </section>
       </div>
     </article>

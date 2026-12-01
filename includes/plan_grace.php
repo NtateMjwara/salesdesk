@@ -131,7 +131,7 @@ function sdDeskCarsRanked(int $userId): array
                (SELECT COUNT(*) FROM leads l WHERE l.salesdesk_id = bi.salesdesk_id AND l.car_id = bi.car_id) AS leads
         FROM broker_inventory bi
         JOIN cars c ON c.id = bi.car_id
-        WHERE bi.salesdesk_id = ? AND c.status = 'active'
+        WHERE bi.salesdesk_id = ? AND c.status = 'active'" . (sdBiPushReady() ? ' AND bi.push_id IS NULL' : '') . "   -- 0041: pushed cars are never paused
         ORDER BY leads DESC, bi.added_at DESC, bi.id DESC
     ");
     $s->execute([$deskId]);

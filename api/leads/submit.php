@@ -62,6 +62,7 @@ require_once '../../includes/vip_network.php'; // 4a: network-only cars, network
 require_once '../../includes/crm.php';         // 0027: default owner for the lead
 require_once '../../includes/car_listing.php'; // 0032: commission locked on the lead
 require_once '../../includes/enquiry.php';     // 0035: WhatsApp enquiries (phase 3)
+require_once '../../includes/pushes.php';      // 0041: no commission on a pushed placement
 
 applyCachePolicy('api');
 header('Content-Type: application/json; charset=utf-8');
@@ -432,6 +433,7 @@ try {
 
     // 0032: the broker earns the commission showing now, whatever the car is edited to later.
     sdLockLeadCommission($leadId);
+    sdPushLockLead($leadId);   // 0041: a pushed placement earns that broker no commission (the dealer paid the push fee)
 
     // 0027: the exec who uploaded the car works the lead; otherwise it's Unassigned.
     $assigneeId = sdCrmOnNewLead($leadId);

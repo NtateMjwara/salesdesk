@@ -125,18 +125,44 @@ function sdPricingDecorate(array $plan, bool $featured): array
     $plan['price_amount'] = number_format($cents / 100, 2, '.', '');
     $plan['features']     = [];
     $plan['cells']        = [];
+    // 0038: brokers who can't receive pushes get no push lines (Free shows "commission-based" once instead).
+    $receives = $plan['audience'] !== 'broker' || (sdPlanLimit($plan, 'max_pushed_cars') ?? 1) !== 0;
     foreach (SD_LIMIT_KEYS as $key => $meta) {
-        if ($meta['audience'] !== $plan['audience']) {
+        if ($meta['audience'] !== $plan['audience'] || !sdLimitKeyShown($key)) {
             continue;
         }
         $value = sdPlanLimit($plan, $key);
-        $plan['features'][] = sdPricingFeature($key, $value);
+        $quiet = (!$receives && in_array($key, ['max_push_dealers', 'push_control'], true))
+              || ($key === 'can_push' && $value === 0);
+        if (!$quiet) {
+            $plan['features'][] = sdPricingFeature($key, $value);
+        }
         $plan['cells'][$key] = [
             'text' => sdLimitText($value, $key),
             'on'   => $value === null || $value > 0,
         ];
     }
     return $plan;
+}
+
+/**
+ * 0038: the paid-distribution lines for one plan (empty until sdPushLaunched()), for the Plan pages' comparison cards:
+ * the same wording as /pricing.
+ *
+ * @return list<array{text: string, on: bool, icon: string, key: string}>
+ */
+function sdPlanPushFeatures(array $plan): array
+{
+    if (!sdPushLaunched()) {
+        return [];
+    }
+    $out = [];
+    foreach (sdPricingDecorate($plan, false)['features'] as $f) {
+        if (in_array($f['key'], ['max_pushed_cars', 'max_push_dealers', 'push_control', 'can_push'], true)) {
+            $out[] = $f;
+        }
+    }
+    return $out;
 }
 
 /**
@@ -157,11 +183,23 @@ function sdPricingFeature(string $key, ?int $value): array
                                   : ($value === 0 ? 'No broker network' : 'Up to ' . $n . ' broker' . ($value === 1 ? '' : 's') . ' in your network'), 'fa-people-group'],
         'can_invite_brokers'  => [$on ? 'Invite brokers to your network' : 'Brokers apply to join your network', 'fa-envelope-open-text'],
         'vip_perks'           => [$on ? 'VIP network perks' : 'No VIP network perks', 'fa-crown'],
+        'max_pushed_cars'     => [$value === null ? 'Dealers pay to push unlimited cars to your desk'
+                                  : ($value === 0 ? 'Commission-based: earn when a car on your desk sells'
+                                  : 'Dealers pay to push up to ' . $n . ' cars to your desk (50c a car per 30 days)'), 'fa-bullhorn'],
+        'max_push_dealers'    => [$value === null ? 'Any number of dealerships can push to you'
+                                  : 'Up to ' . $n . ' dealership' . ($value === 1 ? '' : 's') . ' can push to you', 'fa-store'],
+        'push_control'        => [$on ? 'Set your own push price, choose what you accept, listed first'
+                                  : 'Fixed push price, pushed cars go straight on your desk', 'fa-sliders'],
+        'can_push'            => [$on ? 'Push cars to brokers’ desks (paid per car)' : 'No paid pushing', 'fa-paper-plane'],
         'demand_detail', 'biz_demand_detail'
                               => [$on ? 'Full buyer demand: by province, make and budget' : 'Buyer demand: the top 3 searches', 'fa-chart-line'],
         default               => [(SD_LIMIT_KEYS[$key]['label'] ?? $key) . ': ' . sdLimitText($value, $key), 'fa-check'],
     };
     // "Brokers apply to join" is how Free works, not a missing feature.
+    // Commission-based (Free) and a fixed push price (Pro) are how those plans work, not missing features.
+    if (($key === 'max_pushed_cars' || $key === 'push_control') && !$on) {
+        $on = true;
+    }
     // The top 3 is a free feature, not a missing one.
     if (($key === 'demand_detail' || $key === 'biz_demand_detail') && !$on) {
         $on = true;

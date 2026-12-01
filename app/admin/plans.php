@@ -142,6 +142,11 @@ ob_start();
         <span class="plan-card-price"><?= htmlspecialchars(sdPlanPriceLabel($p)) ?></span>
       </div>
       <?php if ($p['tagline']): ?><p class="adm-sub"><?= htmlspecialchars($p['tagline']) ?></p><?php endif; ?>
+      <?php if ($p['code'] === SD_ELITE_PLAN_CODE): /* 0038 */ ?>
+      <p class="plan-phase-note"><?= $p['is_active']
+          ? 'Offered: paid distribution is launched, so Elite and the push settings show on /pricing and the Plan pages.'
+          : 'Not offered yet. Ticking “Offered” launches paid distribution: Elite and the push settings appear on /pricing and the Plan pages. Do it once pushing is built.' ?></p>
+      <?php endif; ?>
 
       <div class="plan-card-stats">
         <span><strong><?= $audience === 'organization' && !$bizOn ? '—' : (int) $st['accounts'] ?></strong> accounts</span>

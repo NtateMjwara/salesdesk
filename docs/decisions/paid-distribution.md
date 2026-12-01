@@ -1,7 +1,7 @@
 # Paid distribution: dealers and execs push cars to brokers' desks
 
-**Status: decided in discussion with Sfiso, 1 Dec 2026. Not built; ready to build (see the build plan).** The open
-items left don't block steps 1–3. Not a pivot: the commission model stays as it is for Free brokers, and paid distribution is added for
+**Status: decided 1 Dec 2026. Step 1 built (0038, 1 Dec 2026); steps 2–6 to build (see the build plan).** The open
+items left don't block steps 2–3. Not a pivot: the commission model stays as it is for Free brokers, and paid distribution is added for
 paying brokers.
 
 ## Why
@@ -113,8 +113,27 @@ which rewards brokers who can show real reach (followers, traffic, leads), not o
    (area, brands, body types, badge), sorting.
 3. Moving from PayFast to Stitch (broker and business subscriptions are live on PayFast), and confirming Stitch will
    onboard SalesDesk for payouts.
-4. Interaction with existing features: the weekly broker stock email, VIP network-only stock, buyer demand (could
+4. Launch copy: /pricing's headline ("Brokers earn commission…") and "We earn when you earn" section, the how-it-works
+   pages and the FAQ describe commission only; rewrite them for push fees when Elite is offered.
+5. Interaction with existing features: the weekly broker stock email, VIP network-only stock, buyer demand (could
    suggest which desks to push to), and desk car limits on Free.
+
+## Step 1 as built (1 Dec 2026, 0038)
+- **The Elite plan** (`broker_elite`, R199/month) exists but is **not offered**. Elite and the push settings stay off
+  /pricing and the broker and dealer Plan pages until paid distribution launches: **launching = ticking "Offered" on
+  Elite in Admin → Plans** (`sdPushLaunched()`; Admin → Plans explains this on the Elite card). Admins can still put a
+  broker on Elite by hand before launch (e.g. for a pilot).
+- **Plan settings** (`includes/entitlements.php`, editable per plan in Admin → Plans, overridable per account):
+  `max_pushed_cars` (Free 0, Pro 25 000, Elite unlimited), `max_push_dealers` (Free 0, Pro 50, Elite unlimited),
+  `push_control` (Elite only: own price, choose pushes, listed first), and for businesses `can_push` (Free no, Pro and
+  Enterprise yes). Elite also has everything Pro has (unlimited desk cars and networks, full buyer demand).
+  `SD_PUSH_FEE_CENTS` = 50 (the Pro price).
+- **Wording**: /pricing cards and comparison table, and both Plan pages, use one set of lines
+  (`sdPricingFeature()`, `sdPlanPushFeatures()` in `includes/pricing.php`). Free reads "Commission-based".
+- **Enterprise is R4 500**: 0038 changes it only if it was still at the old R12 000.
+- **Pro → Elite while Pro is paid by card**: the Plan page says to cancel Pro first and upgrade when it ends. A direct
+  switch needs a PayFast subscription update; to build with Stitch (or before launch if needed).
+- Nothing pushes yet: the settings are read by steps 4–5.
 
 ## Build plan (proposed 1 Dec 2026)
 
@@ -125,7 +144,7 @@ added when the money arrives. Stitch then replaces the manual steps.
 
 | Step | What | Needs first |
 |---|---|---|
-| 1 | Plans: Elite plan (R199), the new plan settings (pushed-car cap, dealership cap, own price, accepts pushes, can push for businesses), /pricing and Plan pages | — |
+| 1 ✓ | Plans: Elite plan (R199), the new plan settings (pushed-car cap, dealership cap, own price, accepts pushes, can push for businesses), /pricing and Plan pages | — |
 | 2 | Reach: brokers add their social accounts and follower counts; admin verification queue; nightly badge job; badge and numbers on the desk profile | — |
 | 3 | Credit: balances for dealerships and execs, a ledger (top-ups, holds, charges, releases), EFT top-up invoices, statements; dealership lets execs spend its credit; superadmins award promotional credit | — |
 | 4 | Pushing: a directory of Pro and Elite desks (Elite first, filters, badges); push one or many cars to one or many desks; Elite pending list with accept / accept all / 3-day lapse; 30-day renewals job (brokers can stop renewal); "already on the desk" rule; no commission on a pushed car's lead for that desk | Steps 1, 3 |

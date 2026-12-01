@@ -31,6 +31,7 @@ require_once '../../includes/dealer_context.php';
 require_once '../../includes/crm.php';
 require_once __DIR__ . '/../../includes/enquiry.php';   // 0035: how the buyer enquired
 require_once '../../includes/car_listing.php';   // 0032: commission locked on the lead
+require_once '../../includes/stitch.php';        // 0043: commission invoice paid online?
 require_once '../../includes/ui.php';   // UX phase 2: shared components
 
 applyCachePolicy('auth');
@@ -482,6 +483,7 @@ if ($detailId > 0) {
             cm.id AS commission_id, cm.status AS commission_status,
             cm.gross_amount, cm.net_amount,
             " . (sdPhase3Ready() ? "cm.dealer_confirmation" : "'not_required' AS dealer_confirmation") . ",
+            " . (sdStitchReady() ? "cm.dealer_paid_at" : "NULL AS dealer_paid_at") . ",
             ep.first_name AS exec_first, ep.last_name AS exec_last
         FROM leads l
         JOIN cars c ON c.id = l.car_id
@@ -635,6 +637,10 @@ ob_start();
             <span class="d-commission-block__label">Commission</span>
             <div class="d-commission-block__amount">R <?= number_format((float) $detailLead['net_amount'], 0, '.', ' ') ?> net</div>
             <div class="d-commission-block__status"><?= sdUiPill((string) $detailLead['commission_status']) ?></div>
+            <?php if (($detailLead['dealer_confirmation'] ?? '') !== 'pending'): /* 0043: the invoice, with Pay now */ ?>
+            <a class="ui-btn ui-btn--secondary d-commission-block__invoice" href="/app/billing/commission?id=<?= (int) $detailLead['commission_id'] ?>">
+              <i class="fa-solid fa-file-invoice" aria-hidden="true"></i><span><?= !empty($detailLead['dealer_paid_at']) ? 'Invoice paid' : 'Invoice · pay R ' . number_format((float) $detailLead['gross_amount'], 0, '.', ' ') ?></span></a>
+            <?php endif; ?>
             <?php if (($detailLead['dealer_confirmation'] ?? '') === 'pending'): ?>
             <div class="lead-confirm">
               <?php if ($ws['mode'] === 'principal'): ?>

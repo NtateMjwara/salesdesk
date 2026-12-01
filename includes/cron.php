@@ -32,7 +32,7 @@ const SD_CRON_JOBS = [
     ],
     'billing_daily' => [
         'label'  => 'Billing (daily)',
-        'what'   => 'Issues Enterprise invoices, lapses ended subscriptions, closes plan-downgrade windows and keeps network-only cars in step.',
+        'what'   => 'Checks with Stitch on online payments and payouts whose notification never arrived, issues Enterprise invoices, lapses ended subscriptions, closes plan-downgrade windows and keeps network-only cars in step.',
         'script' => 'cron/billing-daily.php',
         'cron'   => '15 2 * * *',
         'when'   => 'Daily at 02:15',
@@ -167,8 +167,10 @@ function sdCronJobWork(string $job, string $operator): array
             require_once $inc . '/plan_grace.php';
             require_once $inc . '/vip_network.php';
             require_once $inc . '/invoicing.php';
-            // Order matters: issue invoices and flag overdue ones before the lapse.
-            return array_merge(sdInvoiceDaily(), sdBillingLapse(), sdGraceDaily(), sdVipDaily());
+            require_once $inc . '/stitch_payments.php';
+            require_once $inc . '/stitch_payouts.php';
+            // Order matters: catch up on Stitch payments (a missed webhook), issue invoices and flag overdue ones, then the lapse.
+            return array_merge(sdStitchReconcilePayments(), sdStitchReconcilePayouts(), sdInvoiceDaily(), sdBillingLapse(), sdGraceDaily(), sdVipDaily());
         case 'nudge_check':
             require_once $inc . '/nudges.php';
             return sdNudgeCheckRun();

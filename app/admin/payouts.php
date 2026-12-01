@@ -33,6 +33,8 @@ require_once '../../includes/mailer.php';
 require_once '../../includes/response.php';
 require_once '../../includes/superadmin.php';
 require_once '../../includes/push_earnings.php';   // 0042: brokers' push fee payouts (monthly)
+require_once '../../includes/payouts.php';         // 0043: paid / failed, shared with Stitch
+require_once '../../includes/stitch_payouts.php';  // 0043: pay brokers through Stitch
 
 applyCachePolicy('auth');
 requireRole('admin');
@@ -43,6 +45,9 @@ $canAct  = isSuperadmin($adminId);                       // 0014
 [$commScope, $commScopeParams] = adminCommissionScopeSql($adminId, 'c');
 [$closerCols, $closerJoin]     = sdCloserSql('c');       // 0016: who closed each deal
 $closerCols .= sdPhase3Ready() ? ', c.dealer_confirmation' : ", 'not_required' AS dealer_confirmation";   // 0017
+$closerCols .= sdStitchReady() ? ', c.dealer_paid_at, c.dealer_paid_reference' : ', NULL AS dealer_paid_at, NULL AS dealer_paid_reference';   // 0043
+$stitchPay   = $canAct && sdStitchPayoutsOn();   // 0043: "Pay with Stitch"
+$payCols     = sdStitchReady() ? 'p.status AS payout_status, p.provider, p.provider_status' : "p.status AS payout_status, 'manual' AS provider, NULL AS provider_status";
 
 // Encryption gate — disable live payouts until bank data is encrypted.
 $encryptionEnabled = defined('USE_BANK_ENCRYPTION') && USE_BANK_ENCRYPTION;
@@ -66,6 +71,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'mark_paid'          => 'paid',
         'settle_platform'    => 'paid',
         'retry_payout'       => 'scheduled',
+        'stitch_pay'         => 'processing',   // 0043
         default              => null,
     };
     if ($fourEyesStatus !== null
@@ -79,6 +85,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             null, ['attempted' => $action], $adminId);
         $_SESSION['flash_error'] = $why;
         redirect('/app/admin/payouts.php');
+    }
+
+    // ── 0043: pay a broker through Stitch ─────────────────────
+    if ($action === 'stitch_pay' || $action === 'push_stitch_pay') {
+        if (!$encryptionEnabled) {
+            $_SESSION['flash_error'] = 'Live payouts are disabled until bank account encryption is configured.';
+        } else {
+            [$ok, $msg] = $action === 'stitch_pay'
+                ? sdStitchSendCommissionPayout((int) ($_POST['payout_id'] ?? 0), $adminId)
+                : sdStitchSendPushPayout((int) ($_POST['push_payout_id'] ?? 0), $adminId);
+            $_SESSION[$ok ? 'flash_ok' : 'flash_error'] = $msg;
+        }
+        redirect('/app/admin/payouts.php' . ($action === 'push_stitch_pay' ? '#push' : '#scheduled'));
     }
 
     // ── 0042: push fee payouts (monthly, from R500) ───────────
@@ -166,59 +185,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             redirect('/app/admin/payouts.php');
         }
 
-        $payoutId     = (int) ($_POST['payout_id'] ?? 0);
-        $commissionId = (int) ($_POST['commission_id'] ?? 0);
-        $reference    = trim($_POST['reference_number'] ?? '');
-
-        if ($payoutId > 0 && $commissionId > 0 && $reference !== '') {
-            // Move commission to processing then paid. 0016: only record the
-            // payout as paid if BOTH transitions actually happened — before,
-            // a refused transition still left the payout row marked 'paid'.
-            $okProcessing = transitionCommissionStatus($commissionId, 'processing', $adminId);
-            $okPaid       = $okProcessing
-                && transitionCommissionStatus($commissionId, 'paid', $adminId, "EFT ref: {$reference}");
-            if (!$okPaid) {
-                $_SESSION['flash_error'] = 'Could not mark this payout as paid — the commission is not in a payable state. Nothing was recorded.';
-                redirect('/app/admin/payouts.php');
-            }
-
-            // Update payout record.
-            $pdo->prepare("
-                UPDATE payouts
-                SET status          = 'paid',
-                    reference_number = ?,
-                    processed_at    = NOW()
-                WHERE id = ?
-            ")->execute([$reference, $payoutId]);
-
-            writeAuditLog('payout.paid', 'payout', $payoutId,
-                ['status' => 'scheduled'],
-                ['status' => 'paid', 'reference_number' => $reference],
-                $adminId
-            );
-
-            // Notify broker.
-            $commission = getCommissionById($commissionId);
-            if ($commission) {
-                // In-app notification.
-                $pdo->prepare("
-                    INSERT INTO notifications (user_id, type, title, body, meta, created_at)
-                    VALUES (?, 'payout_paid', ?, ?, ?, NOW())
-                ")->execute([
-                    $commission['broker_id'],
-                    'Commission paid — ' . formatZAR((float)$commission['net_amount']),
-                    "EFT reference {$reference} processed successfully.",
-                    json_encode(['commission_id' => $commissionId, 'payout_id' => $payoutId]),
-                ]);
-
-                // Email notification to broker.
-                sendPayoutPaidEmail($commission, $reference);
-            }
-
-            $_SESSION['flash_ok'] = "Payout marked as paid. Broker notified.";
-        } else {
-            $_SESSION['flash_error'] = "Missing payout ID, commission ID, or EFT reference number.";
-        }
+        // 0043: the same steps a Stitch disbursement uses when it clears (includes/payouts.php).
+        [$ok, $msg] = sdCommissionPayoutPaid((int) ($_POST['payout_id'] ?? 0), (int) ($_POST['commission_id'] ?? 0),
+            (string) ($_POST['reference_number'] ?? ''), $adminId, 'manual');
+        $_SESSION[$ok ? 'flash_ok' : 'flash_error'] = $msg;
         redirect('/app/admin/payouts.php');
     }
 
@@ -274,61 +244,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Admin records when an EFT comes back so the broker is
     // notified and the payout enters the retry queue.
     if ($action === 'mark_failed') {
-        $payoutId     = (int) ($_POST['payout_id']     ?? 0);
-        $commissionId = (int) ($_POST['commission_id'] ?? 0);
-        $errorMsg     = trim($_POST['error_message']   ?? 'EFT returned — please verify bank details.');
-
-        if ($payoutId > 0 && $commissionId > 0) {
-            // Transition commission: processing → failed
-            // (if it's still scheduled, go scheduled → processing → failed)
-            $commRow = $pdo->prepare("SELECT status FROM commissions WHERE id = ?");
-            $commRow->execute([$commissionId]);
-            $commStatus = $commRow->fetchColumn();
-
-            if ($commStatus === 'scheduled') {
-                transitionCommissionStatus($commissionId, 'processing', $adminId);
-            }
-            transitionCommissionStatus($commissionId, 'failed', $adminId, "EFT bounced: {$errorMsg}");
-
-            // Mark the payout row as failed with the error message.
-            $pdo->prepare("
-                UPDATE payouts
-                SET status        = 'failed',
-                    error_message = ?,
-                    processed_at  = NOW()
-                WHERE id = ?
-            ")->execute([$errorMsg, $payoutId]);
-
-            writeAuditLog(
-                'payout.failed',
-                'payout',
-                $payoutId,
-                ['status' => 'scheduled'],
-                ['status' => 'failed', 'error_message' => $errorMsg],
-                $adminId
-            );
-
-            // Notify broker to verify their bank details.
-            $commission = getCommissionById($commissionId);
-            if ($commission) {
-                // In-app notification.
-                $pdo->prepare("
-                    INSERT INTO notifications (user_id, type, title, body, meta, created_at)
-                    VALUES (?, 'payout_failed', 'Action required — payout unsuccessful', ?, ?, NOW())
-                ")->execute([
-                    $commission['broker_id'],
-                    'Please verify your banking details. We were unable to process your commission payout.',
-                    json_encode(['commission_id' => $commissionId, 'payout_id' => $payoutId]),
-                ]);
-
-                // Email the broker.
-                sendPayoutFailedEmail($commission);
-            }
-
-            $_SESSION['flash_error'] = "Payout marked as failed. Broker has been notified to verify their bank details.";
-        } else {
-            $_SESSION['flash_error'] = "Missing payout ID or commission ID.";
-        }
+        [$ok, $msg] = sdCommissionPayoutFailed((int) ($_POST['payout_id'] ?? 0), (int) ($_POST['commission_id'] ?? 0),
+            (string) ($_POST['error_message'] ?? ''), $adminId);
+        $_SESSION['flash_error'] = $msg;   // shown as a warning either way, as before
         redirect('/app/admin/payouts.php');
     }
 }
@@ -386,7 +304,7 @@ $scheduledStmt = $pdo->prepare("
     SELECT
         {$closerCols},
         p.id AS payout_id, p.amount, p.scheduled_at, p.retry_count,
-        p.idempotency_key,
+        p.idempotency_key, {$payCols},
         c.id AS commission_id, c.status AS commission_status,
         c.gross_amount, c.net_amount,
         ba.bank_name,
@@ -406,8 +324,8 @@ $scheduledStmt = $pdo->prepare("
     JOIN cars           ON cars.id = l.car_id
     LEFT JOIN organizations o ON o.id = p.organization_id
     {$closerJoin}
-    WHERE p.status = 'scheduled' AND {$commScope}
-    ORDER BY p.scheduled_at ASC
+    WHERE p.status IN ('scheduled', 'processing') AND {$commScope}   -- 0043: processing = sent to Stitch
+    ORDER BY p.status = 'processing', p.scheduled_at ASC
 ");
 $scheduledStmt->execute($commScopeParams);
 $scheduledPayouts = $scheduledStmt->fetchAll();
@@ -477,6 +395,7 @@ $totals = $totalsStmt->fetch();
 $pushPayoutsOn = $canAct && sdPushEarningsReady();
 $pushTotals    = $pushPayoutsOn ? sdPushPayoutTotals() : [];
 $pushScheduled = $pushPayoutsOn ? sdPushPayoutsAdmin('scheduled') : [];
+$pushSending   = $pushPayoutsOn ? sdPushPayoutsAdmin('processing') : [];   // 0043: sent to Stitch
 $pushFailed    = $pushPayoutsOn ? sdPushPayoutsAdmin('failed') : [];
 $pushPaid      = $pushPayoutsOn ? sdPushPayoutsAdmin('paid') : [];
 $ppName = static fn(array $r): string => trim(($r['first_name'] ?? '') . ' ' . ($r['last_name'] ?? '')) ?: (string) $r['broker_email'];
@@ -537,7 +456,8 @@ ob_start();
           ? '<strong>Platform sale</strong><div class="adm-sub">No broker: the full commission is SalesDesk’s</div>'
           : htmlspecialchars(trim("{$c['broker_first']} {$c['broker_last']}") ?: $c['broker_email']) ?></td>
       <td><?= $c['org_name'] ? htmlspecialchars($c['org_name']) : '—' ?></td>
-      <td><?= htmlspecialchars($c['dealer_company']) ?></td>
+      <td><?= htmlspecialchars($c['dealer_company']) ?>
+        <?php if (!empty($c['dealer_paid_at'])): /* 0043 */ ?><div><?= sdUiPill('paid', 'Dealer paid online') ?></div><?php endif; ?></td>
       <td class="is-num"><?= formatZAR((float)$c['gross_amount']) ?></td>
       <td class="is-num"><?= formatZAR((float)$c['platform_fee']) ?></td>
       <td class="is-num"><?= $c['broker_email'] === null
@@ -581,7 +501,8 @@ ob_start();
     <?php foreach ($platformDue as $pd): ?>
     <tr>
       <td><?= htmlspecialchars("{$pd['year']} {$pd['make']} {$pd['model']}") ?><div><?= sdClosedByBadge($pd, $adminId) ?></div></td>
-      <td><?= htmlspecialchars($pd['dealer_company']) ?></td>
+      <td><?= htmlspecialchars($pd['dealer_company']) ?>
+        <?php if (!empty($pd['dealer_paid_at'])): /* 0043 */ ?><div><?= sdUiPill('paid', 'Paid online ' . date('j M', strtotime((string) $pd['dealer_paid_at']))) ?></div><?php endif; ?></td>
       <td class="adm-mono"><?= formatZAR((float) $pd['gross_amount']) ?></td>
       <td class="adm-sub"><?= $pd['approved_at'] ? date('d M Y', strtotime($pd['approved_at'])) : '—' ?></td>
       <td>
@@ -594,7 +515,7 @@ ob_start();
           <input type="hidden" name="commission_id" value="<?= (int) $pd['id'] ?>">
           <label class="sr-only" for="settleRef<?= (int) $pd['id'] ?>">Payment reference</label>
           <input class="ui-input" id="settleRef<?= (int) $pd['id'] ?>" name="reference_number" maxlength="100"
-                 required placeholder="Dealer's EFT reference">
+                 required placeholder="Dealer's EFT reference" value="<?= htmlspecialchars((string) ($pd['dealer_paid_reference'] ?? '')) ?>">
           <button class="ui-btn ui-btn--secondary" type="submit">Mark settled</button>
         </form>
         <?php else: ?><span class="adm-sub">Superadmin</span><?php endif; ?>
@@ -650,9 +571,21 @@ ob_start();
       </td>
       <td><?= date('d M Y', strtotime($p['scheduled_at'])) ?></td>
       <td>
-        <?php if ($canAct && (int) ($p['closed_by_user_id'] ?? 0) === $adminId): ?>
+        <?php if ($p['payout_status'] === 'processing'): /* 0043 */ ?>
+        <?= sdUiPill('processing', sdStitchDisbursementLabel((string) $p['provider_status']), $p['provider_status'] === 'DisbursementPaused' ? 'amber' : 'blue') ?>
+        <?php elseif ($canAct && (int) ($p['closed_by_user_id'] ?? 0) === $adminId): ?>
         <span class="adm-sub">—</span>
         <?php elseif ($canAct): ?>
+        <?php if ($encryptionEnabled && $stitchPay && sdStitchCanPayBank($p['bank_name'])): /* 0043 */ ?>
+        <form method="POST" class="ui-actions" <?= sdUiConfirmAttrs('Pay this broker through Stitch?', formatZAR((float) $p['amount']) . ' goes from SalesDesk’s Stitch float to their ' . $p['bank_name'] . ' account. It’s marked paid when the bank confirms.', 'Pay', false) ?>>
+          <?= csrf_hidden_field() ?>
+          <input type="hidden" name="action" value="stitch_pay">
+          <input type="hidden" name="payout_id" value="<?= $p['payout_id'] ?>">
+          <input type="hidden" name="commission_id" value="<?= $p['commission_id'] ?>">
+          <button class="ui-btn ui-btn--secondary" type="submit"><i class="fa-solid fa-lock" aria-hidden="true"></i> Pay with Stitch</button>
+        </form>
+        <div class="adm-sub">or record an EFT:</div>
+        <?php endif; ?>
         <?php if ($encryptionEnabled): ?>
         <form method="POST" class="ui-actions" <?= sdUiConfirmAttrs('Mark this payout as paid?', 'Check the EFT reference first: the broker sees it on their earnings.', 'Mark paid', false) ?>>
           <?= csrf_hidden_field() ?>
@@ -669,7 +602,9 @@ ob_start();
         <?php else: ?><span class="adm-sub">—</span><?php endif; ?>
       </td>
       <td>
-        <?php if ($canAct && (int) ($p['closed_by_user_id'] ?? 0) === $adminId): ?>
+        <?php if ($p['payout_status'] === 'processing'): ?>
+        <span class="adm-sub">Stitch reports back</span>
+        <?php elseif ($canAct && (int) ($p['closed_by_user_id'] ?? 0) === $adminId): ?>
         <span class="adm-sub" title="Four-eyes rule">You closed this deal — another superadmin pays it</span>
         <?php elseif ($canAct): ?>
         <?= sdUiReasonSheet('Mark failed', [CSRF_TOKEN_NAME => generateCSRFToken(), 'action' => 'mark_failed', 'payout_id' => (int) $p['payout_id'], 'commission_id' => (int) $p['commission_id']], [
@@ -756,7 +691,7 @@ ob_start();
 <h2 class="ui-section-title" id="push">Push fee payouts <span class="adm-count"><?= count($pushScheduled) ?></span></h2>
 <p class="adm-sub adm-gap">Brokers earn each push fee less SalesDesk’s <?= SD_PUSH_FEE_PCT ?>% fee. On the 1st of each month every broker
   with <?= htmlspecialchars(sdPushMoney(SD_PUSH_PAYOUT_MIN_CENTS)) ?> or more earned by the end of last month gets one payout here; less carries
-  over. Pay it by EFT into the account shown. Nobody can pay a payout to themselves or one that includes cars they pushed.</p>
+  over. Pay it with Stitch, or by EFT into the account shown. Nobody can pay a payout to themselves or one that includes cars they pushed.</p>
 <div class="ui-stats">
   <?= sdUiStat(sdPushMoney($pushTotals['scheduled']), 'Push fees to pay', $pushTotals['scheduled_n'] . ' payout' . ($pushTotals['scheduled_n'] === 1 ? '' : 's')) ?>
   <?= sdUiStat(sdPushMoney($pushTotals['carry']), 'Waiting from earlier months', $pushTotals['carry_n'] . ' broker' . ($pushTotals['carry_n'] === 1 ? '' : 's') . ' under R500 or no bank account') ?>
@@ -788,6 +723,15 @@ ob_start();
         <?php if ($block): ?>
         <span class="adm-sub" title="Four-eyes rule"><?= htmlspecialchars($block) ?></span>
         <?php elseif ($encryptionEnabled): ?>
+        <?php if ($stitchPay && sdStitchCanPayBank($pp['bank_name'] ?? null)): /* 0043 */ ?>
+        <form method="POST" class="ui-actions" <?= sdUiConfirmAttrs('Pay this broker through Stitch?', sdPushMoney((int) $pp['net_cents']) . ' goes from SalesDesk’s Stitch float to their ' . $pp['bank_name'] . ' account. It’s marked paid when the bank confirms.', 'Pay', false) ?>>
+          <?= csrf_hidden_field() ?>
+          <input type="hidden" name="action" value="push_stitch_pay">
+          <input type="hidden" name="push_payout_id" value="<?= (int) $pp['id'] ?>">
+          <button class="ui-btn ui-btn--secondary" type="submit"><i class="fa-solid fa-lock" aria-hidden="true"></i> Pay with Stitch</button>
+        </form>
+        <div class="adm-sub">or record an EFT:</div>
+        <?php endif; ?>
         <form method="POST" class="ui-actions" <?= sdUiConfirmAttrs('Mark this push fee payout as paid?', 'Check the EFT reference first: the broker sees it on their earnings.', 'Mark paid', false) ?>>
           <?= csrf_hidden_field() ?>
           <input type="hidden" name="action" value="push_mark_paid">
@@ -806,6 +750,25 @@ ob_start();
               'detail' => 'The broker is asked to check their bank details, and the payout moves to the retry list.',
               'placeholder' => 'e.g. EFT returned: invalid account number', 'ok' => 'Mark failed and notify']) ?>
       </td>
+    </tr>
+    <?php endforeach; ?>
+    </tbody>
+  </table>
+</div>
+<?php endif; ?>
+
+<?php if (!empty($pushSending)): /* 0043 */ ?>
+<h3 class="ui-section-title">Being paid by Stitch <span class="adm-count"><?= count($pushSending) ?></span></h3>
+<div class="ui-table-wrap adm-gap">
+  <table class="ui-table">
+    <thead><tr><th>Broker</th><th>For</th><th>Amount</th><th>Stitch</th></tr></thead>
+    <tbody>
+    <?php foreach ($pushSending as $pp): ?>
+    <tr>
+      <td><?= htmlspecialchars($ppName($pp)) ?><div class="adm-sub"><?= htmlspecialchars($pp['broker_email']) ?></div></td>
+      <td>Push fees · <?= htmlspecialchars(sdPushMonthLabel((string) $pp['period_month'])) ?></td>
+      <td class="is-num"><?= htmlspecialchars(sdPushMoney((int) $pp['net_cents'])) ?></td>
+      <td><?= sdUiPill('processing', sdStitchDisbursementLabel((string) ($pp['provider_status'] ?? '')), ($pp['provider_status'] ?? '') === 'DisbursementPaused' ? 'amber' : 'blue') ?></td>
     </tr>
     <?php endforeach; ?>
     </tbody>

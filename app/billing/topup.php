@@ -88,6 +88,8 @@ $company = getPlatformConfig('salesdesk_bank_holder', 'SalesDesk (Pty) Ltd');
     <p class="inv-vat">Prices exclude VAT. SalesDesk is not registered for VAT.</p>
 
     <?php if ($t['status'] === 'awaiting'): ?>
+    <?php $payPurpose = 'topup'; $payId = (int) $t['id']; $payAmountCents = (int) $t['amount_cents'];
+          require __DIR__ . '/../../views/partials/billing/pay-online.php';   /* 0043 */ ?>
     <section class="inv-pay">
       <h2>Pay by EFT</h2>
       <dl>

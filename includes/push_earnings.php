@@ -87,7 +87,7 @@ function sdPushEarningsSummary(int $brokerId): array
     $out['unpaid_periods'] = (int) $r['n'];
 
     $st = $pdo->prepare("
-        SELECT COALESCE(SUM(CASE WHEN status = 'scheduled' THEN net_cents ELSE 0 END), 0) AS on_way,
+        SELECT COALESCE(SUM(CASE WHEN status IN ('scheduled','processing') THEN net_cents ELSE 0 END), 0) AS on_way,
                COALESCE(SUM(CASE WHEN status = 'failed' THEN net_cents ELSE 0 END), 0) AS failed,
                COALESCE(SUM(CASE WHEN status = 'paid' THEN net_cents ELSE 0 END), 0) AS paid,
                COUNT(CASE WHEN status = 'paid' THEN 1 END) AS paid_n,
@@ -334,12 +334,13 @@ function sdPushPayoutBlock(int $payoutId, int $actorId): ?string
     return null;
 }
 
-/** Records the EFT: scheduled → paid. */
-function sdPushPayoutMarkPaid(int $payoutId, string $reference, int $actorId): array
+/** Records the EFT: scheduled → paid. 0043: or a Stitch disbursement cleared ($via 'stitch'): processing → paid. */
+function sdPushPayoutMarkPaid(int $payoutId, string $reference, int $actorId, string $via = 'manual'): array
 {
     $reference = mb_substr(trim($reference), 0, 100);
-    $po = sdPushPayoutFind($payoutId);
-    if (!$po || $po['status'] !== 'scheduled') {
+    $po   = sdPushPayoutFind($payoutId);
+    $from = $via === 'stitch' ? 'processing' : 'scheduled';
+    if (!$po || $po['status'] !== $from) {
         return [false, 'That payout isn’t waiting to be paid.'];
     }
     if ($reference === '') {
@@ -350,13 +351,13 @@ function sdPushPayoutMarkPaid(int $payoutId, string $reference, int $actorId): a
         return [false, $why];
     }
     $up = Database::getInstance()->prepare("UPDATE push_payouts SET status = 'paid', reference_number = ?, error_message = NULL,
-                                            processed_by = ?, processed_at = NOW() WHERE id = ? AND status = 'scheduled'");
-    $up->execute([$reference, $actorId, $payoutId]);
+                                            processed_by = ?, processed_at = NOW() WHERE id = ? AND status = ?");
+    $up->execute([$reference, $actorId, $payoutId, $from]);
     if ($up->rowCount() !== 1) {
         return [false, 'That payout changed meanwhile. Nothing was recorded.'];
     }
-    writeAuditLog('push_payout.paid', 'push_payout', $payoutId, ['status' => 'scheduled'],
-        ['status' => 'paid', 'reference_number' => $reference, 'net_cents' => (int) $po['net_cents']], $actorId);
+    writeAuditLog('push_payout.paid', 'push_payout', $payoutId, ['status' => $from],
+        ['status' => 'paid', 'reference_number' => $reference, 'net_cents' => (int) $po['net_cents'], 'via' => $via], $actorId);
     $amt   = sdPushMoney((int) $po['net_cents']);
     $label = sdPushMonthLabel((string) $po['period_month']);
     sdPushPayoutNotify((int) $po['broker_user_id'], 'Push fees paid: ' . $amt, 'Your push fees for ' . $label . ' were paid by EFT, reference ' . $reference . '.');
@@ -372,12 +373,12 @@ function sdPushPayoutMarkPaid(int $payoutId, string $reference, int $actorId): a
     return [true, 'Payout marked as paid. The broker has been told.'];
 }
 
-/** The EFT bounced: scheduled → failed. The broker is asked to check their bank details. Moves no money. */
+/** The EFT bounced: scheduled → failed (0043: or Stitch's disbursement failed: processing → failed). Moves no money. */
 function sdPushPayoutMarkFailed(int $payoutId, string $reason, int $actorId): array
 {
     $reason = mb_substr(trim($reason), 0, 255);
     $po = sdPushPayoutFind($payoutId);
-    if (!$po || $po['status'] !== 'scheduled') {
+    if (!$po || !in_array($po['status'], ['scheduled', 'processing'], true)) {
         return [false, 'That payout isn’t waiting to be paid.'];
     }
     if ($reason === '') {
@@ -385,7 +386,7 @@ function sdPushPayoutMarkFailed(int $payoutId, string $reason, int $actorId): ar
     }
     Database::getInstance()->prepare("UPDATE push_payouts SET status = 'failed', error_message = ?, processed_by = ?, processed_at = NOW() WHERE id = ?")
         ->execute([$reason, $actorId, $payoutId]);
-    writeAuditLog('push_payout.failed', 'push_payout', $payoutId, ['status' => 'scheduled'], ['status' => 'failed', 'error_message' => $reason], $actorId);
+    writeAuditLog('push_payout.failed', 'push_payout', $payoutId, ['status' => $po['status']], ['status' => 'failed', 'error_message' => $reason], $actorId);
     $amt = sdPushMoney((int) $po['net_cents']);
     sdPushPayoutNotify((int) $po['broker_user_id'], 'Action needed: your push fee payout didn’t go through',
         'We couldn’t pay ' . $amt . ' into your bank account. Check your bank details on your Earnings page; we’ll try again.', 'payout_failed');
@@ -411,11 +412,22 @@ function sdPushPayoutRetry(int $payoutId, int $actorId): array
         return [false, 'The broker has no bank account on file yet.'];
     }
     Database::getInstance()->prepare("UPDATE push_payouts SET status = 'scheduled', bank_account_id = ?, retry_count = retry_count + 1,
-                                      processed_by = NULL, processed_at = NULL WHERE id = ? AND status = 'failed'")
+                                      processed_by = NULL, processed_at = NULL" . (sdPushPayoutStitchCols() ? ", provider = 'manual', provider_ref = NULL, provider_status = NULL" : '') . "
+                                      WHERE id = ? AND status = 'failed'")
         ->execute([(int) $bank['id'], $payoutId]);
     writeAuditLog('push_payout.retry_scheduled', 'push_payout', $payoutId, ['status' => 'failed', 'bank_account_id' => $po['bank_account_id']],
         ['status' => 'scheduled', 'bank_account_id' => (int) $bank['id']], $actorId);
     return [true, 'Payout scheduled again, into the broker’s current bank account.'];
+}
+
+/** 0043: push_payouts has the Stitch columns? */
+function sdPushPayoutStitchCols(): bool
+{
+    static $has = null;
+    if ($has === null) {
+        $has = (int) Database::getInstance()->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'push_payouts' AND COLUMN_NAME = 'provider'")->fetchColumn() === 1;
+    }
+    return $has;
 }
 
 // ── What superadmins see ─────────────────────────────────────
@@ -423,7 +435,7 @@ function sdPushPayoutRetry(int $payoutId, int $actorId): array
 /** Push payouts in a status (scheduled, failed, or paid in the last 30 days), with the broker and bank. */
 function sdPushPayoutsAdmin(string $status): array
 {
-    if (!sdPushEarningsReady() || !in_array($status, ['scheduled', 'failed', 'paid'], true)) {
+    if (!sdPushEarningsReady() || !in_array($status, ['scheduled', 'processing', 'failed', 'paid'], true)) {
         return [];
     }
     $where = $status === 'paid' ? "po.status = 'paid' AND po.processed_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)" : 'po.status = ?';

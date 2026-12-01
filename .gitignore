@@ -1,5 +1,6 @@
 # Server-only secrets: never commit these. Templates live next to them as *.example.php.
 includes/payfast.config.php
+includes/stitch.config.php
 includes/config1.php
 includes/config.local.php
 .env

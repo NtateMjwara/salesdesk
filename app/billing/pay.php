@@ -1,7 +1,10 @@
 <?php
 /**
- * SalesDesk — Hand-off to PayFast  (plans Phase 3)
+ * SalesDesk — Hand-off to PayFast  (plans Phase 3) or Stitch (0043)
  * Route: /app/billing/pay?ref={m_payment_id}
+ *
+ * 0043: a Stitch checkout has no form: the customer is sent straight to Stitch's page to approve the monthly debit
+ * order or card (includes/stitch_billing.php). PayFast checkouts work as before.
  *
  * Shows what's about to be charged and posts the signed form to PayFast
  * (assets/js/billing-pay.js submits it automatically; the button is there
@@ -31,6 +34,14 @@ $form   = sdBillingCheckoutForm($ref, $userId);
 if (!$form) {
     $_SESSION['flash_error'] = 'That payment link has expired. Start again from your Plan page.';
     redirect(($_SESSION['user_role'] ?? '') === 'dealer' ? '/app/dealer/plan' : '/app/broker/plan');
+}
+if (($form['provider'] ?? '') === 'stitch') {
+    if (empty($form['redirect'])) {
+        $_SESSION['flash_error'] = 'Stitch didn’t give us an approval page. Please try again from your Plan page.';
+        redirect(sdBillingPlanPage($form['type']));
+    }
+    header('Location: ' . $form['redirect'], true, 303);   // Stitch's own page (an external address)
+    exit;
 }
 
 ob_start();

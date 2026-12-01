@@ -1276,6 +1276,16 @@ HTML;
     $bankAccount = htmlspecialchars(getPlatformConfig('salesdesk_bank_account', '62000000000'));
     $bankBranch  = htmlspecialchars(getPlatformConfig('salesdesk_bank_branch',  '250655'));
     $bankHolder  = htmlspecialchars(getPlatformConfig('salesdesk_bank_holder',  'SalesDesk (Pty) Ltd'));
+    // 0043: "Pay now" through Stitch (the dealer signs in and pays on the invoice page). EFT stays below.
+    $payOnline = '';
+    if (!function_exists('sdStitchOn')) {
+        require_once __DIR__ . '/stitch.php';
+    }
+    if (sdStitchOn() && !empty($commission['id'])) {
+        $payUrl    = htmlspecialchars(SITE_URL . '/app/billing/commission?id=' . (int) $commission['id']);
+        $payOnline = '<p style="margin:0 0 16px;"><a href="' . $payUrl . '" style="display:inline-block;background:#0f4c9e;color:#fff;font-size:15px;'
+                   . 'font-weight:600;padding:12px 26px;border-radius:8px;text-decoration:none;">Pay now from your bank account</a></p>';
+    }
 
     $body = <<<HTML
 <h2 style="font-size:20px;font-weight:700;color:#0f4c9e;margin:0 0 4px;">
@@ -1340,6 +1350,7 @@ HTML;
   </tr>
 </table>
 
+{$payOnline}
 <!-- EFT payment details -->
 <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:10px;
             padding:14px 18px;margin:0 0 20px;">

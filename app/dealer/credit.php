@@ -16,6 +16,7 @@ require_once '../../includes/dealer_context.php';
 require_once '../../includes/entitlements.php';
 require_once '../../includes/billing.php';
 require_once '../../includes/credit.php';
+require_once '../../includes/stitch_payments.php';   // 0043: pay top-ups online
 require_once '../../includes/ui.php';
 
 applyCachePolicy('auth');
@@ -45,6 +46,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         [$ok, $msg] = [false, 'Something went wrong. Please try again.'];
     }
+    // 0043: with Stitch, a new top-up goes straight to payment (the invoice stays for anyone who'd rather pay by EFT).
+    if ($action === 'topup' && $ok && !empty($newId) && sdStitchPaymentsOn()) {
+        [$pok, $pmsg, $url] = sdStitchStartPayment('topup', (int) $newId, $actorId);
+        if ($pok && $url) {
+            header('Location: ' . $url, true, 303);
+            exit;
+        }
+        $msg .= ' ' . $pmsg;
+    }
     $_SESSION[$ok ? 'flash_ok' : 'flash_error'] = $msg;
     redirect($self . ($action === 'exec_access' || $action === 'exec_off' ? '#execs' : ''));
 }
@@ -59,6 +69,7 @@ $awaiting = array_values(array_filter($topups, static fn($t) => $t['status'] ===
 $ledger   = $acct ? sdCreditStatement((int) $acct['id'], 50) : [];
 $execs    = $ready && $orgId && $manage ? sdCreditExecList($orgId) : [];
 $csrf     = generateCSRFToken();
+$payOnline = sdStitchPaymentsOn();   // 0043
 
 ob_start();
 ?>
@@ -75,7 +86,7 @@ ob_start();
 <div class="ui-stats">
   <?= sdUiStat(sdCreditMoney($bal['available']), 'Available', $bal['promo'] > 0 ? sdCreditMoney($bal['promo']) . ' promotional, spent first' : 'Doesn’t expire', null, 'green') ?>
   <?= sdUiStat(sdCreditMoney($bal['held']), 'Set aside', 'For pushes waiting for a broker') ?>
-  <?= sdUiStat((string) count($awaiting), 'Invoices to pay', $awaiting ? sdCreditMoney(array_sum(array_map('intval', array_column($awaiting, 'amount_cents')))) . ' by EFT' : 'None waiting', null, $awaiting ? 'amber' : '') ?>
+  <?= sdUiStat((string) count($awaiting), 'Invoices to pay', $awaiting ? sdCreditMoney(array_sum(array_map('intval', array_column($awaiting, 'amount_cents')))) . ($payOnline ? ' to pay' : ' by EFT') : 'None waiting', null, $awaiting ? 'amber' : '') ?>
 </div>
 
 <?php if ($manage && $launched): ?>
@@ -84,8 +95,11 @@ ob_start();
     . '<input type="hidden" name="csrf_token" value="' . htmlspecialchars($csrf) . '"><input type="hidden" name="action" value="topup">'
     . sdUiField('Amount (rand)', '<input class="ui-input" id="ctAmount" name="amount" inputmode="decimal" required maxlength="12" placeholder="500">', 'ctAmount',
         'From ' . sdCreditMoney(SD_CREDIT_MIN_TOPUP_CENTS) . '. A push to a Pro desk is 50c per car per 30 days, so R500 covers 1 000 cars for a month.')
-    . '<div class="credit-topup__go">' . sdUiButton('Get the invoice', null, 'primary', 'fa-solid fa-file-invoice', ['type' => 'submit']) . '</div>'
-    . '</form><p class="credit-fine">You pay by EFT using the invoice number as the reference; the credit is added when the payment arrives. Credit doesn’t expire and isn’t refundable.</p>',
+    . '<div class="credit-topup__go">' . ($payOnline ? sdUiButton('Pay now', null, 'primary', 'fa-solid fa-lock', ['type' => 'submit'])
+                                                     : sdUiButton('Get the invoice', null, 'primary', 'fa-solid fa-file-invoice', ['type' => 'submit'])) . '</div>'
+    . '</form><p class="credit-fine">' . ($payOnline
+        ? 'You pay from your bank account through Stitch (Pay by Bank) and the credit is added as soon as it’s paid. You also get an invoice; you can pay that by EFT instead.'
+        : 'You pay by EFT using the invoice number as the reference; the credit is added when the payment arrives.') . ' Credit doesn’t expire and isn’t refundable.</p>',
     '', 'credit-card') ?>
 <?php elseif (!$manage): ?>
 <p class="credit-fine">Only the business owner can top up and choose which execs may spend this credit.</p>
@@ -98,14 +112,15 @@ ob_start();
   <h2 class="ui-section-title" id="creditAwaiting">Invoices to pay</h2>
   <div class="ui-list">
     <?php foreach ($awaiting as $t): ?>
-    <?= sdUiRow(['icon' => 'fa-solid fa-file-invoice', 'title' => sdCreditMoney((int) $t['amount_cents']) . ' by EFT',
+    <?= sdUiRow(['icon' => 'fa-solid fa-file-invoice', 'title' => sdCreditMoney((int) $t['amount_cents']) . ($payOnline ? ' to pay' : ' by EFT'),
         'sub' => 'Reference ' . $t['invoice_number'], 'meta' => ['Due ' . date('j M Y', strtotime((string) $t['due_at']))],
         'href' => '/app/billing/topup?id=' . (int) $t['id']]) ?>
     <?php endforeach; ?>
   </div>
   <?php if ($manage): foreach ($awaiting as $t): ?>
+  <div class="credit-actions"><?php if ($payOnline): /* 0043 */ ?><?= sdUiPostButton('Pay ' . $t['invoice_number'] . ' now', ['csrf_token' => $csrf, 'purpose' => 'topup', 'id' => (string) (int) $t['id']], 'secondary', 'fa-solid fa-lock', '', '/app/billing/stitch-pay') ?><?php endif; ?>
   <div class="credit-cancel"><?= sdUiPostButton('Cancel ' . $t['invoice_number'], ['csrf_token' => $csrf, 'action' => 'cancel_topup', 'topup_id' => (string) (int) $t['id']], 'ghost', 'fa-solid fa-xmark',
-      sdUiConfirmAttrs('Cancel invoice ' . $t['invoice_number'] . '?', 'Only if you won’t pay it. Nothing is owed on a cancelled invoice.', 'Cancel invoice'), $self) ?></div>
+      sdUiConfirmAttrs('Cancel invoice ' . $t['invoice_number'] . '?', 'Only if you won’t pay it. Nothing is owed on a cancelled invoice.', 'Cancel invoice'), $self) ?></div></div>
   <?php endforeach; endif; ?>
 </section>
 <?php endif; ?>

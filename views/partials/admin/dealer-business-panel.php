@@ -299,7 +299,8 @@ $bizSuper = isSuperadmin($adminId);
       <?php endif; ?>
       <?php /* 0026: business billing — PayFast status + monthly invoices */
         $bSub     = $acctSub;
-        $bOnline  = $bSub && ($bSub['provider'] ?? '') === 'payfast' && sdSubscriptionGrants($bSub);
+        $bOnline  = sdSubIsOnline($bSub);   // 0043: PayFast or Stitch
+        $bProv    = ($bSub['provider'] ?? '') === 'stitch' ? 'Stitch' : 'PayFast';
         $bInvoice = $bSub && ($bSub['provider'] ?? '') === 'invoice' && sdSubscriptionGrants($bSub);
         $bMoney   = static fn (int $c): string => 'R ' . number_format($c / 100, 2, '.', ','); ?>
       <div class="biz-billing" id="billing">
@@ -307,12 +308,12 @@ $bizSuper = isSuperadmin($adminId);
         <div class="alert <?= (int) $bSub['cancel_at_period_end'] ? 'alert-info' : ($bSub['status'] === 'past_due' ? 'alert-warn' : 'alert-success') ?> adm-gap">
           <span class="alert-icon"><i class="fa-solid fa-credit-card"></i></span>
           <div>
-            <strong>Pays online (PayFast)</strong> — <?= htmlspecialchars(sdPriceText((int) ($bSub['amount_cents'] ?? 0))) ?>/month,
+            <strong>Pays online (<?= $bProv ?>)</strong> — <?= htmlspecialchars(sdPriceText((int) ($bSub['amount_cents'] ?? 0))) ?>/month,
             paid through <?= htmlspecialchars(date('j M Y', strtotime((string) $bSub['current_period_end'] . ' -' . SD_BILLING_GRACE_DAYS . ' days'))) ?>
             <?= (int) $bSub['cancel_at_period_end'] ? '· cancelled, runs to that date' : ($bSub['status'] === 'past_due' ? '· last payment failed' : '· renews monthly') ?>.
             <?php if ($bizSuper && !(int) $bSub['cancel_at_period_end']): ?>
             <form method="POST" action="<?= $self ?>&amp;tab=business#billing" class="adm-inline-form"
-                  data-ui-confirm="Cancel this business’s PayFast subscription? It won’t be charged again and keeps the plan until the paid-through date.">
+                  data-ui-confirm="Cancel this business’s <?= $bProv ?> subscription? It won’t be charged again and keeps the plan until the paid-through date.">
               <?= csrf_hidden_field() ?>
               <input type="hidden" name="action" value="biz_billing_cancel">
               <button class="ui-btn ui-btn--ghost" type="submit">Cancel online subscription</button>
@@ -425,7 +426,7 @@ $bizSuper = isSuperadmin($adminId);
 
       <?php $bLocked = ($bOnline || $bInvoice) && !(int) ($bSub['cancel_at_period_end'] ?? 0); /* 0026 */ ?>
       <?php if ($bizSuper && $bLocked): ?>
-      <p class="adm-sub adm-gap"><?= $bOnline ? 'This business pays online — cancel the PayFast subscription above to change its plan by hand.'
+      <p class="adm-sub adm-gap"><?= $bOnline ? 'This business pays online — cancel the ' . $bProv . ' subscription above to change its plan by hand.'
                                                : 'This business is invoiced monthly — stop invoicing above to change its plan by hand.' ?></p>
       <?php elseif ($bizSuper): ?>
       <form method="POST" action="<?= $self ?>&amp;tab=business#plan" class="plan-assign"

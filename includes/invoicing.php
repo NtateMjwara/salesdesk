@@ -132,8 +132,8 @@ function sdStartInvoicing(int $orgId, string $planCode, int $actorId): array
         return [false, 'Choose a paid business plan.'];
     }
     $cur = sdSubscription('organization', $orgId);
-    if ($cur && sdSubscriptionGrants($cur) && ($cur['provider'] ?? '') === 'payfast' && !(int) $cur['cancel_at_period_end']) {
-        return [false, 'This business pays online through PayFast. Cancel that subscription first.'];
+    if ($cur && sdSubscriptionGrants($cur) && in_array((string) ($cur['provider'] ?? ''), ['payfast', 'stitch'], true) && !(int) $cur['cancel_at_period_end']) {
+        return [false, 'This business pays online (' . ($cur['provider'] === 'stitch' ? 'Stitch' : 'PayFast') . '). Cancel that subscription first.'];
     }
     if ($cur && ($cur['provider'] ?? '') === 'invoice' && sdSubscriptionGrants($cur) && !(int) $cur['cancel_at_period_end']) {
         return [false, 'This business is already invoiced monthly.'];
@@ -266,11 +266,17 @@ function sdEmailInvoice(int $invId): int
  *
  * @return array{0:bool,1:string}
  */
-function sdMarkInvoicePaid(int $invId, string $reference, int $actorId): array
+function sdMarkInvoicePaid(int $invId, string $reference, int $actorId, string $via = 'eft'): array
 {
-    if ($err = sdInvoiceGuard($actorId)) {
+    // 0043: paid online through Stitch (confirmed with Stitch, includes/stitch_payments.php): no superadmin needed.
+    $online = $via === 'stitch';
+    if (!$online && ($err = sdInvoiceGuard($actorId))) {
         return [false, $err];
     }
+    if ($online && !sdInvoicingReady()) {
+        return [false, 'Invoicing isn’t set up.'];
+    }
+    $markedBy = $online ? null : $actorId;
     $inv = sdInvoice($invId);
     if (!$inv || $inv['status'] !== 'open') {
         return [false, 'That invoice isn’t open.'];
@@ -280,8 +286,11 @@ function sdMarkInvoicePaid(int $invId, string $reference, int $actorId): array
         return [false, 'Enter the EFT reference (or a short note) so the payment can be traced.'];
     }
     $pdo = Database::getInstance();
-    $pdo->prepare("UPDATE business_invoices SET status = 'paid', paid_at = NOW(), paid_reference = ?, marked_by = ? WHERE id = ?")
-        ->execute([$reference, $actorId, $invId]);
+    $up = $pdo->prepare("UPDATE business_invoices SET status = 'paid', paid_at = NOW(), paid_reference = ?, marked_by = ? WHERE id = ? AND status = 'open'");
+    $up->execute([$reference, $markedBy, $invId]);
+    if ($up->rowCount() !== 1) {
+        return [false, 'That invoice was already paid.'];   // e.g. the online payment was confirmed twice at once
+    }
     $orgId = (int) $inv['organization_id'];
     if ($orgId) {
         $until = date('Y-m-d 23:59:59', strtotime($inv['period_end'] . ' +' . SD_INVOICE_GRACE_DAYS . ' days'));
@@ -300,16 +309,16 @@ function sdMarkInvoicePaid(int $invId, string $reference, int $actorId): array
                 INSERT INTO subscriptions (account_type, account_id, plan_id, status, started_at, current_period_end, provider,
                                            amount_cents, cancel_at_period_end, last_payment_at, note, updated_by, created_at, updated_at)
                 VALUES ('organization', ?, ?, 'active', NOW(), ?, 'invoice', ?, 0, NOW(), 'Invoiced monthly (EFT)', ?, NOW(), NOW())
-            ")->execute([$orgId, (int) $inv['plan_id'], $until, (int) $inv['amount_cents'], $actorId]);
+            ")->execute([$orgId, (int) $inv['plan_id'], $until, (int) $inv['amount_cents'], $markedBy]);
             writeAuditLog('plan.changed', 'organization', $orgId, ['plan' => sdDefaultPlan('organization')['code'] ?? null],
-                ['plan' => sdPlans(null, true)[(int) $inv['plan_id']]['code'] ?? null, 'status' => 'active', 'until' => $until, 'note' => 'Restored: invoice paid'], $actorId);
+                ['plan' => sdPlans(null, true)[(int) $inv['plan_id']]['code'] ?? null, 'status' => 'active', 'until' => $until, 'note' => 'Restored: invoice paid'], $markedBy);
         }
         sdBillingNotify('organization', $orgId, 'Payment received — thank you',
             'Invoice ' . $inv['invoice_number'] . ' is paid. Your plan is paid up to ' . date('j M Y', strtotime($inv['period_end'] . ' -1 day')) . '.');
         sdPlanChangedRecheck('organization', $orgId);
     }
     writeAuditLog('invoice.paid', 'organization', $orgId, ['status' => 'open'],
-        ['invoice' => $inv['invoice_number'], 'reference' => $reference], $actorId);
+        ['invoice' => $inv['invoice_number'], 'reference' => $reference, 'via' => $via], $markedBy);
     return [true, 'Invoice ' . $inv['invoice_number'] . ' marked paid.'];
 }
 

@@ -105,6 +105,7 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
                     $i('/app/admin/payouts', 'Payouts', 'fa-solid fa-money-bill-transfer', true),
                     $i('/app/admin/plans', 'Plans', 'fa-solid fa-gem'),
                     $i('/app/admin/credit', 'Push credit', 'fa-solid fa-wallet'),
+                    $i('/app/admin/stitch', 'Stitch', 'fa-solid fa-credit-card'),   // 0043: payments set-up and log
                 ]],
                 ['label' => 'System', 'items' => [
                     $i('/app/admin/buyer-data', 'Buyer data', 'fa-solid fa-user-lock'),

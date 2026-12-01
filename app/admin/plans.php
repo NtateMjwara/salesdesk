@@ -120,7 +120,7 @@ ob_start();
 </div>
 
 <p class="adm-muted adm-gap">
-  “Paying” counts brokers who pay online (PayFast) and accounts a superadmin marked <em>Paid</em>.
+  “Paying” counts accounts that pay online (Stitch or PayFast) and accounts a superadmin marked <em>Paid</em>.
   To move one broker: <a href="/app/admin/users?role=broker">Users</a> → the broker → <strong>Edit</strong> → <strong>Plan &amp; limits</strong>.
   <?php if ($bizOn): ?>To move a business: <a href="/app/admin/dealerships">Dealerships</a> → the dealership → <strong>Business plan</strong>.<?php endif; ?>
 </p>
@@ -218,29 +218,33 @@ ob_start();
 <?php endforeach; ?>
 
 <!-- Phase 3: online billing -->
-<h2 class="ui-section-title" id="billing">Billing (PayFast)</h2>
+<h2 class="ui-section-title" id="billing">Billing</h2>
 <?php if (!$billReady): ?>
 <div class="adm-viewnote"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><div>Run <strong>0022 Billing</strong> in <a href="/app/admin/migrations">Migrations</a> to switch on online payments.</div></div>
-<?php else: ?>
+<?php else: $billProv = sdBillingProvider(); /* 0043 */ ?>
 <div class="ui-card adm-card adm-card-wide adm-gap">
   <div class="card-body">
     <div class="bill-status">
-      <span class="ui-pill <?= $billOn ? 'ui-pill--green' : 'ui-pill--amber' ?>"><?= $billOn ? 'Online payments on' : 'Not set up' ?></span>
-      <?php if ($billOn): ?><span class="ui-pill <?= sdPayfastSandbox() ? 'ui-pill--amber' : 'ui-pill--green' ?>"><?= sdPayfastSandbox() ? 'Sandbox (test)' : 'Live' ?></span><?php endif; ?>
+      <span class="ui-pill <?= $billOn ? 'ui-pill--green' : 'ui-pill--amber' ?>"><?= $billOn ? 'New sign-ups: ' . ($billProv === 'stitch' ? 'Stitch' : 'PayFast') : 'Not set up' ?></span>
+      <?php if ($billProv === 'stitch'): ?><span class="ui-pill <?= sdStitchTestMode() ? 'ui-pill--amber' : 'ui-pill--green' ?>"><?= sdStitchTestMode() ? 'Stitch test mode' : 'Stitch live' ?></span>
+      <?php elseif ($billOn): ?><span class="ui-pill <?= sdPayfastSandbox() ? 'ui-pill--amber' : 'ui-pill--green' ?>"><?= sdPayfastSandbox() ? 'PayFast sandbox' : 'PayFast live' ?></span><?php endif; ?>
     </div>
-    <?php if (!$billOn): ?>
-    <p class="adm-muted">Brokers see “Request Pro” until PayFast is set up. On the server, copy
-      <span class="adm-mono">includes/payfast.config.example.php</span> to <span class="adm-mono">includes/payfast.config.php</span>
-      and fill in your merchant ID, merchant key and recurring-billing passphrase. Start with the sandbox values.</p>
+    <?php if ($billProv === 'stitch'): ?>
+    <p class="adm-muted">Brokers (Pro, Elite) and businesses (Business Pro) subscribe by debit order or card through Stitch, collected monthly.
+      Anyone who subscribed through PayFast before stays on PayFast until their subscription ends. Enterprise is invoiced (payable online too) — see Business invoices below.
+      Set-up, the connection check and every Stitch payment: <a href="/app/admin/stitch">Admin → Stitch</a>.</p>
+    <?php elseif ($billOn): ?>
+    <p class="adm-muted">New sign-ups still go to PayFast because Stitch isn’t set up yet. Set it up in <a href="/app/admin/stitch">Admin → Stitch</a>: from then on new subscribers use Stitch and PayFast only serves those already on it.
+      <?= sdPayfastSandbox() ? 'PayFast sandbox: no real money moves.' : '' ?></p>
     <?php else: ?>
-    <p class="adm-muted">Brokers (Pro) and businesses (Business Pro, from the dealer portal’s Plan page) pay monthly by card through PayFast. Enterprise is invoiced — see Business invoices below.
-      <?= sdPayfastSandbox() ? 'Sandbox: no real money moves. Switch PAYFAST_MODE to live with your live values when the test payments below look right.' : '' ?></p>
+    <p class="adm-muted">Brokers see “Request Pro” until online payments are set up. Set up Stitch in <a href="/app/admin/stitch">Admin → Stitch</a>.</p>
     <?php endif; ?>
+    <?php if (sdPayfastConfigured()): ?>
     <dl class="biz-facts bill-urls">
-      <div><dt>Notify URL (ITN)</dt><dd class="adm-mono"><?= htmlspecialchars($billUrls['notify']) ?></dd></div>
-      <div><dt>Return / cancel</dt><dd class="adm-mono">/app/broker/plan · /app/dealer/plan</dd></div>
+      <div><dt>PayFast notify URL (existing subscribers)</dt><dd class="adm-mono"><?= htmlspecialchars($billUrls['notify']) ?></dd></div>
     </dl>
-    <p class="adm-sub">SalesDesk sends these with every payment, so nothing needs entering on PayFast’s side. The notify URL must be reachable over HTTPS.</p>
+    <p class="adm-sub">Keep includes/payfast.config.php on the server until the last PayFast subscription has ended, so their renewals and cancellations are still recorded.</p>
+    <?php endif; ?>
   </div>
 </div>
 
@@ -252,9 +256,9 @@ ob_start();
   <div class="ui-stat"><span class="adm-stat-n<?= $billSum['past_due'] ? ' adm-text-red' : '' ?>"><?= (int) $billSum['past_due'] ?></span><span class="ui-stat__label">Payment failed</span></div>
 </div>
 
-<h3 class="ui-section-title">PayFast notifications</h3>
+<h3 class="ui-section-title">Subscription payments (Stitch and PayFast)</h3>
 <?php if (!$billEvts): ?>
-<?= sdUiEmpty('None yet. Each payment, renewal, failure and cancellation PayFast reports appears here.', '', [], 'fa-solid fa-circle-check', 'done') ?>
+<?= sdUiEmpty('None yet. Each payment, renewal, failure and cancellation Stitch or PayFast reports appears here.', '', [], 'fa-solid fa-circle-check', 'done') ?>
 <?php else: ?>
 <div class="ui-table-wrap adm-card-wide">
   <table class="ui-table bill-events">
@@ -281,7 +285,7 @@ ob_start();
     </tbody>
   </table>
 </div>
-<p class="adm-sub">Checks: signature (with your passphrase) · came from PayFast · amount matches · PayFast confirmed it. Anything “rejected” changed nothing.</p>
+<p class="adm-sub">PayFast checks: signature (with your passphrase) · came from PayFast · amount matches · PayFast confirmed it. Stitch notifications are signed and checked before they arrive here. Anything “rejected” changed nothing.</p>
 <?php endif; ?>
 <?php endif; ?>
 

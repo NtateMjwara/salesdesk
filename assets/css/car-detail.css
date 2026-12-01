@@ -113,6 +113,7 @@
 
 .cd-save[aria-pressed="true"] { color: #e11d48; border-color: #fecdd3; background: #fff1f2; }
 .cd-save.is-pop i { animation: vc-heart-pop .45s var(--ease); }
+.cd-compare[aria-pressed="true"] { color: var(--p); background: var(--p-light); border-color: var(--p-b); }
 
 @media (max-width: 640px) {
   .cd-head { flex-direction: column; align-items: stretch; margin-bottom: 14px; }

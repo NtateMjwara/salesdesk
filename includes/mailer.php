@@ -106,11 +106,14 @@ function sendEmail(string $to, string $subject, string $body, ?string $replyTo =
 // EMAIL LAYOUT WRAPPER
 // ============================================================
 
-function emailLayout(string $subject, string $content): string
+/** $footer: replaces the account wording in the footer (emails to buyers, who have no account). */
+function emailLayout(string $subject, string $content, ?string $footer = null): string
 {
     $siteName = APP_NAME;
     $siteUrl  = SITE_URL;
     $year     = date('Y');
+    $footer   = $footer ?? 'You received this email because an action was taken on your SalesDesk account.<br>
+              If you did not request this, you can safely ignore this message.';
 
     return <<<HTML
 <!DOCTYPE html>
@@ -148,8 +151,7 @@ function emailLayout(string $subject, string $content): string
                      border-radius:0 0 12px 12px;padding:16px 30px;text-align:center;">
             <p style="font-size:11px;color:#94a3b8;margin:0;line-height:1.6;">
               &copy; {$year} {$siteName} (Pty) Ltd &middot; South Africa<br>
-              You received this email because an action was taken on your SalesDesk account.<br>
-              If you did not request this, you can safely ignore this message.
+              {$footer}
             </p>
           </td>
         </tr>

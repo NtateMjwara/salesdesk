@@ -93,6 +93,16 @@ const SD_CRON_JOBS = [
         'log'    => 'broker-stock-weekly.log',
         'long'   => true,
     ],
+    'car_requests_daily' => [
+        'label'  => 'Car requests (daily)',
+        'what'   => 'Emails each buyer with a confirmed car request the new cars that match it (at most 6 per email, never the same car twice). Ends requests after 90 days and removes unconfirmed ones after 7 days.',
+        'script' => 'cron/car-requests.php',
+        'cron'   => '40 7 * * *',
+        'when'   => 'Daily 07:40',
+        'every'  => 1440,
+        'lock'   => 'sd_cron_car_requests',
+        'log'    => 'car-requests.log',
+    ],
 ];
 const SD_CRON_KEEP_DAYS = 90;
 const SD_CRON_OUTPUT_MAX = 60000;   // characters kept per run
@@ -144,6 +154,9 @@ function sdCronJobWork(string $job, string $operator): array
         case 'broker_stock_weekly':
             require_once $inc . '/stock_digest.php';
             return sdStockDigestRun($operator);
+        case 'car_requests_daily':
+            require_once $inc . '/car_requests.php';
+            return sdCarRequestsRun();
     }
     throw new InvalidArgumentException("Unknown job: {$job}");
 }

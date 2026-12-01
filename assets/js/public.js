@@ -861,6 +861,131 @@
 
 
   /* ═══════════════════════════════════════════
+     COMPARE (buyer experience phase 4)
+     Toggles: [data-compare="carId"] (+ data-compare-desk="slug") on cards and car pages.
+     The list (up to 3) lives in this browser only: localStorage "sd_compare" = [{id, desk}].
+     Tray: #compareTray. The compare page ([data-compare-page]) is the source of truth when open.
+     ═══════════════════════════════════════════ */
+  function initCompare() {
+    var KEY = 'sd_compare', MAX = 3;
+    var tray = document.getElementById('compareTray');
+    function read() {
+      try { var v = JSON.parse(window.localStorage.getItem(KEY) || '[]'); return Array.isArray(v) ? v.slice(0, MAX) : []; }
+      catch (e) { return []; }
+    }
+    function write(list) {
+      try { window.localStorage.setItem(KEY, JSON.stringify(list.slice(0, MAX))); } catch (e) { /* private mode: page-only */ }
+    }
+    function ids(list) {   // "12,47-sipho-d": encodeURIComponent below keeps the commas readable
+      return list.map(function (c) { return c.id + (c.desk ? '-' + c.desk : ''); }).join(',');
+    }
+    function enc(s) { return encodeURIComponent(s).replace(/%2C/g, ','); }
+    function paint() {
+      var list = read();
+      var on = {};
+      list.forEach(function (c) { on[String(c.id)] = true; });
+      document.querySelectorAll('[data-compare]').forEach(function (b) {
+        var pressed = !!on[b.getAttribute('data-compare')];
+        b.setAttribute('aria-pressed', pressed ? 'true' : 'false');
+        var label = b.querySelector('[data-compare-label]');
+        if (label) label.textContent = pressed ? 'In comparison' : 'Compare';
+      });
+      if (!tray) return;
+      var onPage = !!document.querySelector('[data-compare-page]');
+      tray.hidden = list.length === 0 || onPage;
+      var count = tray.querySelector('[data-compare-count]');
+      var go = tray.querySelector('[data-compare-go]');
+      if (count) count.textContent = list.length + (list.length === 1 ? ' car to compare' : ' cars to compare');
+      if (go) {
+        go.href = '/tools/compare/?ids=' + enc(ids(list));
+        go.textContent = list.length < 2 ? 'Add one more' : 'Compare now';
+        if (list.length < 2) go.href = '/cars-for-sale/';
+      }
+    }
+
+    // On the compare page, the address decides what's in the comparison.
+    var page = document.querySelector('[data-compare-page]');
+    if (page) {
+      var fromPage = (page.getAttribute('data-compare-ids') || '').split(',').filter(Boolean).map(function (p) {
+        var m = p.match(/^(\d+)(?:-(.+))?$/);
+        return m ? { id: m[1], desk: m[2] || '' } : null;
+      }).filter(Boolean);
+      write(fromPage);
+      var diff = page.querySelector('[data-compare-diff]');
+      var scroll = page.querySelector('.cmp-scroll');
+      if (diff && scroll) diff.addEventListener('change', function () { scroll.classList.toggle('is-diff-only', diff.checked); });
+    }
+
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-compare]');
+      if (b) {
+        e.preventDefault();
+        var id = b.getAttribute('data-compare');
+        var list = read();
+        var at = -1;
+        list.forEach(function (c, i) { if (String(c.id) === id) at = i; });
+        if (at >= 0) {
+          list.splice(at, 1);
+        } else if (list.length >= MAX) {
+          if (window.sdToast) window.sdToast('You can compare up to ' + MAX + ' cars. Remove one first.', { icon: 'fa-scale-balanced', href: '/tools/compare/?ids=' + enc(ids(list)), linkText: 'Open comparison' });
+          return;
+        } else {
+          list.push({ id: id, desk: b.getAttribute('data-compare-desk') || '' });
+        }
+        write(list);
+        paint();
+        return;
+      }
+      if (e.target.closest('[data-compare-clear]')) {
+        write([]);
+        paint();
+      }
+    });
+    window.addEventListener('storage', function (e) { if (e.key === KEY) paint(); });   // other tabs
+    paint();
+  }
+
+
+  /* ═══════════════════════════════════════════
+     CAR REQUESTS (buyer experience phase 4)
+     [data-car-request-form] → /api/car-requests/create.php; the buyer confirms by email.
+     ═══════════════════════════════════════════ */
+  function initCarRequests() {
+    document.querySelectorAll('[data-car-request-form]').forEach(function (form) {
+      var msg = form.querySelector('[data-car-request-msg]');
+      var btn = form.querySelector('button[type="submit"]');
+      function say(text, ok) {
+        if (!msg) return;
+        msg.textContent = text;
+        msg.hidden = false;
+        msg.className = 'creq-form__msg ' + (ok ? 'is-ok' : 'is-error');
+      }
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var email = form.querySelector('[name="email"]');
+        var budget = form.querySelector('[name="price_max"]');
+        var consent = form.querySelector('[name="consent"]');
+        var body = form.querySelector('[name="body_type"]');
+        var make = form.querySelector('[name="make"]');
+        if (budget && !budget.value) { say('Please choose your budget.', false); budget.focus(); return; }
+        if (body && make && !body.value && !make.value) { say('Please choose a body type or a make.', false); body.focus(); return; }
+        if (email && !/^\S+@\S+\.\S+$/.test(email.value.trim())) { say('Please enter a valid email address.', false); email.focus(); return; }
+        if (consent && !consent.checked) { say('Please tick the box so we may email you.', false); consent.focus(); return; }
+        if (btn) btn.disabled = true;
+        fetch('/api/car-requests/create.php', { method: 'POST', body: new FormData(form), credentials: 'same-origin' })
+          .then(function (r) { return r.json(); })
+          .then(function (res) {
+            say(res.message || (res.ok ? 'Check your email to confirm.' : 'Something went wrong.'), !!res.ok);
+            if (res.ok) { var box = form.closest('.creq-form'); if (box) box.classList.add('is-done'); }
+            else if (btn) btn.disabled = false;
+          })
+          .catch(function () { say('Connection error. Please try again.', false); if (btn) btn.disabled = false; });
+      });
+    });
+  }
+
+
+  /* ═══════════════════════════════════════════
      7. READ-MORE CLAMP
      ═══════════════════════════════════════════ */
   function initClamp() {
@@ -1256,6 +1381,8 @@
   initLightbox();
   initCarousels();
   initEnquiryForm();
+  initCompare();
+  initCarRequests();
   initClamp();
   initFinance();
   initTabs();

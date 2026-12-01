@@ -751,6 +751,13 @@ foreach (array_slice(array_keys($GLOBALS['sdPreconnectOrigins'] ?? []), 0, 3) as
   </div>
 </footer>
 
+<!-- Compare tray (phase 4): shown by public.js §Compare once a car is ticked for comparing -->
+<div class="cmp-tray" id="compareTray" role="region" aria-label="Cars to compare" hidden>
+  <span class="cmp-tray__text" data-compare-count></span>
+  <a class="pub-btn pub-btn-accent pub-btn-sm" href="/tools/compare/" data-compare-go>Compare</a>
+  <button class="cmp-tray__clear" type="button" data-compare-clear aria-label="Clear the comparison"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+</div>
+
 <!-- ══════════════════════════════════════════════════════
      SHARE SHEET OVERLAY   (public.css · public.js)
      ══════════════════════════════════════════════════════ -->

@@ -1053,6 +1053,14 @@ echo renderLocalBusinessSchema(
             </div>
             <a href="<?= $e($deskPath) ?>" class="pub-btn pub-btn-primary browse-empty__reset">Show all <?= $deskCars ?> cars</a>
           </div>
+          <?php
+            // Phase 4: car request form (matching cars this desk lists link through it).
+            $crPrefill = ['make' => $make, 'model' => $searchX['model'] ?? '', 'body_type' => $bodyTypesSelected[0] ?? '',
+                          'condition_type' => $condition, 'price_min' => $priceMin, 'price_max' => $priceMax, 'province' => $province];
+            $crDeskId  = (int) $salesdeskId;
+            $crPrices  = $pricePresets;
+          ?>
+          <?php $crEmpty = true; require __DIR__ . '/../views/partials/car-request-form.php'; ?>
 
         <?php else: ?>
 
@@ -1103,6 +1111,15 @@ echo renderLocalBusinessSchema(
           <?php endif; ?>
         </nav>
         <?php endif; ?>
+
+        <?php
+            // Phase 4: car request form (matching cars this desk lists link through it).
+            $crPrefill = ['make' => $make, 'model' => $searchX['model'] ?? '', 'body_type' => $bodyTypesSelected[0] ?? '',
+                          'condition_type' => $condition, 'price_min' => $priceMin, 'price_max' => $priceMax, 'province' => $province];
+            $crDeskId  = (int) $salesdeskId;
+            $crPrices  = $pricePresets;
+          ?>
+        <?php $crEmpty = false; require __DIR__ . '/../views/partials/car-request-form.php'; ?>
 
         <?php endif; ?>
       </div>

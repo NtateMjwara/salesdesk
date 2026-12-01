@@ -54,7 +54,7 @@ c/                    legacy /c/ redirect shims only
 - `php -S` ignores `.htaccess`, so clean URLs and desk slugs won't route. Test through Apache (or a local
   Apache/MariaDB container) when routing matters.
 - Cron: `php cron/crm-alerts.php` (every 15 minutes), `billing-daily.php` (daily 02:15), `nudge-check.php` (daily
-  08:00), `popia-scrub.php` (Sundays 02:00), `motus-weekly.php` (Mondays 04:00), `westvaal-nightly.php` (daily 01:30), `broker-stock-weekly.php` (Mondays hourly 07:00–17:00). All run through `includes/cron.php`; Admin → Scheduled jobs shows their runs,
+  08:00), `popia-scrub.php` (Sundays 02:00), `motus-weekly.php` (Mondays 04:00), `westvaal-nightly.php` (daily 01:30), `broker-stock-weekly.php` (Mondays hourly 07:00–17:00), `car-requests.php` (daily 07:40). All run through `includes/cron.php`; Admin → Scheduled jobs shows their runs,
   the exact crontab lines, and has "Run now".
 
 ## Conventions (follow these)
@@ -119,8 +119,8 @@ c/                    legacy /c/ redirect shims only
 
 **Database**
 - New migration = `db/00NN_name.sql`, idempotent (safe to re-run). Register it in `SD_MIGRATIONS` in
-  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0035** (enquiry
-  channel). The next new one is 0036.
+  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0036** (car
+  requests). The next new one is 0037.
 - Never drop tables holding real data without Sfiso's say-so. The October 2026 lean-up removed features but kept their tables.
 - Never run anything against production. Use a local copy.
 
@@ -163,7 +163,8 @@ mode). Also on `main`: **editing a listed car** (`docs/decisions/car-editing.md`
 portal, the broker My desk / Marketplace alignment, and the public mobile pass (`docs/decisions/public-ux-system.md`).
 Buyer experience plan (`docs/decisions/buyer-experience.md`): phase 1 (one vehicle vocabulary, 0033, Admin → Vehicle
 names, self-hosted icons), phase 2 (buyer search in `includes/buyer_search.php`, separate buyer and pro navigation) and
-phase 3 (price context, WhatsApp-first enquiry, 0035) are built; phase 4 (Compare, emailed comparisons, car requests) is next.
+phase 3 (price context, WhatsApp-first enquiry, 0035) and phase 4 (Compare up to 3 cars, emailed comparisons, car requests
+with a daily digest, 0036) are built. Buyer emails go through `includes/buyer_mail.php` (hourly limit per IP, unsubscribe headers).
 In progress: the **logged-in UX campaign** (`docs/ux/brief.md`, branch `claude/ux`). Phases 1 (design system, new app
 shell, UI kit), 2 (dealer and exec screens) and 3 (broker screens) are built. Phase 4 (admin) ships in two parts: part one
 (lists and detail pages, branch `claude/ux-admin`) and part two (Payouts, Plans, Dashboard, Audit, system pages and an

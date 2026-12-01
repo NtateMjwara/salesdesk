@@ -1,0 +1,17 @@
+/* Push credit (app/dealer/credit.php, app/exec/credit.php, app/admin/credit.php). Uses tokens.css + ui.css. */
+
+.credit-fine { margin: 0 0 16px; font-size: 13px; color: var(--muted); line-height: 1.55; }
+.credit-card { margin-bottom: 24px; }
+.credit-card .credit-fine { margin: 12px 0 0; }
+.credit-topup__go { display: flex; justify-content: flex-start; }
+.credit-cancel { margin-top: 8px; }
+
+.credit-exec { margin-bottom: 12px; }
+.credit-exec__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.credit-exec .credit-fine { margin: 4px 0 12px; }
+.credit-exec__row, .credit-pay__row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.credit-exec__form, .credit-pay__form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; flex: 1 1 320px; }
+.credit-exec__form .ui-field, .credit-pay__form .ui-field { margin: 0; flex: 1 1 180px; max-width: 280px; }
+
+.credit-pay { margin-bottom: 16px; }
+.credit-pay .credit-fine { margin: 4px 0 14px; }

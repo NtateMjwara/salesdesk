@@ -20,6 +20,9 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
     // 0029: $flags['exec_import'] = the import page a verified exec may use (e.g. Motus), or absent.
     $i = static fn(string $href, string $label, string $icon, bool $tab = false, array $match = [], array $query = []): array
         => compact('href', 'label', 'icon', 'tab', 'match', 'query');
+    // 0040: Push credit is in the dealer and exec menus once paid distribution launches (Elite offered).
+    require_once __DIR__ . '/entitlements.php';
+    $pushLive = sdPushLaunched();
 
     return match ($navRole) {
         'dealer' => [
@@ -36,6 +39,7 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
                     $i('/app/dealer/network', 'Network', 'fa-solid fa-people-group'),
                     $i('/app/dealer/analytics', 'Analytics', 'fa-solid fa-chart-column'),
                     $i('/app/dealer/demand', 'Buyer demand', 'fa-solid fa-chart-line'),
+                    ...($pushLive ? [$i('/app/dealer/credit', 'Push credit', 'fa-solid fa-wallet')] : []),
                     $i('/app/dealer/plan', 'Plan', 'fa-solid fa-gem'),
                     $i('/app/dealer/settings', 'Settings', 'fa-solid fa-gear'),
                 ]],
@@ -52,6 +56,7 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
                 ]],
                 ['label' => 'You', 'items' => [
                     $i('/app/exec/analytics', 'Analytics', 'fa-solid fa-chart-column'),
+                    ...($pushLive ? [$i('/app/exec/credit', 'Push credit', 'fa-solid fa-wallet')] : []),
                     $i('/app/exec/settings', 'Settings', 'fa-solid fa-gear'),
                 ]],
             ],
@@ -96,6 +101,7 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
                 ['label' => 'Money', 'items' => [
                     $i('/app/admin/payouts', 'Payouts', 'fa-solid fa-money-bill-transfer', true),
                     $i('/app/admin/plans', 'Plans', 'fa-solid fa-gem'),
+                    $i('/app/admin/credit', 'Push credit', 'fa-solid fa-wallet'),
                 ]],
                 ['label' => 'System', 'items' => [
                     $i('/app/admin/buyer-data', 'Buyer data', 'fa-solid fa-user-lock'),

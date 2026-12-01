@@ -1,6 +1,6 @@
 <?php
 /**
- * SalesDesk — In-app migration runner  (0012–0039)
+ * SalesDesk — In-app migration runner  (0012–0040)
  *
  * WHY: pasting a migration into a web SQL tool (app/admin/database.php,
  * or phpMyAdmin on some hosts) sends the SQL in the request body. Hosting
@@ -45,6 +45,7 @@ const SD_MIGRATIONS = [
     '0037_buyer_demand.sql'                 => 'Buyer demand: plan setting for the full report (paid plans) vs the top 3 (Free)',
     '0038_paid_distribution_plans.sql'      => 'Paid distribution step 1: the Elite plan (not offered yet), push settings per plan, Enterprise R4 500',
     '0039_reach_badges.sql'                 => 'Paid distribution step 2: brokers\' social accounts and Silver / Gold / Platinum reach badges',
+    '0040_push_credit.sql'                  => 'Paid distribution step 3: push credit for businesses and execs (EFT top-ups, statements, exec limits)',
 ];
 
 /**

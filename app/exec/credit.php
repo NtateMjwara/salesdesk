@@ -1,0 +1,129 @@
+<?php
+/**
+ * SalesDesk — Sales exec: Push credit (paid distribution step 3, 0040; includes/credit.php).
+ *
+ * An exec's own credit (they top up by EFT invoice), and, when their business allows it, what's left of their monthly
+ * limit on the business's credit. Execs of Business Free dealerships can't push, even with credit of their own.
+ */
+require_once '../../includes/security.php';
+require_once '../../includes/session.php';
+require_once '../../includes/database.php';
+require_once '../../includes/functions.php';
+require_once '../../includes/csrf.php';
+require_once '../../includes/exec_guard.php';
+require_once '../../includes/entitlements.php';
+require_once '../../includes/credit.php';
+require_once '../../includes/ui.php';
+
+applyCachePolicy('auth');
+requireExecVerified();
+
+$userId = (int) $_SESSION['user_id'];
+$self   = '/app/exec/credit';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    validateCSRF();
+    $action = (string) ($_POST['action'] ?? '');
+    if ($action === 'topup') {
+        [$ok, $msg] = sdCreditRequestTopup('exec', $userId, (string) ($_POST['amount'] ?? ''), $userId);
+    } elseif ($action === 'cancel_topup') {
+        $t = sdCreditTopup((int) ($_POST['topup_id'] ?? 0));
+        [$ok, $msg] = $t && $t['owner_type'] === 'exec' && (int) $t['owner_id'] === $userId
+            ? sdCreditTopupCancel((int) $t['id'], 'Cancelled by the exec', $userId, true) : [false, 'That top-up wasn’t found.'];
+    } else {
+        [$ok, $msg] = [false, 'Something went wrong. Please try again.'];
+    }
+    $_SESSION[$ok ? 'flash_ok' : 'flash_error'] = $msg;
+    redirect($self);
+}
+
+$ready    = sdCreditReady();
+$launched = sdPushLaunched();
+$ctx      = sdCreditExecContext($userId);
+$canPush  = $ready && sdCreditOwnerCanPush('exec', $userId);
+$acct     = $ready ? sdCreditAccount('exec', $userId) : null;
+$bal      = sdCreditBalance($acct);
+$topups   = $acct ? sdCreditTopups((int) $acct['id'], 12) : [];
+$awaiting = array_values(array_filter($topups, static fn($t) => $t['status'] === 'awaiting'));
+$ledger   = $acct ? sdCreditStatement((int) $acct['id'], 50) : [];
+$biz      = $ready && $ctx && $ctx['org_id'] ? sdCreditAccount('organization', (int) $ctx['org_id']) : null;
+$access   = $biz ? sdCreditExecAccess((int) $biz['id'], $userId) : null;
+$bizLeft  = $access ? sdCreditSpendable($biz, $userId) : 0;
+$bizSpent = $access ? sdCreditExecMonthSpent((int) $biz['id'], $userId) : 0;
+$csrf     = generateCSRFToken();
+
+ob_start();
+?>
+<?= sdUiPageHeader('Push *credit*', 'Credit for pushing your dealership’s cars to brokers’ desks. Prices exclude VAT.') ?>
+
+<?php if (!$ready): ?>
+<?= sdUiEmpty('Push credit isn’t on yet', 'It arrives with paid pushing. Check back soon.', [], 'fa-solid fa-wallet') ?>
+<?php elseif (!$canPush): ?>
+<?= sdUiEmpty('Your dealership’s plan doesn’t include pushing',
+    'Pushing cars to brokers’ desks comes with Business Pro and Enterprise. Ask your dealer principal about upgrading.', [], 'fa-solid fa-paper-plane') ?>
+<?php else: ?>
+
+<div class="ui-stats">
+  <?= sdUiStat(sdCreditMoney($bal['available']), 'Your credit', $bal['promo'] > 0 ? sdCreditMoney($bal['promo']) . ' promotional, spent first' : 'Doesn’t expire', null, 'green') ?>
+  <?= sdUiStat(sdCreditMoney($bal['held']), 'Set aside', 'For pushes waiting for a broker') ?>
+  <?php if ($access): ?>
+  <?= sdUiStat(sdCreditMoney($bizLeft), 'Business credit you can use', 'Spent ' . sdCreditMoney($bizSpent) . ' of ' . sdCreditMoney((int) $access['monthly_limit_cents']) . ' this month', null, 'blue') ?>
+  <?php endif; ?>
+</div>
+<?php if (!$access && $ctx): ?>
+<p class="credit-fine"><?= htmlspecialchars($ctx['company_name']) ?> can also let you spend the business’s credit, up to a monthly limit. Ask your dealer principal.</p>
+<?php endif; ?>
+
+<?php if ($launched): ?>
+<?= sdUiCard('Top *up*',
+    '<form method="post" action="' . $self . '" class="credit-topup">'
+    . '<input type="hidden" name="csrf_token" value="' . htmlspecialchars($csrf) . '"><input type="hidden" name="action" value="topup">'
+    . sdUiField('Amount (rand)', '<input class="ui-input" id="ctAmount" name="amount" inputmode="decimal" required maxlength="12" placeholder="100">', 'ctAmount',
+        'From ' . sdCreditMoney(SD_CREDIT_MIN_TOPUP_CENTS) . '. A push to a Pro desk is 50c per car per 30 days, so R100 covers 200 cars for a month.')
+    . '<div class="credit-topup__go">' . sdUiButton('Get the invoice', null, 'primary', 'fa-solid fa-file-invoice', ['type' => 'submit']) . '</div>'
+    . '</form><p class="credit-fine">You pay by EFT using the invoice number as the reference; the credit is added when the payment arrives. Credit doesn’t expire and isn’t refundable.</p>',
+    '', 'credit-card') ?>
+<?php else: ?>
+<p class="credit-fine">Top-ups open when paid pushing goes live.</p>
+<?php endif; ?>
+
+<?php if ($awaiting): ?>
+<section aria-labelledby="creditAwaiting">
+  <h2 class="ui-section-title" id="creditAwaiting">Invoices to pay</h2>
+  <div class="ui-list">
+    <?php foreach ($awaiting as $t): ?>
+    <?= sdUiRow(['icon' => 'fa-solid fa-file-invoice', 'title' => sdCreditMoney((int) $t['amount_cents']) . ' by EFT',
+        'sub' => 'Reference ' . $t['invoice_number'], 'meta' => ['Due ' . date('j M Y', strtotime((string) $t['due_at']))],
+        'href' => '/app/billing/topup?id=' . (int) $t['id']]) ?>
+    <?php endforeach; ?>
+  </div>
+  <?php foreach ($awaiting as $t): ?>
+  <div class="credit-cancel"><?= sdUiPostButton('Cancel ' . $t['invoice_number'], ['csrf_token' => $csrf, 'action' => 'cancel_topup', 'topup_id' => (string) (int) $t['id']], 'ghost', 'fa-solid fa-xmark',
+      sdUiConfirmAttrs('Cancel invoice ' . $t['invoice_number'] . '?', 'Only if you won’t pay it. Nothing is owed on a cancelled invoice.', 'Cancel invoice'), $self) ?></div>
+  <?php endforeach; ?>
+</section>
+<?php endif; ?>
+
+<section aria-labelledby="creditStatement">
+  <h2 class="ui-section-title" id="creditStatement">Your statement</h2>
+  <?php if (!$ledger): ?>
+  <?= sdUiEmpty('Nothing yet', 'Top-ups, promotional credit and pushes show here.', [], 'fa-solid fa-file-invoice') ?>
+  <?php else: ?>
+  <div class="ui-list">
+    <?php foreach ($ledger as $l):
+      $delta = (int) $l['paid_delta'] + (int) $l['promo_delta']; ?>
+    <?= sdUiRow(['icon' => $delta > 0 ? 'fa-solid fa-plus' : 'fa-solid fa-paper-plane', 'tone' => $delta > 0 ? 'green' : '',
+        'title' => sdCreditLedgerLabel($l), 'sub' => date('j M Y, H:i', strtotime((string) $l['created_at'])),
+        'meta' => ['Balance ' . sdCreditMoney((int) $l['paid_after'] + (int) $l['promo_after'])],
+        'value' => $delta === 0 ? '—' : ($delta > 0 ? '+' : '') . sdCreditMoney($delta)]) ?>
+    <?php endforeach; ?>
+  </div>
+  <?php endif; ?>
+</section>
+
+<?php endif; ?>
+<?php
+$pageContent = ob_get_clean();
+$pageTitle   = 'Push credit';
+$pageStyles  = ['/assets/css/credit.css'];
+require_once '../../views/layout-app.php';

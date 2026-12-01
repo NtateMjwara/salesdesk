@@ -46,6 +46,12 @@ const SD_LIMIT_KEYS = [
     // 0037: buyer demand (includes/buyer_demand.php). Off = the top 3 groups only; on = the full report.
     'demand_detail'       => ['audience' => 'broker',       'label' => 'Full buyer demand',       'type' => 'bool',  'fallback' => 0],
     'biz_demand_detail'   => ['audience' => 'organization', 'label' => 'Full buyer demand',       'type' => 'bool',  'fallback' => 0],
+    // 0038: paid distribution (docs/decisions/paid-distribution.md). 'launch' => 'push': hidden on /pricing and the
+    // Plan pages until paid pushing launches (sdPushLaunched()); Admin → Plans always shows them.
+    'max_pushed_cars'     => ['audience' => 'broker',       'label' => 'Paid pushed cars on your desk', 'type' => 'count', 'fallback' => 0, 'launch' => 'push'],
+    'max_push_dealers'    => ['audience' => 'broker',       'label' => 'Dealerships that can push to you', 'type' => 'count', 'fallback' => 0, 'launch' => 'push'],
+    'push_control'        => ['audience' => 'broker',       'label' => 'Choose and price your pushes', 'type' => 'bool', 'fallback' => 0, 'launch' => 'push'],
+    'can_push'            => ['audience' => 'organization', 'label' => 'Push cars to brokers’ desks', 'type' => 'bool', 'fallback' => 0, 'launch' => 'push'],
 ];
 
 const SD_ACCOUNT_TYPES = ['broker', 'organization'];
@@ -215,6 +221,29 @@ function sdLimitOverrides(string $type, int $accountId): array
         $out[$r['limit_key']] = $r;
     }
     return $out;
+}
+
+/** 0038: the Elite broker plan, and the fixed push price on Pro (cents per car per 30 days). */
+const SD_ELITE_PLAN_CODE = 'broker_elite';
+const SD_PUSH_FEE_CENTS  = 50;
+
+/**
+ * Has paid distribution launched? Until it has, Elite and the push settings stay off /pricing and the Plan pages, so
+ * nobody is sold a feature that isn't built yet. Launching = ticking "Offered" on Elite in Admin → Plans.
+ */
+function sdPushLaunched(): bool
+{
+    if (!sdPlansReady()) {
+        return false;
+    }
+    $elite = sdPlanByCode(SD_ELITE_PLAN_CODE);
+    return $elite !== null && (bool) $elite['is_active'];
+}
+
+/** Should this plan setting show on public and account pages yet? */
+function sdLimitKeyShown(string $key): bool
+{
+    return (SD_LIMIT_KEYS[$key]['launch'] ?? '') !== 'push' || sdPushLaunched();
 }
 
 /**

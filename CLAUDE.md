@@ -119,8 +119,8 @@ c/                    legacy /c/ redirect shims only
 
 **Database**
 - New migration = `db/00NN_name.sql`, idempotent (safe to re-run). Register it in `SD_MIGRATIONS` in
-  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0037** (buyer
-  demand plan setting). The next new one is 0038.
+  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0038** (Elite plan and
+  push settings). The next new one is 0039.
 - Never drop tables holding real data without Sfiso's say-so. The October 2026 lean-up removed features but kept their tables.
 - Never run anything against production. Use a local copy.
 
@@ -165,7 +165,9 @@ Buyer experience plan (`docs/decisions/buyer-experience.md`): phase 1 (one vehic
 names, self-hosted icons), phase 2 (buyer search in `includes/buyer_search.php`, separate buyer and pro navigation) and
 phase 3 (price context, WhatsApp-first enquiry, 0035) and phase 4 (Compare up to 3 cars, emailed comparisons, car requests
 with a daily digest, 0036) are built, plus **buyer demand** for dealers and brokers (`includes/buyer_demand.php`, 0037:
-Free sees the top 3 groups, paid plans the full report, groups under 3 buyers never shown). Buyer emails go through `includes/buyer_mail.php` (hourly limit per IP, unsubscribe headers).
+Free sees the top 3 groups, paid plans the full report, groups under 3 buyers never shown).
+**Paid distribution** (`docs/decisions/paid-distribution.md`): decided; step 1 built (0038: Elite plan, not offered until
+launch; push plan settings; Enterprise R4 500). Steps 2–6 next. Buyer emails go through `includes/buyer_mail.php` (hourly limit per IP, unsubscribe headers).
 In progress: the **logged-in UX campaign** (`docs/ux/brief.md`, branch `claude/ux`). Phases 1 (design system, new app
 shell, UI kit), 2 (dealer and exec screens) and 3 (broker screens) are built. Phase 4 (admin) ships in two parts: part one
 (lists and detail pages, branch `claude/ux-admin`) and part two (Payouts, Plans, Dashboard, Audit, system pages and an

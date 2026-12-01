@@ -276,7 +276,7 @@ ob_start();
             </tr>
           </thead>
           <tbody>
-            <?php foreach (SD_LIMIT_KEYS as $key => $lk): if ($lk['audience'] !== $aud) continue; ?>
+            <?php foreach (SD_LIMIT_KEYS as $key => $lk): if ($lk['audience'] !== $aud || !sdLimitKeyShown($key)) continue; ?>
             <tr>
               <th scope="row"><?= htmlspecialchars($lk['label']) ?></th>
               <?php foreach ($plans as $p): $c = $p['cells'][$key]; ?>

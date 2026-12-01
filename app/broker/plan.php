@@ -24,6 +24,7 @@ require_once '../../includes/csrf.php';
 require_once '../../includes/org_membership.php';
 require_once '../../includes/entitlements.php';
 require_once '../../includes/billing.php';   // Phase 3: PayFast
+require_once '../../includes/pricing.php';   // 0038: paid distribution plan lines
 require_once '../../includes/plan_grace.php';   // 3b: downgrade window banner
 require_once '../../includes/ui.php';   // UX phase 3: shared components
 
@@ -211,11 +212,17 @@ ob_start();
       <?php $pdm = sdPlanLimit($p, 'demand_detail'); ?>
       <li><i class="fa-solid fa-chart-line" aria-hidden="true"></i>
         <?= ($pdm === null || $pdm > 0) ? 'Full buyer demand: by province, make and budget' : 'Buyer demand: the top 3 searches' ?></li>
+      <?php foreach (sdPlanPushFeatures($p) as $pf): /* 0038: paid distribution, once launched */ ?>
+      <li><i class="fa-solid <?= htmlspecialchars($pf['on'] ? $pf['icon'] : 'fa-xmark') ?>" aria-hidden="true"></i> <?= htmlspecialchars($pf['text']) ?></li>
+      <?php endforeach; ?>
       <li><i class="fa-solid fa-sack-dollar" aria-hidden="true"></i> Earn commission on every sale</li>
     </ul>
 
     <?php if ($isCurrent): ?>
     <button class="ui-btn ui-btn--secondary plan-option__cta" type="button" disabled>Current plan</button>
+    <?php elseif ($isUp && $billingOn && $isOnline && !$cancelling): /* 0038: e.g. Pro → Elite while Pro is still paid monthly */ ?>
+    <button class="ui-btn ui-btn--secondary plan-option__cta" type="button" disabled>Cancel <?= htmlspecialchars($plan['name']) ?> first</button>
+    <p class="plan-option__fine">To move to <?= htmlspecialchars($p['name']) ?>, cancel your <?= htmlspecialchars($plan['name']) ?> subscription above. It stays on until it ends; then upgrade here.</p>
     <?php elseif ($isUp && $billingOn): /* Phase 3: pay online */ ?>
     <?php if ($cancelling): ?>
     <button class="ui-btn ui-btn--secondary plan-option__cta" type="button" disabled>Available after <?= htmlspecialchars($paidThrough) ?></button>

@@ -31,6 +31,7 @@ require_once '../../includes/org_membership.php';
 require_once '../../includes/entitlements.php';
 require_once '../../includes/billing.php';
 require_once '../../includes/invoicing.php';
+require_once '../../includes/pricing.php';   // 0038: paid distribution plan lines
 
 applyCachePolicy('auth');
 $ws = requireDealerWorkspace();
@@ -243,6 +244,9 @@ ob_start();
       <li><i class="fa-solid <?= ($pv === null || $pv > 0) ? 'fa-crown' : 'fa-xmark' ?>" aria-hidden="true"></i> <?= ($pv === null || $pv > 0) ? 'VIP perks' : 'No VIP perks' ?></li>
       <?php $pdm = sdPlanLimit($p, 'biz_demand_detail'); ?>
       <li><i class="fa-solid fa-chart-line" aria-hidden="true"></i> <?= ($pdm === null || $pdm > 0) ? 'Full buyer demand: by province, make and budget' : 'Buyer demand: the top 3 searches' ?></li>
+      <?php foreach (sdPlanPushFeatures($p) as $pf): /* 0038: paid distribution, once launched */ ?>
+      <li><i class="fa-solid <?= htmlspecialchars($pf['on'] ? $pf['icon'] : 'fa-xmark') ?>" aria-hidden="true"></i> <?= htmlspecialchars($pf['text']) ?></li>
+      <?php endforeach; ?>
       <li><i class="fa-solid fa-file-invoice-dollar" aria-hidden="true"></i> <?= $p['is_default'] ? 'No monthly fee' : ($invoiced ? 'Invoiced monthly · EFT' : 'Pay monthly by card · cancel any time') ?></li>
     </ul>
 

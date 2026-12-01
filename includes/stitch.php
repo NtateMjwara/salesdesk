@@ -1,24 +1,25 @@
 <?php
 /**
- * SalesDesk — Stitch: the connection (payments, 0043).
+ * SalesDesk — Stitch: the connection (payments, 0043; rebuilt for Stitch Express on 1 Dec 2026).
  * Spec: docs/decisions/payments-stitch.md.
  *
- * Stitch (stitch.money) replaces PayFast across the platform (Sfiso, 1 Dec 2026):
- *   - Monthly plans (broker Pro / Elite, Business Pro): Stitch Subscriptions (debit order or card, collected by
- *     Stitch every month)                                                     → includes/stitch_billing.php
- *   - Push credit top-ups, Enterprise invoices, commission invoices: paid online by Pay by Bank (or card, where the
- *     client has it), EFT still accepted                                      → includes/stitch_payments.php
- *   - Broker payouts (commission, push fees): Stitch disbursements, sent when a superadmin presses Pay (four-eyes,
- *     step-up and the bank-encryption gate unchanged); manual EFT stays as a backup → includes/stitch_payouts.php
- *   - Customers already on PayFast stay there until their subscription ends (includes/billing.php keeps handling them).
+ * SalesDesk's Stitch account is a Stitch EXPRESS account (express.stitch.money), a REST API. (The first build talked to
+ * Stitch's enterprise GraphQL API, which Express clients can't sign in to: that was the HTTP 403 on every token.)
  *
- * This file: settings, client tokens (OAuth client credentials, cached), the GraphQL call, Svix webhook signatures,
- * and the schema check behind Admin → Stitch → "Check connection".
+ * What Express gives SalesDesk:
+ *   - Payment links: push credit top-ups, Enterprise invoices, commission invoices   → includes/stitch_payments.php
+ *   - Card subscriptions: broker Pro / Elite and Business Pro, charged monthly        → includes/stitch_billing.php
+ *     (needs the client_recurringpaymentconsentrequest scope, which Stitch switches on per account)
+ *   - One webhook event, payment.paid, signed by Svix                                → api/billing/stitch-webhook.php
+ * What it doesn't: paying third parties. Express withdrawals go only to SalesDesk's own verified bank account, so broker
+ * payouts stay manual EFT (includes/stitch_payouts.php explains).
  *
- * API facts (docs.stitch.money, Dec 2026): token at https://secure.stitch.money/connect/token (form post,
- * grant_type=client_credentials, client_id, client_secret, scope, audience = the token URL); one GraphQL endpoint,
- * https://api.stitch.money/graphql, for test and live clients; webhooks are signed by Svix (svix-id, svix-timestamp,
- * svix-signature; HMAC-SHA256 over "id.timestamp.body" with the base64 key after "whsec_").
+ * This file: settings, tokens (POST /api/v1/token, 15 minutes, cached), the REST call, Svix webhook signatures, the
+ * one-time set-up (webhook + return address) and the checks behind Admin → Stitch → "Check connection".
+ *
+ * API facts (express.stitch.money/api-docs, Dec 2026): base https://express.stitch.money; amounts in cents;
+ * every response is {"success": bool, "data": …} or {"success": false, "generalErrors": [...], "fieldErrors": {...}};
+ * 403 = expired token or a scope the account doesn't have.
  */
 
 declare(strict_types=1);
@@ -26,17 +27,15 @@ declare(strict_types=1);
 require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/functions.php';
 
-const SD_STITCH_TOKEN_URL = 'https://secure.stitch.money/connect/token';
-const SD_STITCH_API_URL   = 'https://api.stitch.money/graphql';
-const SD_STITCH_TIMEOUT   = 25;
-const SD_STITCH_WEBHOOK_TOLERANCE = 600;   // seconds a webhook's timestamp may be off (replay guard)
+const SD_STITCH_API_BASE = 'https://express.stitch.money';
+const SD_STITCH_TIMEOUT  = 25;
+const SD_STITCH_WEBHOOK_TOLERANCE = 300;   // seconds a webhook's timestamp may be off (Svix's own replay window)
+const SD_STITCH_TOKEN_TTL = 840;           // Express tokens last 15 minutes; refresh a minute early
 
-/** The scopes SalesDesk asks for, by job. A token is fetched per job, so one missing product doesn't block the rest. */
+/** The scope SalesDesk asks for, by job. A token is fetched per job, so a missing product doesn't block the rest. */
 const SD_STITCH_SCOPES = [
-    'payments'      => 'client_paymentrequest',
-    'payouts'       => 'client_disbursement',
-    'webhooks'      => 'client_webhook_manage',
-    'subscriptions' => 'subscription:plan subscription:collection',
+    'payments'      => 'client_paymentrequest',                    // payment links, payments, webhook, redirect URLs, account
+    'subscriptions' => 'client_recurringpaymentconsentrequest',    // card subscriptions (Stitch enables it per account)
 ];
 
 // ── Settings ─────────────────────────────────────────────────
@@ -78,17 +77,18 @@ function sdStitchTestMode(): bool
     return !defined('STITCH_MODE') || STITCH_MODE !== 'live' || str_starts_with(sdStitchClientId(), 'test-');
 }
 
-/** Endpoints. Local testing can point them at a stand-in (test mode only; ignored live). */
-function sdStitchTokenUrl(): string
+/** Card subscriptions switched on (STITCH_SUBSCRIPTIONS true, once Stitch has enabled the scope for the account). */
+function sdStitchSubscriptionsEnabled(): bool
 {
     sdStitchLoadConfig();
-    return sdStitchTestMode() && defined('STITCH_TEST_TOKEN_URL') ? (string) STITCH_TEST_TOKEN_URL : SD_STITCH_TOKEN_URL;
+    return defined('STITCH_SUBSCRIPTIONS') && STITCH_SUBSCRIPTIONS === true;
 }
 
-function sdStitchApiUrl(): string
+/** API base. Local testing can point it at a stand-in (test mode only; ignored live). */
+function sdStitchApiBase(): string
 {
     sdStitchLoadConfig();
-    return sdStitchTestMode() && defined('STITCH_TEST_API_URL') ? (string) STITCH_TEST_API_URL : SD_STITCH_API_URL;
+    return rtrim(sdStitchTestMode() && defined('STITCH_TEST_API_BASE') ? (string) STITCH_TEST_API_BASE : SD_STITCH_API_BASE, '/');
 }
 
 /** 0043 tables there? */
@@ -114,31 +114,31 @@ function sdStitchOn(): bool
     return sdStitchReady() && sdStitchConfigured();
 }
 
-/** "R1 234.50" → the MoneyInput Stitch wants. */
-function sdStitchMoney(int $cents): array
+/** Where customers come back to after Stitch (registered with Stitch as a redirect URL; exact match, so no query string). */
+function sdStitchReturnUrl(): string
 {
-    return ['quantity' => round($cents / 100, 2), 'currency' => 'ZAR'];
+    return rtrim(SITE_URL, '/') . '/app/billing/stitch-return';
 }
 
-/** Cents from a Stitch amount: a MoneyInput-like array ({quantity}) or a plain rand number. Null if unreadable. */
-function sdStitchCents(mixed $amount): ?int
+/** Stitch's hosted page plus where to send the customer afterwards (Stitch's redirect_url parameter). */
+function sdStitchWithReturn(string $url): string
 {
-    if (is_array($amount) && isset($amount['quantity']) && is_numeric($amount['quantity'])) {
-        return (int) round(((float) $amount['quantity']) * 100);
-    }
-    if (is_numeric($amount)) {
-        return (int) round(((float) $amount) * 100);
-    }
-    return null;
+    return $url . (str_contains($url, '?') ? '&' : '?') . 'redirect_url=' . rawurlencode(sdStitchReturnUrl());
+}
+
+/** A merchantReference Stitch accepts: letters, digits, spaces and hyphens, at most 50. */
+function sdStitchReference(string $s): string
+{
+    return mb_substr(trim((string) preg_replace('/[^A-Za-z0-9 \-]+/', '-', $s), ' -'), 0, 50);
 }
 
 // ── HTTP ─────────────────────────────────────────────────────
 
 /**
- * $body null = GET. Response headers (lower-case names) come back as the 4th item.
+ * $body null = GET (unless $method says otherwise). Response headers (lower-case names) come back as the 4th item.
  * @return array{0:int,1:string,2:string,3:array} [http code, body, curl error, headers]
  */
-function sdStitchHttp(string $url, array $headers, ?string $body): array
+function sdStitchHttp(string $url, array $headers, ?string $body, ?string $method = null): array
 {
     $resp = [];
     $ch   = curl_init($url);
@@ -161,6 +161,9 @@ function sdStitchHttp(string $url, array $headers, ?string $body): array
         curl_setopt($ch, CURLOPT_POST, true);
         curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
     }
+    if ($method !== null) {
+        curl_setopt($ch, CURLOPT_CUSTOMREQUEST, $method);
+    }
     $res  = curl_exec($ch);
     $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
     $err  = curl_error($ch);
@@ -168,113 +171,118 @@ function sdStitchHttp(string $url, array $headers, ?string $body): array
     return [$code, $res === false ? '' : (string) $res, $err, $resp];
 }
 
-/**
- * What a refusal actually was: Stitch's own error, or a page from something in between (a firewall, Cloudflare,
- * the host's proxy). Never includes anything we sent.
- */
-function sdStitchExplainRefusal(int $code, string $body, array $headers, bool $pointToNetworkCheck = true): string
+/** Stitch's own error text from an Express error body, or a description of whatever answered instead. */
+function sdStitchExplainRefusal(int $code, string $body, array $headers): string
 {
     $data = json_decode($body, true);
-    if (is_array($data) && (isset($data['error']) || isset($data['error_description']))) {
-        $err = (string) ($data['error'] ?? '');
-        $why = trim($err . ' ' . (string) ($data['error_description'] ?? ''));
-        $hint = match ($err) {
-            'invalid_client'      => ' (the client ID or secret is wrong, or the secret has expired)',
-            'invalid_scope'       => ' (this product isn’t switched on for your client)',
-            'unauthorized_client' => ' (your client isn’t allowed to sign in with a secret; ask Stitch to enable client-secret auth)',
-            default               => '',
+    if (is_array($data) && (isset($data['generalErrors']) || isset($data['fieldErrors']) || isset($data['message']))) {
+        $parts = array_map('strval', (array) ($data['generalErrors'] ?? []));
+        foreach ((array) ($data['fieldErrors'] ?? []) as $field => $msgs) {
+            $parts[] = $field . ': ' . implode(', ', array_map('strval', (array) $msgs));
+        }
+        if (!$parts && isset($data['message'])) {
+            $parts[] = (string) $data['message'];
+        }
+        $hint = match ($code) {
+            400     => '',
+            401     => ' (not signed in)',
+            403     => ' (this product isn’t switched on for your Stitch account, or the token expired)',
+            409     => '',
+            429     => ' (too many requests; try again in a minute)',
+            default => '',
         };
-        return 'HTTP ' . $code . ': ' . mb_substr($why, 0, 160) . $hint;
+        return 'HTTP ' . $code . ': ' . mb_substr(implode('; ', $parts) ?: 'no detail', 0, 200) . $hint;
     }
     $server = (string) ($headers['server'] ?? '');
     $via    = isset($headers['cf-ray']) ? 'Cloudflare' : ($server !== '' ? $server : 'unknown');
-    $text   = trim(preg_replace('/\s+/', ' ', strip_tags(str_replace("<", " <", $body))));
-    return 'HTTP ' . $code . ' from ' . $via . ($text !== '' ? ': “' . mb_substr($text, 0, 140) . '”' : ' (empty reply)')
-        . ($code === 403 ? '. Not Stitch’s usual sign-in error: something between this server and Stitch blocked the request' . ($pointToNetworkCheck ? ' (see “Reaching Stitch” above)' : '') : '');
+    $text   = trim((string) preg_replace('/\s+/', ' ', strip_tags(str_replace('<', ' <', $body))));
+    return 'HTTP ' . $code . ' from ' . $via . ($text !== '' ? ': “' . mb_substr($text, 0, 140) . '”' : ' (empty reply)');
 }
 
 /**
- * A client token for one job (SD_STITCH_SCOPES key), cached until a minute before it expires.
+ * A token for one job (SD_STITCH_SCOPES key), cached until a minute before it expires.
  *
  * @return array{0:bool,1:string} [ok, token or error]
  */
-function sdStitchToken(string $job): array
+function sdStitchToken(string $job, bool $fresh = false): array
 {
     if (!sdStitchConfigured()) {
         return [false, 'Stitch isn’t set up (includes/stitch.config.php).'];
     }
     $scope = SD_STITCH_SCOPES[$job] ?? $job;
-    $key   = substr(hash('sha256', sdStitchClientId() . '|' . $scope), 0, 64);
+    $key   = substr(hash('sha256', sdStitchApiBase() . '|' . sdStitchClientId() . '|' . $scope), 0, 64);
     $pdo   = Database::getInstance();
-    if (sdStitchReady()) {
-        $st = $pdo->prepare("SELECT access_token FROM stitch_tokens WHERE scope_key = ? AND expires_at > NOW() + INTERVAL 60 SECOND");
+    if (sdStitchReady() && !$fresh) {
+        $st = $pdo->prepare("SELECT access_token FROM stitch_tokens WHERE scope_key = ? AND expires_at > NOW()");
         $st->execute([$key]);
         if ($t = $st->fetchColumn()) {
             return [true, (string) $t];
         }
     }
-    [$code, $body, $err, $hdrs] = sdStitchHttp(sdStitchTokenUrl(), ['Content-Type: application/x-www-form-urlencoded', 'Accept: application/json'], http_build_query([
-        'grant_type'    => 'client_credentials',
-        'client_id'     => sdStitchClientId(),
-        'client_secret' => sdStitchClientSecret(),
-        'scope'         => $scope,
-        'audience'      => SD_STITCH_TOKEN_URL,
-    ]));
+    [$code, $body, $err, $hdrs] = sdStitchHttp(sdStitchApiBase() . '/api/v1/token', ['Content-Type: application/json', 'Accept: application/json'],
+        (string) json_encode(['clientId' => sdStitchClientId(), 'clientSecret' => sdStitchClientSecret(), 'scope' => $scope], JSON_UNESCAPED_SLASHES));
     if ($body === '') {
         return [false, 'Couldn’t reach Stitch (' . ($err ?: 'no response') . ').'];
     }
-    $data = json_decode($body, true);
-    if ($code !== 200 || !is_array($data) || empty($data['access_token'])) {
+    $data  = json_decode($body, true);
+    $token = is_array($data) ? (string) ($data['data']['accessToken'] ?? '') : '';
+    if ($code !== 200 || $token === '') {
         $why = sdStitchExplainRefusal($code, $body, $hdrs);
+        if ($code === 400) {
+            $why .= ' (Stitch says the client ID or secret is wrong. A secret is shown once; generating a new one revokes the old one.)';
+        }
         error_log('[SalesDesk Stitch] token for ' . $job . ' refused: ' . $why);
         return [false, 'Refused: ' . $why];
     }
     if (sdStitchReady()) {
-        $ttl = max(120, (int) ($data['expires_in'] ?? 3600));
         $pdo->prepare("INSERT INTO stitch_tokens (scope_key, access_token, expires_at) VALUES (?, ?, NOW() + INTERVAL ? SECOND)
                        ON DUPLICATE KEY UPDATE access_token = VALUES(access_token), expires_at = VALUES(expires_at)")
-            ->execute([$key, (string) $data['access_token'], $ttl]);
+            ->execute([$key, $token, SD_STITCH_TOKEN_TTL]);
     }
-    return [true, (string) $data['access_token']];
+    return [true, $token];
 }
 
 /**
- * Run a GraphQL operation with a token for $job.
+ * One Express API call with a token for $job. $body null = no body. A 401/403 with a cached token is retried once with a
+ * fresh token (the cached one may have expired early).
  *
- * @return array{0:bool,1:array|string} [ok, data or a readable error]
+ * @return array{0:bool,1:array|string,2:int} [ok, the response's "data" or a readable error, http code]
  */
-function sdStitchGql(string $job, string $query, array $variables = []): array
+function sdStitchApi(string $job, string $method, string $path, ?array $body = null): array
 {
-    [$ok, $token] = sdStitchToken($job);
-    if (!$ok) {
-        return [false, $token];
-    }
-    $payload = json_encode(['query' => $query, 'variables' => (object) $variables], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-    [$code, $body, $err] = sdStitchHttp(sdStitchApiUrl(), ['Content-Type: application/json', 'Authorization: Bearer ' . $token], (string) $payload);
-    if ($body === '') {
-        return [false, 'Couldn’t reach Stitch (' . ($err ?: 'no response') . ').'];
-    }
-    $res = json_decode($body, true);
-    if (!is_array($res)) {
-        return [false, 'Stitch sent something unreadable (HTTP ' . $code . ').'];
-    }
-    if (!empty($res['errors'])) {
-        $msgs = [];
-        foreach ((array) $res['errors'] as $e) {
-            $msgs[] = (string) ($e['message'] ?? 'error') . (isset($e['extensions']['code']) ? ' [' . $e['extensions']['code'] . ']' : '');
+    $code = 0;
+    foreach ([false, true] as $fresh) {
+        [$ok, $token] = sdStitchToken($job, $fresh);
+        if (!$ok) {
+            return [false, $token, 0];
         }
-        if ($code === 401) {
-            Database::getInstance()->exec("DELETE FROM stitch_tokens");   // stale token: fetch a new one next time
+        $headers = ['Accept: application/json', 'Authorization: Bearer ' . $token];
+        $payload = null;
+        if ($body !== null) {
+            $headers[] = 'Content-Type: application/json';
+            $payload   = (string) json_encode((object) $body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         }
-        error_log('[SalesDesk Stitch] ' . $job . ': ' . mb_substr(implode('; ', $msgs), 0, 400));
-        return [false, 'Stitch said: ' . mb_substr(implode('; ', $msgs), 0, 300)];
+        [$code, $raw, $err, $hdrs] = sdStitchHttp(sdStitchApiBase() . $path, $headers, $payload, $method);
+        if ($raw === '' && $code === 0) {
+            return [false, 'Couldn’t reach Stitch (' . ($err ?: 'no response') . ').', 0];
+        }
+        if (in_array($code, [401, 403], true) && !$fresh) {
+            continue;
+        }
+        $res = json_decode($raw, true);
+        if ($code >= 200 && $code < 300 && is_array($res) && ($res['success'] ?? true) !== false) {
+            return [true, (array) ($res['data'] ?? []), $code];
+        }
+        $why = sdStitchExplainRefusal($code, $raw, $hdrs);
+        error_log('[SalesDesk Stitch] ' . $method . ' ' . $path . ': ' . $why);
+        return [false, $why, $code];
     }
-    return [true, (array) ($res['data'] ?? [])];
+    return [false, 'Refused (HTTP ' . $code . ')', $code];
 }
 
 // ── Webhooks (Svix signatures) ───────────────────────────────
 
-/** Every webhook signing secret we accept: the config one, then those saved by "Connect webhooks". */
+/** Every webhook signing secret we accept: the config one, then the one saved by "Connect to Stitch". */
 function sdStitchWebhookSecrets(): array
 {
     sdStitchLoadConfig();
@@ -291,8 +299,8 @@ function sdStitchWebhookSecrets(): array
 }
 
 /**
- * True when the Svix headers prove Stitch sent $rawBody (any accepted secret, timestamp within tolerance).
- * $headers: lower-case header names.
+ * True when the Svix headers prove Stitch sent $rawBody (any accepted secret, timestamp within 5 minutes).
+ * Checked on the raw body, before it's decoded. $headers: lower-case header names.
  */
 function sdStitchVerifyWebhook(string $rawBody, array $headers, ?array $secrets = null, ?int $now = null): bool
 {
@@ -335,61 +343,65 @@ function sdStitchWebhookUrl(): string
     return rtrim(SITE_URL, '/') . '/api/billing/stitch-webhook';
 }
 
-/** Event types SalesDesk subscribes to. */
-const SD_STITCH_WEBHOOK_TYPES = ['payment', 'disbursement', 'transaction', 'collection', 'payment-consent-request'];
-
-/** Register our webhook URL with Stitch and keep the signing secret (superadmin, Admin → Stitch). */
-function sdStitchConnectWebhooks(int $actorId): array
+/**
+ * One-time set-up (superadmin, Admin → Stitch → "Connect to Stitch"): registers the webhook address (keeping the signing
+ * secret Stitch returns) and the return address customers come back to. Safe to press again.
+ *
+ * @return array{0:bool,1:string}
+ */
+function sdStitchConnect(int $actorId): array
 {
     if (!sdStitchOn()) {
         return [false, 'Set up Stitch and run database update 0043 first.'];
     }
-    [$ok, $res] = sdStitchGql('webhooks', 'mutation AddWebhook($url: URL!, $filterTypes: [String!]) {
-        clientWebhookAdd(input: { url: $url, filterTypes: $filterTypes }) { id url secret filterTypes }
-    }', ['url' => sdStitchWebhookUrl(), 'filterTypes' => SD_STITCH_WEBHOOK_TYPES]);
-    if (!$ok) {
-        return [false, 'Stitch didn’t add the webhook. ' . $res];
+    $notes = [];
+    $ok    = true;
+    $pdo   = Database::getInstance();
+
+    // 1. Webhook. Stitch returns the signing secret once; 409 = this address is already registered.
+    [$wok, $res, $code] = sdStitchApi('payments', 'POST', '/api/v1/webhook', ['url' => sdStitchWebhookUrl()]);
+    if ($wok && !empty($res['secret'])) {
+        $pdo->prepare("UPDATE stitch_webhooks SET active = 0 WHERE url = ?")->execute([sdStitchWebhookUrl()]);
+        $pdo->prepare("INSERT INTO stitch_webhooks (stitch_webhook_id, url, filter_types, secret, active, created_by, created_at)
+                       VALUES ('', ?, 'payment.paid', ?, 1, ?, NOW())")
+            ->execute([sdStitchWebhookUrl(), (string) $res['secret'], $actorId]);
+        $notes[] = 'Webhook registered and its signing secret saved.';
+    } elseif ($code === 409) {
+        if (sdStitchWebhookSecrets()) {
+            $notes[] = 'Webhook was already registered.';
+        } else {
+            $ok = false;
+            $notes[] = 'The webhook address is already registered at Stitch (perhaps from Stitch’s dashboard), so Stitch won’t show its signing secret again. '
+                     . 'Copy the secret (starts with whsec_) from the Stitch dashboard into includes/stitch.config.php as STITCH_WEBHOOK_SECRET.';
+        }
+    } else {
+        $ok = false;
+        $notes[] = 'Webhook not registered: ' . $res;
     }
-    $w = (array) ($res['clientWebhookAdd'] ?? []);
-    $secret = (string) ($w['secret'] ?? '');
-    Database::getInstance()->prepare("INSERT INTO stitch_webhooks (stitch_webhook_id, url, filter_types, secret, active, created_by, created_at)
-                                      VALUES (?, ?, ?, ?, 1, ?, NOW())")
-        ->execute([mb_substr((string) ($w['id'] ?? ''), 0, 120), sdStitchWebhookUrl(), implode(',', SD_STITCH_WEBHOOK_TYPES), $secret, $actorId]);
-    writeAuditLog('stitch.webhook_added', 'platform', 0, null, ['url' => sdStitchWebhookUrl(), 'id' => $w['id'] ?? null, 'secret_saved' => $secret !== ''], $actorId);
-    return $secret !== ''
-        ? [true, 'Webhooks connected. Stitch will tell SalesDesk about every payment, collection and payout.']
-        : [false, 'Stitch added the webhook but sent no signing secret. Copy it from Stitch’s webhook dashboard into includes/stitch.config.php as STITCH_WEBHOOK_SECRET.'];
+
+    // 2. Return address (max 5 per account; registered once).
+    [$rok, $list] = sdStitchApi('payments', 'GET', '/api/v1/redirect-urls');
+    $have = $rok ? array_map('strval', (array) ($list['redirectUrls'] ?? [])) : [];
+    if ($rok && in_array(sdStitchReturnUrl(), $have, true)) {
+        $notes[] = 'Return address was already registered.';
+    } else {
+        [$aok, $ares] = sdStitchApi('payments', 'POST', '/api/v1/redirect-urls', ['redirectUrl' => sdStitchReturnUrl()]);
+        if ($aok) {
+            $notes[] = 'Return address registered.';
+        } else {
+            $ok = false;
+            $notes[] = 'Return address not registered: ' . $ares . (count($have) >= 5 ? ' (Stitch allows 5; remove an old one in the Stitch dashboard.)' : '');
+        }
+    }
+    writeAuditLog('stitch.connected', 'platform', 0, null, ['webhook' => sdStitchWebhookUrl(), 'return' => sdStitchReturnUrl(), 'ok' => $ok], $actorId);
+    return [$ok, implode(' ', $notes)];
 }
 
 // ── Connection check (Admin → Stitch) ────────────────────────
 
 /**
- * Every Stitch operation SalesDesk calls, and the input type / enum names it relies on. The connection check looks
- * each one up in Stitch's live schema, so a renamed operation shows up before anyone pays.
- * Subscriptions: Stitch's public docs describe the fields but not the operation names; those three are best
- * guesses until the check confirms them (docs/decisions/payments-stitch.md, open item 1).
- */
-const SD_STITCH_EXPECTED = [
-    'payments' => [
-        'mutations' => ['clientPaymentInitiationRequestCreate', 'clientPaymentInitiationRequestCancel'],
-        'types'     => ['MoneyInput', 'PayerInformationInput', 'PaymentInitiationRequest'],
-    ],
-    'payouts' => [
-        'mutations' => ['clientDisbursementCreate'],
-        'types'     => ['DisbursementType', 'DisbursementBankBeneficiaryBankId', 'AccountType', 'DisbursementCreateRecipientAccountHolderDetailsInput'],
-    ],
-    'webhooks' => [
-        'mutations' => ['clientWebhookAdd'],
-        'types'     => [],
-    ],
-    'subscriptions' => [
-        'mutations' => ['clientSubscriptionPlanCreate', 'clientSubscriptionCollectionCreate', 'clientSubscriptionCollectionCancel'],
-        'types'     => ['SubscriptionPlanCreateInput', 'SubscriptionCollectionCreateInput', 'SubscriptionCollectionCancelInput'],
-    ],
-];
-
-/**
- * Checks each job's token and the schema. Returns rows of [job, item, ok, detail].
+ * Checks the network, each job's token and the read-only calls SalesDesk relies on. Rows of [job, item, ok, detail].
+ * Nothing is created or charged.
  */
 function sdStitchCheckConnection(): array
 {
@@ -397,149 +409,62 @@ function sdStitchCheckConnection(): array
     if (!sdStitchConfigured()) {
         return [['setup', 'Settings', false, 'includes/stitch.config.php is missing or incomplete.']];
     }
-    $rows[] = ['setup', 'Client', true, sdStitchClientId() . ' (' . (sdStitchTestMode() ? 'test' : 'live') . ')'];
+    $rows[] = ['setup', 'Client', true, sdStitchClientId() . ' (' . (sdStitchTestMode() ? 'test' : 'live') . ', Stitch Express)'];
     $rows[] = sdStitchNetworkCheck();
-    $mutations = null;
-    $schemaJob = null;
-    foreach (array_keys(SD_STITCH_SCOPES) as $job) {
-        [$ok, $msg] = sdStitchToken($job);
-        $rows[] = [$job, 'Token (' . SD_STITCH_SCOPES[$job] . ')', $ok, $ok ? 'Granted' : $msg];
-        if ($ok && $mutations === null) {
-            [$sok, $schema] = sdStitchGql($job, '{ __schema { mutationType { fields { name args { name type { kind name ofType { kind name ofType { kind name } } } } } } } }');
-            if ($sok) {
-                $mutations = [];
-                foreach ((array) ($schema['__schema']['mutationType']['fields'] ?? []) as $f) {
-                    $mutations[(string) $f['name']] = $f;
-                }
-                $schemaJob = $job;
-            }
-        }
+
+    [$ok, $msg] = sdStitchToken('payments', true);
+    $rows[] = ['payments', 'Sign in (client_paymentrequest)', $ok, $ok ? 'Granted' : $msg];
+    if ($ok) {
+        [$rok, $r] = sdStitchApi('payments', 'GET', '/api/v1/payment-links?limit=1');
+        $rows[] = ['payments', 'Payment links', $rok, $rok ? 'Readable. Top-ups and invoices can be paid online.' : $r];
+        [$uok, $u] = sdStitchApi('payments', 'GET', '/api/v1/redirect-urls');
+        $urls = $uok ? array_map('strval', (array) ($u['redirectUrls'] ?? [])) : [];
+        $has  = in_array(sdStitchReturnUrl(), $urls, true);
+        $rows[] = ['payments', 'Return address', $uok && $has, !$uok ? $u
+            : ($has ? sdStitchReturnUrl() . ' is registered.' : 'Not registered yet: press “Connect to Stitch”.' . ($urls ? ' Registered now: ' . implode(', ', $urls) : ''))];
+        $secrets = sdStitchWebhookSecrets();
+        $rows[] = ['payments', 'Webhook signing secret', (bool) $secrets, $secrets ? 'Saved. Payments are confirmed the moment they’re made.'
+            : 'None yet: press “Connect to Stitch” (or paste the dashboard’s secret into stitch.config.php as STITCH_WEBHOOK_SECRET).'];
+        [$bok, $b] = sdStitchApi('payments', 'GET', '/api/v1/account/bank-details');
+        $bd = $bok ? (array) ($b['bankDetails'] ?? $b) : [];
+        $acct = (string) ($bd['accountNumber'] ?? '');
+        $rows[] = ['payments', 'Withdrawals go to', $bok, $bok
+            ? trim((string) ($bd['name'] ?? '') . ' ' . (string) ($bd['bankId'] ?? '')) . ($acct !== '' ? ' · account ending ' . substr($acct, -4) : '') . ' (SalesDesk’s own account; Express can’t pay brokers)'
+            : $b];
     }
-    if ($mutations === null) {
-        $rows[] = ['schema', 'Schema', false, 'Couldn’t read Stitch’s schema with any token, so the operation names can’t be checked.'];
-        return $rows;
-    }
-    foreach (SD_STITCH_EXPECTED as $job => $exp) {
-        foreach ($exp['mutations'] as $m) {
-            if (isset($mutations[$m])) {
-                $args = [];
-                foreach ((array) $mutations[$m]['args'] as $a) {
-                    $args[] = $a['name'] . ': ' . sdStitchTypeName((array) $a['type']);
-                }
-                $rows[] = [$job, $m, true, 'Found (' . implode(', ', $args) . ')' . sdStitchInputFields($schemaJob, $mutations[$m])];
-            } else {
-                $near = array_values(array_filter(array_keys($mutations), static function ($n) use ($m, $job): bool {
-                    $needle = match ($job) { 'subscriptions' => 'ubscription', 'payouts' => 'isbursement', 'payments' => 'aymentInitiation', default => 'ebhook' };
-                    return stripos($n, $needle) !== false;
-                }));
-                $rows[] = [$job, $m, false, 'Not in Stitch’s schema.' . ($near ? ' Similar: ' . implode(', ', array_slice($near, 0, 12)) : ' Nothing similar: this product may not be switched on for your client.')];
-            }
-        }
-        foreach ($exp['types'] as $t) {
-            [$tok, $tt] = sdStitchGql($schemaJob, 'query T($n: String!) { __type(name: $n) { name kind enumValues { name } inputFields { name type { kind name ofType { kind name } } } } }', ['n' => $t]);
-            $type = $tok ? ($tt['__type'] ?? null) : null;
-            if (!$type) {
-                $rows[] = [$job, $t, false, 'Type not found.'];
-                continue;
-            }
-            $detail = $type['enumValues'] ? 'Values: ' . implode(', ', array_column((array) $type['enumValues'], 'name'))
-                : ($type['inputFields'] ? 'Fields: ' . implode(', ', array_map(static fn($f) => $f['name'] . ': ' . sdStitchTypeName((array) $f['type']), (array) $type['inputFields'])) : 'Found');
-            if ($t === 'DisbursementBankBeneficiaryBankId') {
-                $missing = array_diff(array_unique(array_values(SD_STITCH_BANK_IDS)), array_column((array) $type['enumValues'], 'name'));
-                $detail .= $missing ? ' · NOT ACCEPTED by Stitch: ' . implode(', ', $missing) : ' · every bank SalesDesk offers matches';
-                $rows[] = [$job, $t, !$missing, $detail];
-                continue;
-            }
-            $rows[] = [$job, $t, true, $detail];
-        }
+
+    [$sok, $smsg] = sdStitchToken('subscriptions', true);
+    $rows[] = ['subscriptions', 'Sign in (client_recurringpaymentconsentrequest)', $sok, $sok ? 'Granted' : $smsg . ' Ask Stitch to enable card subscriptions (recurring payments) for your account.'];
+    if ($sok) {
+        [$lok, $l] = sdStitchApi('subscriptions', 'GET', '/api/v1/subscriptions?limit=1');
+        $rows[] = ['subscriptions', 'Card subscriptions', $lok, $lok ? 'Readable.' . (sdStitchSubscriptionsEnabled() ? ' New monthly sign-ups use Stitch.'
+            : ' To move new monthly sign-ups to Stitch, add define(\'STITCH_SUBSCRIPTIONS\', true); to stitch.config.php.') : $l];
     }
     return $rows;
 }
 
 /**
- * Can this server reach Stitch at all? Reads Stitch's public sign-in settings (no credentials sent). If this fails too,
- * the problem is the network (the host's outbound firewall, or Stitch's edge blocking this server), not the keys.
+ * Can this server reach Stitch at all? An unauthenticated call should get Stitch's own "not signed in" answer. If it
+ * doesn't, the problem is the network (the host's outbound firewall, or something in between), not the keys.
  */
 function sdStitchNetworkCheck(): array
 {
-    $url = preg_replace('#/connect/token$#', '/.well-known/openid-configuration', sdStitchTokenUrl());
-    [$code, $body, $err, $hdrs] = sdStitchHttp((string) $url, ['Accept: application/json'], null);
+    [$code, $body, $err, $hdrs] = sdStitchHttp(sdStitchApiBase() . '/api/v1/fees', ['Accept: application/json'], null);
     $ip = '';
     [$c2, $b2] = sdStitchHttp('https://api.ipify.org', [], null);
     if ($c2 === 200 && filter_var(trim($b2), FILTER_VALIDATE_IP)) {
-        $ip = ' This server’s internet address is ' . trim($b2) . ' (give it to Stitch if they need to allow it).';
+        $ip = ' This server’s internet address is ' . trim($b2) . '.';
     }
     if ($body === '' && $err !== '') {
-        return ['network', 'Reaching Stitch', false, 'This server can’t connect to Stitch (' . $err . '). Ask your host to allow outgoing HTTPS to secure.stitch.money and api.stitch.money.' . $ip];
+        return ['network', 'Reaching Stitch', false, 'This server can’t connect to Stitch (' . $err . '). Ask your host to allow outgoing HTTPS to express.stitch.money.' . $ip];
     }
-    $data = json_decode($body, true);
-    if ($code === 200 && is_array($data) && !empty($data['token_endpoint'])) {
-        return ['network', 'Reaching Stitch', true, 'Stitch’s sign-in service answers from this server.' . $ip];
+    if (in_array($code, [200, 401, 403], true) && is_array(json_decode($body, true))) {
+        return ['network', 'Reaching Stitch', true, 'Stitch Express answers from this server.' . $ip];
     }
-    return ['network', 'Reaching Stitch', false, 'Stitch’s public sign-in page didn’t load: ' . sdStitchExplainRefusal($code, $body, $hdrs, false) . '.' . $ip];
-}
-
-function sdStitchTypeName(array $t): string
-{
-    if (($t['kind'] ?? '') === 'NON_NULL') {
-        return sdStitchTypeName((array) ($t['ofType'] ?? [])) . '!';
+    if ($code === 401 || $code === 403) {
+        return ['network', 'Reaching Stitch', true, 'Stitch Express answers from this server (HTTP ' . $code . ' without signing in, as expected).' . $ip];
     }
-    if (($t['kind'] ?? '') === 'LIST') {
-        return '[' . sdStitchTypeName((array) ($t['ofType'] ?? [])) . ']';
-    }
-    return (string) ($t['name'] ?? '?');
-}
-
-/** For a mutation whose single argument is an input object: " · input fields: …". */
-function sdStitchInputFields(string $job, array $mutation): string
-{
-    $arg = $mutation['args'][0]['type'] ?? null;
-    while (is_array($arg) && in_array($arg['kind'] ?? '', ['NON_NULL', 'LIST'], true)) {
-        $arg = $arg['ofType'] ?? null;
-    }
-    if (!is_array($arg) || ($arg['kind'] ?? '') !== 'INPUT_OBJECT' || empty($arg['name'])) {
-        return '';
-    }
-    [$ok, $tt] = sdStitchGql($job, 'query T($n: String!) { __type(name: $n) { inputFields { name type { kind name ofType { kind name ofType { kind name } } } } } }', ['n' => $arg['name']]);
-    if (!$ok || empty($tt['__type']['inputFields'])) {
-        return '';
-    }
-    return ' · ' . $arg['name'] . ' { ' . implode(', ', array_map(static fn($f) => $f['name'] . ': ' . sdStitchTypeName((array) $f['type']), (array) $tt['__type']['inputFields'])) . ' }';
-}
-
-// ── Banks ────────────────────────────────────────────────────
-
-/**
- * The banks on the broker Earnings form → Stitch's bankId for disbursements. Confirmed by the connection check
- * (DisbursementBankBeneficiaryBankId); "Other" can't be paid by Stitch (pay by EFT instead).
- */
-const SD_STITCH_BANK_IDS = [
-    'ABSA'                      => 'absa',
-    'Capitec Bank'              => 'capitec',
-    'First National Bank (FNB)' => 'fnb',
-    'Nedbank'                   => 'nedbank',
-    'Standard Bank'             => 'standard_bank',
-    'African Bank'              => 'african_bank',
-    'Bidvest Bank'              => 'bidvest',
-    'Discovery Bank'            => 'discovery_bank',
-    'Grindrod Bank'             => 'grindrod_bank',
-    'Investec'                  => 'investec',
-    'Mercantile Bank'           => 'mercantile',
-    'Old Mutual Finance'        => 'old_mutual',
-    'SA Home Loans'             => 'sa_home_loans',
-    'TymeBank'                  => 'tymebank',
-    'Ubank'                     => 'ubank',
-];
-
-function sdStitchBankId(string $bankName): ?string
-{
-    return SD_STITCH_BANK_IDS[$bankName] ?? null;
-}
-
-/** Our account types → Stitch's (cheque and transmission accounts are "current" accounts). */
-function sdStitchAccountType(string $type): string
-{
-    return $type === 'savings' ? 'savings' : 'current';
+    return ['network', 'Reaching Stitch', false, 'Unexpected answer: ' . sdStitchExplainRefusal($code, $body, $hdrs) . '.' . $ip];
 }
 
 // ── Events log ───────────────────────────────────────────────
@@ -581,44 +506,15 @@ function sdStitchRecentEvents(int $limit = 30): array
     return Database::getInstance()->query("SELECT id, event_type, resource_id, outcome, received_at FROM stitch_events ORDER BY id DESC LIMIT " . max(1, min(200, $limit)))->fetchAll();
 }
 
-/** Every string value and key in a decoded payload, flattened (webhook shapes vary by product). */
-function sdStitchFlatten(mixed $data, string $prefix = ''): array
+function sdStitchNotifySuperadmins(string $title, string $body, string $link): void
 {
-    $out = [];
-    if (is_array($data)) {
-        foreach ($data as $k => $v) {
-            $path = $prefix === '' ? (string) $k : $prefix . '.' . $k;
-            if (is_array($v)) {
-                $out += sdStitchFlatten($v, $path);
-            } elseif (is_scalar($v) || $v === null) {
-                $out[$path] = $v;
-            }
+    try {
+        $pdo = Database::getInstance();
+        $ids = $pdo->query("SELECT id FROM users WHERE role = 'admin' AND status = 'active' AND is_superadmin = 1")->fetchAll(PDO::FETCH_COLUMN);
+        $ins = $pdo->prepare("INSERT INTO notifications (user_id, type, title, body, meta, created_at) VALUES (?, 'stitch', ?, ?, ?, NOW())");
+        foreach ($ids as $uid) {
+            $ins->execute([(int) $uid, $title, $body, json_encode(['link' => $link])]);
         }
+    } catch (Throwable) {
     }
-    return $out;
-}
-
-/** First value in a flattened payload whose key ends with one of $names. */
-function sdStitchPick(array $flat, array $names): ?string
-{
-    foreach ($names as $n) {
-        foreach ($flat as $path => $v) {
-            $leaf = substr((string) $path, (int) strrpos('.' . $path, '.'));
-            if (strcasecmp($leaf, $n) === 0 && $v !== null && $v !== '') {
-                return (string) $v;
-            }
-        }
-    }
-    return null;
-}
-
-/** Does any value (e.g. a __typename) in the payload equal one of $states? Returns the first match. */
-function sdStitchState(array $flat, array $states): ?string
-{
-    foreach ($flat as $v) {
-        if (is_string($v) && in_array($v, $states, true)) {
-            return $v;
-        }
-    }
-    return null;
 }

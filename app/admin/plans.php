@@ -230,11 +230,11 @@ ob_start();
       <?php elseif ($billOn): ?><span class="ui-pill <?= sdPayfastSandbox() ? 'ui-pill--amber' : 'ui-pill--green' ?>"><?= sdPayfastSandbox() ? 'PayFast sandbox' : 'PayFast live' ?></span><?php endif; ?>
     </div>
     <?php if ($billProv === 'stitch'): ?>
-    <p class="adm-muted">Brokers (Pro, Elite) and businesses (Business Pro) subscribe by debit order or card through Stitch, collected monthly.
+    <p class="adm-muted">Brokers (Pro, Elite) and businesses (Business Pro) subscribe by card through Stitch, charged monthly.
       Anyone who subscribed through PayFast before stays on PayFast until their subscription ends. Enterprise is invoiced (payable online too) — see Business invoices below.
       Set-up, the connection check and every Stitch payment: <a href="/app/admin/stitch">Admin → Stitch</a>.</p>
     <?php elseif ($billOn): ?>
-    <p class="adm-muted">New sign-ups still go to PayFast because Stitch isn’t set up yet. Set it up in <a href="/app/admin/stitch">Admin → Stitch</a>: from then on new subscribers use Stitch and PayFast only serves those already on it.
+    <p class="adm-muted">New sign-ups still go to PayFast because Stitch card subscriptions aren’t switched on yet. See <a href="/app/admin/stitch">Admin → Stitch</a>: from then on new subscribers use Stitch and PayFast only serves those already on it.
       <?= sdPayfastSandbox() ? 'PayFast sandbox: no real money moves.' : '' ?></p>
     <?php else: ?>
     <p class="adm-muted">Brokers see “Request Pro” until online payments are set up. Set up Stitch in <a href="/app/admin/stitch">Admin → Stitch</a>.</p>

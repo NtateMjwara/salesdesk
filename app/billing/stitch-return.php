@@ -1,14 +1,15 @@
 <?php
 /**
- * SalesDesk — Back from Stitch (0043)
+ * SalesDesk — Back from Stitch (0043; Stitch Express)
  * Routes:
- *   /app/billing/stitch-return?ref={our payment reference}   after paying a top-up / invoice / commission invoice
- *   /app/billing/stitch-return?checkout={checkout ref}        after approving (or leaving) a monthly debit order
+ *   /app/billing/stitch-return                               after paying, or after saving a card for a monthly plan
+ *                                                            (registered with Stitch exactly, so it carries no reference:
+ *                                                            the session remembers what this person just started)
+ *   /app/billing/stitch-return?ref={our payment reference}   the same, with the reference (older links, tests)
  *   /app/billing/stitch-return?error=1&purpose=…&id=…         the payment couldn't be started
  *
- * Stitch adds ?id=…&status=complete|closed|failed. That query string is never trusted: for a payment SalesDesk asks
- * Stitch itself (sdStitchSyncPayment, which applies it once); for a monthly plan the webhook does the work and the
- * Plan page waits for it.
+ * Nothing in the query string is trusted: SalesDesk asks Stitch itself (sdStitchSyncPayment applies a payment once;
+ * sdStitchSyncCheckout puts an approved subscription on the plan).
  */
 
 require_once '../../includes/security.php';
@@ -23,23 +24,27 @@ applyCachePolicy('auth');
 requireLogin();
 
 $userId = (int) $_SESSION['user_id'];
-$status = is_string($_GET['status'] ?? null) ? $_GET['status'] : '';
 
-// ── Monthly plan (Stitch Subscriptions) ──
-if (is_string($_GET['checkout'] ?? null) && preg_match('/^[0-9a-f\-]{36}$/', $_GET['checkout'])) {
-    $st = Database::getInstance()->prepare("SELECT account_type FROM billing_checkouts WHERE m_payment_id = ? AND user_id = ?");
-    $st->execute([$_GET['checkout'], $userId]);
-    $type = $st->fetchColumn();
-    if (!$type) {
+// ── Monthly plan (Stitch card subscription) ──
+[$lastKind, $lastRef] = array_pad((array) ($_SESSION['stitch_return'] ?? []), 2, '');
+$checkoutRef = is_string($_GET['checkout'] ?? null) ? $_GET['checkout'] : ($lastKind === 'checkout' ? (string) $lastRef : '');
+$payRef      = is_string($_GET['ref'] ?? null) ? $_GET['ref'] : ($lastKind === 'payment' ? (string) $lastRef : '');
+if ($checkoutRef !== '' && preg_match('/^[0-9a-f\-]{36}$/', $checkoutRef) && $payRef === '') {
+    unset($_SESSION['stitch_return']);
+    $st = Database::getInstance()->prepare("SELECT * FROM billing_checkouts WHERE m_payment_id = ? AND user_id = ?");
+    $st->execute([$checkoutRef, $userId]);
+    $checkout = $st->fetch();
+    if (!$checkout) {
         redirect('/app/settings');
     }
-    redirect(sdBillingPlanPage((string) $type) . ($status === 'complete'
-        ? '?checkout=return&ref=' . rawurlencode($_GET['checkout'])
+    $subStatus = sdStitchSyncCheckout($checkout);
+    redirect(sdBillingPlanPage((string) $checkout['account_type']) . (in_array($subStatus, ['AUTHORISED', ''], true)
+        ? '?checkout=return&ref=' . rawurlencode($checkoutRef)
         : '?checkout=cancelled'));
 }
 
 // ── One-off payment ──
-$p     = sdStitchPaymentByRef(is_string($_GET['ref'] ?? null) ? $_GET['ref'] : '');
+$p     = sdStitchPaymentByRef($payRef);
 $error = isset($_GET['error']);
 if ($p && (int) $p['user_id'] !== $userId) {
     $p = null;
@@ -62,8 +67,7 @@ $state   = $p['status'] ?? 'unknown';
         default      => '',
     }, 'done'],
     $state === 'complete'                       => ['fa-solid fa-circle-info', 'Payment received', 'Thank you. SalesDesk is matching it to your account and will be in touch if anything is needed.', ''],
-    in_array($state, ['started', 'pending'], true) && $status === 'complete' => ['fa-solid fa-hourglass-half', 'Confirming your payment', 'Stitch is confirming it with your bank. This usually takes a moment; you’ll get a notification when it’s done. You won’t be charged twice.', ''],
-    in_array($state, ['started', 'pending'], true) => ['fa-solid fa-circle-info', 'Payment not finished', 'Nothing was taken. You can try again, or pay by EFT using the details on the invoice.', ''],
+    in_array($state, ['started', 'pending'], true) => ['fa-solid fa-hourglass-half', 'Payment not confirmed yet', 'If you paid, Stitch confirms it in a moment and you’ll get a notification. If you didn’t finish, nothing was taken: you can try again, or pay by EFT using the details on the invoice.', ''],
     in_array($state, ['cancelled', 'expired'], true) => ['fa-solid fa-circle-info', 'Payment not finished', 'Nothing was taken. You can try again, or pay by EFT using the details on the invoice.', ''],
     $state === 'failed'                         => ['fa-solid fa-circle-exclamation', 'Payment didn’t go through', 'Please try again, or pay by EFT using the details on the invoice.', ''],
     default                                     => ['fa-solid fa-circle-info', $error ? 'Couldn’t start the payment' : 'Payment', $_SESSION['flash_error'] ?? 'Please try again, or pay by EFT using the details on the invoice.', ''],

@@ -263,7 +263,7 @@ ob_start();
       <input type="hidden" name="plan_code" value="<?= htmlspecialchars($p['code']) ?>">
       <button class="btn btn-primary btn-sm plan-option__cta" type="submit">Upgrade to <?= htmlspecialchars($p['name']) ?></button>
     </form>
-    <p class="plan-option__fine"><?= sdBillingProvider() === 'stitch' ? 'Pay monthly by debit order or card through Stitch. Cancel any time.' : 'Pay monthly by card through PayFast. Cancel any time.' ?></p>
+    <p class="plan-option__fine"><?= sdBillingProvider() === 'stitch' ? 'Pay monthly by card through Stitch. Cancel any time.' : 'Pay monthly by card through PayFast. Cancel any time.' ?></p>
     <?php elseif (!$invoiced && $isOnline && $cancelling): ?>
     <button class="btn btn-ghost btn-sm plan-option__cta" type="button" disabled>Available after <?= htmlspecialchars($paidThrough) ?></button>
     <?php elseif ($requested): ?>

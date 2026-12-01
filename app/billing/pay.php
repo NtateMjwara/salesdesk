@@ -3,8 +3,8 @@
  * SalesDesk — Hand-off to PayFast  (plans Phase 3) or Stitch (0043)
  * Route: /app/billing/pay?ref={m_payment_id}
  *
- * 0043: a Stitch checkout has no form: the customer is sent straight to Stitch's page to approve the monthly debit
- * order or card (includes/stitch_billing.php). PayFast checkouts work as before.
+ * 0043: a Stitch checkout has no form: the customer is sent straight to Stitch's page to save their card for the
+ * monthly charge (includes/stitch_billing.php). PayFast checkouts work as before.
  *
  * Shows what's about to be charged and posts the signed form to PayFast
  * (assets/js/billing-pay.js submits it automatically; the button is there

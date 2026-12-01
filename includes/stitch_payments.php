@@ -3,14 +3,13 @@
  * SalesDesk — Paying online through Stitch (0043): push credit top-ups, Enterprise invoices and commission invoices.
  * Spec: docs/decisions/payments-stitch.md.
  *
- *   1. The customer presses "Pay now" (POST /app/billing/stitch-pay) → sdStitchStartPayment(): a Stitch payment
- *      request for exactly what's owed, our own reference (externalReference), and a return address.
- *   2. They pay on Stitch's page (Pay by Bank, or card where the Stitch client has it) and come back to
- *      /app/billing/stitch-return?ref=…
- *   3. SalesDesk asks Stitch for the payment's state (never trusting the return address's query string) — on return,
- *      on every `payment` webhook, and in the daily reconcile — and when Stitch says it's complete for the full
- *      amount, it's applied once: the top-up's credit is added, the invoice is marked paid, or the commission is
- *      recorded as paid by the dealer.
+ *   1. The customer presses "Pay now" (POST /app/billing/stitch-pay) → sdStitchStartPayment(): a Stitch Express
+ *      payment link (POST /api/v1/payment-links) for exactly what's owed, with our own reference (merchantReference).
+ *   2. They pay on Stitch's page (card, Capitec Pay and whatever else the Stitch account offers) and come back to
+ *      /app/billing/stitch-return (the session remembers which payment).
+ *   3. It's applied once, by whichever comes first: the payment.paid webhook (signed, so its amount is trusted), the
+ *      return page or the daily reconcile (both ask Stitch: GET /api/v1/payment-links/{id}). Only for the full amount:
+ *      the top-up's credit is added, the invoice is marked paid, or the commission is recorded as paid by the dealer.
  *
  * EFT stays possible for all three (the invoice still shows the bank details).
  */
@@ -19,8 +18,8 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/stitch.php';
 
-const SD_STITCH_PAY_EXPIRE_HOURS = 24;   // a payment request lives this long
-const SD_STITCH_PAY_REUSE_MIN    = 30;   // pressing Pay again within this reuses the same request
+const SD_STITCH_PAY_EXPIRE_HOURS = 24;   // a payment link lives this long
+const SD_STITCH_PAY_REUSE_MIN    = 30;   // pressing Pay again within this reuses the same link
 
 /** Online payment possible right now? */
 function sdStitchPaymentsOn(): bool
@@ -109,7 +108,7 @@ function sdStitchPayTarget(string $purpose, int $id): array
 }
 
 /**
- * Starts (or reuses) a payment request. The caller has already checked this person may pay it.
+ * Starts (or reuses) a payment link. The caller has already checked this person may pay it.
  *
  * @return array{0:bool,1:string,2:?string} [ok, message, URL to send them to]
  */
@@ -126,50 +125,72 @@ function sdStitchStartPayment(string $purpose, int $id, int $userId): array
         return [false, 'Amounts under R1 can’t be paid online.', null];
     }
     $pdo = Database::getInstance();
-    // Pressed Pay twice? Send them back to the same request rather than opening a second one.
+    // Pressed Pay twice? Send them back to the same link rather than opening a second one.
     $st = $pdo->prepare("SELECT * FROM stitch_payments WHERE purpose = ? AND purpose_id = ? AND user_id = ? AND status IN ('started','pending')
                          AND amount_cents = ? AND url IS NOT NULL AND created_at > NOW() - INTERVAL " . SD_STITCH_PAY_REUSE_MIN . " MINUTE ORDER BY id DESC LIMIT 1");
     $st->execute([$purpose, $id, $userId, $tgt['amount_cents']]);
     if ($p = $st->fetch()) {
+        sdStitchRememberPayment((string) $p['external_reference']);
         return [true, '', sdStitchRedirectUrl((string) $p['url'], (string) $p['external_reference'])];
     }
 
-    $ref = generateUuidV4();
-    [$ok, $res] = sdStitchGql('payments', 'mutation CreatePaymentRequest($amount: MoneyInput!, $payerReference: String!, $beneficiaryReference: String!,
-            $externalReference: String, $expireAt: Date, $payerInformation: PayerInformationInput) {
-        clientPaymentInitiationRequestCreate(input: { amount: $amount, payerReference: $payerReference, beneficiaryReference: $beneficiaryReference,
-            externalReference: $externalReference, expireAt: $expireAt, payerInformation: $payerInformation }) {
-            paymentInitiationRequest { id url }
-        }
-    }', [
-        'amount'               => sdStitchMoney($tgt['amount_cents']),
-        'payerReference'       => 'SalesDesk',                                   // on the payer's statement (max 12)
-        'beneficiaryReference' => mb_substr($tgt['reference'], 0, 20),           // on SalesDesk's statement (max 20)
-        'externalReference'    => $ref,
-        'expireAt'             => gmdate('Y-m-d\TH:i:s.000\Z', time() + SD_STITCH_PAY_EXPIRE_HOURS * 3600),
-        'payerInformation'     => ['payerId' => 'user-' . $userId],
-    ]);
+    $u = $pdo->prepare("SELECT u.email, p.first_name, p.last_name FROM users u LEFT JOIN profiles p ON p.user_id = u.id WHERE u.id = ?");
+    $u->execute([$userId]);
+    $u = $u->fetch() ?: [];
+    $ref = generateUuidV4();   // our merchantReference (letters, digits and hyphens: what Stitch allows)
+    $body = [
+        'amount'            => $tgt['amount_cents'],
+        'payerName'         => sdStitchPayerName($u),
+        'merchantReference' => $ref,
+        'expiresAt'         => gmdate('Y-m-d\TH:i:s.000\Z', time() + SD_STITCH_PAY_EXPIRE_HOURS * 3600),
+    ];
+    if (!empty($u['email']) && filter_var($u['email'], FILTER_VALIDATE_EMAIL)) {
+        $body['payerEmailAddress'] = (string) $u['email'];
+    }
+    [$ok, $res] = sdStitchApi('payments', 'POST', '/api/v1/payment-links', $body);
     if (!$ok) {
-        error_log('[SalesDesk Stitch] payment request for ' . $purpose . ' #' . $id . ': ' . $res);
+        error_log('[SalesDesk Stitch] payment link for ' . $purpose . ' #' . $id . ': ' . $res);
         return [false, 'Paying online isn’t available right now. Please try again in a few minutes, or pay by EFT using the details on the invoice.', null];
     }
-    $req = (array) ($res['clientPaymentInitiationRequestCreate']['paymentInitiationRequest'] ?? []);
-    if (empty($req['id']) || empty($req['url'])) {
+    $link = (array) ($res['payment'] ?? $res);
+    if (empty($link['id']) || empty($link['link'])) {
         return [false, 'Stitch didn’t return a payment page. Please pay by EFT.', null];
     }
     $pdo->prepare("INSERT INTO stitch_payments (external_reference, stitch_id, purpose, purpose_id, amount_cents, status, url, user_id, created_at)
                    VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, NOW())")
-        ->execute([$ref, (string) $req['id'], $purpose, $id, $tgt['amount_cents'], (string) $req['url'], $userId]);
+        ->execute([$ref, (string) $link['id'], $purpose, $id, $tgt['amount_cents'], (string) $link['link'], $userId]);
     writeAuditLog('stitch.payment_started', 'stitch_payment', (int) $pdo->lastInsertId(), null,
-        ['purpose' => $purpose, 'purpose_id' => $id, 'amount_cents' => $tgt['amount_cents'], 'stitch_id' => $req['id']], $userId);
-    return [true, '', sdStitchRedirectUrl((string) $req['url'], $ref)];
+        ['purpose' => $purpose, 'purpose_id' => $id, 'amount_cents' => $tgt['amount_cents'], 'stitch_id' => $link['id']], $userId);
+    sdStitchRememberPayment($ref);
+    return [true, '', sdStitchRedirectUrl((string) $link['link'], $ref)];
 }
 
-/** Stitch's payment page plus where to send the customer afterwards. */
-function sdStitchRedirectUrl(string $url, string $ref): string
+/** Stitch wants 3 to 40 characters for the payer's name. */
+function sdStitchPayerName(array $u): string
 {
-    $back = rtrim(SITE_URL, '/') . '/app/billing/stitch-return?ref=' . rawurlencode($ref);
-    return $url . (str_contains($url, '?') ? '&' : '?') . 'redirect_uri=' . rawurlencode($back);
+    $name = trim((string) ($u['first_name'] ?? '') . ' ' . (string) ($u['last_name'] ?? ''));
+    if (mb_strlen($name) < 3) {
+        $name = (string) strstr((string) ($u['email'] ?? ''), '@', true) ?: 'SalesDesk customer';
+    }
+    $name = mb_substr($name, 0, 40);
+    return mb_strlen($name) < 3 ? 'SalesDesk customer' : $name;
+}
+
+/**
+ * The return address is registered with Stitch exactly, so it can't carry our reference: the session remembers which
+ * payment this person just started, and the return page looks it up there.
+ */
+function sdStitchRememberPayment(string $ref): void
+{
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        $_SESSION['stitch_return'] = ['payment', $ref];   // the latest thing sent to Stitch wins
+    }
+}
+
+/** Stitch's payment page plus where to send the customer afterwards. ($ref kept for callers; the session carries it.) */
+function sdStitchRedirectUrl(string $url, string $ref = ''): string
+{
+    return sdStitchWithReturn($url);
 }
 
 function sdStitchPaymentByRef(string $ref): ?array
@@ -183,59 +204,56 @@ function sdStitchPaymentByRef(string $ref): ?array
 }
 
 /**
- * Asks Stitch what happened to a payment request.
+ * Asks Stitch what happened to a payment link (GET /api/v1/payment-links/{id}).
  *
- * @return array{0:bool,1:array|string} [ok, ['state' => complete|pending|cancelled|expired, 'amount_cents' => ?int, 'payer_bank' => ?string] or error]
+ * @return array{0:bool,1:array|string} [ok, ['state' => complete|pending|cancelled|expired, 'amount_cents' => ?int, 'payment_id' => ?string] or error]
  */
 function sdStitchPaymentState(string $stitchId): array
 {
-    [$ok, $res] = sdStitchGql('payments', 'query GetPaymentRequestStatus($id: ID!) {
-        node(id: $id) {
-            ... on PaymentInitiationRequest {
-                id externalReference
-                state {
-                    __typename
-                    ... on PaymentInitiationRequestCompleted { date amount payer { ... on PaymentInitiationBankAccountPayer { bankId } } }
-                    ... on PaymentInitiationRequestCancelled { date reason }
-                    ... on PaymentInitiationRequestExpired { date }
-                }
-            }
-        }
-    }', ['id' => $stitchId]);
+    [$ok, $res] = sdStitchApi('payments', 'GET', '/api/v1/payment-links/' . rawurlencode($stitchId));
     if (!$ok) {
         return [false, $res];
     }
-    $state = (array) ($res['node']['state'] ?? []);
-    $type  = (string) ($state['__typename'] ?? '');
+    $link = (array) ($res['payment'] ?? $res['paymentLink'] ?? $res);
     return [true, [
-        'state' => match ($type) {
-            'PaymentInitiationRequestCompleted' => 'complete',
-            'PaymentInitiationRequestCancelled' => 'cancelled',
-            'PaymentInitiationRequestExpired'   => 'expired',
-            default                             => 'pending',
+        'state' => match (strtoupper((string) ($link['status'] ?? ''))) {
+            'PAID'      => 'complete',
+            'CANCELLED' => 'cancelled',
+            'EXPIRED'   => 'expired',
+            default     => 'pending',
         },
-        'amount_cents' => isset($state['amount']) ? sdStitchCents($state['amount']) : null,
-        'payer_bank'   => isset($state['payer']['bankId']) ? (string) $state['payer']['bankId'] : null,
-        'reason'       => (string) ($state['reason'] ?? ''),
+        'amount_cents' => isset($link['amount']) && is_numeric($link['amount']) ? (int) $link['amount'] : null,
+        'payment_id'   => !empty($link['paymentId']) ? (string) $link['paymentId'] : null,
+        'reason'       => '',
     ]];
 }
 
 /**
  * Brings one payment up to date with Stitch and applies it when complete. Safe to call any number of times.
+ * $known: the state from a verified payment.paid webhook (signature checked), so the webhook needn't call Stitch back.
  *
  * @return string what happened (for logs and the return page)
  */
-function sdStitchSyncPayment(array $p): string
+function sdStitchSyncPayment(array $p, ?array $known = null): string
 {
-    if (in_array($p['status'], ['complete', 'cancelled', 'expired', 'failed'], true) && ($p['status'] !== 'complete' || $p['applied_at'])) {
+    if ($p['applied_at']) {
+        return 'complete';
+    }
+    // Finished here already? Only a payment.paid webhook can still change that: Stitch treats PAID as final, even for a
+    // link that expired or was cancelled meanwhile.
+    if (in_array($p['status'], ['cancelled', 'expired', 'failed'], true) && ($known['state'] ?? '') !== 'complete') {
         return $p['status'];
     }
     if (empty($p['stitch_id'])) {
         return 'no Stitch id';
     }
-    [$ok, $st] = sdStitchPaymentState((string) $p['stitch_id']);
-    if (!$ok) {
-        return 'error: ' . $st;
+    if ($known !== null) {
+        $st = $known;
+    } else {
+        [$ok, $st] = sdStitchPaymentState((string) $p['stitch_id']);
+        if (!$ok) {
+            return 'error: ' . $st;
+        }
     }
     $pdo = Database::getInstance();
     if ($st['state'] === 'pending') {
@@ -247,15 +265,19 @@ function sdStitchSyncPayment(array $p): string
         return $st['state'];
     }
     if ($st['amount_cents'] !== null && abs($st['amount_cents'] - (int) $p['amount_cents']) > 1) {
-        $pdo->prepare("UPDATE stitch_payments SET status = 'failed', error = ?, completed_at = NOW() WHERE id = ?")
+        $pdo->prepare("UPDATE stitch_payments SET status = 'failed', error = ?, completed_at = NOW() WHERE id = ? AND applied_at IS NULL")
             ->execute(['Amount ' . $st['amount_cents'] . ' ≠ ' . $p['amount_cents'], (int) $p['id']]);
         error_log('[SalesDesk Stitch] payment #' . $p['id'] . ' amount mismatch: ' . $st['amount_cents'] . ' vs ' . $p['amount_cents']);
+        sdStitchNotifySuperadmins('Online payment needs a look',
+            'Stitch received ' . formatZAR($st['amount_cents'] / 100) . ' for ' . $p['purpose'] . ' #' . $p['purpose_id'] . ', but '
+            . formatZAR(((int) $p['amount_cents']) / 100) . ' was owed, so it wasn’t applied. Apply or refund it by hand.', '/app/admin/stitch');
         return 'failed: amount mismatch';
     }
-    // Claim it: only one caller (return page, webhook, reconcile) applies a payment.
+    // Claim it: only one caller (return page, webhook, reconcile) applies a payment. (payer_bank now keeps Stitch's
+    // payment id: Express doesn't say which bank paid.)
     $claim = $pdo->prepare("UPDATE stitch_payments SET status = 'complete', payer_bank = ?, completed_at = COALESCE(completed_at, NOW()), applied_at = NOW()
                             WHERE id = ? AND applied_at IS NULL");
-    $claim->execute([$st['payer_bank'], (int) $p['id']]);
+    $claim->execute([isset($st['payment_id']) ? mb_substr((string) $st['payment_id'], 0, 60) : null, (int) $p['id']]);
     if ($claim->rowCount() !== 1) {
         return 'complete';
     }
@@ -303,46 +325,31 @@ function sdStitchApplyPayment(array $p): string
     return 'unknown purpose';
 }
 
-function sdStitchNotifySuperadmins(string $title, string $body, string $link): void
-{
-    try {
-        $pdo = Database::getInstance();
-        $ids = $pdo->query("SELECT id FROM users WHERE role = 'admin' AND status = 'active' AND " . 'is_superadmin = 1')->fetchAll(PDO::FETCH_COLUMN);
-        $ins = $pdo->prepare("INSERT INTO notifications (user_id, type, title, body, meta, created_at) VALUES (?, 'stitch', ?, ?, ?, NOW())");
-        foreach ($ids as $uid) {
-            $ins->execute([(int) $uid, $title, $body, json_encode(['link' => $link])]);
-        }
-    } catch (Throwable) {
-    }
-}
-
-/** A `payment` webhook: find our payment by Stitch's id (or our reference) and sync it with Stitch. */
+/**
+ * A payment.paid webhook for a payment link (type LINK). The signature has been checked, so its amount is trusted;
+ * nothing is asked of Stitch, which keeps the reply fast (Svix switches off endpoints that keep failing).
+ */
 function sdStitchHandlePaymentEvent(array $payload): string
 {
-    $flat = sdStitchFlatten($payload);
-    $sid  = sdStitchPick($flat, ['paymentInitiationRequests.node.id']) ?? null;
-    $node = $payload['data']['client']['paymentInitiationRequests']['node'] ?? null;
-    if (is_array($node) && !empty($node['id'])) {
-        $sid = (string) $node['id'];
+    $linkId = (string) ($payload['linkId'] ?? '');
+    if ($linkId === '') {
+        return 'ignored: no linkId';
     }
-    $ext = is_array($node) && !empty($node['externalReference']) ? (string) $node['externalReference'] : sdStitchPick($flat, ['externalReference']);
-    $pdo = Database::getInstance();
-    $p   = null;
-    if ($sid) {
-        $st = $pdo->prepare("SELECT * FROM stitch_payments WHERE stitch_id = ? LIMIT 1");
-        $st->execute([$sid]);
-        $p = $st->fetch() ?: null;
-    }
-    if (!$p && $ext) {
-        $p = sdStitchPaymentByRef($ext);
-    }
+    $st = Database::getInstance()->prepare("SELECT * FROM stitch_payments WHERE stitch_id = ? LIMIT 1");
+    $st->execute([$linkId]);
+    $p = $st->fetch();
     if (!$p) {
         return 'ignored: not one of ours';
     }
-    return sdStitchSyncPayment($p);
+    return sdStitchSyncPayment($p, [
+        'state'        => 'complete',
+        'amount_cents' => isset($payload['amount']) && is_numeric($payload['amount']) ? (int) $payload['amount'] : null,
+        'payment_id'   => (string) ($payload['id'] ?? ''),
+        'reason'       => '',
+    ]);
 }
 
-/** Daily: catch up on payments whose webhook never arrived; expire abandoned ones. */
+/** Daily: catch up on payments whose webhook never arrived; expire abandoned ones. (Stitch allows 120 lookups a minute.) */
 function sdStitchReconcilePayments(): array
 {
     if (!sdStitchOn()) {
@@ -352,7 +359,7 @@ function sdStitchReconcilePayments(): array
     $lines = [];
     $n = 0;
     foreach ($pdo->query("SELECT * FROM stitch_payments WHERE status IN ('started','pending') AND created_at < NOW() - INTERVAL 10 MINUTE
-                          AND created_at > NOW() - INTERVAL 3 DAY ORDER BY id LIMIT 200")->fetchAll() as $p) {
+                          AND created_at > NOW() - INTERVAL 3 DAY ORDER BY id LIMIT 100")->fetchAll() as $p) {
         $r = sdStitchSyncPayment($p);
         if ($r !== 'pending') {
             $lines[] = '  payment #' . $p['id'] . ' (' . $p['purpose'] . ' #' . $p['purpose_id'] . '): ' . $r;

@@ -168,9 +168,9 @@ function sdCronJobWork(string $job, string $operator): array
             require_once $inc . '/vip_network.php';
             require_once $inc . '/invoicing.php';
             require_once $inc . '/stitch_payments.php';
-            require_once $inc . '/stitch_payouts.php';
-            // Order matters: catch up on Stitch payments (a missed webhook), issue invoices and flag overdue ones, then the lapse.
-            return array_merge(sdStitchReconcilePayments(), sdStitchReconcilePayouts(), sdInvoiceDaily(), sdBillingLapse(), sdGraceDaily(), sdVipDaily());
+            // Order matters: catch up on Stitch (missed webhooks, failed or cancelled card subscriptions), issue invoices and
+            // flag overdue ones, then the lapse.
+            return array_merge(sdStitchReconcilePayments(), sdStitchReconcileSubscriptions(), sdInvoiceDaily(), sdBillingLapse(), sdGraceDaily(), sdVipDaily());
         case 'nudge_check':
             require_once $inc . '/nudges.php';
             return sdNudgeCheckRun();

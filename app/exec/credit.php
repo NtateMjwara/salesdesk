@@ -94,7 +94,7 @@ ob_start();
     . '<div class="credit-topup__go">' . ($payOnline ? sdUiButton('Pay now', null, 'primary', 'fa-solid fa-lock', ['type' => 'submit'])
                                                      : sdUiButton('Get the invoice', null, 'primary', 'fa-solid fa-file-invoice', ['type' => 'submit'])) . '</div>'
     . '</form><p class="credit-fine">' . ($payOnline
-        ? 'You pay from your bank account through Stitch (Pay by Bank) and the credit is added as soon as it’s paid. You also get an invoice; you can pay that by EFT instead.'
+        ? 'You pay online through Stitch (card, or another way Stitch offers you) and the credit is added as soon as it’s paid. You also get an invoice; you can pay that by EFT instead.'
         : 'You pay by EFT using the invoice number as the reference; the credit is added when the payment arrives.') . ' Credit doesn’t expire and isn’t refundable.</p>',
     '', 'credit-card') ?>
 <?php else: ?>

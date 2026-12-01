@@ -13,27 +13,33 @@ which rewards brokers who can show real reach (followers, traffic, leads), not o
 
 **Plans (brokers)**
 
-| | Free | Pro | Third tier (name and price open) |
+| | Free | Pro | Elite (price open) |
 |---|---|---|---|
-| Pays SalesDesk | Nothing | Monthly subscription | Monthly subscription |
+| Pays SalesDesk | Nothing | Monthly subscription | Higher monthly subscription |
 | Earns | Commission on cars they list | Commission on cars they list, plus push fees | The same as Pro |
-| Can receive pushes | No | Yes | Yes |
-| Push price | n/a | Fixed: R0.50 per car per 30 days | Set by the broker |
+| Can receive pushes | No | Yes, and **can't refuse them** | Yes, and **chooses which to accept** |
+| Push price | n/a | Fixed: R0.50 per car per 30 days | **Set by the broker** |
 | Most pushed cars on the desk at once | n/a | 25 000 | Open |
+| Reach badge | No | No | **Verified reach badge** |
+| When dealers choose desks | Not listed | Listed | **Listed first** |
 
-- Pro and the third tier keep every commission privilege: they can still list any car themselves for commission (open
+- Pro and Elite keep every commission privilege: they can still list any car themselves for commission (open
   marketplace rule unchanged). They just don't have to.
+- Decided 1 Dec 2026 (replaces "every broker accepts each push", agreed earlier the same day): Pro is the simple,
+  open tier; choosing what goes on the desk is an Elite privilege.
 
 **Pushing**
 - A dealership (principal, or operator in the workspace) or a sales exec chooses a car and a broker's desk and pushes it.
   Each desk is a separate push: the same car to 3 desks = 3 push fees.
-- **The broker accepts each push.** Credit is held when the car is pushed and charged only when the broker accepts. A
-  push the broker doesn't answer within 3 days lapses and the credit is released. (Brokers will need "accept all from
-  this dealer" as a bulk action on the pending list, still one charge per car.)
+- **Pro: pushes go straight onto the desk** and are charged at once. The Pro broker can't refuse them (the 25 000
+  limit is the cap).
+- **Elite: the broker accepts each push.** Credit is held when the car is pushed and charged only when the broker
+  accepts. A push the broker doesn't answer within 3 days lapses and the credit is released. (Elite brokers will need
+  "accept all from this dealer" as a bulk action on the pending list, still one charge per car.)
 - **A car that's already on that desk can't be pushed to it**, including a car the broker added themselves. So a car a
   broker picked for commission can't be turned into a cheaper push.
 - **30 days per placement, renewed automatically**: after 30 days the push fee is charged again from credit, with no
-  new acceptance, until the dealer or exec stops it, the broker removes it, or the car sells.
+  new acceptance, until the dealer or exec stops it, the car sells, or (Elite only) the broker removes it.
 - **No commission on a pushed car for that desk.** If a pushed car sells through the desk it was pushed to, that broker
   earns no commission on it. Leads are still attributed to the desk (for the broker's performance figures).
 - **No label.** Pushed cars look the same as any other car on SalesDesk. The broker terms will say brokers must declare
@@ -56,6 +62,9 @@ which rewards brokers who can show real reach (followers, traffic, leads), not o
 - Brokers can show their social media accounts and follower counts on their profile, for dealers choosing where to
   push. Next to them: what SalesDesk measures itself (desk views, leads, response time, sales). Follower counts are
   shown as self-reported until checked.
+- **Elite brokers get a verified reach badge**: SalesDesk checks their accounts and follower counts (by admin review at
+  first, e.g. screenshots; by linking the accounts later) and marks them verified. Elite desks are shown first when
+  dealers choose where to push.
 - An influencer's challenge is to show that value to dealers. SalesDesk gives them the tools; it doesn't guarantee
   pushes.
 
@@ -65,12 +74,14 @@ which rewards brokers who can show real reach (followers, traffic, leads), not o
 - If a broker drops from Pro to Free, each pushed car comes off when its paid 30 days end and doesn't renew.
 
 ## Open items
-1. Name and price of the third tier; its maximum pushed cars; any minimum or maximum on the price a broker sets.
+1. Elite: its price; its maximum pushed cars; any minimum or maximum on the push price an Elite broker sets; what
+   "verified" requires (which platforms, how often it's rechecked).
 2. Pro subscription price (today R99/month) under the new model.
 3. The minimum payout amount, and how often payouts run.
-4. If the broker removes an accepted pushed car mid-placement: is the dealer refunded for the unused days?
-5. How dealers find brokers: a directory of Pro and third-tier desks with reach and performance, filters (area, brands,
-   body types), sorting.
+4. If an Elite broker removes an accepted pushed car mid-placement: is the dealer refunded for the unused days? Can
+   a Pro broker stop a pushed car renewing, or only the dealer?
+5. How dealers find brokers: a directory of Pro and Elite desks (Elite first) with reach and performance, filters
+   (area, brands, body types), sorting.
 6. Moving from PayFast to Stitch (broker and business subscriptions are live on PayFast), and confirming Stitch will
    onboard SalesDesk for payouts.
 7. Whether Business Pro / Enterprise include any pushes or credit each month, or pushing is always paid on top.
@@ -78,8 +89,9 @@ which rewards brokers who can show real reach (followers, traffic, leads), not o
    suggest which desks to push to), and desk car limits on Free.
 
 ## Risks noted in discussion
-- At 50c, pushing costs dealers far less than a commission, so dealers may push widely to avoid commission. Brokers
-  accepting each push, and the third tier's own pricing, are the brakes.
+- At 50c, pushing costs dealers far less than a commission, so dealers may push widely to avoid commission, and Pro
+  desks can't refuse. The brakes: the 25 000 cap on Pro, a car already on a desk can't be pushed to it, and Elite
+  brokers choosing and pricing their own pushes. Watch what Pro desks look like to buyers once pushing starts.
 - Small payouts cost money to send: hence the platform fee and minimum payout.
 - Collecting money from dealers and paying it to brokers may need registration as a third-party payment provider; to
   confirm with Stitch and SalesDesk's bank before launch.

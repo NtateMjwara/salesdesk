@@ -506,3 +506,4 @@ form.adm-head-action { margin: 0 0 0 auto; }
 @media (min-width: 768px) and (max-width: 1365px) {
   .ui-table.adm-users .adm-user__text, .ui-table.adm-users .adm-sub { max-width: 170px; }
 }
+.stitch-detail { word-break: break-word; max-width: 70ch; }   /* 0043: Admin → Stitch connection check */

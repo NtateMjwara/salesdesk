@@ -1,8 +1,8 @@
 # Paid distribution: dealers and execs push cars to brokers' desks
 
-**Status: decided 1 Dec 2026. Steps 1–5 built (0038–0042), 1 Dec 2026; step 6 (Stitch) to build. Paid distribution
-can launch now (tick "Offered" on Elite in Admin → Plans): brokers see what they earn and are paid monthly by EFT until
-Stitch.** Not a pivot: the commission model stays as it is for Free brokers, and paid distribution is added for
+**Status: decided 1 Dec 2026. Steps 1–6 built (0038–0043), 1 Dec 2026; step 6 (Stitch) is in `payments-stitch.md`.
+Paid distribution can launch now (tick "Offered" on Elite in Admin → Plans): brokers see what they earn and are paid
+monthly, by Stitch (or EFT) once Stitch is set up.** Not a pivot: the commission model stays as it is for Free brokers, and paid distribution is added for
 paying brokers.
 
 ## Why
@@ -236,7 +236,7 @@ which rewards brokers who can show real reach (followers, traffic, leads), not o
   `sdPushPayoutBlock()`; refusals are audited.
 - Every action is audited (`push_payout.scheduled`, `.paid`, `.failed`, `.retry_scheduled`, `.four_eyes_blocked`).
 - Table: `push_payouts`; columns `push_periods.fee_cents`, `net_cents`, `payout_id`.
-- Not yet: Stitch paying brokers automatically (step 6). Until then a superadmin pays each monthly payout by EFT.
+- Step 6 (0043): a superadmin can press "Pay with Stitch" on each monthly payout instead of recording an EFT.
 
 ## Build plan (proposed 1 Dec 2026)
 
@@ -252,7 +252,7 @@ added when the money arrives. Stitch then replaces the manual steps.
 | 3 ✓ | Credit: balances for dealerships and execs, a ledger (top-ups, holds, charges, releases), EFT top-up invoices, statements; dealership lets execs spend its credit; superadmins award promotional credit | — |
 | 4 ✓ | Pushing: a directory of Pro and Elite desks (Elite first, filters, badges); push one or many cars to one or many desks; Elite pending list with accept / accept all / 3-day lapse; 30-day renewals job (brokers can stop renewal); "already on the desk" rule; no commission on a pushed car's lead for that desk | Steps 1, 3 |
 | 5 ✓ | Broker earnings: push earnings (minus 10%) on the Earnings page; R500 minimum, paid monthly; push earnings join Admin → Payouts | Step 4 |
-| 6 | Stitch: card / pay-by-bank top-ups and subscriptions, automatic payouts; retire PayFast | A Stitch account and API access; open item 3 |
+| 6 ✓ | Stitch: card / pay-by-bank top-ups and subscriptions, automatic payouts; retire PayFast (built 1 Dec 2026, 0043: `payments-stitch.md`) | A Stitch account and API access; open item 3 |
 
 Each of steps 1–5 is about the size of one buyer-experience phase, each with its own migration; step 6 is the largest
 and depends on Stitch onboarding. Steps 1, 2 and 3 can start now; nothing they need is still open.

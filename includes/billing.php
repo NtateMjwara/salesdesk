@@ -47,11 +47,13 @@
 require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/functions.php';
 require_once __DIR__ . '/entitlements.php';
+require_once __DIR__ . '/stitch_billing.php';   // 0043: new monthly sign-ups go to Stitch once it's set up
 
 const SD_BILLING_GRACE_DAYS     = 3;
 const SD_BILLING_CHECKOUT_HOURS = 2;    // a checkout link is usable this long
 const SD_PAYFAST_FREQ_MONTHLY   = 3;
 const SD_INVOICED_PLAN_CODES    = ['business_enterprise'];   // 0026: invoiced by SalesDesk, never sold online
+const SD_BILLING_ONLINE_PROVIDERS = ['payfast', 'stitch'];      // 0043: subscriptions the customer pays online
 const SD_PAYFAST_VALID_HOSTS    = ['www.payfast.co.za', 'sandbox.payfast.co.za', 'w1w.payfast.co.za', 'w2w.payfast.co.za'];
 
 /** PayFast's signature order for the payment form (passphrase is appended last). */
@@ -127,10 +129,34 @@ function sdBillingReady(): bool
     return $ready;
 }
 
-/** Can people pay online right now? */
+/**
+ * Can people pay online right now? 0043: Stitch once it's set up (includes/stitch.config.php + 0043); until then
+ * PayFast, so deploying this before Stitch is configured never switches billing off.
+ */
 function sdBillingAvailable(): bool
 {
-    return sdBillingReady() && sdPayfastConfigured();
+    return sdBillingReady() && (sdStitchBillingOn() || sdPayfastConfigured());
+}
+
+/** 0043: which provider new sign-ups use: 'stitch', 'payfast', or '' (billing off). */
+function sdBillingProvider(): string
+{
+    if (!sdBillingReady()) {
+        return '';
+    }
+    return sdStitchBillingOn() ? 'stitch' : (sdPayfastConfigured() ? 'payfast' : '');
+}
+
+/** 0043: does this subscription row belong to an online payer (PayFast or Stitch) and still grant the plan? */
+function sdSubIsOnline(?array $sub): bool
+{
+    return $sub && in_array((string) ($sub['provider'] ?? ''), SD_BILLING_ONLINE_PROVIDERS, true) && sdSubscriptionGrants($sub);
+}
+
+/** 0043: "debit order or card (Stitch)" / "card (PayFast)". */
+function sdBillingMethodLabel(?array $sub): string
+{
+    return ($sub['provider'] ?? '') === 'stitch' ? 'by debit order or card (Stitch)' : 'by card (PayFast)';
 }
 
 /** URLs PayFast needs (also shown in Admin → Plans → Billing). */
@@ -287,10 +313,11 @@ function sdBillingStartCheckout(string $type, int $accountId, string $planCode, 
     }
     $sub = sdSubscription($type, $accountId);
     if ($sub && sdSubscriptionGrants($sub)) {
-        if (($sub['provider'] ?? '') === 'payfast' && !(int) ($sub['cancel_at_period_end'] ?? 0)) {
+        $online = in_array((string) ($sub['provider'] ?? ''), SD_BILLING_ONLINE_PROVIDERS, true);
+        if ($online && !(int) ($sub['cancel_at_period_end'] ?? 0)) {
             return [false, 'You’re already subscribed. Your plan renews automatically.', null];
         }
-        if (($sub['provider'] ?? '') === 'payfast') {
+        if ($online) {
             return [false, 'Your plan runs until ' . date('j M Y', strtotime((string) $sub['current_period_end']))
                 . '. You can subscribe again after that.', null];
         }
@@ -298,12 +325,29 @@ function sdBillingStartCheckout(string $type, int $accountId, string $planCode, 
             . ', arranged by SalesDesk. Contact us to change it.', null];
     }
 
-    $ref = generateUuidV4();
-    Database::getInstance()->prepare("
-        INSERT INTO billing_checkouts (m_payment_id, account_type, account_id, plan_id, amount_cents, recurring_cents, user_id, status, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, 'started', NOW())
-    ")->execute([$ref, $type, $accountId, (int) $plan['id'], (int) $plan['price_cents'], (int) $plan['price_cents'], $userId]);
-    writeAuditLog('billing.checkout_started', sdAuditEntity($type), $accountId, null, ['plan' => $plan['code'], 'ref' => $ref], $userId);
+    $ref      = generateUuidV4();
+    $provider = sdBillingProvider();
+    $pdo      = Database::getInstance();
+    if ($provider === 'stitch') {
+        // 0043: Stitch Subscriptions. The customer approves a monthly debit order or card on Stitch's page.
+        $pdo->prepare("
+            INSERT INTO billing_checkouts (m_payment_id, account_type, account_id, plan_id, amount_cents, recurring_cents, user_id, provider, status, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 'stitch', 'started', NOW())
+        ")->execute([$ref, $type, $accountId, (int) $plan['id'], (int) $plan['price_cents'], (int) $plan['price_cents'], $userId]);
+        $s = $pdo->prepare("SELECT * FROM billing_checkouts WHERE m_payment_id = ?");
+        $s->execute([$ref]);
+        [$ok, $err] = sdStitchStartSubscription((array) $s->fetch());
+        if (!$ok) {
+            $pdo->prepare("UPDATE billing_checkouts SET status = 'failed', completed_at = NOW() WHERE m_payment_id = ?")->execute([$ref]);
+            return [false, $err, null];
+        }
+    } else {
+        $pdo->prepare("
+            INSERT INTO billing_checkouts (m_payment_id, account_type, account_id, plan_id, amount_cents, recurring_cents, user_id, status, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 'started', NOW())
+        ")->execute([$ref, $type, $accountId, (int) $plan['id'], (int) $plan['price_cents'], (int) $plan['price_cents'], $userId]);
+    }
+    writeAuditLog('billing.checkout_started', sdAuditEntity($type), $accountId, null, ['plan' => $plan['code'], 'ref' => $ref, 'provider' => $provider], $userId);
     return [true, '', $ref];
 }
 
@@ -313,7 +357,7 @@ function sdBillingStartCheckout(string $type, int $accountId, string $planCode, 
  */
 function sdBillingCheckoutForm(string $ref, int $userId): ?array
 {
-    if (!sdBillingAvailable() || !preg_match('/^[0-9a-f\-]{36}$/', $ref)) {
+    if (!sdBillingReady() || !preg_match('/^[0-9a-f\-]{36}$/', $ref)) {
         return null;
     }
     $pdo = Database::getInstance();
@@ -330,6 +374,14 @@ function sdBillingCheckoutForm(string $ref, int $userId): ?array
     $c->execute([$ref, $userId]);
     $c = $c->fetch();
     if (!$c) {
+        return null;
+    }
+    if (($c['provider'] ?? 'payfast') === 'stitch') {
+        // 0043: no form to post; /app/billing/pay sends them to Stitch's approval page.
+        return ['provider' => 'stitch', 'redirect' => sdStitchCheckoutRedirect($c), 'plan' => (string) $c['plan_name'],
+                'amount' => (int) $c['amount_cents'], 'type' => (string) $c['account_type']];
+    }
+    if (!sdPayfastConfigured()) {
         return null;
     }
     sdPayfastLoadConfig();
@@ -365,6 +417,7 @@ function sdBillingCheckoutForm(string $ref, int $userId): ?array
     }
     $ordered['signature'] = sdPayfastFormSignature($ordered, sdPayfastPassphrase());
     return [
+        'provider' => 'payfast',
         'action' => sdPayfastBaseUrl() . '/eng/process',
         'fields' => $ordered,
         'plan'   => (string) $c['plan_name'],
@@ -764,13 +817,15 @@ function sdPayfastApi(string $method, string $path, array $body = []): array
 function sdBillingCancel(string $type, int $accountId, int $actorId): array
 {
     $sub = sdSubscription($type, $accountId);
-    if (!$sub || ($sub['provider'] ?? '') !== 'payfast' || !$sub['provider_ref']) {
+    if (!$sub || !in_array((string) ($sub['provider'] ?? ''), SD_BILLING_ONLINE_PROVIDERS, true) || !$sub['provider_ref']) {
         return [false, 'There’s no online subscription to cancel.'];
     }
     if ((int) $sub['cancel_at_period_end']) {
         return [true, 'Already cancelled. The plan stays on until ' . date('j M Y', strtotime((string) $sub['current_period_end'])) . '.'];
     }
-    [$ok, $res] = sdPayfastApi('PUT', 'subscriptions/' . rawurlencode((string) $sub['provider_ref']) . '/cancel');
+    [$ok, $res] = $sub['provider'] === 'stitch'
+        ? sdStitchCancelSubscription($sub, 'Cancelled from SalesDesk')                                 // 0043
+        : sdPayfastApi('PUT', 'subscriptions/' . rawurlencode((string) $sub['provider_ref']) . '/cancel');
     if (!$ok) {
         return [false, 'The subscription couldn’t be cancelled right now. ' . $res . ' Please try again in a few minutes.'];
     }
@@ -778,7 +833,7 @@ function sdBillingCancel(string $type, int $accountId, int $actorId): array
         ->execute([(int) $sub['id']]);
     $self = $type === 'broker' ? $actorId === $accountId : in_array($actorId, sdBillingOrgContacts($accountId), true);
     writeAuditLog('plan.cancelled', sdAuditEntity($type), $accountId, null,
-        ['until' => $sub['current_period_end'], 'via' => $self ? 'self' : 'admin'], $actorId);
+        ['until' => $sub['current_period_end'], 'via' => $self ? 'self' : 'admin', 'provider' => $sub['provider']], $actorId);
     return [true, 'Cancelled. You won’t be charged again, and your plan stays on until '
         . date('j M Y', strtotime((string) $sub['current_period_end'])) . '.'];
 }
@@ -821,7 +876,7 @@ function sdBillingLapse(): array
             ['plan' => $planCode, 'status' => $s['status'], 'until' => $s['current_period_end']],
             ['plan' => sdDefaultPlan($s['account_type'])['code'] ?? null, 'note' => 'Ended on ' . date('j M Y', strtotime((string) $s['current_period_end']))], null);
         sdBillingNotify($s['account_type'], (int) $s['account_id'], 'You’re on the Free plan now',
-            (in_array($s['provider'], ['payfast', 'invoice'], true) && !(int) ($s['cancel_at_period_end'] ?? 0)
+            (in_array($s['provider'], ['payfast', 'stitch', 'invoice'], true) && !(int) ($s['cancel_at_period_end'] ?? 0)
                 ? ($s['provider'] === 'invoice'
                     ? 'We didn’t receive payment for your invoice, so your paid plan has ended. '
                     : 'We didn’t receive this month’s payment, so your paid plan has ended. ')
@@ -869,7 +924,7 @@ function sdBillingSummary(): array
         return $out;
     }
     $pdo = Database::getInstance();
-    foreach ($pdo->query("SELECT status, cancel_at_period_end, amount_cents, current_period_end FROM subscriptions WHERE provider = 'payfast'") as $s) {
+    foreach ($pdo->query("SELECT status, cancel_at_period_end, amount_cents, current_period_end FROM subscriptions WHERE provider IN ('payfast', 'stitch')") as $s) {
         if (!sdSubscriptionGrants($s)) {
             continue;
         }

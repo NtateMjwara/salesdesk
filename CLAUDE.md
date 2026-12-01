@@ -18,7 +18,8 @@ Owner: Sfiso (solo founder, user #13, the first superadmin). He makes the produc
 - PHP 8.2, PDO, MySQL/MariaDB (utf8mb4_unicode_ci). No framework. Plain PHP pages plus shared `includes/`.
 - Apache 2.4 + mod_rewrite. All routing is in `.htaccess` (extensionless URLs, desk-slug catch-all last).
 - Vanilla JS, no jQuery, no framework. CSS layered (see `docs/decisions/public-ux-system.md`).
-- PHPMailer (SMTP) in `vendor/`. PayFast for billing. Cron scripts in `cron/` (CLI only).
+- PHPMailer (SMTP) in `vendor/`. **Stitch** for payments (0043, `docs/decisions/payments-stitch.md`; PayFast only for
+  subscribers who joined before Stitch). Cron scripts in `cron/` (CLI only).
 - Hosting: shared hosting with a web application firewall (ModSecurity/Imunify360). Database migrations are run from
   **Admin → Database updates** (`/app/admin/migrations`), not pasted into a SQL tool (the firewall blocks it with 403).
 - Deployment is manual: Sfiso uploads files to the server. GitHub (`NtateMjwara/salesdesk`, branch `main`) is the
@@ -33,7 +34,7 @@ app/admin/            admin + superadmin portal
 app/broker/           broker portal (dashboard, inventory = Marketplace, leads, earnings, networks, plan)
 app/dealer/           dealer portal (principal / admin workspace / group mode)
 app/exec/             sales exec portal
-app/billing/          PayFast checkout + printable invoices
+app/billing/          Stitch / PayFast checkout, Pay now, printable invoices
 api/                  JSON endpoints (exempt from the .php → clean URL redirect)
 auth/                 login, registration wizard (auth/authentication.php has the handlers)
 broker/index.php      public desk storefront /{desk-slug}/
@@ -67,7 +68,8 @@ c/                    legacy /c/ redirect shims only
   `sdRequireStepUp()` for sensitive admin actions (admin accounts, payouts, the Database tool).
 - `applyCachePolicy('auth')` on authenticated pages.
 - Escape output with `htmlspecialchars()`.
-- Secrets come from server-only config (`includes/config.php` on the server, `includes/payfast.config.php`) or env vars
+- Secrets come from server-only config (`includes/config.php` on the server, `includes/stitch.config.php`,
+  `includes/payfast.config.php`) or env vars
   (`BANK_ENCRYPTION_KEY`). Never commit real credentials.
 
 **Code style**
@@ -119,8 +121,8 @@ c/                    legacy /c/ redirect shims only
 
 **Database**
 - New migration = `db/00NN_name.sql`, idempotent (safe to re-run). Register it in `SD_MIGRATIONS` in
-  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0042** (push payouts). The
-  next new one is 0043.
+  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0043** (Stitch). The
+  next new one is 0044.
 - Never drop tables holding real data without Sfiso's say-so. The October 2026 lean-up removed features but kept their tables.
 - Never run anything against production. Use a local copy.
 
@@ -171,7 +173,11 @@ launch; push plan settings; Enterprise R4 500) and step 2 (0039: reach badges, `
 checks, nightly job) and step 3 (0040: push credit, `includes/credit.php`, EFT top-up invoices, exec limits,
 Admin → Push credit) and step 4 (0041: pushing, `includes/pushes.php`, Push cars / Pushed cars pages, hourly renewals,
 no commission on pushed placements) and step 5 (0042: push earnings, `includes/push_earnings.php`, R500 monthly payouts
-in Admin → Payouts). Step 6 (Stitch) next; paid distribution can launch. Buyer emails go through `includes/buyer_mail.php` (hourly limit per IP, unsubscribe headers).
+in Admin → Payouts). Paid distribution can launch.
+**Payments on Stitch** (0043, `docs/decisions/payments-stitch.md`, built 1 Dec 2026): monthly plans by Stitch debit
+order / card, Pay now on top-ups and Enterprise and commission invoices, broker payouts sent by Stitch; PayFast kept
+for existing subscribers. Admin → Stitch checks the connection against Stitch's live schema (Subscriptions operation
+names still to confirm there). Buyer emails go through `includes/buyer_mail.php` (hourly limit per IP, unsubscribe headers).
 In progress: the **logged-in UX campaign** (`docs/ux/brief.md`, branch `claude/ux`). Phases 1 (design system, new app
 shell, UI kit), 2 (dealer and exec screens) and 3 (broker screens) are built. Phase 4 (admin) ships in two parts: part one
 (lists and detail pages, branch `claude/ux-admin`) and part two (Payouts, Plans, Dashboard, Audit, system pages and an

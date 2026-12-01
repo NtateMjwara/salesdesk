@@ -11,7 +11,7 @@
 - **VIP perks list confirmed (26 Nov 2026)**, for Pro and Enterprise businesses.
 - **The two production orgs are deleted, to start over (26 Nov 2026)** — done by 0020.
 - **Enterprise (2d): one principal per dealership stays** (`dealers.user_id` UNIQUE). The business **owner** (`organizations.owner_user_id`, one of its dealerships' principals) switches between all the business's dealerships in the portal ('group' mode).
-- **Payment provider: PayFast (decided 26 Nov 2026).** Sfiso registered a PayFast account and enabled the recurring-billing passphrase. Brokers pay Pro by PayFast monthly subscription.
+- **Payment provider: Stitch from 1 Dec 2026** (`payments-stitch.md`, 0043); PayFast stays only for subscribers who joined before Stitch was set up. Was: **PayFast (decided 26 Nov 2026).** Sfiso registered a PayFast account and enabled the recurring-billing passphrase. Brokers pay Pro by PayFast monthly subscription.
 - **Business billing is hybrid (decided 27 Nov 2026, BUILT same day):** **Business Pro pays by PayFast** subscription (self-serve, same plumbing as brokers); **Enterprise is invoiced** monthly by SalesDesk and paid by EFT (its own monthly invoice, not a line on the commission invoice).
 - **VIP perks ship one by one (27 Nov 2026)** behind the single `vip_perks` limit (Pro and Enterprise businesses). 4a = network-only stock + network bonus; 4b = network badge, business dashboard, announcements.
 

@@ -45,3 +45,13 @@ body { margin: 0; background: #eef2f7; color: #1e293b; font: 14px/1.55 -apple-sy
   .inv-bar { display: none; }
   .inv-page { box-shadow: none; margin: 0; padding: 0; max-width: none; border-radius: 0; }
 }
+
+/* 0043: pay online through Stitch */
+.inv-online { display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin: 24px 0 8px; padding: 16px 20px; border: 1px solid #bfdbfe; background: #eff6ff; border-radius: 10px; }
+.inv-online h2 { margin: 0 0 4px; font-size: 16px; }
+.inv-online p { margin: 0; font-size: 14px; color: #334155; max-width: 52ch; }
+.inv-online__note { margin-top: 6px !important; color: #1e40af !important; }
+.inv-online__btn { background: #0f4c9e; color: #fff; border: 0; border-radius: 8px; padding: 12px 22px; min-height: 44px; font-weight: 700; font-size: 15px; cursor: pointer; }
+.inv-online__btn:hover { background: #0b3b7a; }
+@media print { .inv-online { display: none; } }
+.inv-sub { color: #64748b; font-size: 13px; }   /* 0043 */

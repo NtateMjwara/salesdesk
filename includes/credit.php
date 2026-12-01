@@ -328,10 +328,12 @@ function sdCreditEmailTopup(int $id): int
 }
 
 /** Superadmins record the EFT payment: the credit is added. */
-function sdCreditTopupMarkPaid(int $id, string $reference, int $actorId): array
+function sdCreditTopupMarkPaid(int $id, string $reference, int $actorId, string $via = 'eft'): array
 {
     require_once __DIR__ . '/superadmin.php';
-    if (!isSuperadmin($actorId)) {
+    // 0043: a Stitch payment (confirmed with Stitch, includes/stitch_payments.php) adds the credit itself, no superadmin.
+    $online = $via === 'stitch';
+    if (!$online && !isSuperadmin($actorId)) {
         return [false, 'Only a superadmin can record payments.'];
     }
     $reference = mb_substr(trim($reference), 0, 80);
@@ -352,9 +354,9 @@ function sdCreditTopupMarkPaid(int $id, string $reference, int $actorId): array
         $paidAfter = (int) $a['paid_cents'] + (int) $t['amount_cents'];
         $pdo->prepare("UPDATE credit_accounts SET paid_cents = ? WHERE id = ?")->execute([$paidAfter, (int) $a['id']]);
         $pdo->prepare("UPDATE credit_topups SET status = 'paid', paid_at = NOW(), paid_reference = ?, marked_by = ? WHERE id = ?")
-            ->execute([$reference, $actorId, $id]);
+            ->execute([$reference, $online ? null : $actorId, $id]);
         sdCreditLedgerAdd((int) $a['id'], 'topup', (int) $t['amount_cents'], 0, $paidAfter, (int) $a['promo_cents'],
-            ['topup_id' => $id, 'actor_id' => $actorId, 'note' => 'EFT ' . $reference]);
+            ['topup_id' => $id, 'actor_id' => $online ? null : $actorId, 'note' => ($online ? 'Paid online, Stitch ' : 'EFT ') . $reference]);
         $pdo->commit();
     } catch (Throwable $e) {
         $pdo->rollBack();
@@ -363,7 +365,7 @@ function sdCreditTopupMarkPaid(int $id, string $reference, int $actorId): array
     }
     $t = sdCreditTopup($id);
     writeAuditLog('credit.topup_paid', $t['owner_type'] === 'organization' ? 'organization' : 'user', (int) $t['owner_id'],
-        ['status' => 'awaiting'], ['invoice' => $t['invoice_number'], 'amount_cents' => (int) $t['amount_cents'], 'reference' => $reference], $actorId);
+        ['status' => 'awaiting'], ['invoice' => $t['invoice_number'], 'amount_cents' => (int) $t['amount_cents'], 'reference' => $reference, 'via' => $via], $online ? null : $actorId);
     sdCreditNotify((string) $t['owner_type'], (int) $t['owner_id'], 'Push credit added',
         sdCreditMoney((int) $t['amount_cents']) . ' from invoice ' . $t['invoice_number'] . ' is now in your credit. Thank you.', sdCreditPagePath((string) $t['owner_type']));
     return [true, 'Payment recorded: ' . sdCreditMoney((int) $t['amount_cents']) . ' added to ' . $t['billed_to'] . '.'];

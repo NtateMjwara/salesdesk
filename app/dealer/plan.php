@@ -76,12 +76,12 @@ $vip     = $orgId && canDo('organization', $orgId, 'vip_perks');
 $orgName = $orgId ? (string) Database::getInstance()->query('SELECT name FROM organizations WHERE id = ' . $orgId)->fetchColumn() : $ws['company_name'];
 
 $billingOn   = sdBillingAvailable();
-$isOnline    = $sub && ($sub['provider'] ?? '') === 'payfast' && sdSubscriptionGrants($sub);
+$isOnline    = sdSubIsOnline($sub);   // 0043: PayFast or Stitch
 $isInvoiced  = $sub && ($sub['provider'] ?? '') === 'invoice' && sdSubscriptionGrants($sub);
 $cancelling  = $isOnline && (int) ($sub['cancel_at_period_end'] ?? 0);
 $pastDue     = $sub && $sub['status'] === 'past_due' && ($isOnline || $isInvoiced);
 $paidThrough = $isOnline ? date('j M Y', strtotime((string) $sub['current_period_end'] . ' -' . SD_BILLING_GRACE_DAYS . ' days')) : '';
-$cardUrl     = $isOnline && !$cancelling ? sdPayfastUpdateCardUrl((string) $sub['provider_ref'], SITE_URL . $self) : null;
+$cardUrl     = $isOnline && !$cancelling && ($sub['provider'] ?? '') === 'payfast' ? sdPayfastUpdateCardUrl((string) $sub['provider_ref'], SITE_URL . $self) : null;
 $invoices    = $orgId ? sdOrgInvoices($orgId) : [];
 $openInv     = array_values(array_filter($invoices, static fn ($i) => $i['status'] === 'open'));
 $lastReq     = $orgId ? sdLastBusinessUpgradeRequest($orgId) : null;
@@ -109,8 +109,8 @@ ob_start();
 <?php elseif ($checkoutQs === 'return'): ?>
 <div class="alert alert-info plan-billing-alert" data-billing-waiting="<?= htmlspecialchars($checkoutRef) ?>">
   <i class="fa-solid fa-hourglass-half alert-icon" aria-hidden="true"></i>
-  <div><strong>Confirming your payment with PayFast…</strong> This usually takes a few seconds.
-    <span data-billing-slow hidden>It’s taking longer than usual. You’ll get a notification as soon as PayFast confirms. If you were charged and nothing changes within an hour, contact us.</span></div>
+  <div><strong>Confirming your payment…</strong> This usually takes a few seconds.
+    <span data-billing-slow hidden>It’s taking longer than usual. You’ll get a notification as soon as it’s confirmed. If you were charged and nothing changes within an hour, contact us.</span></div>
 </div>
 <?php elseif ($checkoutQs === 'cancelled'): ?>
 <div class="alert alert-info plan-billing-alert">
@@ -149,7 +149,7 @@ ob_start();
           <?php elseif ($isOnline && $pastDue): ?>
           <span class="plan-billing-warn">This month’s payment didn’t go through.</span> Your plan stays on until <?= htmlspecialchars($paidThrough) ?>.
           <?php elseif ($isOnline): ?>
-          Paid monthly by card (PayFast) · next payment around <?= htmlspecialchars($paidThrough) ?>.
+          Paid monthly <?= htmlspecialchars(sdBillingMethodLabel($sub)) ?> · next payment around <?= htmlspecialchars($paidThrough) ?>.
           <?php elseif ($isInvoiced && (int) $sub['cancel_at_period_end']): ?>
           Invoicing stopped · stays on until <?= date('j M Y', strtotime((string) $sub['current_period_end'])) ?>, then Free.
           <?php elseif ($isInvoiced): ?>
@@ -263,7 +263,7 @@ ob_start();
       <input type="hidden" name="plan_code" value="<?= htmlspecialchars($p['code']) ?>">
       <button class="btn btn-primary btn-sm plan-option__cta" type="submit">Upgrade to <?= htmlspecialchars($p['name']) ?></button>
     </form>
-    <p class="plan-option__fine">Pay monthly by card through PayFast. Cancel any time.</p>
+    <p class="plan-option__fine"><?= sdBillingProvider() === 'stitch' ? 'Pay monthly by debit order or card through Stitch. Cancel any time.' : 'Pay monthly by card through PayFast. Cancel any time.' ?></p>
     <?php elseif (!$invoiced && $isOnline && $cancelling): ?>
     <button class="btn btn-ghost btn-sm plan-option__cta" type="button" disabled>Available after <?= htmlspecialchars($paidThrough) ?></button>
     <?php elseif ($requested): ?>

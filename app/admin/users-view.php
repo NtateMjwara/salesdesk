@@ -367,17 +367,17 @@ ob_start();
       </div>
       <?php endif; ?>
 
-      <?php if ($acctSub && ($acctSub['provider'] ?? '') === 'payfast' && sdSubscriptionGrants($acctSub)): /* Phase 3 */ ?>
+      <?php if (sdSubIsOnline($acctSub)): /* Phase 3; 0043: PayFast or Stitch */ $acctProv = $acctSub['provider'] === 'stitch' ? 'Stitch' : 'PayFast'; ?>
       <div class="alert <?= (int) ($acctSub['cancel_at_period_end'] ?? 0) ? 'alert-info' : ($acctSub['status'] === 'past_due' ? 'alert-warn' : 'alert-success') ?> adm-gap">
         <span class="alert-icon"><i class="fa-solid fa-credit-card"></i></span>
         <div>
-          <strong>Pays online (PayFast)</strong> — <?= htmlspecialchars(sdPriceText((int) ($acctSub['amount_cents'] ?? 0))) ?>/month,
+          <strong>Pays online (<?= $acctProv ?>)</strong> — <?= htmlspecialchars(sdPriceText((int) ($acctSub['amount_cents'] ?? 0))) ?>/month,
           paid through <?= date('j M Y', strtotime((string) $acctSub['current_period_end'] . ' -' . SD_BILLING_GRACE_DAYS . ' days')) ?>
           <?= (int) ($acctSub['cancel_at_period_end'] ?? 0) ? '· <strong>cancelled</strong>, ends then' : ($acctSub['status'] === 'past_due' ? '· <strong>last payment failed</strong>' : '· renews monthly') ?>.
-          <?php if ($acctSub['last_payment_at']): ?><span class="adm-sub">Last payment <?= date('j M Y', strtotime((string) $acctSub['last_payment_at'])) ?>. Token <span class="adm-mono"><?= htmlspecialchars(substr((string) $acctSub['provider_ref'], 0, 8)) ?>…</span></span><?php endif; ?>
+          <?php if ($acctSub['last_payment_at']): ?><span class="adm-sub">Last payment <?= date('j M Y', strtotime((string) $acctSub['last_payment_at'])) ?>. <?= $acctProv === 'Stitch' ? 'Collection' : 'Token' ?> <span class="adm-mono"><?= htmlspecialchars(substr((string) $acctSub['provider_ref'], 0, 8)) ?>…</span></span><?php endif; ?>
           <?php if (!(int) ($acctSub['cancel_at_period_end'] ?? 0)): ?>
           <form method="POST" action="<?= $self ?>#plan" class="adm-inline-form"
-                data-ui-confirm="Cancel this broker’s PayFast subscription? They won’t be charged again and keep the plan until the paid-through date.">
+                data-ui-confirm="Cancel this broker’s <?= $acctProv ?> subscription? They won’t be charged again and keep the plan until the paid-through date.">
             <?= csrf_hidden_field() ?>
             <input type="hidden" name="action" value="billing_cancel">
             <input type="hidden" name="tab" value="edit">

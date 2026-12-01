@@ -473,9 +473,9 @@ function sdSetAccountPlan(string $type, int $accountId, string $planCode, string
     // Phase 3: an online (PayFast) subscription is changed by the payer or
     // cancelled first — a manual change would leave their card being charged.
     $current = sdSubscription($type, $accountId);
-    if ($current && ($current['provider'] ?? '') === 'payfast' && sdSubscriptionGrants($current)
+    if ($current && in_array((string) ($current['provider'] ?? ''), ['payfast', 'stitch'], true) && sdSubscriptionGrants($current)   // 0043: + Stitch
         && !(int) ($current['cancel_at_period_end'] ?? 0)) {
-        return [false, 'This account pays online through PayFast. Cancel the online subscription first (button below), then change the plan.'];
+        return [false, 'This account pays online (' . ($current['provider'] === 'stitch' ? 'Stitch' : 'PayFast') . '). Cancel the online subscription first (button below), then change the plan.'];
     }
     // 0026: an invoiced business is changed by stopping invoicing first —
     // otherwise invoices would keep being issued for the old plan.

@@ -15,3 +15,5 @@
 
 .credit-pay { margin-bottom: 16px; }
 .credit-pay .credit-fine { margin: 4px 0 14px; }
+.credit-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 8px 0; }   /* 0043: Pay now + Cancel per invoice */
+.credit-actions .credit-cancel { margin: 0; }

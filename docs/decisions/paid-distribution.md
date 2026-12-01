@@ -67,6 +67,23 @@ which rewards brokers who can show real reach (followers, traffic, leads), not o
   numbers count: SalesDesk checks the accounts and follower counts (by admin review at first, e.g. screenshots; by
   linking the accounts later). The badge shows on the desk profile dealers see. Elite desks are still shown first when
   dealers choose where to push. (Decided 1 Dec 2026; replaces "a verified badge for Elite only".)
+- **Badge levels** (set by Claude at Sfiso's request, 1 Dec 2026; easy to change). A level needs both numbers, over the
+  last 90 days:
+
+  | Badge | Reach | And leads on SalesDesk |
+  |---|---|---|
+  | Silver | 5 000+ | 3+ |
+  | Gold | 25 000+ | 10+ |
+  | Platinum | 100 000+ | 25+ |
+
+  - **Reach** = verified followers on YouTube, X (Twitter), Facebook, Instagram and LinkedIn, added together, plus
+    views of the broker's desk and cars on SalesDesk in the last 90 days.
+  - **Leads** = buyer leads that came through the broker's desk in the last 90 days. This is SalesDesk's own proof that
+    the audience is real and buys: followers can be bought, leads can't.
+  - SalesDesk's figures update every night; follower counts are re-verified every 90 days. If a broker falls below
+    their level, they keep the badge for one more month, then move to the level their numbers support.
+  - The badge is shown on the desk profile dealers see, with the numbers behind it (reach, leads, response time), so
+    dealers can judge for themselves.
 - An influencer's challenge is to show that value to dealers. SalesDesk gives them the tools; it doesn't guarantee
   pushes.
 
@@ -77,8 +94,8 @@ which rewards brokers who can show real reach (followers, traffic, leads), not o
 
 ## Open items
 1. Elite: its price; any minimum or maximum on the push price an Elite broker sets.
-2. Reach badges: the numbers for Silver, Gold and Platinum (total verified followers? per platform? do SalesDesk's own
-   figures such as desk views and leads count?), which platforms count, and how often numbers are rechecked.
+2. Reach badges: should TikTok count too (much South African car content is on TikTok)? Thresholds are set above;
+   revisit once real brokers' numbers are in.
 3. Pro: how many dealerships and execs can push to one Pro desk.
 4. Pro subscription price (today R99/month) under the new model.
 5. The minimum payout amount, and how often payouts run.

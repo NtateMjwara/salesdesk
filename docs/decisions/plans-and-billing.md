@@ -40,7 +40,7 @@ Broker (person) ── 1 desk ── lists any car (open marketplace)
 ### Business (dealership / brand)
 | | Free | Pro | Enterprise |
 |---|---|---|---|
-| Price | R0 | R3,000 / month | R12,000 / month |
+| Price | R0 | R3,000 / month | R4,500 / month (was R12,000 until 1 Dec 2026) |
 | Dealerships | 1 | 1 | Multiple |
 | Cars | Unlimited | Unlimited | Unlimited |
 | Brokers in network | 5 | 100 | Unlimited |

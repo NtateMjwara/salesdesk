@@ -51,7 +51,7 @@ of independent brokers who are paid only on closed deals. Brokers get stock to s
 
 - **Broker:** Free (150 desk cars, 3 networks) · Pro R149/month via PayFast (unlimited).
 - **Business:** Free (1 dealership, 5 network brokers) · Pro R3,000/month via PayFast (100 brokers, invites, VIP perks)
-  · Enterprise R12,000/month, invoiced by EFT (multiple dealerships, unlimited brokers, VIP perks).
+  · Enterprise R4,500/month, invoiced by EFT (multiple dealerships, unlimited brokers, VIP perks).
 
 Full detail: `decisions/plans-and-billing.md`.
 

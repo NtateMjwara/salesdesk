@@ -68,6 +68,7 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
                 ['label' => 'Business', 'items' => [
                     $i('/app/broker/earnings', 'Earnings', 'fa-solid fa-wallet'),
                     $i('/app/broker/demand', 'Buyer demand', 'fa-solid fa-chart-line'),
+                    $i('/app/broker/reach', 'Reach', 'fa-solid fa-bullhorn'),
                     $i('/app/broker/networks', 'Networks', 'fa-solid fa-people-group'),
                     $i('/app/broker/plan', 'Plan', 'fa-solid fa-gem'),
                     $i('/app/settings', 'Settings', 'fa-solid fa-gear'),
@@ -85,6 +86,7 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
                     $i('/app/admin/users', 'Users', 'fa-solid fa-users', true),
                     $i('/app/admin/admins', 'Admins', 'fa-solid fa-user-shield'),
                     $i('/app/admin/unplaced-execs', 'Unplaced execs', 'fa-solid fa-user-clock'),
+                    $i('/app/admin/reach', 'Reach checks', 'fa-solid fa-bullhorn'),
                 ]],
                 ['label' => 'Dealerships', 'items' => [
                     $i('/app/admin/dealerships', 'Dealerships', 'fa-solid fa-building', true),

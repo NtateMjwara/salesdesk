@@ -241,6 +241,8 @@ ob_start();
       <li><i class="fa-solid fa-people-group" aria-hidden="true"></i> <?= $pb === null ? 'Unlimited network brokers' : 'Up to ' . $pb . ' network brokers' ?></li>
       <li><i class="fa-solid <?= ($pi === null || $pi > 0) ? 'fa-envelope-open-text' : 'fa-xmark' ?>" aria-hidden="true"></i> <?= ($pi === null || $pi > 0) ? 'Invite brokers' : 'Brokers apply to join' ?></li>
       <li><i class="fa-solid <?= ($pv === null || $pv > 0) ? 'fa-crown' : 'fa-xmark' ?>" aria-hidden="true"></i> <?= ($pv === null || $pv > 0) ? 'VIP perks' : 'No VIP perks' ?></li>
+      <?php $pdm = sdPlanLimit($p, 'biz_demand_detail'); ?>
+      <li><i class="fa-solid fa-chart-line" aria-hidden="true"></i> <?= ($pdm === null || $pdm > 0) ? 'Full buyer demand: by province, make and budget' : 'Buyer demand: the top 3 searches' ?></li>
       <li><i class="fa-solid fa-file-invoice-dollar" aria-hidden="true"></i> <?= $p['is_default'] ? 'No monthly fee' : ($invoiced ? 'Invoiced monthly · EFT' : 'Pay monthly by card · cancel any time') ?></li>
     </ul>
 

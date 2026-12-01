@@ -1,0 +1,26 @@
+/* Buyer demand (views/partials/demand/report.php, Today cards). Uses tokens.css + ui.css. */
+
+.dm-note { margin: 10px 0 0; font-size: var(--ui-fs-caption, 13px); color: var(--muted); line-height: 1.5; }
+
+.dm-lock { margin-top: 20px; }
+.dm-lock__text { margin: 0 0 16px; color: var(--text2, var(--muted)); line-height: 1.55; }
+
+.dm-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 24px; }
+@media (min-width: 900px) { .dm-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.dm-grid .ui-card { margin-bottom: 0; }
+
+.dm-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.dm-bars__item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: baseline; }
+.dm-bars__label { font-size: 14px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dm-bars__n { font-size: 14px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+.dm-bars__bar {
+  grid-column: 1 / -1;
+  -webkit-appearance: none; appearance: none;
+  width: 100%; height: 8px; border: 0; border-radius: var(--r-full); background: var(--bg); overflow: hidden;
+}
+.dm-bars__bar::-webkit-progress-bar   { background: var(--bg); border-radius: var(--r-full); }
+.dm-bars__bar::-webkit-progress-value { background: var(--p-mid); border-radius: var(--r-full); }
+.dm-bars__bar::-moz-progress-bar      { background: var(--p-mid); border-radius: var(--r-full); }
+
+/* Today card */
+.dm-today { margin-top: 24px; }

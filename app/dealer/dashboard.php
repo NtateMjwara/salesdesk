@@ -12,6 +12,7 @@ require_once '../../includes/csrf.php';
 require_once '../../includes/dealer_context.php';
 require_once '../../includes/crm.php';   // 0027: My day
 require_once '../../includes/ui.php';    // UX phase 2: shared components
+require_once '../../includes/buyer_demand.php';   // buyer demand card (1 Dec 2026)
 
 applyCachePolicy('auth');
 $ws = requireDealerWorkspace();   // 0015: principal, or admin in a dealer workspace
@@ -144,7 +145,10 @@ $revenue  = (float) $stats['attributed_revenue'];
 $revLabel = $revenue >= 1000000 ? 'R ' . number_format($revenue / 1000000, 1) . 'M' : 'R ' . number_format($revenue, 0, '.', ' ');
 
 $pageTitle  = 'Today';
-$pageStyles = ['/assets/css/crm.css', '/assets/css/today.css'];
+$pageStyles = ['/assets/css/crm.css', '/assets/css/today.css', '/assets/css/demand.css'];
+
+// Buyer demand: the top groups (anonymous, groups of 3+), shown to every plan.
+$demandTop = array_slice(sdBuyerDemand()['groups'], 0, SD_DEMAND_TEASER);
 
 ob_start();
 ?>
@@ -277,6 +281,21 @@ ob_start();
     <?php endif; ?>
   </section>
 </div>
+
+<?php if ($demandTop): ?>
+<section class="dm-today" aria-labelledby="todayDemand">
+  <div class="today-head">
+    <h2 class="ui-section-title" id="todayDemand">Buyers are looking for</h2>
+    <a class="today-head__more" href="/app/dealer/demand">Buyer demand</a>
+  </div>
+  <div class="ui-list">
+    <?php foreach ($demandTop as $g): $dn = (int) $g['count']; ?>
+    <?= sdUiRow(['icon' => $g['body_type'] !== '' ? 'fa-solid fa-car-side' : 'fa-solid fa-car', 'title' => sdDemandGroupLabel($g),
+        'sub' => $dn . ' buyer' . ($dn === 1 ? '' : 's'), 'meta' => [sdDemandDealerStockText(sdDemandStockCount($g, ['dealer_id' => $dealerId]))], 'href' => '/app/dealer/demand']) ?>
+    <?php endforeach; ?>
+  </div>
+</section>
+<?php endif; ?>
 
 <?php
 $pageContent = ob_get_clean();

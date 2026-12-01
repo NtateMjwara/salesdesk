@@ -1,6 +1,6 @@
 # Buyer experience plan (agreed 30 Nov 2026)
 
-**Status: phases 1 (0033), 2 (no migration) and 3 (0035) built 30 Nov 2026; phase 4 (Compare and Return, 0036) built 1 Dec 2026. All four phases are done; "Later" items and the open question below remain.** The buyer-facing site (homepage, Cars for sale, car page, desks). The
+**Status: phases 1 (0033), 2 (no migration) and 3 (0035) built 30 Nov 2026; phase 4 (Compare and Return, 0036) built 1 Dec 2026, and buyer demand for dealers and brokers (0037) on top of it. All four phases are done; the "Later" items remain.** The buyer-facing site (homepage, Cars for sale, car page, desks). The
 mobile alignment pass in `public-ux-system.md` is done; this is what comes after it.
 
 ## Why
@@ -217,6 +217,28 @@ badge by the price when it applies).
 - Limits: 4 requests a minute and 6 confirmation emails an hour per IP, at most 5 open requests per email address, a hidden honeypot field.
 - The form renders nothing, the API refuses and the job does nothing until 0036 has run.
 
+## Buyer demand (built 1 Dec 2026, 0037)
+
+Decided by Sfiso (1 Dec 2026): anonymous demand from car requests is shown to **dealers and brokers** in the portal;
+**Free plans see the top 3 groups, paid plans the full report**; only **live** requests count; a group of **fewer than 3
+buyers is never shown**. Never any buyer contact details.
+
+- Logic: `includes/buyer_demand.php` (`sdBuyerDemand()`, `sdDemandStockCount()`), view
+  `views/partials/demand/report.php`, styles `assets/css/demand.css`.
+- Pages: `/app/dealer/demand`, `/app/broker/demand` (menu: "Buyer demand"), and a "Buyers are looking for" card (top 3)
+  on both Today screens. Superadmins: `/app/admin/demand`, every group however small.
+- A group = body type (or the make, when the buyer named only a make) and budget band, by the buyer's "up to" price:
+  up to R150 000 / R250 000 / R350 000 / R500 000 / R750 000 / R1 000 000, or over R1 000 000.
+- Live = confirmed, not stopped, not past its end date. Waiting and stopped requests don't count.
+- Next to each group: dealers see how many of their own cars fit (same body type or make, priced within the budget);
+  brokers see how many are on their desk and on the Marketplace, and the row opens the Marketplace filtered to them
+  (the Marketplace gained Body type, Price up to and Province filters for this).
+- Full report (paid): every group of 3+, "N more buyers in smaller groups", a province filter (buyers in that province
+  plus those happy with anywhere), and breakdowns by province, body type, make and budget.
+- Plan settings (0037): `demand_detail` (brokers: Free 0, Pro 1) and `biz_demand_detail` (businesses: Free 0, Pro 1,
+  Enterprise 1), editable in Admin → Plans and shown on /pricing and the Plan pages. Before 0037 runs every account sees
+  the top 3; before 0036 the pages say it isn't on yet and the Today cards are hidden.
+- The aggregate is cached for 2 minutes (`sdCache`; anonymous counts only).
+
 ## Open questions for Sfiso
-- Car requests are demand data. Showing dealers and brokers anonymised demand ("14 buyers want a bakkie under R350k in
-  Gauteng") could be a strong reason for brands to join. Undecided; never with buyer contact details.
+- None open. (Anonymous buyer demand for dealers and brokers was decided and built on 1 Dec 2026, above.)

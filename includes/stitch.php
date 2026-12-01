@@ -147,6 +147,8 @@ function sdStitchHttp(string $url, array $headers, ?string $body): array
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_TIMEOUT        => SD_STITCH_TIMEOUT,
         CURLOPT_CONNECTTIMEOUT => 10,
+        // Security front doors (Cloudflare and the like) often refuse requests that don't say what they are.
+        CURLOPT_USERAGENT      => 'SalesDesk/1.0 (+' . (defined('SITE_URL') ? SITE_URL : 'https://salesdesk.co.za') . ')',
         CURLOPT_HEADERFUNCTION => static function ($c, string $line) use (&$resp): int {
             if (str_contains($line, ':')) {
                 [$k, $v] = explode(':', $line, 2);

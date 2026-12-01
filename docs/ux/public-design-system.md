@@ -42,10 +42,11 @@ condition, price, make, body type tiles, year, mileage, fuel, transmission, driv
 ## 3b. The homepage hero (Sfiso, 1 Dec 2026)
 - The whole hero (copy and search card) fits on the first screen: content starts at the top, about 10px under the
   header (`clamp(8px, .8vw, 14px)`), not vertically centred; the search card has no title.
-- The hero never changes height. The card's fields (all but the keyword) sit in a scrolling area locked to its
-  closed height (`--hs-lock`, set by `home.js`); opening "More filters" scrolls inside the card, with soft
-  shadows at the edges while there's more to see. The button and Clear stay in place. On wide screens the card is
-  also capped to the space under the header.
+- The hero never changes height on desktop. Scrolling inside the card switches on **only while "More filters" is
+  open** (`.is-more-open`, set by `home.js`): the fields (all but the keyword) keep their closed height
+  (`--hs-lock`) and scroll inside the card, with soft shadows at the edges while there's more to see; at the top
+  or bottom the scroll passes on to the page. Closed, scrolling over the card scrolls the page. The button and
+  Clear stay in place. On phones (stacked hero) the card simply grows: no scrolling box inside the page.
 - The keyword field stays above the scrolling area so its suggestions list isn't cut off.
 
 ## 4. Components (use these, don't make new ones)

@@ -20,19 +20,18 @@
   box-shadow: 0 40px 80px -24px rgba(0, 0, 0, .5), 0 0 0 1px rgba(255, 255, 255, .06);
 }
 
-/* The fields. home.js locks this to its closed height (--hs-lock), so opening "More filters" scrolls
-   inside the card instead of making the hero taller. On wide screens the card is also capped to the
-   space left under the header, so the button is on the first screen. */
+/* The fields. Closed, they are a normal part of the card: scrolling over the card scrolls the page.
+   Only while "More filters" is open (.is-more-open, set by home.js) and only on the two-column desktop
+   hero, they keep their closed height (--hs-lock) and scroll inside the card, so the hero doesn't grow.
+   At either end the scroll passes on to the page (no "stuck" feeling). Phones let the card grow: a
+   scrolling box inside a scrolling page is hard to use with a thumb. */
 .hs__scroll {
   display: grid;
   gap: 14px;
   flex: 1 1 auto;
   min-height: 0;
-  max-height: var(--hs-lock, none);
   margin-inline: -4px;           /* room for focus rings and the scrollbar */
   padding: 2px 4px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
   scrollbar-width: thin;
   /* Scroll shadows: a soft edge appears at the bottom (or top) only while there is more to scroll. */
   background:
@@ -43,7 +42,12 @@
 }
 
 @media (min-width: 1001px) {
-  .hs { max-height: max(460px, calc(100svh - var(--nav-h) - 36px)); }
+  .hs.is-more-open { max-height: max(460px, calc(100svh - var(--nav-h) - 36px)); }
+  .hs.is-more-open .hs__scroll {
+    max-height: var(--hs-lock, none);
+    overflow-y: auto;
+    overscroll-behavior: auto;   /* at the top or bottom, the page scrolls on */
+  }
 }
 
 /* The shared fields sit straight on the card: no sidebar frame. */

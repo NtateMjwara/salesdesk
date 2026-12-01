@@ -134,31 +134,33 @@
   window.addEventListener('pageshow', syncState);
   syncState();
 
-  /* 5. Stable hero (v5.1, Dec 2026): the fields keep their closed height when "More filters" opens and
-        scroll inside the card, so the hero never grows. The lock is measured with "More" closed. */
+  /* 5. Stable hero (v5.2, Dec 2026): scrolling inside the card is switched on only while "More filters"
+        is open (.is-more-open), and only on the two-column desktop hero (hero-search.css). Closed, the card
+        is part of the page and scrolling over it scrolls the page. The lock is the fields' closed height. */
   var scroller = form.querySelector('[data-hs-scroll]');
   var more     = form.querySelector('.hs__more');
+  var desktop  = window.matchMedia('(min-width: 1001px)');
   function lockHeight() {
     if (!scroller) return;
     var wasOpen = more && more.open;
-    if (wasOpen) more.open = false;
+    if (wasOpen) { more.open = false; form.classList.remove('is-more-open'); }
     scroller.style.removeProperty('--hs-lock');
     var h = scroller.offsetHeight;
-    if (wasOpen) more.open = true;
+    if (wasOpen) { more.open = true; form.classList.add('is-more-open'); }
     if (h > 0) scroller.style.setProperty('--hs-lock', h + 'px');
   }
-  if (scroller) {
+  if (scroller && more) {
     lockHeight();
     var rt = null;
     window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(lockHeight, 150); });
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(lockHeight);
-    if (more) {
-      more.addEventListener('toggle', function () {
-        // Opening: bring the new filters into view inside the card. Closing: back to the top.
-        var top = more.open ? more.offsetTop - scroller.offsetTop - 6 : 0;
-        scroller.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
-      });
-    }
+    more.addEventListener('toggle', function () {
+      form.classList.toggle('is-more-open', more.open);
+      if (!desktop.matches) return;          // phones: the card simply grows
+      // Opening: bring the new filters into view inside the card. Closing: back to the top.
+      var top = more.open ? more.offsetTop - scroller.offsetTop - 6 : 0;
+      scroller.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+    });
   }
 
 })();

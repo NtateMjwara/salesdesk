@@ -1,7 +1,7 @@
 # Paid distribution: dealers and execs push cars to brokers' desks
 
-**Status: decided in discussion with Sfiso, 1 Dec 2026. Not built.** Open items at the end must be settled before a
-build spec. Not a pivot: the commission model stays as it is for Free brokers, and paid distribution is added for
+**Status: decided in discussion with Sfiso, 1 Dec 2026. Not built; ready to build (see the build plan).** The open
+items left don't block steps 1–3. Not a pivot: the commission model stays as it is for Free brokers, and paid distribution is added for
 paying brokers.
 
 ## Why
@@ -33,8 +33,12 @@ which rewards brokers who can show real reach (followers, traffic, leads), not o
   dealer's catalogue, and leaves room for other desks.
 
 **Who can push (businesses)**
-- **Business Pro and Enterprise dealerships can push**, every month, paid from credit (Sfiso, 1 Dec 2026). Their execs
-  can push too.
+- **Only paying business plans can push** (Sfiso, 1 Dec 2026): Business Pro and Enterprise dealerships, and their
+  execs, push every month and pay from credit. **Business Free can't push**, and neither can its execs, even with credit
+  of their own. No pushes are included free with any plan.
+- **Admins can award free pushes** as promotional credit, case by case; never by default (Sfiso, 1 Dec 2026).
+  Proposed: superadmins only, with a reason, recorded in the audit log; the broker still earns the normal push fee
+  (minus the platform fee), paid by SalesDesk, because a Pro broker can't refuse the push.
 - **Enterprise is now R4 500 / month** (was R12 000; Sfiso, 1 Dec 2026). Business Pro stays R3 000.
 
 **Pushing**
@@ -104,14 +108,12 @@ which rewards brokers who can show real reach (followers, traffic, leads), not o
 - If a broker drops from Pro to Free, each pushed car comes off when its paid 30 days end and doesn't renew.
 
 ## Open items
-1. Business Free: to confirm that Business Free dealerships (and their execs) can't push, and whether Business Pro and
-   Enterprise get any pushes included free each month or always pay from credit.
-2. Reach badges: revisit the thresholds once real brokers' numbers are in. (TikTok counts: Sfiso, 1 Dec 2026.)
-3. How dealers find brokers: a directory of Pro and Elite desks (Elite first) with reach and performance, filters
+1. Reach badges: revisit the thresholds once real brokers' numbers are in. (TikTok counts: Sfiso, 1 Dec 2026.)
+2. How dealers find brokers: a directory of Pro and Elite desks (Elite first) with reach and performance, filters
    (area, brands, body types, badge), sorting.
-4. Moving from PayFast to Stitch (broker and business subscriptions are live on PayFast), and confirming Stitch will
+3. Moving from PayFast to Stitch (broker and business subscriptions are live on PayFast), and confirming Stitch will
    onboard SalesDesk for payouts.
-5. Interaction with existing features: the weekly broker stock email, VIP network-only stock, buyer demand (could
+4. Interaction with existing features: the weekly broker stock email, VIP network-only stock, buyer demand (could
    suggest which desks to push to), and desk car limits on Free.
 
 ## Build plan (proposed 1 Dec 2026)
@@ -123,15 +125,15 @@ added when the money arrives. Stitch then replaces the manual steps.
 
 | Step | What | Needs first |
 |---|---|---|
-| 1 | Plans: Elite plan (R199), the new plan settings (pushed-car cap, dealership cap, own price, accepts pushes, can push for businesses), /pricing and Plan pages | Open item 1 |
+| 1 | Plans: Elite plan (R199), the new plan settings (pushed-car cap, dealership cap, own price, accepts pushes, can push for businesses), /pricing and Plan pages | — |
 | 2 | Reach: brokers add their social accounts and follower counts; admin verification queue; nightly badge job; badge and numbers on the desk profile | — |
-| 3 | Credit: balances for dealerships and execs, a ledger (top-ups, holds, charges, releases), EFT top-up invoices, statements; dealership lets execs spend its credit | — |
+| 3 | Credit: balances for dealerships and execs, a ledger (top-ups, holds, charges, releases), EFT top-up invoices, statements; dealership lets execs spend its credit; superadmins award promotional credit | — |
 | 4 | Pushing: a directory of Pro and Elite desks (Elite first, filters, badges); push one or many cars to one or many desks; Elite pending list with accept / accept all / 3-day lapse; 30-day renewals job (brokers can stop renewal); "already on the desk" rule; no commission on a pushed car's lead for that desk | Steps 1, 3 |
 | 5 | Broker earnings: push earnings (minus 10%) on the Earnings page; R500 minimum, paid monthly; push earnings join Admin → Payouts | Step 4 |
-| 6 | Stitch: card / pay-by-bank top-ups and subscriptions, automatic payouts; retire PayFast | A Stitch account and API access; open item 4 |
+| 6 | Stitch: card / pay-by-bank top-ups and subscriptions, automatic payouts; retire PayFast | A Stitch account and API access; open item 3 |
 
 Each of steps 1–5 is about the size of one buyer-experience phase, each with its own migration; step 6 is the largest
-and depends on Stitch onboarding. Steps 2 and 3 can start before the open items are settled.
+and depends on Stitch onboarding. Steps 1, 2 and 3 can start now; nothing they need is still open.
 
 ## Risks noted in discussion
 - At 50c, pushing costs dealers far less than a commission, so dealers may push widely to avoid commission, and Pro

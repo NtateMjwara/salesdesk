@@ -76,7 +76,7 @@ which rewards brokers who can show real reach (followers, traffic, leads), not o
   | Gold | 25 000+ | 10+ |
   | Platinum | 100 000+ | 25+ |
 
-  - **Reach** = verified followers on YouTube, X (Twitter), Facebook, Instagram and LinkedIn, added together, plus
+  - **Reach** = verified followers on YouTube, TikTok, X (Twitter), Facebook, Instagram and LinkedIn, added together, plus
     views of the broker's desk and cars on SalesDesk in the last 90 days.
   - **Leads** = buyer leads that came through the broker's desk in the last 90 days. This is SalesDesk's own proof that
     the audience is real and buys: followers can be bought, leads can't.
@@ -94,8 +94,7 @@ which rewards brokers who can show real reach (followers, traffic, leads), not o
 
 ## Open items
 1. Elite: its price; any minimum or maximum on the push price an Elite broker sets.
-2. Reach badges: should TikTok count too (much South African car content is on TikTok)? Thresholds are set above;
-   revisit once real brokers' numbers are in.
+2. Reach badges: revisit the thresholds once real brokers' numbers are in. (TikTok counts: Sfiso, 1 Dec 2026.)
 3. Pro: how many dealerships and execs can push to one Pro desk.
 4. Pro subscription price (today R99/month) under the new model.
 5. The minimum payout amount, and how often payouts run.
@@ -108,6 +107,25 @@ which rewards brokers who can show real reach (followers, traffic, leads), not o
 9. Whether Business Pro / Enterprise include any pushes or credit each month, or pushing is always paid on top.
 10. Interaction with existing features: the weekly broker stock email, VIP network-only stock, buyer demand (could
    suggest which desks to push to), and desk car limits on Free.
+
+## Build plan (proposed 1 Dec 2026)
+
+Most of this can be built **before Stitch**, on what exists: payouts to brokers already run by manual EFT with the
+four-eyes rule (Admin → Payouts), Enterprise already pays invoices by EFT, and car views and leads are already recorded.
+Credit top-ups start the same way: the dealership or exec pays by EFT against a SalesDesk invoice and the credit is
+added when the money arrives. Stitch then replaces the manual steps.
+
+| Step | What | Needs first |
+|---|---|---|
+| 1 | Plans: Elite plan, the new plan settings (pushed-car cap, pushers cap, own price, accepts pushes), /pricing and Plan pages | Open items 1, 3, 4 |
+| 2 | Reach: brokers add their social accounts and follower counts; admin verification queue; nightly badge job; badge and numbers on the desk profile | — |
+| 3 | Credit: balances for dealerships and execs, a ledger (top-ups, holds, charges, releases), EFT top-up invoices, statements; dealership lets execs spend its credit | — |
+| 4 | Pushing: a directory of Pro and Elite desks (Elite first, filters, badges); push one or many cars to one or many desks; Elite pending list with accept / accept all / 3-day lapse; 30-day renewals job; "already on the desk" rule; no commission on a pushed car's lead for that desk | Steps 1, 3; open item 6 |
+| 5 | Broker earnings: push earnings (minus 10%) on the Earnings page; minimum payout; push earnings join Admin → Payouts | Step 4; open item 5 |
+| 6 | Stitch: card / pay-by-bank top-ups and subscriptions, automatic payouts; retire PayFast | A Stitch account and API access; open item 8 |
+
+Each of steps 1–5 is about the size of one buyer-experience phase, each with its own migration; step 6 is the largest
+and depends on Stitch onboarding. Steps 2 and 3 can start before the open items are settled.
 
 ## Risks noted in discussion
 - At 50c, pushing costs dealers far less than a commission, so dealers may push widely to avoid commission, and Pro

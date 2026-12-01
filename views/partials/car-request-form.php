@@ -6,7 +6,8 @@
  * Expects:
  *   $crPrefill  array  make, model, body_type, condition_type, price_min, price_max, province (from the page's filters)
  *   $crDeskId   ?int   the desk the page belongs to (matching cars on it will link through it)
- *   $crMakes    array  make names for the make list
+ *   $crMakes    array  make names for the make list (optional; default every known make, so a buyer can ask for
+ *                      a make that isn't in stock right now)
  *   $crPrices   array  budget presets (rand)
  *   $crEmpty    bool   true inside the "no cars match" state (different heading)
  * Posts to /api/car-requests/create.php via assets/js/public.js §Car requests; works only after 0036.

@@ -183,6 +183,10 @@ function sdCarRequestCreate(array $in, string $email, bool $consent, ?int $deskI
     $footer = 'Someone asked SalesDesk to email this address about cars for sale. If it wasn’t you, ignore this email: without confirmation<br>'
             . 'we send nothing else and delete the request within ' . SD_REQ_PENDING_DAYS . ' days.';
     $sent = sdBuyerMail($email, 'Confirm your car request — SalesDesk', $body, $footer, null, 'Confirm: ' . $url);
+    if (!$sent) {
+        // Nothing to confirm without the email: remove the request so trying again doesn't leave duplicates.
+        $pdo->prepare("DELETE FROM car_requests WHERE token = ? AND status = 'pending'")->execute([$token]);
+    }
     return $sent
         ? [true, 'Check your email: confirm the request and we’ll let you know when a matching car is listed.']
         : [false, 'We couldn’t send the confirmation email right now. Please try again later.'];

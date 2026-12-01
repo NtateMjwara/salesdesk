@@ -1,6 +1,6 @@
 # Buyer experience plan (agreed 30 Nov 2026)
 
-**Status: phases 1 (0033), 2 (no migration) and 3 (branch `claude/evaluate-connect`, 0035) built, 30 Nov 2026; phase 4 (Compare and Return) next.** The buyer-facing site (homepage, Cars for sale, car page, desks). The
+**Status: phases 1 (0033), 2 (no migration) and 3 (0035) built 30 Nov 2026; phase 4 (Compare and Return, 0036) built 1 Dec 2026. All four phases are done; "Later" items and the open question below remain.** The buyer-facing site (homepage, Cars for sale, car page, desks). The
 mobile alignment pass in `public-ux-system.md` is done; this is what comes after it.
 
 ## Why
@@ -179,6 +179,43 @@ badge by the price when it applies).
 - `leads.enquiry_channel` (0035) records form or WhatsApp; dealers and execs see "Chose WhatsApp" on the lead.
 - Remember me: after an enquiry the buyer's name, phone and email are kept in their own browser (localStorage) and
   filled in next time, with "Not you? Clear". Unticking "Remember my details on this device" forgets them.
+
+## Phase 4 as built (1 Dec 2026)
+
+**Compare** (`includes/compare.php`, `tools/compare/index.php`, `assets/css/compare.css`, `assets/js/public.js` §Compare).
+- A "Compare" toggle on every car card and on the car page adds the car to a tray at the bottom of the screen (kept in the
+  buyer's browser, at most 3). The tray's "Compare" opens `/tools/compare/?ids=12,47-sipho-d`; that address is the
+  share link. A car added on a desk carries the desk (`47-sipho-d`), so links from the comparison go back through that
+  desk and the broker keeps the lead. The desk counts only if it really lists the car.
+- The page is rendered on the server: a table with photo, price (with the price context badge), monthly estimate,
+  year, mileage and every spec the dealers filled in. Rows nobody filled in are left out; "Show only what's different"
+  hides rows where the cars agree. Only objective bests are marked (lowest price, lowest mileage, newest year): no
+  "best value" verdict and no running-cost guesses.
+- Replaces the old client-side tool (1 300+ lines of inline CSS/JS). It searched a column that doesn't exist, found only
+  cars that were on a desk, lost the desk in its links, guessed running costs and declared a winner. Old `?slugs=` links
+  redirect to the new address.
+- **Email this comparison**: any email address, an optional "from" name. Nothing about the recipient is kept, and the
+  email says so. Limits: 3 a minute and 5 an hour per IP, plus a hidden honeypot field.
+
+**Car requests** (`includes/car_requests.php`, `views/partials/car-request-form.php`, `car-requests/index.php`,
+`api/car-requests/create.php`, `api/email/car-request-unsubscribe.php`, `cron/car-requests.php`; 0036).
+- Where: Cars for sale and every desk, at the foot of the results and in the "no cars found" state, prefilled from the
+  buyer's filters. Needs a budget (up to) plus a body type or a make; province and the filters' model, condition and
+  minimum price come along. A request made on a desk sends its car links through that desk.
+- Double opt-in: the buyer ticks consent and gets a confirmation email. The `/car-requests/?t=…` page has Confirm, Keep
+  and Stop as buttons (not links), so an email scanner opening the link changes nothing. Unconfirmed requests are
+  deleted after 7 days.
+- A request lasts 90 days. The last email before it ends (14 days or fewer left) offers "Keep my request" (90 more days).
+  Stopping or expiry removes the email address straight away; the criteria stay as anonymous demand data.
+- **Daily digest, not per listing.** The plan said "matching runs when a car is listed or imported". Built instead as one
+  job a day (07:40, `car_requests_daily` in Admin → Scheduled jobs): a big import never floods anyone, the importers
+  and car form don't change, and a buyer gets at most one email a day. Each run looks at cars listed from the last run up
+  to the start of this one (database clock), so nothing falls between runs; a car is never sent twice. At most 6 cars per
+  email ("and N more" with a link to all matches). A failed send is retried the next day.
+- Every buyer email (`includes/buyer_mail.php`) has an unsubscribe link and `List-Unsubscribe` / one-click headers
+  (Gmail and Yahoo require them for bulk senders), a plain-text version and an hourly limit per IP.
+- Limits: 4 requests a minute and 6 confirmation emails an hour per IP, at most 5 open requests per email address, a hidden honeypot field.
+- The form renders nothing, the API refuses and the job does nothing until 0036 has run.
 
 ## Open questions for Sfiso
 - Car requests are demand data. Showing dealers and brokers anonymised demand ("14 buyers want a bakkie under R350k in

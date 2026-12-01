@@ -839,6 +839,7 @@ select.pub-form-input {
 .pub-alert--error { color: #991b1b; background: var(--red-bg); border-color: var(--red-b); }
 .pub-alert--warn  { color: #92400e; background: var(--amb-bg); border-color: var(--amb-b); }
 .pub-alert--info  { color: var(--p-dark); background: var(--p-light); border-color: var(--p-b); }
+.pub-alert--success { color: #0b6b3a; background: #e6f6ed; border-color: #b7e4c7; }
 
 
 /* ══════════════════════════════════════
@@ -1602,4 +1603,62 @@ input[type="submit"][data-busy] { opacity: .78; }
 
 @media (prefers-reduced-motion: reduce) {
   .sd-nav-progress.is-on { animation: none; transform: scaleX(.6); }
+}
+
+
+/* ══════════════════════════════════════
+   COMPARE (buyer experience phase 4)
+   The toggle on car cards and car pages, and the tray that follows the buyer.
+   Behaviour: assets/js/public.js §Compare. Page: assets/css/compare.css.
+   ══════════════════════════════════════ */
+.vc__compare {
+  position: relative; z-index: 2; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px;
+  font: 600 13px/1 var(--sans); color: var(--text2); background: var(--white); border: 1px solid var(--border);
+  border-radius: var(--r-full); cursor: pointer; white-space: nowrap;
+}
+.vc__compare:hover { border-color: var(--border2); color: var(--text); }
+.vc__compare[aria-pressed="true"] { color: var(--p); background: var(--p-light); border-color: var(--p-b); }
+.vc__compare i { font-size: 12px; }
+@media (pointer: coarse) { .vc__compare { min-height: 44px; } }
+
+.cmp-tray {
+  position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: calc(var(--z-dropdown) + 10);
+  display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 24px); padding: 8px 8px 8px 16px;
+  color: #fff; background: var(--ink, #0f172a); border-radius: var(--r-full); box-shadow: var(--shadow-lg);
+  transform: translateX(-50%);
+}
+.cmp-tray[hidden] { display: none; }
+.cmp-tray__text { font-size: 14px; font-weight: 600; white-space: nowrap; }
+.cmp-tray .pub-btn { white-space: nowrap; }
+.cmp-tray__clear { min-width: 44px; min-height: 44px; color: rgba(255,255,255,.75); background: none; border: 0; border-radius: 50%; cursor: pointer; }
+.cmp-tray__clear:hover { color: #fff; background: rgba(255,255,255,.1); }
+.has-sticky-cta .cmp-tray { bottom: calc(84px + env(safe-area-inset-bottom)); }
+
+
+/* ══════════════════════════════════════
+   CAR REQUEST FORM (buyer experience phase 4)
+   views/partials/car-request-form.php, on Cars for sale and desk pages.
+   ══════════════════════════════════════ */
+.creq-form { margin-top: 28px; padding: 22px; background: var(--white); border: 1px solid var(--border); border-radius: var(--r-lg); }
+.creq-form--empty { margin-top: 16px; text-align: left; }
+.creq-form__intro { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 16px; }
+.creq-form__icon { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; font-size: 18px; color: var(--p); background: var(--p-light); border-radius: 50%; }
+.creq-form__title { font-size: 18px; font-weight: 700; color: var(--text); }
+.creq-form__sub { margin-top: 4px; font-size: 14px; color: var(--muted); line-height: 1.5; }
+.creq-form__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.creq-form__send { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 16px; align-items: end; margin-top: 2px; }
+.creq-form__email { grid-column: 1 / -1; max-width: 520px; margin-bottom: 0; }
+.creq-form__send .pub-btn { min-height: 48px; white-space: nowrap; }
+.creq-form__consent { display: flex; gap: 10px; align-items: flex-start; min-height: 44px; font-size: 13px; color: var(--text2); line-height: 1.5; cursor: pointer; }
+.creq-form__consent input { width: 20px; height: 20px; margin-top: 0; flex-shrink: 0; accent-color: var(--p); }
+.creq-form__msg { margin-top: 12px; padding: 10px 14px; font-size: 14px; border-radius: var(--r-md); }
+.creq-form__msg.is-ok { color: #0b6b3a; background: #e6f6ed; }
+.creq-form__msg.is-error { color: #9f1239; background: #fff1f2; }
+.creq-form__hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.creq-form.is-done .creq-form__grid, .creq-form.is-done .creq-form__send, .creq-form.is-done .creq-form__consent { display: none; }
+@media (max-width: 900px) { .creq-form__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) {
+  .creq-form { padding: 16px; }
+  .creq-form__send { grid-template-columns: minmax(0, 1fr); }
+  .creq-form__send .pub-btn { width: 100%; }
 }

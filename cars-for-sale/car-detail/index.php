@@ -776,6 +776,12 @@ ob_start();
         <i class="fa-<?= $isWishlisted ? 'solid' : 'regular' ?> fa-heart" aria-hidden="true"></i>
         <span data-wishlist-label><?= $isWishlisted ? 'Saved' : 'Save' ?></span>
       </button>
+      <?php if ($isAvailable): ?>
+      <button class="pub-btn pub-btn-ghost pub-btn-sm cd-compare" type="button" data-compare="<?= (int) $car['id'] ?>"
+              data-compare-desk="<?= $isPlatformCar ? '' : $e($deskSlug) ?>" aria-pressed="false" aria-label="Compare <?= $e($carNameOnly) ?>">
+        <i class="fa-solid fa-scale-balanced" aria-hidden="true"></i> <span data-compare-label>Compare</span>
+      </button>
+      <?php endif; ?>
       <button class="pub-btn pub-btn-ghost pub-btn-sm" type="button" data-share-open>
         <i class="fa-solid fa-arrow-up-from-bracket" aria-hidden="true"></i> Share
       </button>

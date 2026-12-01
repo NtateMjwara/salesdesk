@@ -176,6 +176,15 @@ if (!function_exists('sdVehicleCardUrl')) {
         <div class="vc__pm">est. <strong><?= $e(sdRand(round($monthly))) ?></strong> p/m</div>
         <?php endif; ?>
       </div>
+      <?php if (!empty($car['id']) && empty($opts['no_compare'])):
+        // Phase 4: Compare (kept in the buyer's browser, public.js §Compare). The desk in the card's link goes along,
+        // so the comparison links back through the same broker.
+        $cmpDesk = preg_match('#^/cars-for-sale/([a-z0-9][a-z0-9\-]*)/[^/]+/#', (string) parse_url($url, PHP_URL_PATH), $cm) && $cm[1] !== 'car' ? $cm[1] : ''; ?>
+      <button class="vc__compare" type="button" data-compare="<?= (int) $car['id'] ?>" data-compare-desk="<?= $e($cmpDesk) ?>"
+              aria-pressed="false" aria-label="Compare <?= $e($name) ?>">
+        <i class="fa-solid fa-scale-balanced" aria-hidden="true"></i> Compare
+      </button>
+      <?php endif; ?>
     </div>
 
     <?php if (!$compact && ($loc !== '' || $seller !== '')): ?>

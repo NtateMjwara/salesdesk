@@ -114,6 +114,7 @@ require_once '../includes/filter-whitelists.php';
 require_once '../includes/buyer_search.php';
 require_once '../includes/listing-helpers.php';   // SPEED: first desk per car for the cars on screen only
 require_once '../includes/cache.php';             // SPEED: filter options cached for 2 minutes
+require_once '../includes/car_requests.php';      // phase 4: the car request form
 
 applyCachePolicy('public');
 
@@ -1082,6 +1083,16 @@ ob_start();
         <a href="<?= htmlspecialchars($resetUrl) ?>" class="pub-btn pub-btn-primary browse-empty__reset">See all cars</a>
       </div>
 
+<?php
+// Phase 4: car request form, prefilled from the filters on this page.
+$crPrefill = ['make' => $make, 'model' => $searchX['model'] ?? '', 'body_type' => $bodyTypesSelected[0] ?? '',
+              'condition_type' => $condition, 'price_min' => $priceMin, 'price_max' => $priceMax, 'province' => $province];
+$crDeskId  = null;
+$crMakes   = array_keys($makes);
+$crPrices  = $pricePresets;
+?>
+      <?php $crEmpty = true; require __DIR__ . '/../views/partials/car-request-form.php'; ?>
+
       <?php else: ?>
 
       <div class="pub-browse-grid" id="carGrid" data-view-root>
@@ -1127,6 +1138,16 @@ ob_start();
         <?php endif; ?>
       </nav>
       <?php endif; ?>
+
+<?php
+// Phase 4: car request form, prefilled from the filters on this page.
+$crPrefill = ['make' => $make, 'model' => $searchX['model'] ?? '', 'body_type' => $bodyTypesSelected[0] ?? '',
+              'condition_type' => $condition, 'price_min' => $priceMin, 'price_max' => $priceMax, 'province' => $province];
+$crDeskId  = null;
+$crMakes   = array_keys($makes);
+$crPrices  = $pricePresets;
+?>
+      <?php $crEmpty = false; require __DIR__ . '/../views/partials/car-request-form.php'; ?>
 
       <p class="browse-foot-note">Showing <?= number_format($firstShown) ?>–<?= number_format($lastShown) ?> of <?= number_format($total) ?> cars. Monthly amounts are indicative finance estimates — the dealer or your bank will confirm a formal quote.</p>
 

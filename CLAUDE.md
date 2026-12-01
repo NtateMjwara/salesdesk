@@ -174,10 +174,11 @@ checks, nightly job) and step 3 (0040: push credit, `includes/credit.php`, EFT t
 Admin → Push credit) and step 4 (0041: pushing, `includes/pushes.php`, Push cars / Pushed cars pages, hourly renewals,
 no commission on pushed placements) and step 5 (0042: push earnings, `includes/push_earnings.php`, R500 monthly payouts
 in Admin → Payouts). Paid distribution can launch.
-**Payments on Stitch** (0043, `docs/decisions/payments-stitch.md`, built 1 Dec 2026): monthly plans by Stitch debit
-order / card, Pay now on top-ups and Enterprise and commission invoices, broker payouts sent by Stitch; PayFast kept
-for existing subscribers. Admin → Stitch checks the connection against Stitch's live schema (Subscriptions operation
-names still to confirm there). Buyer emails go through `includes/buyer_mail.php` (hourly limit per IP, unsubscribe headers).
+**Payments on Stitch Express** (0043, `docs/decisions/payments-stitch.md`, built 1 Dec 2026, rebuilt the same day for
+Stitch Express's REST API): Pay now on top-ups and Enterprise and commission invoices (payment links), monthly plans by
+card subscription once Stitch enables recurring payments (`STITCH_SUBSCRIPTIONS`), one `payment.paid` webhook plus a
+daily read-back; broker payouts stay EFT (Express can't pay third parties); PayFast kept for existing subscribers.
+Admin → Stitch: Check connection, Connect to Stitch. Buyer emails go through `includes/buyer_mail.php` (hourly limit per IP, unsubscribe headers).
 In progress: the **logged-in UX campaign** (`docs/ux/brief.md`, branch `claude/ux`). Phases 1 (design system, new app
 shell, UI kit), 2 (dealer and exec screens) and 3 (broker screens) are built. Phase 4 (admin) ships in two parts: part one
 (lists and detail pages, branch `claude/ux-admin`) and part two (Payouts, Plans, Dashboard, Audit, system pages and an

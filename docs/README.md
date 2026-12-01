@@ -19,7 +19,7 @@ migration numbers) and what's still open.
 | Doc | Covers |
 |---|---|
 | `decisions/plans-and-billing.md` | Plans, limits, entitlements, business orgs and networks, PayFast, invoicing, grace, VIP perks, pricing page |
-| `decisions/payments-stitch.md` | Payments on Stitch (decided and built 1 Dec 2026, 0043): monthly debit orders, Pay now on top-ups / invoices / commission invoices, Stitch payouts, PayFast for existing subscribers, Admin → Stitch, open items |
+| `decisions/payments-stitch.md` | Payments on Stitch Express (decided and built 1 Dec 2026, 0043): Pay now on top-ups / invoices / commission invoices, monthly card subscriptions, payouts stay EFT, PayFast for existing subscribers, Admin → Stitch, open items |
 | `decisions/dealer-workspace.md` | How admins work inside dealerships: principal / operator / delegate / viewer, money controls, delegation, unplaced execs |
 | `decisions/superadmin.md` | Superadmin vs admin powers, Users page, guardrails |
 | `decisions/desk-org-seo.md` | Attribution, desk/org titles, directory and hubs, canonical and noindex rules |

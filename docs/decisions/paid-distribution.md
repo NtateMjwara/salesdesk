@@ -236,7 +236,7 @@ which rewards brokers who can show real reach (followers, traffic, leads), not o
   `sdPushPayoutBlock()`; refusals are audited.
 - Every action is audited (`push_payout.scheduled`, `.paid`, `.failed`, `.retry_scheduled`, `.four_eyes_blocked`).
 - Table: `push_payouts`; columns `push_periods.fee_cents`, `net_cents`, `payout_id`.
-- Step 6 (0043): a superadmin can press "Pay with Stitch" on each monthly payout instead of recording an EFT.
+- Step 6 (0043): payouts stay EFT recorded by hand: SalesDesk's Stitch account is Stitch Express, which can't pay third parties (`payments-stitch.md`).
 
 ## Build plan (proposed 1 Dec 2026)
 
@@ -252,7 +252,7 @@ added when the money arrives. Stitch then replaces the manual steps.
 | 3 ✓ | Credit: balances for dealerships and execs, a ledger (top-ups, holds, charges, releases), EFT top-up invoices, statements; dealership lets execs spend its credit; superadmins award promotional credit | — |
 | 4 ✓ | Pushing: a directory of Pro and Elite desks (Elite first, filters, badges); push one or many cars to one or many desks; Elite pending list with accept / accept all / 3-day lapse; 30-day renewals job (brokers can stop renewal); "already on the desk" rule; no commission on a pushed car's lead for that desk | Steps 1, 3 |
 | 5 ✓ | Broker earnings: push earnings (minus 10%) on the Earnings page; R500 minimum, paid monthly; push earnings join Admin → Payouts | Step 4 |
-| 6 ✓ | Stitch: card / pay-by-bank top-ups and subscriptions, automatic payouts; retire PayFast (built 1 Dec 2026, 0043: `payments-stitch.md`) | A Stitch account and API access; open item 3 |
+| 6 ✓ | Stitch Express: top-ups and invoices paid online, card subscriptions; payouts stay EFT (Express can't pay brokers); retire PayFast (built 1 Dec 2026, 0043: `payments-stitch.md`) | A Stitch account and API access; open item 3 |
 
 Each of steps 1–5 is about the size of one buyer-experience phase, each with its own migration; step 6 is the largest
 and depends on Stitch onboarding. Steps 1, 2 and 3 can start now; nothing they need is still open.

@@ -16,7 +16,7 @@ if (sdStitchPaymentsOn() && ($_SESSION['user_role'] ?? '') !== 'admin'):   // cu
 <section class="inv-online" aria-labelledby="invOnlineTitle">
   <div>
     <h2 id="invOnlineTitle">Pay online</h2>
-    <p>Pay <?= htmlspecialchars('R ' . number_format($payAmountCents / 100, 2, '.', ',')) ?> now from your bank account (Pay by Bank), securely through Stitch. It’s marked paid straight away.</p>
+    <p>Pay <?= htmlspecialchars('R ' . number_format($payAmountCents / 100, 2, '.', ',')) ?> now online, securely through Stitch (card, or another way Stitch offers you). It’s marked paid straight away.</p>
     <?php if ($payBusy): ?><p class="inv-online__note">You started a payment a few minutes ago. If you finished it, it’s confirmed shortly; you won’t be charged twice.</p><?php endif; ?>
   </div>
   <form method="post" action="/app/billing/stitch-pay">

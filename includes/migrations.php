@@ -48,7 +48,7 @@ const SD_MIGRATIONS = [
     '0040_push_credit.sql'                  => 'Paid distribution step 3: push credit for businesses and execs (EFT top-ups, statements, exec limits)',
     '0041_pushes.sql'                       => 'Paid distribution step 4: pushing cars to brokers\' desks (placements, renewals, no commission on pushed cars)',
     '0042_push_payouts.sql'                 => 'Paid distribution step 5: brokers\' push earnings (after the 10% fee) and monthly payouts from R500',
-    '0043_stitch.sql'                       => 'Payments move to Stitch: monthly debit orders, pay invoices and top-ups online, broker payouts (PayFast kept for existing subscribers)',
+    '0043_stitch.sql'                       => 'Payments move to Stitch: pay invoices and top-ups online, monthly card subscriptions (PayFast kept for existing subscribers)',
 ];
 
 /**

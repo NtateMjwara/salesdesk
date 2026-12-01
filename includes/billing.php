@@ -153,10 +153,10 @@ function sdSubIsOnline(?array $sub): bool
     return $sub && in_array((string) ($sub['provider'] ?? ''), SD_BILLING_ONLINE_PROVIDERS, true) && sdSubscriptionGrants($sub);
 }
 
-/** 0043: "debit order or card (Stitch)" / "card (PayFast)". */
+/** 0043: "by card (Stitch)" / "by card (PayFast)". */
 function sdBillingMethodLabel(?array $sub): string
 {
-    return ($sub['provider'] ?? '') === 'stitch' ? 'by debit order or card (Stitch)' : 'by card (PayFast)';
+    return ($sub['provider'] ?? '') === 'stitch' ? 'by card (Stitch)' : 'by card (PayFast)';
 }
 
 /** URLs PayFast needs (also shown in Admin → Plans → Billing). */
@@ -329,7 +329,7 @@ function sdBillingStartCheckout(string $type, int $accountId, string $planCode, 
     $provider = sdBillingProvider();
     $pdo      = Database::getInstance();
     if ($provider === 'stitch') {
-        // 0043: Stitch Subscriptions. The customer approves a monthly debit order or card on Stitch's page.
+        // 0043: a Stitch Express card subscription. The customer saves their card on Stitch's page.
         $pdo->prepare("
             INSERT INTO billing_checkouts (m_payment_id, account_type, account_id, plan_id, amount_cents, recurring_cents, user_id, provider, status, created_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, 'stitch', 'started', NOW())

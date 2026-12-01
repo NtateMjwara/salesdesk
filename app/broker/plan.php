@@ -235,7 +235,7 @@ ob_start();
         Upgrade to <?= htmlspecialchars($p['name']) ?>
       </button>
     </form>
-    <p class="plan-option__fine"><?= sdBillingProvider() === 'stitch' ? 'Pay monthly by debit order or card through Stitch. Cancel any time.' : 'Pay monthly by card through PayFast. Cancel any time.' ?></p>
+    <p class="plan-option__fine"><?= sdBillingProvider() === 'stitch' ? 'Pay monthly by card through Stitch. Cancel any time.' : 'Pay monthly by card through PayFast. Cancel any time.' ?></p>
     <?php endif; ?>
     <?php elseif ($isUp && $requested): ?>
     <button class="ui-btn ui-btn--secondary plan-option__cta" type="button" disabled>

@@ -1284,7 +1284,7 @@ HTML;
     if (sdStitchOn() && !empty($commission['id'])) {
         $payUrl    = htmlspecialchars(SITE_URL . '/app/billing/commission?id=' . (int) $commission['id']);
         $payOnline = '<p style="margin:0 0 16px;"><a href="' . $payUrl . '" style="display:inline-block;background:#0f4c9e;color:#fff;font-size:15px;'
-                   . 'font-weight:600;padding:12px 26px;border-radius:8px;text-decoration:none;">Pay now from your bank account</a></p>';
+                   . 'font-weight:600;padding:12px 26px;border-radius:8px;text-decoration:none;">Pay now online</a></p>';
     }
 
     $body = <<<HTML

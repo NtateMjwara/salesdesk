@@ -1,237 +1,224 @@
 <?php
 /**
- * SalesDesk — Monthly plans on Stitch Subscriptions (0043).
+ * SalesDesk — Monthly plans on Stitch Express card subscriptions (0043; rebuilt for Express on 1 Dec 2026).
  * Spec: docs/decisions/payments-stitch.md §Monthly plans.
  *
- * Sfiso (1 Dec 2026): broker Pro / Elite and Business Pro are collected by Stitch every month (debit order or card,
- * whichever the customer chooses on Stitch's page). Customers already on PayFast stay on PayFast until their
- * subscription ends; every new sign-up uses Stitch once it's set up.
+ * Sfiso (1 Dec 2026): broker Pro / Elite and Business Pro are charged by Stitch every month. Stitch Express offers
+ * CARD subscriptions (no debit orders), and only once Stitch has switched on the client_recurringpaymentconsentrequest
+ * scope for the account; SalesDesk uses them when stitch.config.php says define('STITCH_SUBSCRIPTIONS', true). Until
+ * then new sign-ups stay on PayFast. Customers already on PayFast stay there until their subscription ends.
  *
  * FLOW (the same billing_checkouts / subscriptions rows as PayFast, provider 'stitch')
- *   1. Upgrade   sdBillingStartCheckout() → sdStitchStartSubscription(): a Stitch subscription plan for the plan and
- *                its price (made once, kept in stitch_plans), then a subscription collection for this customer
- *                (contractReference = our checkout ref, collected monthly on today's day of the month).
- *   2. Approve   /app/billing/pay?ref= sends them to Stitch's page to approve the debit order or card.
- *   3. Webhooks  /api/billing/stitch-webhook → sdStitchHandleSubscriptionEvent():
- *                  collection approved (SubscriptionCollectionActive) → on the plan now, paid-through
- *                      SD_STITCH_FIRST_DEBIT_DAYS ahead, so the first collection can clear
- *                  a collection succeeded (TransactionSuccess)          → paid-through moves on a month (+ grace)
- *                  a collection failed (TransactionFailure)             → past_due (plan kept to the paid-through date)
- *                  cancelled (SubscriptionCollectionCancelled)          → runs to the paid-through date, then Free
- *                  expired before approval                               → checkout expired
- *                Each collection is logged in billing_events (provider 'stitch') for the billing reports.
- *   4. Cancel    sdBillingCancel() → sdStitchCancelSubscription().
+ *   1. Upgrade   sdBillingStartCheckout() → sdStitchStartSubscription(): POST /api/v1/subscriptions with the first
+ *                month's price as initialAmount (charged when the customer saves their card), the monthly price as
+ *                amount, recurring monthly from a month today (startDate, byMonthDay). Stitch's id and page are kept
+ *                on the checkout; merchantReference = our checkout reference.
+ *   2. Approve   /app/billing/pay?ref= sends them to Stitch's page; they come back to /app/billing/stitch-return.
+ *   3. Express sends ONE webhook, payment.paid (type SUBSCRIPTION, subscriptionId). Everything else is read back:
+ *                  return page / daily job: subscription AUTHORISED   → on the plan, paid through the first monthly date
+ *                  payment.paid (webhook, or the daily job's catch-up)  → first payment logged / paid-through moves on a month
+ *                  daily job: FAILED_AND_WILL_RETRY → past_due, the customer is told Stitch will try again
+ *                  daily job: FAILED (Stitch retried daily for 3 days and stopped for good) → past_due and ending: the
+ *                      plan stays on to the paid-through date, then Free; the customer is asked to subscribe again
+ *                  daily job: CANCELLED / EXPIRED                       → runs to the paid-through date, then Free
+ *                Each payment is logged in billing_events (provider 'stitch', pf_payment_id = Stitch's payment id, which
+ *                also stops a payment being counted twice).
+ *   4. Cancel    sdBillingCancel() → POST /api/v1/subscriptions/{id}/cancel.
  *   5. Lapse     unchanged: sdBillingLapse() ends anything past its paid-through date.
- *
- * Stitch's public docs give the fields of these operations but not their names. The names below are checked by
- * Admin → Stitch → "Check connection" against Stitch's live schema before anyone is charged.
  */
 
 declare(strict_types=1);
 
 require_once __DIR__ . '/stitch.php';
 
-const SD_STITCH_FIRST_DEBIT_DAYS = 7;   // after approval, time for the first collection to clear
-const SD_STITCH_APPROVE_HOURS    = 24;  // the customer must approve within this
+const SD_STITCH_APPROVE_HOURS = 24;   // an unapproved sign-up is dropped (and cancelled at Stitch) after this
 const SD_STITCH_SORRY = 'Paying online isn’t available right now. Please try again in a few minutes, or contact us and we’ll sort it out.';
 
-const SD_STITCH_GQL_PLAN_CREATE = 'mutation CreateSubscriptionPlan($input: SubscriptionPlanCreateInput!) {
-    clientSubscriptionPlanCreate(input: $input) { subscriptionPlan { id active } }
-}';
-const SD_STITCH_GQL_COLLECTION_CREATE = 'mutation CreateSubscriptionCollection($input: SubscriptionCollectionCreateInput!) {
-    clientSubscriptionCollectionCreate(input: $input) { subscriptionCollection { id url } }
-}';
-const SD_STITCH_GQL_COLLECTION_CANCEL = 'mutation CancelSubscriptionCollection($input: SubscriptionCollectionCancelInput!) {
-    clientSubscriptionCollectionCancel(input: $input) { subscriptionCollection { id } }
-}';
-
-/** New monthly sign-ups go to Stitch? (Settings + 0043 + the 0022 billing tables.) */
+/** New monthly sign-ups go to Stitch? (Settings + subscriptions switched on + 0043 + the 0022 billing tables.) */
 function sdStitchBillingOn(): bool
 {
-    return sdStitchOn() && function_exists('sdBillingReady') && sdBillingReady();
+    return sdStitchOn() && sdStitchSubscriptionsEnabled() && function_exists('sdBillingReady') && sdBillingReady();
 }
 
-/** The Stitch subscription plan for one of our plans at a price (made on first use). */
-function sdStitchPlanFor(array $plan, int $amountCents): array
+/** The day each month the card is charged: today's, or the 28th at the end of a month (so every month has it). */
+function sdStitchChargeDay(?int $day = null): int
 {
-    $pdo = Database::getInstance();
-    $st  = $pdo->prepare("SELECT stitch_plan_id FROM stitch_plans WHERE plan_id = ? AND amount_cents = ?");
-    $st->execute([(int) $plan['id'], $amountCents]);
-    if ($id = $st->fetchColumn()) {
-        return [true, (string) $id];
-    }
-    $ref = 'sd-plan-' . (int) $plan['id'] . '-' . $amountCents;
-    [$ok, $res] = sdStitchGql('subscriptions', SD_STITCH_GQL_PLAN_CREATE, ['input' => [
-        'nonce'         => $ref,
-        'planReference' => $ref,
-        'planName'      => mb_substr('SalesDesk ' . $plan['name'], 0, 40),   // may appear on the customer's bank statement
-        'amount'        => sdStitchMoney($amountCents),
-        'billingModel'  => 'fixed',
-        'frequency'     => 'monthly',
-        'due'           => ['period' => 'days', 'periodValue' => SD_BILLING_GRACE_DAYS],
-    ]]);
-    if (!$ok) {
-        return [false, $res];
-    }
-    $sid = (string) ($res['clientSubscriptionPlanCreate']['subscriptionPlan']['id'] ?? '');
-    if ($sid === '') {
-        return [false, 'Stitch didn’t return a plan id.'];
-    }
-    $pdo->prepare("INSERT INTO stitch_plans (plan_id, amount_cents, stitch_plan_id, created_at) VALUES (?, ?, ?, NOW())
-                   ON DUPLICATE KEY UPDATE stitch_plan_id = VALUES(stitch_plan_id)")->execute([(int) $plan['id'], $amountCents, $sid]);
-    return [true, $sid];
+    return min($day ?? (int) date('j'), 28);
 }
 
 /**
- * Creates the customer's subscription collection for a checkout (provider 'stitch'). Stores Stitch's collection id
- * and approval page on the checkout.
+ * Creates the customer's Stitch subscription for a checkout (provider 'stitch'). Stores Stitch's id and page on it.
  *
  * @return array{0:bool,1:string} [ok, error]
  */
 function sdStitchStartSubscription(array $checkout): array
 {
-    $pdo  = Database::getInstance();
-    $plan = sdPlans(null, true)[(int) $checkout['plan_id']] ?? null;
-    if (!$plan) {
-        return [false, 'That plan isn’t available.'];
-    }
-    $u = $pdo->prepare("SELECT u.email, p.first_name, p.last_name, p.phone FROM users u LEFT JOIN profiles p ON p.user_id = u.id WHERE u.id = ?");
+    $pdo = Database::getInstance();
+    $u   = $pdo->prepare("SELECT u.email, p.first_name, p.last_name FROM users u LEFT JOIN profiles p ON p.user_id = u.id WHERE u.id = ?");
     $u->execute([(int) $checkout['user_id']]);
     $u = $u->fetch();
-    $phone = preg_replace('/[^\d+]/', '', (string) ($u['phone'] ?? ''));
-    if (!$u || strlen($phone) < 9) {
-        return [false, 'Add your mobile number in Settings first: Stitch needs it to set up the debit order.'];
+    if (!$u || !filter_var((string) $u['email'], FILTER_VALIDATE_EMAIL)) {
+        return [false, 'Your account needs a valid email address first.'];
     }
-    [$ok, $planId] = sdStitchPlanFor($plan, (int) $checkout['recurring_cents']);
+    $day   = sdStitchChargeDay();
+    $next  = (new DateTimeImmutable('now', new DateTimeZone('Africa/Johannesburg')))->modify('first day of next month');
+    $start = $next->setDate((int) $next->format('Y'), (int) $next->format('n'), $day)->setTime(0, 0);   // first monthly charge
+    $name  = trim((string) ($u['first_name'] ?? '') . ' ' . (string) ($u['last_name'] ?? ''));
+    if (mb_strlen($name) < 2) {
+        $name = (string) strstr((string) $u['email'], '@', true);
+    }
+    [$ok, $res] = sdStitchApi('subscriptions', 'POST', '/api/v1/subscriptions', [
+        'amount'            => (int) $checkout['recurring_cents'],
+        'initialAmount'     => (int) $checkout['amount_cents'],
+        'merchantReference' => sdStitchReference((string) $checkout['m_payment_id']),
+        'startDate'         => $start->format('Y-m-d\TH:i:sP'),
+        'payerFullName'     => mb_substr($name, 0, 20),   // Stitch allows 20
+        'email'             => (string) $u['email'],
+        'payerId'           => $checkout['account_type'] . '-' . (int) $checkout['account_id'],
+        'recurrence'        => ['frequency' => 'MONTHLY', 'interval' => 1, 'byMonthDay' => $day],
+    ]);
     if (!$ok) {
-        error_log('[SalesDesk Stitch] subscription plan: ' . $planId);
+        error_log('[SalesDesk Stitch] subscription: ' . $res);
         return [false, SD_STITCH_SORRY];
     }
-    $day = (int) date('j');
-    [$ok, $res] = sdStitchGql('subscriptions', SD_STITCH_GQL_COLLECTION_CREATE, ['input' => [
-        'nonce'              => (string) $checkout['m_payment_id'],
-        'contractReference'  => (string) $checkout['m_payment_id'],
-        'subscriptionPlanId' => $planId,
-        'payerInformation'   => [
-            'payerId'      => $checkout['account_type'] . '-' . (int) $checkout['account_id'],
-            'fullName'     => trim(($u['first_name'] ?? '') . ' ' . ($u['last_name'] ?? '')) ?: (string) $u['email'],
-            'mobileNumber' => $phone,
-            'email'        => (string) $u['email'],
-        ],
-        'expireAt'           => gmdate('Y-m-d\TH:i:s.000\Z', time() + SD_STITCH_APPROVE_HOURS * 3600),
-        'collectionDay'      => $day > 28 ? 99 : $day,   // 99 = the last day of the month
-    ]]);
-    if (!$ok) {
-        error_log('[SalesDesk Stitch] subscription collection: ' . $res);
-        return [false, SD_STITCH_SORRY];
-    }
-    $col = (array) ($res['clientSubscriptionCollectionCreate']['subscriptionCollection'] ?? []);
-    $url = (string) ($col['url'] ?? ($res['clientSubscriptionCollectionCreate']['url'] ?? ''));
-    if (empty($col['id']) || $url === '') {
-        error_log('[SalesDesk Stitch] subscription collection: no id / url in ' . json_encode($res));
+    $sub = (array) ($res['subscription'] ?? $res);
+    if (empty($sub['id']) || empty($sub['url'])) {
+        error_log('[SalesDesk Stitch] subscription: no id / url in ' . json_encode($res));
         return [false, SD_STITCH_SORRY];
     }
     $pdo->prepare("UPDATE billing_checkouts SET provider_ref = ?, redirect_url = ? WHERE id = ?")
-        ->execute([mb_substr((string) $col['id'], 0, 120), $url, (int) $checkout['id']]);
+        ->execute([mb_substr((string) $sub['id'], 0, 120), (string) $sub['url'], (int) $checkout['id']]);
     return [true, ''];
 }
 
-/** Where /app/billing/pay sends the customer for a Stitch checkout. */
+/** Where /app/billing/pay sends the customer for a Stitch checkout (the session remembers which checkout it was). */
 function sdStitchCheckoutRedirect(array $checkout): ?string
 {
     if (empty($checkout['redirect_url'])) {
         return null;
     }
-    $back = rtrim(SITE_URL, '/') . '/app/billing/stitch-return?checkout=' . rawurlencode((string) $checkout['m_payment_id']);
-    $url  = (string) $checkout['redirect_url'];
-    return $url . (str_contains($url, '?') ? '&' : '?') . 'redirect_uri=' . rawurlencode($back);
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        $_SESSION['stitch_return'] = ['checkout', (string) $checkout['m_payment_id']];   // see sdStitchRememberPayment()
+    }
+    return sdStitchWithReturn((string) $checkout['redirect_url']);
 }
 
-/** Cancel a customer's collection at Stitch (the plan runs to its paid-through date). */
-function sdStitchCancelSubscription(array $sub, string $reason): array
+/** Cancel a customer's subscription at Stitch (the plan runs to its paid-through date). */
+function sdStitchCancelSubscription(array $sub, string $reason = ''): array
 {
-    [$ok, $res] = sdStitchGql('subscriptions', SD_STITCH_GQL_COLLECTION_CANCEL, ['input' => ['id' => (string) $sub['provider_ref'], 'reason' => mb_substr($reason, 0, 200)]]);
-    return $ok ? [true, ''] : [false, $res];
+    [$ok, $res, $code] = sdStitchApi('subscriptions', 'POST', '/api/v1/subscriptions/' . rawurlencode((string) $sub['provider_ref']) . '/cancel', []);
+    if ($ok || $code === 404) {   // 404: nothing left to cancel at Stitch
+        return [true, ''];
+    }
+    return [false, $res];
 }
-
-// ── Webhooks ─────────────────────────────────────────────────
-
-const SD_STITCH_SUB_STATES = ['SubscriptionCollectionActive', 'SubscriptionCollectionCancelled', 'SubscriptionCollectionExpired',
-                              'SubscriptionCollectionPending', 'TransactionSuccess', 'TransactionFailure', 'TransactionPending'];
 
 /**
- * A `collection`, `payment-consent-request` or `transaction` webhook about a subscription.
- * Payload shapes vary, so the collection id, our reference and the state are looked for anywhere in it.
+ * Stitch subscriptions created since $since (Express has no "get one subscription" call; the list is searched).
+ *
+ * @return array{0:bool,1:array|string} [ok, [id => subscription] or error]
  */
-function sdStitchHandleSubscriptionEvent(array $payload): string
+function sdStitchSubscriptionsSince(?string $since = null): array
 {
-    $flat  = sdStitchFlatten($payload);
-    $state = sdStitchState($flat, SD_STITCH_SUB_STATES);
-    $type  = (string) ($payload['type'] ?? '');
-    if ($state === null) {
-        $raw = strtolower((string) (sdStitchPick($flat, ['status', 'state']) ?? ''));
-        $state = match (true) {
-            $type === 'transaction' && in_array($raw, ['success', 'successful', 'completed', 'complete'], true) => 'TransactionSuccess',
-            $type === 'transaction' && in_array($raw, ['failure', 'failed'], true)                              => 'TransactionFailure',
-            in_array($raw, ['active', 'approved'], true)                                                        => 'SubscriptionCollectionActive',
-            in_array($raw, ['cancelled', 'canceled'], true)                                                     => 'SubscriptionCollectionCancelled',
-            $raw === 'expired'                                                                                 => 'SubscriptionCollectionExpired',
-            default                                                                                            => null,
-        };
+    $q = '?limit=500' . ($since !== null ? '&startTime=' . rawurlencode((new DateTimeImmutable($since))->modify('-10 minutes')->format('Y-m-d\TH:i:sP')) : '');
+    [$ok, $res] = sdStitchApi('subscriptions', 'GET', '/api/v1/subscriptions' . $q);
+    if (!$ok) {
+        return [false, $res];
     }
-    if ($state === null) {
-        return 'ignored: no subscription state';
+    $out = [];
+    foreach ((array) ($res['subscriptions'] ?? []) as $s) {
+        if (is_array($s) && !empty($s['id'])) {
+            $out[(string) $s['id']] = $s;
+        }
     }
-    $colId = sdStitchPick($flat, ['subscriptionCollectionId', 'collectionId']);
-    if ($colId === null && $type !== 'transaction') {
-        $colId = isset($payload['data']['id']) ? (string) $payload['data']['id'] : sdStitchPick($flat, ['id']);
-    }
-    $contract = sdStitchPick($flat, ['contractReference']);
-    $pdo = Database::getInstance();
+    return [true, $out];
+}
 
+/**
+ * Back from Stitch (return page): if the customer approved, they're on the plan now. Returns the subscription's status
+ * at Stitch ('' if it couldn't be read).
+ */
+function sdStitchSyncCheckout(array $checkout): string
+{
+    if (($checkout['provider'] ?? '') !== 'stitch' || empty($checkout['provider_ref'])) {
+        return '';
+    }
+    [$ok, $subs] = sdStitchSubscriptionsSince((string) $checkout['created_at']);
+    $s = $ok ? ($subs[(string) $checkout['provider_ref']] ?? null) : null;
+    if (!$s) {
+        return '';
+    }
+    $status = strtoupper((string) ($s['status'] ?? ''));
+    if ($status === 'AUTHORISED' && $checkout['status'] === 'started') {
+        sdStitchSubActivate($checkout, (string) $checkout['provider_ref'], (string) ($s['startDate'] ?? ''));
+    }
+    return $status;
+}
+
+// ── payment.paid for a subscription ──────────────────────────
+
+/** The checkout and subscription rows for a Stitch subscription id (or our merchantReference). */
+function sdStitchSubRows(?string $subId, ?string $merchantRef = null): array
+{
+    $pdo = Database::getInstance();
     $checkout = null;
-    if ($contract !== null) {
-        $st = $pdo->prepare("SELECT * FROM billing_checkouts WHERE m_payment_id = ? AND provider = 'stitch' LIMIT 1");
-        $st->execute([$contract]);
-        $checkout = $st->fetch() ?: null;
-    }
-    if (!$checkout && $colId !== null) {
+    if ($subId) {
         $st = $pdo->prepare("SELECT * FROM billing_checkouts WHERE provider = 'stitch' AND provider_ref = ? ORDER BY id DESC LIMIT 1");
-        $st->execute([$colId]);
+        $st->execute([$subId]);
         $checkout = $st->fetch() ?: null;
     }
-    $colId ??= $checkout['provider_ref'] ?? null;
+    if (!$checkout && $merchantRef && preg_match('/^[0-9a-f\-]{36}$/', $merchantRef)) {
+        $st = $pdo->prepare("SELECT * FROM billing_checkouts WHERE provider = 'stitch' AND m_payment_id = ? LIMIT 1");
+        $st->execute([$merchantRef]);
+        $checkout = $st->fetch() ?: null;
+    }
+    $subId = $subId ?: ($checkout['provider_ref'] ?? null);
     $sub = null;
-    if ($colId !== null) {
+    if ($subId) {
         $st = $pdo->prepare("SELECT * FROM subscriptions WHERE provider = 'stitch' AND provider_ref = ? LIMIT 1");
-        $st->execute([$colId]);
+        $st->execute([$subId]);
         $sub = $st->fetch() ?: null;
     }
+    return [$checkout, $sub, $subId];
+}
+
+/**
+ * A payment Stitch took for a subscription (from a verified payment.paid webhook, or the daily catch-up).
+ * Counted once per Stitch payment id.
+ */
+function sdStitchSubPayment(?string $subId, ?string $merchantRef, string $paymentId, ?int $amount): string
+{
+    [$checkout, $sub, $subId] = sdStitchSubRows($subId, $merchantRef);
     if (!$checkout && !$sub) {
         return 'ignored: unknown subscription';
     }
-    $amount = null;
-    foreach (['amount', 'amount.quantity'] as $k) {
-        foreach ($flat as $path => $v) {
-            if (str_ends_with((string) $path, $k) && is_numeric($v)) {
-                $amount = (int) round(((float) $v) * 100);
-                break 2;
-            }
+    $pdo = Database::getInstance();
+    if ($paymentId !== '') {
+        $st = $pdo->prepare("SELECT 1 FROM billing_events WHERE provider = 'stitch' AND pf_payment_id = ? LIMIT 1");
+        $st->execute([mb_substr($paymentId, 0, 40)]);
+        if ($st->fetchColumn()) {
+            return 'ignored: payment already counted';
         }
     }
-    $txId = $type === 'transaction' ? (sdStitchPick($flat, ['transactionId']) ?? (isset($payload['data']['id']) ? (string) $payload['data']['id'] : null)) : null;
-
-    return match ($state) {
-        'SubscriptionCollectionActive'    => $sub ? 'ignored: already active' : sdStitchSubActivate($checkout, (string) $colId, false),
-        'TransactionSuccess'              => sdStitchSubPaid($sub, $checkout, (string) $colId, $amount, $txId),
-        'TransactionFailure'              => sdStitchSubFailed($sub, $checkout, $txId),
-        'SubscriptionCollectionCancelled' => sdStitchSubCancelled($sub, $checkout),
-        'SubscriptionCollectionExpired'   => sdStitchSubExpired($checkout),
-        default                           => 'ignored: ' . $state,
-    };
+    if (!$sub) {
+        // Paid before the return page / daily job saw the approval: put them on the plan now.
+        $r = sdStitchSubActivate($checkout, (string) $subId, null);
+        sdStitchBillingEvent(null, $checkout, 'COMPLETE', $amount, 'first payment', $paymentId);
+        return $r === 'activated' ? 'activated (first payment)' : $r;
+    }
+    $st = $pdo->prepare("SELECT COUNT(*) FROM billing_events WHERE provider = 'stitch' AND token = ? AND payment_status = 'COMPLETE'");
+    $st->execute([mb_substr((string) $subId, 0, 64)]);
+    $first = (int) $st->fetchColumn() === 0 && strtotime((string) $sub['started_at']) > time() - 5 * 86400;
+    if ($first) {
+        // The first month (initialAmount), taken when the card was saved: the plan already runs to the first monthly date.
+        $pdo->prepare("UPDATE subscriptions SET last_payment_at = NOW(), updated_at = NOW() WHERE id = ?")->execute([(int) $sub['id']]);
+        sdStitchBillingEvent($sub, $checkout, 'COMPLETE', $amount, 'first payment', $paymentId);
+        return 'first payment';
+    }
+    return sdStitchSubPaid($sub, $checkout, $amount, $paymentId);
 }
 
-/** Logs a collection in billing_events (for Admin → Plans and the "received in 30 days" figure). */
+/** Logs a payment / change in billing_events (for Admin → Plans and the "received in 30 days" figure). */
 function sdStitchBillingEvent(?array $sub, ?array $checkout, string $status, ?int $amount, string $outcome, ?string $txId): void
 {
     $acct = $sub ?: $checkout;
@@ -241,7 +228,7 @@ function sdStitchBillingEvent(?array $sub, ?array $checkout, string $status, ?in
                                         signature_ok, source_ok, amount_ok, server_ok, outcome, payload, created_at)
             VALUES ('stitch', ?, ?, ?, ?, ?, ?, ?, 1, 1, 1, 1, ?, NULL, NOW())
         ")->execute([
-            $checkout['m_payment_id'] ?? null, $txId !== null ? mb_substr($txId, 0, 40) : null,
+            $checkout['m_payment_id'] ?? null, $txId !== null && $txId !== '' ? mb_substr($txId, 0, 40) : null,
             mb_substr((string) ($sub['provider_ref'] ?? $checkout['provider_ref'] ?? ''), 0, 64) ?: null,
             $status, $amount, $acct['account_type'] ?? null, isset($acct['account_id']) ? (int) $acct['account_id'] : null, mb_substr($outcome, 0, 80),
         ]);
@@ -250,35 +237,43 @@ function sdStitchBillingEvent(?array $sub, ?array $checkout, string $status, ?in
     }
 }
 
-/** The customer approved the debit order / card: on the plan now. $paid: the first collection already succeeded. */
-function sdStitchSubActivate(?array $checkout, string $colId, bool $paid): string
+/**
+ * The customer saved their card: on the plan now, paid through the first monthly charge date (+ grace).
+ * $startDate: Stitch's startDate for the subscription (null/'' = a month from today).
+ */
+function sdStitchSubActivate(?array $checkout, string $subId, ?string $startDate): string
 {
-    if (!$checkout || $colId === '') {
+    if (!$checkout || $subId === '') {
         return 'ignored: no checkout to activate';
     }
     $pdo    = Database::getInstance();
     $type   = (string) $checkout['account_type'];
     $id     = (int) $checkout['account_id'];
     $before = sdSubscription($type, $id);
-    if ($before && ($before['provider'] ?? '') === 'stitch' && $before['provider_ref'] === $colId) {
+    if ($before && ($before['provider'] ?? '') === 'stitch' && $before['provider_ref'] === $subId) {
         return 'ignored: already active';
     }
-    $end = $paid ? sdBillingPeriodEnd() : (new DateTimeImmutable('now'))->modify('+' . SD_STITCH_FIRST_DEBIT_DAYS . ' days')->format('Y-m-d 23:59:59');
+    try {
+        // The first monthly charge date as Stitch has it (in its own time zone), plus the usual grace.
+        $end = $startDate ? (new DateTimeImmutable($startDate))->modify('+' . SD_BILLING_GRACE_DAYS . ' days')->format('Y-m-d 23:59:59') : sdBillingPeriodEnd();
+    } catch (Throwable) {
+        $end = sdBillingPeriodEnd();
+    }
     $pdo->beginTransaction();
     try {
         $pdo->prepare("
             INSERT INTO subscriptions
                 (account_type, account_id, plan_id, status, started_at, current_period_end, provider, provider_ref,
                  amount_cents, cancel_at_period_end, last_payment_at, last_failed_at, note, updated_by, created_at, updated_at)
-            VALUES (?, ?, ?, 'active', NOW(), ?, 'stitch', ?, ?, 0, ?, NULL, 'Paid monthly (Stitch)', NULL, NOW(), NOW())
+            VALUES (?, ?, ?, 'active', NOW(), ?, 'stitch', ?, ?, 0, NOW(), NULL, 'Paid monthly by card (Stitch)', NULL, NOW(), NOW())
             ON DUPLICATE KEY UPDATE
                 plan_id = VALUES(plan_id), status = 'active', started_at = NOW(), current_period_end = VALUES(current_period_end),
                 provider = 'stitch', provider_ref = VALUES(provider_ref), amount_cents = VALUES(amount_cents),
-                cancel_at_period_end = 0, last_payment_at = VALUES(last_payment_at), last_failed_at = NULL,
+                cancel_at_period_end = 0, last_payment_at = NOW(), last_failed_at = NULL,
                 note = VALUES(note), updated_by = NULL, updated_at = NOW()
-        ")->execute([$type, $id, (int) $checkout['plan_id'], $end, $colId, (int) $checkout['recurring_cents'], $paid ? date('Y-m-d H:i:s') : null]);
+        ")->execute([$type, $id, (int) $checkout['plan_id'], $end, $subId, (int) $checkout['recurring_cents']]);
         $pdo->prepare("UPDATE billing_checkouts SET status = 'paid', provider_ref = ?, completed_at = NOW() WHERE id = ?")
-            ->execute([$colId, (int) $checkout['id']]);
+            ->execute([$subId, (int) $checkout['id']]);
         $pdo->commit();
     } catch (Throwable $e) {
         $pdo->rollBack();
@@ -287,30 +282,22 @@ function sdStitchSubActivate(?array $checkout, string $colId, bool $paid): strin
     $planCode = sdPlans(null, true)[(int) $checkout['plan_id']]['code'] ?? null;
     $oldCode  = $before ? (sdPlans()[(int) $before['plan_id']]['code'] ?? null) : (sdDefaultPlan($type)['code'] ?? null);
     writeAuditLog('plan.changed', sdAuditEntity($type), $id, ['plan' => $oldCode],
-        ['plan' => $planCode, 'status' => 'active', 'until' => $end, 'note' => 'Paid monthly (Stitch)'], null);
+        ['plan' => $planCode, 'status' => 'active', 'until' => $end, 'note' => 'Paid monthly by card (Stitch)'], null);
     sdBillingNotify($type, $id, 'You’re on ' . (sdPlans()[(int) $checkout['plan_id']]['name'] ?? 'your new plan'),
-        $paid ? 'Payment received. Your plan renews monthly until you cancel. Manage it on your Plan page.'
-              : 'Your debit order is set up. The first payment is collected shortly, then monthly until you cancel.');
+        'Payment received. Your card is charged monthly until you cancel. Manage it on your Plan page.');
     sdPlanChangedRecheck($type, $id);
     sdStitchBillingEvent(null, $checkout, 'APPROVED', null, 'activated', null);
     return 'activated';
 }
 
-/** A monthly collection succeeded. */
-function sdStitchSubPaid(?array $sub, ?array $checkout, string $colId, ?int $amount, ?string $txId): string
+/** A monthly payment went through. */
+function sdStitchSubPaid(array $sub, ?array $checkout, ?int $amount, string $paymentId): string
 {
-    if (!$sub) {
-        // Paid before (or without) the approval webhook arriving: put them on the plan now.
-        if ($checkout && $colId !== '') {
-            $r = sdStitchSubActivate($checkout, $colId, true);
-            sdStitchBillingEvent(null, $checkout, 'COMPLETE', $amount, $r === 'activated' ? 'activated' : $r, $txId);
-            return $r;
-        }
-        return 'ignored: no subscription for collection';
-    }
     $want = (int) $sub['amount_cents'];
     if ($amount !== null && $want > 0 && abs($amount - $want) > 1) {
-        sdStitchBillingEvent($sub, $checkout, 'COMPLETE', $amount, 'rejected: amount ' . $amount . ' ≠ ' . $want, $txId);
+        sdStitchBillingEvent($sub, $checkout, 'COMPLETE', $amount, 'rejected: amount ' . $amount . ' ≠ ' . $want, $paymentId);
+        sdStitchNotifySuperadmins('Subscription payment needs a look', 'Stitch took ' . formatZAR($amount / 100) . ' for a subscription priced at '
+            . formatZAR($want / 100) . '. The plan wasn’t extended; check it in Admin → Plans.', '/app/admin/plans');
         return 'rejected: amount ' . $amount . ' ≠ ' . $want;
     }
     Database::getInstance()->prepare("UPDATE subscriptions SET status = 'active', current_period_end = ?, last_payment_at = NOW(), last_failed_at = NULL, updated_at = NOW() WHERE id = ?")
@@ -318,49 +305,121 @@ function sdStitchSubPaid(?array $sub, ?array $checkout, string $colId, ?int $amo
     if ($sub['status'] === 'past_due') {
         sdBillingNotify((string) $sub['account_type'], (int) $sub['account_id'], 'Payment received', 'Thanks. Your plan is up to date again.');
     }
-    sdStitchBillingEvent($sub, $checkout, 'COMPLETE', $amount ?? $want, 'renewed', $txId);
+    sdStitchBillingEvent($sub, $checkout, 'COMPLETE', $amount ?? $want, 'renewed', $paymentId);
     return 'renewed';
 }
 
-/** A monthly collection failed: keep the plan until the paid-through date, flag it. */
-function sdStitchSubFailed(?array $sub, ?array $checkout, ?string $txId): string
+/** Stitch couldn't charge the card (after its own retries it stops for good): keep the plan to the paid-through date. */
+function sdStitchSubFailed(array $sub, ?array $checkout, bool $final): string
 {
-    if (!$sub) {
-        sdStitchBillingEvent(null, $checkout, 'FAILED', null, 'failed', $txId);
-        return 'failed';
+    if ($sub['status'] === 'past_due') {
+        // Already told "Stitch will try again"; tell them once more when Stitch stops trying.
+        $told = Database::getInstance()->prepare("SELECT COUNT(*) FROM billing_events WHERE provider = 'stitch' AND token = ? AND payment_status = 'FAILED'
+                                                  AND outcome = 'failed' AND created_at >= ?");
+        $told->execute([mb_substr((string) $sub['provider_ref'], 0, 64), (string) ($sub['last_failed_at'] ?? $sub['updated_at'])]);
+        if (!$final || (int) $told->fetchColumn() > 0) {
+            return 'ignored: already past due';
+        }
     }
-    Database::getInstance()->prepare("UPDATE subscriptions SET status = 'past_due', last_failed_at = NOW(), updated_at = NOW() WHERE id = ?")
-        ->execute([(int) $sub['id']]);
+    // Final: Stitch won't charge this subscription again, so it ends at the paid-through date (and they can subscribe again).
+    Database::getInstance()->prepare("UPDATE subscriptions SET status = 'past_due', last_failed_at = NOW(), cancel_at_period_end = IF(?, 1, cancel_at_period_end), updated_at = NOW() WHERE id = ?")
+        ->execute([$final ? 1 : 0, (int) $sub['id']]);
     sdBillingNotify((string) $sub['account_type'], (int) $sub['account_id'], 'Your payment didn’t go through',
-        'Stitch couldn’t collect this month’s payment. Your plan stays on until ' . date('j M Y', strtotime((string) $sub['current_period_end']))
-        . '. Make sure there’s money in the account, or cancel and subscribe again with another account on your Plan page.');
-    sdStitchBillingEvent($sub, $checkout, 'FAILED', null, 'failed', $txId);
+        'Stitch couldn’t charge your card this month. Your plan stays on until ' . date('j M Y', strtotime((string) $sub['current_period_end']))
+        . ($final ? '. After that you’re on Free: subscribe again on your Plan page to keep it (you can use another card).'
+                  : '. Stitch will try again over the next few days; make sure the card has money on it.'));
+    sdStitchBillingEvent($sub, $checkout, 'FAILED', null, $final ? 'failed' : 'failed, retrying', null);
     return 'failed';
 }
 
-function sdStitchSubCancelled(?array $sub, ?array $checkout): string
+function sdStitchSubCancelled(array $sub, ?array $checkout): string
 {
-    if (!$sub) {
-        if ($checkout && $checkout['status'] === 'started') {
-            Database::getInstance()->prepare("UPDATE billing_checkouts SET status = 'cancelled', completed_at = NOW() WHERE id = ?")->execute([(int) $checkout['id']]);
-        }
-        return 'cancelled';
+    if ((int) $sub['cancel_at_period_end']) {
+        return 'ignored: already cancelled';
     }
-    if (!(int) $sub['cancel_at_period_end']) {
-        Database::getInstance()->prepare("UPDATE subscriptions SET cancel_at_period_end = 1, updated_at = NOW() WHERE id = ?")->execute([(int) $sub['id']]);
-        writeAuditLog('plan.cancelled', sdAuditEntity((string) $sub['account_type']), (int) $sub['account_id'], null,
-            ['until' => $sub['current_period_end'], 'via' => 'stitch'], null);
-        sdBillingNotify((string) $sub['account_type'], (int) $sub['account_id'], 'Subscription cancelled',
-            'You won’t be charged again. Your plan stays on until ' . date('j M Y', strtotime((string) $sub['current_period_end'])) . ', then you’re on Free.');
-    }
+    Database::getInstance()->prepare("UPDATE subscriptions SET cancel_at_period_end = 1, updated_at = NOW() WHERE id = ?")->execute([(int) $sub['id']]);
+    writeAuditLog('plan.cancelled', sdAuditEntity((string) $sub['account_type']), (int) $sub['account_id'], null,
+        ['until' => $sub['current_period_end'], 'via' => 'stitch'], null);
+    sdBillingNotify((string) $sub['account_type'], (int) $sub['account_id'], 'Subscription cancelled',
+        'You won’t be charged again. Your plan stays on until ' . date('j M Y', strtotime((string) $sub['current_period_end'])) . ', then you’re on Free.');
     sdStitchBillingEvent($sub, $checkout, 'CANCELLED', null, 'cancelled', null);
     return 'cancelled';
 }
 
-function sdStitchSubExpired(?array $checkout): string
+// ── Daily (billing_daily) ────────────────────────────────────
+
+/**
+ * Express only sends payment.paid, so once a day SalesDesk reads back what changed: approvals the return page missed,
+ * failed and cancelled subscriptions, and any subscription payment whose webhook never arrived.
+ */
+function sdStitchReconcileSubscriptions(): array
 {
-    if ($checkout && $checkout['status'] === 'started') {
-        Database::getInstance()->prepare("UPDATE billing_checkouts SET status = 'expired', completed_at = NOW() WHERE id = ?")->execute([(int) $checkout['id']]);
+    if (!sdStitchOn() || !function_exists('sdBillingReady') || !sdBillingReady()) {
+        return ['Stitch subscriptions: not set up; nothing to do.'];
     }
-    return 'expired';
+    $pdo = Database::getInstance();
+    $hasAny = (int) $pdo->query("SELECT (SELECT COUNT(*) FROM subscriptions WHERE provider = 'stitch') + (SELECT COUNT(*) FROM billing_checkouts WHERE provider = 'stitch' AND status = 'started')")->fetchColumn();
+    if ($hasAny === 0) {
+        return ['Stitch subscriptions: none yet.'];
+    }
+    [$ok, $subs] = sdStitchSubscriptionsSince(null);
+    if (!$ok) {
+        return ['Stitch subscriptions: couldn’t read them from Stitch (' . $subs . ').'];
+    }
+    $lines = [];
+
+    // 1. Sign-ups: approved → on the plan; never approved → dropped.
+    foreach ($pdo->query("SELECT * FROM billing_checkouts WHERE provider = 'stitch' AND status = 'started' AND provider_ref IS NOT NULL")->fetchAll() as $c) {
+        $s = $subs[(string) $c['provider_ref']] ?? null;
+        $status = strtoupper((string) ($s['status'] ?? ''));
+        if ($status === 'AUTHORISED') {
+            $lines[] = '  checkout ' . $c['m_payment_id'] . ': ' . sdStitchSubActivate($c, (string) $c['provider_ref'], (string) ($s['startDate'] ?? ''));
+        } elseif (in_array($status, ['CANCELLED', 'EXPIRED', 'FAILED'], true)
+               || strtotime((string) $c['created_at']) < time() - SD_STITCH_APPROVE_HOURS * 3600) {
+            if (!in_array($status, ['CANCELLED', 'EXPIRED'], true)) {
+                sdStitchCancelSubscription(['provider_ref' => $c['provider_ref']]);   // so the old approval page can't be used later
+            }
+            $pdo->prepare("UPDATE billing_checkouts SET status = 'expired', completed_at = NOW() WHERE id = ? AND status = 'started'")->execute([(int) $c['id']]);
+            $lines[] = '  checkout ' . $c['m_payment_id'] . ': not approved, dropped';
+        }
+    }
+
+    // 2. Payments whose webhook never arrived (the last 3 days).
+    $since = (new DateTimeImmutable('-3 days'))->format('Y-m-d\TH:i:sP');
+    [$pok, $pays] = sdStitchApi('payments', 'GET', '/api/v1/payment?limit=500&startTime=' . rawurlencode($since));
+    if ($pok) {
+        foreach ((array) ($pays['payments'] ?? []) as $p) {
+            if (strtoupper((string) ($p['type'] ?? '')) !== 'SUBSCRIPTION' || empty($p['id'])) {
+                continue;
+            }
+            $r = sdStitchSubPayment(null, (string) ($p['merchantReference'] ?? ''), (string) $p['id'], isset($p['amount']) ? (int) $p['amount'] : null);
+            if (!str_starts_with($r, 'ignored')) {
+                $lines[] = '  payment ' . $p['id'] . ': ' . $r;
+            }
+        }
+    } else {
+        $lines[] = '  couldn’t read payments: ' . $pays;
+    }
+
+    // 3. Subscriptions that failed or were cancelled at Stitch.
+    $n = 0;
+    foreach ($pdo->query("SELECT * FROM subscriptions WHERE provider = 'stitch' AND status IN ('active','past_due') AND current_period_end > NOW()")->fetchAll() as $sub) {
+        $s = $subs[(string) $sub['provider_ref']] ?? null;
+        if (!$s) {
+            continue;
+        }
+        $n++;
+        $status = strtoupper((string) ($s['status'] ?? ''));
+        $r = match ($status) {
+            'FAILED'                => sdStitchSubFailed($sub, null, true),
+            'FAILED_AND_WILL_RETRY' => sdStitchSubFailed($sub, null, false),
+            'CANCELLED', 'EXPIRED'  => sdStitchSubCancelled($sub, null),
+            default                 => '',
+        };
+        if ($r !== '' && !str_starts_with($r, 'ignored')) {
+            $lines[] = '  subscription #' . $sub['id'] . ' (' . $status . '): ' . $r;
+        }
+    }
+    $lines[] = 'Stitch subscriptions: ' . $n . ' checked with Stitch.';
+    return $lines;
 }

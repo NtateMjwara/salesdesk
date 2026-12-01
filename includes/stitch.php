@@ -134,23 +134,61 @@ function sdStitchCents(mixed $amount): ?int
 
 // ── HTTP ─────────────────────────────────────────────────────
 
-/** @return array{0:int,1:string,2:string} [http code, body, curl error] */
-function sdStitchHttp(string $url, array $headers, string $body): array
+/**
+ * $body null = GET. Response headers (lower-case names) come back as the 4th item.
+ * @return array{0:int,1:string,2:string,3:array} [http code, body, curl error, headers]
+ */
+function sdStitchHttp(string $url, array $headers, ?string $body): array
 {
-    $ch = curl_init($url);
+    $resp = [];
+    $ch   = curl_init($url);
     curl_setopt_array($ch, [
-        CURLOPT_POST           => true,
-        CURLOPT_POSTFIELDS     => $body,
         CURLOPT_HTTPHEADER     => $headers,
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_TIMEOUT        => SD_STITCH_TIMEOUT,
         CURLOPT_CONNECTTIMEOUT => 10,
+        CURLOPT_HEADERFUNCTION => static function ($c, string $line) use (&$resp): int {
+            if (str_contains($line, ':')) {
+                [$k, $v] = explode(':', $line, 2);
+                $resp[strtolower(trim($k))] = trim($v);
+            }
+            return strlen($line);
+        },
     ]);
+    if ($body !== null) {
+        curl_setopt($ch, CURLOPT_POST, true);
+        curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
+    }
     $res  = curl_exec($ch);
     $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
     $err  = curl_error($ch);
     curl_close($ch);
-    return [$code, $res === false ? '' : (string) $res, $err];
+    return [$code, $res === false ? '' : (string) $res, $err, $resp];
+}
+
+/**
+ * What a refusal actually was: Stitch's own error, or a page from something in between (a firewall, Cloudflare,
+ * the host's proxy). Never includes anything we sent.
+ */
+function sdStitchExplainRefusal(int $code, string $body, array $headers, bool $pointToNetworkCheck = true): string
+{
+    $data = json_decode($body, true);
+    if (is_array($data) && (isset($data['error']) || isset($data['error_description']))) {
+        $err = (string) ($data['error'] ?? '');
+        $why = trim($err . ' ' . (string) ($data['error_description'] ?? ''));
+        $hint = match ($err) {
+            'invalid_client'      => ' (the client ID or secret is wrong, or the secret has expired)',
+            'invalid_scope'       => ' (this product isn’t switched on for your client)',
+            'unauthorized_client' => ' (your client isn’t allowed to sign in with a secret; ask Stitch to enable client-secret auth)',
+            default               => '',
+        };
+        return 'HTTP ' . $code . ': ' . mb_substr($why, 0, 160) . $hint;
+    }
+    $server = (string) ($headers['server'] ?? '');
+    $via    = isset($headers['cf-ray']) ? 'Cloudflare' : ($server !== '' ? $server : 'unknown');
+    $text   = trim(preg_replace('/\s+/', ' ', strip_tags(str_replace("<", " <", $body))));
+    return 'HTTP ' . $code . ' from ' . $via . ($text !== '' ? ': “' . mb_substr($text, 0, 140) . '”' : ' (empty reply)')
+        . ($code === 403 ? '. Not Stitch’s usual sign-in error: something between this server and Stitch blocked the request' . ($pointToNetworkCheck ? ' (see “Reaching Stitch” above)' : '') : '');
 }
 
 /**
@@ -173,7 +211,7 @@ function sdStitchToken(string $job): array
             return [true, (string) $t];
         }
     }
-    [$code, $body, $err] = sdStitchHttp(sdStitchTokenUrl(), ['Content-Type: application/x-www-form-urlencoded'], http_build_query([
+    [$code, $body, $err, $hdrs] = sdStitchHttp(sdStitchTokenUrl(), ['Content-Type: application/x-www-form-urlencoded', 'Accept: application/json'], http_build_query([
         'grant_type'    => 'client_credentials',
         'client_id'     => sdStitchClientId(),
         'client_secret' => sdStitchClientSecret(),
@@ -185,9 +223,9 @@ function sdStitchToken(string $job): array
     }
     $data = json_decode($body, true);
     if ($code !== 200 || !is_array($data) || empty($data['access_token'])) {
-        $why = is_array($data) ? (string) ($data['error_description'] ?? $data['error'] ?? 'HTTP ' . $code) : 'HTTP ' . $code;
-        error_log('[SalesDesk Stitch] token for ' . $job . ' refused: ' . mb_substr($why, 0, 200));
-        return [false, 'Stitch refused the ' . $job . ' token: ' . mb_substr($why, 0, 160)];
+        $why = sdStitchExplainRefusal($code, $body, $hdrs);
+        error_log('[SalesDesk Stitch] token for ' . $job . ' refused: ' . $why);
+        return [false, 'Refused: ' . $why];
     }
     if (sdStitchReady()) {
         $ttl = max(120, (int) ($data['expires_in'] ?? 3600));
@@ -358,6 +396,7 @@ function sdStitchCheckConnection(): array
         return [['setup', 'Settings', false, 'includes/stitch.config.php is missing or incomplete.']];
     }
     $rows[] = ['setup', 'Client', true, sdStitchClientId() . ' (' . (sdStitchTestMode() ? 'test' : 'live') . ')'];
+    $rows[] = sdStitchNetworkCheck();
     $mutations = null;
     $schemaJob = null;
     foreach (array_keys(SD_STITCH_SCOPES) as $job) {
@@ -413,6 +452,29 @@ function sdStitchCheckConnection(): array
         }
     }
     return $rows;
+}
+
+/**
+ * Can this server reach Stitch at all? Reads Stitch's public sign-in settings (no credentials sent). If this fails too,
+ * the problem is the network (the host's outbound firewall, or Stitch's edge blocking this server), not the keys.
+ */
+function sdStitchNetworkCheck(): array
+{
+    $url = preg_replace('#/connect/token$#', '/.well-known/openid-configuration', sdStitchTokenUrl());
+    [$code, $body, $err, $hdrs] = sdStitchHttp((string) $url, ['Accept: application/json'], null);
+    $ip = '';
+    [$c2, $b2] = sdStitchHttp('https://api.ipify.org', [], null);
+    if ($c2 === 200 && filter_var(trim($b2), FILTER_VALIDATE_IP)) {
+        $ip = ' This server’s internet address is ' . trim($b2) . ' (give it to Stitch if they need to allow it).';
+    }
+    if ($body === '' && $err !== '') {
+        return ['network', 'Reaching Stitch', false, 'This server can’t connect to Stitch (' . $err . '). Ask your host to allow outgoing HTTPS to secure.stitch.money and api.stitch.money.' . $ip];
+    }
+    $data = json_decode($body, true);
+    if ($code === 200 && is_array($data) && !empty($data['token_endpoint'])) {
+        return ['network', 'Reaching Stitch', true, 'Stitch’s sign-in service answers from this server.' . $ip];
+    }
+    return ['network', 'Reaching Stitch', false, 'Stitch’s public sign-in page didn’t load: ' . sdStitchExplainRefusal($code, $body, $hdrs, false) . '.' . $ip];
 }
 
 function sdStitchTypeName(array $t): string

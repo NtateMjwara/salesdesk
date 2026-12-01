@@ -62,29 +62,34 @@ function sdStitchStartSubscription(array $checkout): array
     }
     $day   = sdStitchChargeDay();
     $next  = (new DateTimeImmutable('now', new DateTimeZone('Africa/Johannesburg')))->modify('first day of next month');
-    $start = $next->setDate((int) $next->format('Y'), (int) $next->format('n'), $day)->setTime(0, 0);   // first monthly charge
+    $start = $next->setDate((int) $next->format('Y'), (int) $next->format('n'), $day);   // first monthly charge (that day)
     $name  = trim((string) ($u['first_name'] ?? '') . ' ' . (string) ($u['last_name'] ?? ''));
     if (mb_strlen($name) < 2) {
         $name = (string) strstr((string) $u['email'], '@', true);
     }
-    [$ok, $res] = sdStitchApi('subscriptions', 'POST', '/api/v1/subscriptions', [
+    $body = [
         'amount'            => (int) $checkout['recurring_cents'],
         'initialAmount'     => (int) $checkout['amount_cents'],
         'merchantReference' => sdStitchReference((string) $checkout['m_payment_id']),
-        'startDate'         => $start->format('Y-m-d\TH:i:sP'),
-        'payerFullName'     => mb_substr($name, 0, 20),   // Stitch allows 20
+        'startDate'         => $start->format('Y-m-d') . 'T00:00:00Z',   // the form in Stitch's own example
+        'payerFullName'     => mb_substr(trim((string) preg_replace('/\s+/', ' ', $name)), 0, 20),   // Stitch allows 20
         'email'             => (string) $u['email'],
         'payerId'           => $checkout['account_type'] . '-' . (int) $checkout['account_id'],
         'recurrence'        => ['frequency' => 'MONTHLY', 'interval' => 1, 'byMonthDay' => $day],
-    ]);
+    ];
+    [$ok, $res] = sdStitchApi('subscriptions', 'POST', '/api/v1/subscriptions', $body);
     if (!$ok) {
         error_log('[SalesDesk Stitch] subscription: ' . $res);
-        return [false, SD_STITCH_SORRY];
+        sdStitchLogProblem('subscription', (string) $checkout['m_payment_id'], $res,
+            array_diff_key($body, ['email' => 1, 'payerFullName' => 1]) + ['payerFullName_length' => mb_strlen($body['payerFullName'])]);
+        return [false, sdStitchRefusalMessage(SD_STITCH_SORRY, $res)];
     }
     $sub = (array) ($res['subscription'] ?? $res);
     if (empty($sub['id']) || empty($sub['url'])) {
-        error_log('[SalesDesk Stitch] subscription: no id / url in ' . json_encode($res));
-        return [false, SD_STITCH_SORRY];
+        $why = 'no subscription id or page in Stitch’s reply (' . mb_substr((string) json_encode($res), 0, 200) . ')';
+        error_log('[SalesDesk Stitch] subscription: ' . $why);
+        sdStitchLogProblem('subscription', (string) $checkout['m_payment_id'], $why);
+        return [false, sdStitchRefusalMessage(SD_STITCH_SORRY, $why)];
     }
     $pdo->prepare("UPDATE billing_checkouts SET provider_ref = ?, redirect_url = ? WHERE id = ?")
         ->execute([mb_substr((string) $sub['id'], 0, 120), (string) $sub['url'], (int) $checkout['id']]);

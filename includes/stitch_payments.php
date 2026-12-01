@@ -150,7 +150,8 @@ function sdStitchStartPayment(string $purpose, int $id, int $userId): array
     [$ok, $res] = sdStitchApi('payments', 'POST', '/api/v1/payment-links', $body);
     if (!$ok) {
         error_log('[SalesDesk Stitch] payment link for ' . $purpose . ' #' . $id . ': ' . $res);
-        return [false, 'Paying online isn’t available right now. Please try again in a few minutes, or pay by EFT using the details on the invoice.', null];
+        sdStitchLogProblem('payment link', $purpose . ' #' . $id, $res, array_diff_key($body, ['payerName' => 1, 'payerEmailAddress' => 1]));
+        return [false, sdStitchRefusalMessage('Paying online isn’t available right now. Please try again in a few minutes, or pay by EFT using the details on the invoice.', $res), null];
     }
     $link = (array) ($res['payment'] ?? $res);
     if (empty($link['id']) || empty($link['link'])) {

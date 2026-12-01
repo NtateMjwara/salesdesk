@@ -223,6 +223,21 @@ function sdLimitOverrides(string $type, int $accountId): array
     return $out;
 }
 
+/** 0041: has broker_inventory.push_id been added (pushed placements marked on the desk)? */
+function sdBiPushReady(): bool
+{
+    static $ready = null;
+    if ($ready === null) {
+        try {
+            $ready = (bool) Database::getInstance()->query("SELECT COUNT(*) FROM information_schema.COLUMNS
+                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'broker_inventory' AND COLUMN_NAME = 'push_id'")->fetchColumn();
+        } catch (Throwable) {
+            $ready = false;
+        }
+    }
+    return $ready;
+}
+
 /** 0038: the Elite broker plan, and the fixed push price on Pro (cents per car per 30 days). */
 const SD_ELITE_PLAN_CODE = 'broker_elite';
 const SD_PUSH_FEE_CENTS  = 50;
@@ -325,10 +340,11 @@ function brokerDeskCarLimit(int $userId, ?int $orgCap = null): ?int
 /** Live (active) cars on a desk — what counts towards the limit. */
 function brokerDeskCarCount(int $salesdeskId): int
 {
+    // 0041: paid placements (pushed cars) have their own cap and don't fill the broker's desk.
     $stmt = Database::getInstance()->prepare("
         SELECT COUNT(*) FROM broker_inventory bi
         JOIN cars c ON c.id = bi.car_id
-        WHERE bi.salesdesk_id = ? AND c.status = 'active'
+        WHERE bi.salesdesk_id = ? AND c.status = 'active'" . (sdBiPushReady() ? ' AND bi.push_id IS NULL' : '') . "
     ");
     $stmt->execute([$salesdeskId]);
     return (int) $stmt->fetchColumn();

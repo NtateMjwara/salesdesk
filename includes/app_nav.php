@@ -33,6 +33,7 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
                     $i('/app/dealer/leads', 'Leads', 'fa-solid fa-user-group', true),
                     $i('/app/dealer/inventory', 'Cars', 'fa-solid fa-car', true, ['/app/dealer/car-upload', '/app/dealer/car-edit']),
                     $i('/app/dealer/import', 'Import', 'fa-solid fa-file-import', false, ['/app/dealer/import-']),
+                    ...($pushLive ? [$i('/app/dealer/push', 'Push cars', 'fa-solid fa-paper-plane')] : []),
                 ]],
                 ['label' => 'Dealership', 'items' => [
                     $i('/app/dealer/team', 'Team', 'fa-solid fa-users', true),
@@ -53,6 +54,7 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
                     $i('/app/exec/leads', 'Leads', 'fa-solid fa-user-group', true),
                     $i('/app/exec/inventory', 'Cars', 'fa-solid fa-car', true, ['/app/exec/car-upload', '/app/exec/car-edit']),
                     ...(!empty($flags['exec_import']) ? [$i((string) $flags['exec_import'], 'Import', 'fa-solid fa-file-import', false, ['/app/exec/import-'])] : []),
+                    ...($pushLive ? [$i('/app/exec/push', 'Push cars', 'fa-solid fa-paper-plane')] : []),
                 ]],
                 ['label' => 'You', 'items' => [
                     $i('/app/exec/analytics', 'Analytics', 'fa-solid fa-chart-column'),
@@ -69,6 +71,7 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
                     $i('/app/broker/inventory', 'Marketplace', 'fa-solid fa-store', true, ['/app/broker/keep-cars']),
                     $i('/app/broker/inventory', 'My desk', 'fa-solid fa-table-columns', true, [], ['tab' => 'desk']),
                     $i('/app/broker/leads', 'Leads', 'fa-solid fa-user-group', true),
+                    ...($pushLive ? [$i('/app/broker/pushes', 'Pushed cars', 'fa-solid fa-paper-plane')] : []),
                 ]],
                 ['label' => 'Business', 'items' => [
                     $i('/app/broker/earnings', 'Earnings', 'fa-solid fa-wallet'),

@@ -1,0 +1,183 @@
+<?php
+/**
+ * Push cars (paid distribution step 4): shared by app/dealer/push.php and app/exec/push.php.
+ *
+ * Expects $pp: self, ctx (sdPushContext or null), can_act, ready, launched, can_push, view (push|active|pending|ended),
+ * step (desks|cars|review), filters, desks (directory), chosen (chosen desk rows), cars, car_q, review (sdPushPreview
+ * result or null), review_desks, review_cars, list, counts, csrf, credit_path.
+ * Flow: choose desks (GET) → choose cars (GET, desks kept) → review (POST, nothing changes) → push (POST).
+ */
+$e     = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+$money = static fn(int $c): string => sdCreditMoney($c);
+$self  = $pp['self'];
+$hiddenIds = static function (string $name, array $ids) use ($e): string {
+    $h = '';
+    foreach ($ids as $id) { $h .= '<input type="hidden" name="' . $name . '[]" value="' . (int) $id . '">'; }
+    return $h;
+};
+?>
+<?= sdUiPageHeader('Push *cars*', 'Put your cars on brokers’ desks. You pay per car, per desk, per 30 days, from your push credit. Prices exclude VAT.',
+    sdUiButton('Push credit', $pp['credit_path'], 'secondary', 'fa-solid fa-wallet')) ?>
+
+<?php if (!$pp['ready']): ?>
+<?= sdUiEmpty('Pushing isn’t on yet', 'It arrives with paid pushing. Check back soon.', [], 'fa-solid fa-paper-plane') ?>
+<?php elseif (!$pp['launched']): ?>
+<?= sdUiEmpty('Paid pushing isn’t live yet', 'You’ll be able to push cars to brokers’ desks here soon.', [], 'fa-solid fa-paper-plane') ?>
+<?php elseif (!$pp['can_push']): ?>
+<?= sdUiEmpty('Pushing comes with Business Pro and Enterprise', 'Paying business plans can push their cars to brokers’ desks.', [], 'fa-solid fa-paper-plane') ?>
+<?php else: ?>
+
+<?= sdUiSegmented([
+    'push'    => ['label' => 'Push cars', 'href' => $self],
+    'active'  => ['label' => 'On desks', 'href' => $self . '?view=active', 'count' => $pp['counts']['active']],
+    'pending' => ['label' => 'Waiting', 'href' => $self . '?view=pending', 'count' => $pp['counts']['pending']],
+    'ended'   => ['label' => 'Ended', 'href' => $self . '?view=ended'],
+], $pp['view'], 'Pushes') ?>
+
+<?php if ($pp['view'] === 'push'): ?>
+
+<?php if (!$pp['can_act']): ?>
+<p class="push-fine">You can see this dealership’s pushes, but only people who can make changes in its workspace can push.</p>
+<?php elseif (!$pp['ctx']['accounts']): ?>
+<?= sdUiEmpty('No credit you can use', 'Top up your own credit, or ask your dealer principal to let you spend the business’s credit.', [['Push credit', $pp['credit_path']]], 'fa-solid fa-wallet') ?>
+<?php elseif ($pp['step'] === 'review' && $pp['review']): $rv = $pp['review']; ?>
+
+<?= sdUiCard('Check and *push*', '', 'Nothing is charged until you press Push.', 'push-card') ?>
+<div class="ui-list push-review">
+  <?php foreach ($rv['desks'] as $l): ?>
+  <?= sdUiRow(['icon' => $l['elite'] ? 'fa-solid fa-crown' : 'fa-solid fa-table-columns', 'title' => $l['name'],
+      'sub' => $l['problem'] !== '' ? $l['problem'] : (count($l['cars']) . ' car' . (count($l['cars']) === 1 ? '' : 's') . ' × ' . $money($l['price_cents'])),
+      'meta' => array_merge($l['problem'] !== '' ? [] : [$l['elite'] ? 'Elite: the broker accepts each car; credit is set aside until then' : 'Pro: on the desk straight away'],
+          array_map(static fn($s) => 'Skipped ' . $s[0] . ': ' . $s[1], array_slice($l['skipped'], 0, 4)),
+          count($l['skipped']) > 4 ? ['+' . (count($l['skipped']) - 4) . ' more skipped'] : []),
+      'value' => $money(count($l['cars']) * $l['price_cents'])]) ?>
+  <?php endforeach; ?>
+</div>
+<form method="post" action="<?= $e($self) ?>" class="push-confirm" data-ui-once>
+  <input type="hidden" name="csrf_token" value="<?= $e($pp['csrf']) ?>">
+  <input type="hidden" name="action" value="push">
+  <?= $hiddenIds('desks', $pp['review_desks']) ?><?= $hiddenIds('cars', $pp['review_cars']) ?>
+  <p class="push-total"><strong><?= (int) $rv['total_pushes'] ?> push<?= $rv['total_pushes'] === 1 ? '' : 'es' ?> · <?= $e($money($rv['total_cents'])) ?></strong> for the first 30 days, then renewed every 30 days until you stop it.</p>
+  <?php $acctOpts = ''; foreach ($pp['ctx']['accounts'] as $a) { $acctOpts .= '<option value="' . (int) $a['id'] . '">' . $e($a['label'] . ' · ' . $money((int) $a['spendable']) . ' you can use') . '</option>'; } ?>
+  <?= sdUiField('Pay from', '<select class="ui-input" id="pushAcct" name="account_id">' . $acctOpts . '</select>', 'pushAcct', 'If there isn’t enough for every car, as many as the credit covers are pushed.') ?>
+  <div class="push-confirm__go"><?= sdUiButton('Push ' . (int) $rv['total_pushes'] . ' car' . ($rv['total_pushes'] === 1 ? '' : 's'), null, 'primary', 'fa-solid fa-paper-plane', ['type' => 'submit']) ?>
+    <?= sdUiButton('Back', $self . '?step=cars&' . http_build_query(['desks' => $pp['review_desks']]), 'ghost') ?></div>
+</form>
+
+<?php elseif ($pp['step'] === 'cars' && $pp['chosen']): ?>
+
+<div class="ui-list push-chosen">
+  <?php foreach ($pp['chosen'] as $d): ?>
+  <?= sdUiRow(['icon' => $d['elite'] ? 'fa-solid fa-crown' : 'fa-solid fa-table-columns', 'title' => $d['display_name'],
+      'sub' => $money((int) $d['price_cents']) . ' per car per 30 days' . ($d['elite'] ? ' · Elite' : ''),
+      'pill' => sdReachBadgeHtml((string) $d['level'])]) ?>
+  <?php endforeach; ?>
+</div>
+<p class="push-fine"><a href="<?= $e($self . '?' . http_build_query(['desks' => array_column($pp['chosen'], 'desk_id')])) ?>">Change desks</a></p>
+
+<form method="get" action="<?= $e($self) ?>" class="push-search">
+  <input type="hidden" name="step" value="cars"><?= $hiddenIds('desks', array_column($pp['chosen'], 'desk_id')) ?>
+  <?= sdUiField('Find cars', '<input class="ui-input" id="pushCarQ" name="car_q" type="search" maxlength="60" placeholder="Make or model" value="' . $e($pp['car_q']) . '">', 'pushCarQ') ?>
+  <?= sdUiButton('Search', null, 'secondary', 'fa-solid fa-magnifying-glass', ['type' => 'submit']) ?>
+</form>
+
+<?php if (!$pp['cars']): ?>
+<?= sdUiEmpty($pp['car_q'] !== '' ? 'No cars match' : 'No cars for sale', $pp['car_q'] !== '' ? 'Try another make or model.' : 'List a car first, then push it.', [], 'fa-solid fa-car', 'no-results') ?>
+<?php else: ?>
+<form method="post" action="<?= $e($self) ?>" data-push-cars>
+  <input type="hidden" name="csrf_token" value="<?= $e($pp['csrf']) ?>">
+  <input type="hidden" name="action" value="review">
+  <?= $hiddenIds('desks', array_column($pp['chosen'], 'desk_id')) ?>
+  <label class="push-pick push-pick--all"><input type="checkbox" data-push-all> <span>Select all <?= count($pp['cars']) ?> shown</span></label>
+  <div class="push-picks">
+    <?php foreach ($pp['cars'] as $c): ?>
+    <label class="push-pick"><input type="checkbox" name="cars[]" value="<?= (int) $c['id'] ?>" data-push-car>
+      <span class="push-pick__main"><strong><?= $e(trim($c['year'] . ' ' . $c['make'] . ' ' . $c['model'])) ?></strong>
+        <span><?= $e(trim((string) $c['variant'])) ?><?= $c['variant'] ? ' · ' : '' ?><?= $e($money((int) round((float) $c['price'] * 100))) ?></span></span></label>
+    <?php endforeach; ?>
+  </div>
+  <?= sdUiActionBar(sdUiButton('Review the cost', null, 'primary', 'fa-solid fa-arrow-right', ['type' => 'submit', 'data-push-count' => ''])) ?>
+</form>
+<?php endif; ?>
+
+<?php else: ?>
+
+<?php
+$provinces = ['Eastern Cape', 'Free State', 'Gauteng', 'KwaZulu-Natal', 'Limpopo', 'Mpumalanga', 'North West', 'Northern Cape', 'Western Cape'];
+echo sdUiFilterBar([
+    'action' => $self, 'params' => $pp['filters'],
+    'search' => ['name' => 'q', 'placeholder' => 'Search desks or brokers'],
+    'fields' => [
+        ['name' => 'province', 'label' => 'Province', 'options' => ['' => 'Anywhere'] + array_combine($provinces, $provinces)],
+        ['name' => 'badge', 'label' => 'Reach badge', 'options' => ['' => 'Any', 'silver' => 'Silver or higher', 'gold' => 'Gold or higher', 'platinum' => 'Platinum']],
+        ['name' => 'elite', 'label' => 'Plan', 'options' => ['' => 'Pro and Elite', '1' => 'Elite only']],
+    ],
+    'count' => count($pp['desks']), 'noun' => ['desk', 'desks'],
+]);
+?>
+<?php if (!$pp['desks']): ?>
+<?= sdUiEmpty('No desks match', 'Desks show here when their broker is on Pro or Elite. Try fewer filters.', [], 'fa-solid fa-table-columns', 'no-results') ?>
+<?php else: ?>
+<form method="get" action="<?= $e($self) ?>" data-push-desks>
+  <input type="hidden" name="step" value="cars">
+  <div class="push-picks">
+    <?php foreach ($pp['desks'] as $d):
+      $free = $d['max_cars'] === null ? null : max(0, (int) $d['max_cars'] - (int) $d['counts']['cars']); ?>
+    <label class="push-pick<?= $d['full'] ? ' is-disabled' : '' ?>">
+      <input type="checkbox" name="desks[]" value="<?= (int) $d['desk_id'] ?>" data-push-car<?= $d['full'] ? ' disabled' : '' ?><?= in_array((int) $d['desk_id'], $pp['preselect'], true) ? ' checked' : '' ?>>
+      <span class="push-pick__main">
+        <strong><?= $e($d['display_name']) ?></strong>
+        <span><?= $e(trim((string) $d['broker_name'])) ?><?= $d['province'] ? ' · ' . $e($d['city'] ? $d['city'] . ', ' . $d['province'] : $d['province']) : '' ?></span>
+        <span class="push-pick__facts">
+          <?= $d['elite'] ? '<span class="push-pick__elite"><i class="fa-solid fa-crown" aria-hidden="true"></i> Elite · chooses what to accept</span>' : '<span>Pro · cars go straight on</span>' ?>
+          <span>Reach <?= number_format((int) $d['reach'], 0, '.', ' ') ?></span>
+          <span><?= (int) $d['leads_90'] ?> leads in 90 days</span>
+          <?php if ($d['full']): ?><span>Full</span><?php elseif ($free !== null && $free < 1000): ?><span><?= number_format($free, 0, '.', ' ') ?> places left</span><?php endif; ?>
+        </span>
+      </span>
+      <span class="push-pick__side"><?= sdReachBadgeHtml((string) $d['level']) ?><strong><?= $e($money((int) $d['price_cents'])) ?></strong><span>per car / 30 days</span></span>
+    </label>
+    <?php endforeach; ?>
+  </div>
+  <?= sdUiActionBar(sdUiButton('Choose cars', null, 'primary', 'fa-solid fa-arrow-right', ['type' => 'submit', 'data-push-count' => ''])) ?>
+</form>
+<?php endif; ?>
+
+<?php endif; ?>
+
+<?php else: /* lists */ ?>
+
+<?php if (!$pp['list']): ?>
+<?= sdUiEmpty(['active' => 'No cars on brokers’ desks', 'pending' => 'Nothing waiting', 'ended' => 'Nothing ended yet'][$pp['view']],
+    ['active' => 'Cars you push show here with the date they renew.', 'pending' => 'Pushes to Elite desks wait here until the broker accepts (credit set aside).', 'ended' => 'Declined, lapsed and ended pushes show here.'][$pp['view']],
+    $pp['view'] === 'active' && $pp['can_act'] ? [['Push cars', $self]] : [], 'fa-solid fa-paper-plane') ?>
+<?php else: ?>
+<div class="ui-list">
+  <?php foreach ($pp['list'] as $p):
+    $meta = [$money((int) $p['price_cents']) . ' per 30 days', $p['pusher_name'] ? 'by ' . $p['pusher_name'] : ''];
+    if ($pp['view'] === 'active') {
+        $meta[] = ((int) $p['renew'] ? 'Renews ' : 'Ends ') . date('j M Y', strtotime((string) $p['period_end']));
+        $pill = (int) $p['renew'] ? sdUiPill('renews', 'Renews', 'green') : sdUiPill('ends', $p['renew_stopped_by'] === 'broker' ? 'Broker stopped renewal' : 'Won’t renew', 'grey');
+    } elseif ($pp['view'] === 'pending') {
+        $meta[] = 'Lapses ' . date('j M, H:i', strtotime($p['pushed_at'] . ' +' . SD_PUSH_ANSWER_DAYS . ' days'));
+        $pill = sdUiPill('waiting', 'Waiting for the broker', 'amber');
+    } else {
+        $meta[] = (string) $p['end_reason'];
+        $pill = sdUiPill((string) $p['status'], ['declined' => 'Declined', 'lapsed' => 'Lapsed', 'ended' => 'Ended'][$p['status']] ?? 'Ended', 'grey');
+    } ?>
+  <?= sdUiRow(['icon' => 'fa-solid fa-car-side', 'title' => $p['car_title'], 'sub' => $p['desk_name'], 'meta' => array_values(array_filter($meta)), 'pill' => $pill]) ?>
+  <?php if ($pp['view'] === 'active' && $pp['can_act']): ?>
+  <div class="push-row-action">
+    <?php if ((int) $p['renew']): ?>
+    <?= sdUiPostButton('Stop renewal', ['csrf_token' => $pp['csrf'], 'action' => 'renew_off', 'push_id' => (string) (int) $p['id']], 'ghost', 'fa-solid fa-xmark', '', $self . '?view=active') ?>
+    <?php elseif ($p['renew_stopped_by'] === 'dealer'): ?>
+    <?= sdUiPostButton('Renew again', ['csrf_token' => $pp['csrf'], 'action' => 'renew_on', 'push_id' => (string) (int) $p['id']], 'ghost', 'fa-solid fa-check', '', $self . '?view=active') ?>
+    <?php endif; ?>
+  </div>
+  <?php endif; ?>
+  <?php endforeach; ?>
+</div>
+<?php endif; ?>
+
+<?php endif; ?>
+<?php endif; ?>

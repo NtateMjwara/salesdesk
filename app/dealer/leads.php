@@ -24,6 +24,7 @@ require_once '../../includes/security.php';
 require_once '../../includes/session.php';
 require_once '../../includes/database.php';
 require_once '../../includes/functions.php';
+require_once '../../includes/entitlements.php';   // 0041: sdBiPushReady() (pushed-car leads)
 require_once '../../includes/csrf.php';
 require_once '../../includes/mailer.php';
 require_once '../../includes/dealer_context.php';
@@ -438,7 +439,7 @@ $leadsStmt = $pdo->prepare("
     SELECT
         l.id, l.uuid, l.buyer_name, l.buyer_phone, l.buyer_email,
         l.buyer_intent, l.status, l.created_at, l.status_updated_at,
-        " . (sdEnquiryChannelReady() ? 'l.enquiry_channel,' : '') . "
+        " . (sdEnquiryChannelReady() ? 'l.enquiry_channel,' : '') . (sdBiPushReady() ? 'l.push_id,' : '') . "
         " . ($crmReady ? $crmSql['select'] . ", TRIM(CONCAT_WS(' ', ap.first_name, ap.last_name)) AS assignee_name," : '') . "
         c.make, c.model, c.year, c.price, c.commission_type, c.commission_value,
         u.email AS broker_email,
@@ -607,6 +608,7 @@ ob_start();
         <div class="lead-detail__pills">
           <?= sdUiPill($detailLead['status']) ?>
           <?php if (($detailLead['enquiry_channel'] ?? '') === 'whatsapp'): ?><?= sdUiPill('whatsapp', 'Chose WhatsApp', 'green') ?><?php endif; ?>
+          <?php if (!empty($detailLead['push_id'])): /* 0041 */ ?><?= sdUiPill('pushed', 'Pushed car · no commission', 'purple') ?><?php endif; ?>
           <?php if ($detailLead['buyer_intent'] === 'within_30d'): ?><?= sdUiPill('hot', 'Buying within 30 days', 'green') ?><?php elseif ($detailLead['buyer_intent'] === 'one_to_3mo'): ?><?= sdUiPill('warm', 'Buying in 1–3 months', 'amber') ?><?php endif; ?>
           <?php if ($crmReady && sdCrmIsUntouched($detailLead, $untouchedHours)): ?><?= sdUiPill('untouched', 'Untouched', 'red') ?><?php elseif ($crmReady && sdCrmIsStale($detailLead)): ?><?= sdUiPill('stale', 'Gone quiet', 'amber') ?><?php endif; ?>
         </div>

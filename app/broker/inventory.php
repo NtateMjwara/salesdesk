@@ -159,8 +159,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $soldCheck = $pdo->prepare("SELECT c.status FROM broker_inventory bi JOIN cars c ON c.id = bi.car_id WHERE bi.salesdesk_id = ? AND bi.car_id = ?");
         $soldCheck->execute([$salesdeskId, $carId]);
         $carStatus = $soldCheck->fetchColumn();
+        // 0041: a paid placement stays for the 30 days the dealer paid for (the broker can stop it renewing).
+        $pushedUntil = null;
+        if (sdBiPushReady()) {
+            $pu = $pdo->prepare("SELECT p.period_end FROM broker_inventory bi JOIN car_pushes p ON p.id = bi.push_id WHERE bi.salesdesk_id = ? AND bi.car_id = ? AND p.status = 'active'");
+            $pu->execute([$salesdeskId, $carId]);
+            $pushedUntil = $pu->fetchColumn() ?: null;
+        }
         if ($carStatus === 'sold') {
             $msg = 'Sold cars cannot be removed from your desk.';
+        } elseif ($pushedUntil) {
+            $msg = 'This car was pushed to your desk and stays until ' . date('j M Y', strtotime((string) $pushedUntil)) . '. You can stop it renewing on Pushed cars.';
         } else {
             $pdo->prepare("DELETE FROM broker_inventory WHERE salesdesk_id = ? AND car_id = ?")
                 ->execute([$salesdeskId, $carId]);

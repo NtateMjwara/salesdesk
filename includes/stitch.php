@@ -506,6 +506,33 @@ function sdStitchRecentEvents(int $limit = 30): array
     return Database::getInstance()->query("SELECT id, event_type, resource_id, outcome, received_at FROM stitch_events ORDER BY id DESC LIMIT " . max(1, min(200, $limit)))->fetchAll();
 }
 
+/**
+ * A request Stitch refused (a subscription or payment link that couldn't be started). Shown in Admin → Stitch with
+ * Stitch's own reason, so a refusal can be fixed without digging in the server's error log. $sent: what was asked for,
+ * without names or email addresses (POPIA).
+ */
+function sdStitchLogProblem(string $what, string $ref, string $why, array $sent = []): void
+{
+    if (!sdStitchReady()) {
+        return;
+    }
+    try {
+        Database::getInstance()->prepare("INSERT INTO stitch_events (svix_id, event_type, resource_id, payload, outcome, received_at, processed_at)
+                                          VALUES (NULL, ?, ?, ?, ?, NOW(), NOW())")
+            ->execute(['refused: ' . mb_substr($what, 0, 50), mb_substr($ref, 0, 120),
+                       json_encode(['reason' => $why, 'sent' => $sent], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+                       'error: ' . mb_substr($why, 0, 150)]);
+    } catch (Throwable) {
+    }
+}
+
+/** What a customer sees when Stitch refuses; a superadmin also sees Stitch's reason. */
+function sdStitchRefusalMessage(string $sorry, string $why): string
+{
+    $su = function_exists('isSuperadmin') ? isSuperadmin() : false;
+    return $su ? $sorry . ' (Superadmin only: Stitch said ' . $why . '. Also in Admin → Stitch.)' : $sorry;
+}
+
 function sdStitchNotifySuperadmins(string $title, string $body, string $link): void
 {
     try {

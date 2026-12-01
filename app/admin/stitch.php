@@ -141,9 +141,9 @@ ob_start();
 </div>
 <?php endif; ?>
 
-<h2 class="ui-section-title">Webhooks received</h2>
+<h2 class="ui-section-title">Webhooks and refused requests</h2>
 <?php if (!$events): ?>
-<?= sdUiEmpty('None yet', 'Every notification Stitch sends (signed and checked) shows here with what SalesDesk did with it.', [], 'fa-solid fa-circle-check', 'done') ?>
+<?= sdUiEmpty('None yet', 'Every notification Stitch sends (signed and checked), and anything Stitch refused to start, shows here.', [], 'fa-solid fa-circle-check', 'done') ?>
 <?php else: ?>
 <div class="ui-table-wrap">
   <table class="ui-table">
@@ -154,7 +154,11 @@ ob_start();
       <td class="adm-sub"><?= $e(date('j M, H:i', strtotime((string) $ev['received_at']))) ?></td>
       <td class="adm-mono"><?= $e($ev['event_type']) ?></td>
       <td class="adm-mono adm-sub"><?= $e(substr((string) $ev['resource_id'], -16)) ?></td>
+      <?php if (str_starts_with((string) $ev['event_type'], 'refused')): ?>
+      <td><span class="ui-pill ui-pill--red">refused</span><div class="adm-sub"><?= $e(substr((string) $ev['outcome'], 7)) ?></div></td>
+      <?php else: ?>
       <td><span class="ui-pill <?= $bad ? 'ui-pill--red' : (str_starts_with((string) $ev['outcome'], 'ignored') ? 'ui-pill--grey' : 'ui-pill--green') ?>"><?= $e($ev['outcome'] ?? 'received') ?></span></td>
+      <?php endif; ?>
     </tr>
     <?php endforeach; ?>
     </tbody>

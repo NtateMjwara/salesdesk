@@ -188,9 +188,6 @@ ob_start();
           <button class="ui-btn ui-btn--secondary" type="submit">Decline</button>
         </form>
         <?php endif; ?>
-        <?php if ($m['status'] === 'verified'): ?>
-          <a class="ui-btn ui-btn--secondary" href="/desks/<?= htmlspecialchars(rawurlencode($m['org_slug'])) ?>/" target="_blank" rel="noopener">Network page</a>
-        <?php endif; ?>
         <?php if ($reopen): ?>
         <form method="POST" action="<?= $self ?>" <?= sdUiConfirmAttrs('Apply to ' . $m['org_name'] . ' again?', 'They review your application and you get an email either way.', 'Apply again', false) ?>>
           <?= csrf_hidden_field() ?>

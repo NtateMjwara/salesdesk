@@ -328,7 +328,7 @@ ob_start();
   <div class="hiw-wrap">
     <div class="hiw-kicker-light">Business networks</div>
     <h2 class="hiw-title">Sell for the dealerships and brands you trust.</h2>
-    <p class="hiw-lead">Dealerships and brands run their own broker networks on SalesDesk. Join the ones you sell for: VIP networks add perks such as network-only stock, a bonus on top of commission and a VIP badge on your desk. Joining a network never limits what else you can list — how many you can join depends on your plan (<a href="/pricing#brokers">see pricing</a>).</p>
+    <p class="hiw-lead">Dealerships and brands run their own broker networks on SalesDesk. Join the ones you sell for: VIP networks add perks such as network-only stock and a bonus on top of commission. Joining a network never limits what else you can list — how many you can join depends on your plan (<a href="/pricing#brokers">see pricing</a>).</p>
     <div class="hiw-team-diagram">
       <svg viewBox="0 0 520 160" xmlns="http://www.w3.org/2000/svg">
         <circle cx="60" cy="80" r="26" fill="#0B1220"/>

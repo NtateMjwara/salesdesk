@@ -54,7 +54,7 @@ Broker (person) ── 1 desk ── lists any car (open marketplace)
 ### VIP network perks (confirmed — Pro and Enterprise)
 - **Network-only stock:** the business marks cars as visible and listable only by its verified network brokers.
 - **Network bonus:** an extra commission amount or % for network brokers on that business's cars.
-- **Badge:** network badge on the broker's desk and on the org hub (`/desks/{org}/`).
+- **Badge:** ~~network badge on the broker's desk and on the org hub (`/desks/{org}/`)~~. Retired 2 Dec 2026 with the public organisation layer (`desk-org-seo.md`); no longer advertised on /pricing.
 - **Business dashboard:** announcements to the network, and per-broker views, leads and sales.
 
 ## Rules

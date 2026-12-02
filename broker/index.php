@@ -3,6 +3,17 @@
  * SalesDesk — Broker Public Storefront  (v5)
  * Route: /{broker-slug}/   (via .htaccess → broker/index.php?slug=…)
  *
+ * Dec 2026 (Sfiso, 2 Dec): buyers deal through enquiries, never with the broker directly.
+ *   - No broker phone or WhatsApp anywhere on the page (hero buttons, "Talk to" card, empty state): a
+ *     direct message creates no lead, so no attribution and no commission. Enquiries go through the car page.
+ *   - No deals closed / enquiries / views stats (a new desk's zeros read as inactive); the hero keeps the
+ *     live car count as a tag.
+ *   - The About text sits in the hero, clamped to three lines with "Read more"; the cars start higher.
+ *   - The public organisation layer is retired: no organisation or VIP network tags, no organisation in the
+ *     title, breadcrumb or structured data (docs/decisions/desk-org-seo.md).
+ *   - The closing "Browse all cars" banner went: it sent buyers off the desk, where an enquiry no longer
+ *     credits the broker. The car request form at the bottom keeps them here.
+ *
  * v5 CHANGES (public UX/UI overhaul — desk pages pass):
  *   DS-1  Page rebuilt on the shared design system: ink desk hero with
  *         stats and contact actions, About + contact panels, then the
@@ -101,7 +112,6 @@ require_once '../views/partials/filter-fields.php';
 require_once '../includes/buyer_search.php';
 require_once '../includes/desk-seo.php';
 require_once '../includes/structured-data.php';
-require_once '../includes/network_dashboard.php';   // 4b: VIP network badges
 
 applyCachePolicy('public');
 
@@ -122,7 +132,7 @@ $deskStmt = $pdo->prepare("
         sd.id, sd.uuid, sd.slug, sd.display_name, sd.tagline,
         sd.logo_url, sd.primary_colour, sd.is_active,
         u.id            AS user_id,
-        p.first_name, p.last_name, p.avatar_url, p.bio, p.phone,
+        p.first_name, p.last_name, p.avatar_url, p.bio,
         a.city, a.province, a.suburb
     FROM salesdesks sd
     JOIN users u         ON u.id  = sd.user_id
@@ -344,35 +354,17 @@ $carsStmt = $pdo->prepare("
 $carsStmt->execute($listParams);
 $inventory = $carsStmt->fetchAll();
 
-// ── Desk stats (unfiltered — describes the whole desk, not the
-//     current filter selection, so the hero numbers never jump
-//     around as a buyer filters) ─────────────────────────────────
+// ── Cars on this desk (unfiltered, so the hero tag never jumps as a buyer filters): exactly what the
+//    listing below shows (live cars from active dealerships). Dec 2026: the only desk figure left public.
 $statsStmt = $pdo->prepare("
-    SELECT
-        -- Cars on this desk: exactly what the listing below shows (live cars from active dealerships).
-        -- Sold and dealer-paused cars aren't counted (30 Nov 2026: it used to count every desk row).
-        (SELECT COUNT(*) FROM broker_inventory bi
-           JOIN cars c    ON c.id = bi.car_id AND c.status = 'active'
-           JOIN dealers d ON d.id = c.dealer_id AND d.is_active = 1
-          WHERE bi.salesdesk_id = sd.id)                                        AS cars_on_desk,
-        (SELECT COUNT(*) FROM leads l WHERE l.salesdesk_id = sd.id)             AS total_leads,
-        (SELECT COUNT(*) FROM leads l WHERE l.salesdesk_id = sd.id AND l.status = 'closed') AS deals_closed,
-        -- Own subquery: joined to leads, every view was counted once per lead.
-        (SELECT COALESCE(SUM(bi.views), 0) FROM broker_inventory bi WHERE bi.salesdesk_id = sd.id) AS total_views
-    FROM salesdesks sd
-    WHERE sd.id = ?
+    SELECT COUNT(*) AS cars_on_desk
+    FROM broker_inventory bi
+    JOIN cars c    ON c.id = bi.car_id AND c.status = 'active'
+    JOIN dealers d ON d.id = c.dealer_id AND d.is_active = 1
+    WHERE bi.salesdesk_id = ?
 ");
 $statsStmt->execute([$salesdeskId]);
 $stats = $statsStmt->fetch();
-
-// ── Org membership ─────────────────────────────────────────────
-// Approved agent of an active org, or null = independent broker.
-// SEO-1: presentation only (title / breadcrumb / schema) — never used
-// for attribution.
-$org = sdDeskOrg((int) $desk['user_id']);
-// 4b: networks with VIP perks this broker belongs to → badges on the desk
-$vipNets   = sdBrokerVipNetworks((int) $desk['user_id']);
-$vipNetIds = array_map('intval', array_column($vipNets, 'id'));
 
 // ── Wishlist state ─────────────────────────────────────────────
 $wishlistedIds = [];
@@ -479,15 +471,13 @@ $brokerInitials = strtoupper(
 ) ?: 'SD';
 $location = implode(', ', array_filter([$desk['suburb'], $desk['city'], $desk['province']]));
 
-// SEO-1: "{Desk} | {Org} | SalesDesk" (or "| Independent Car Broker |"),
-// suffixes dropped from the right when the title runs long.
+// "{Desk} | Car Broker | SalesDesk", suffixes dropped from the right when the title runs long.
+// (Dec 2026: no organisation in titles — the public organisation layer is retired.)
 $siteUrl       = defined('SITE_URL') ? SITE_URL : 'https://salesdesk.co.za';
-$orgSegment    = sdOrgTitleSegment($org);
-$pageTitle     = sdSeoTitle($desk['display_name'], [$orgSegment, 'SalesDesk'], 60);
-$ogTitle       = $desk['display_name'] . ' — ' . ($org ? $org['name'] . ' agent' : 'Car Broker') . ' on SalesDesk';
+$pageTitle     = sdSeoTitle($desk['display_name'], ['Car Broker', 'SalesDesk'], 60);
+$ogTitle       = $desk['display_name'] . ' — Car Broker on SalesDesk';
 $ogDescription = sdDeskMetaDescription(
     $desk['display_name'],
-    $org,
     implode(', ', array_filter([$desk['city'], $desk['province']])),
     (int) ($stats['cars_on_desk'] ?? 0),
     $desk['tagline']
@@ -498,8 +488,8 @@ $canonicalUrl  = $siteUrl . $deskPath;
 $metaRobotsNoindex = !sdDeskHasRealName($desk['display_name']);
 $layoutVariant  = 'wide';
 $showBreadcrumb = true;
-// SEO-3: Find a SalesDesk › {Org | Independent brokers} › {Desk}
-$breadcrumbs    = [['Find a SalesDesk', '/desks/'], sdOrgCrumb($org), [$desk['display_name'], null]];
+// SEO-3: Find a SalesDesk › {Desk}
+$breadcrumbs    = [['Find a SalesDesk', '/desks/'], [$desk['display_name'], null]];
 
 $shareUrl   = $canonicalUrl;
 $shareTitle = $ogTitle;
@@ -597,20 +587,9 @@ $openSection = [
 $firstShown  = $total > 0 ? $offset + 1 : 0;
 $lastShown   = min($offset + $perPage, $total);
 $deskCars    = (int) ($stats['cars_on_desk'] ?? 0);
-$phoneDigits = $desk['phone'] ? preg_replace('/\D/', '', (string) $desk['phone']) : '';
-$waNumber    = $phoneDigits !== ''
-    ? (str_starts_with($phoneDigits, '27') ? $phoneDigits : '27' . ltrim($phoneDigits, '0'))
-    : '';
-$waLink      = $waNumber !== ''
-    ? 'https://wa.me/' . $waNumber . '?text=' . rawurlencode("Hi {$brokerName}, I found your SalesDesk ({$canonicalUrl}) and I'm looking for a car.")
-    : '';
-$isOrgVerified = $org && ($org['verification_status'] ?? '') === 'verified';
-
-$assetVersion         = $assetVersion ?? date('Ymd');
 require_once __DIR__ . '/../includes/assets.php';   // content-hash asset URLs (a CSS change reaches phones at once)
 $extraCss             = '<link rel="stylesheet" href="' . sdAsset('/assets/css/desks.css') . '">' . "\n";
 $extraJs              = ['/assets/js/browse.js'];
-$includeHowItWorksCss = false;
 
 require_once __DIR__ . '/../views/partials/vehicle-card.php';
 require_once __DIR__ . '/../views/partials/body-type-icon.php';
@@ -619,7 +598,7 @@ $e = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8')
 
 ob_start();
 
-// SEO-4: AutoDealer JSON-LD for the desk, with memberOf → its org hub.
+// SEO-4: AutoDealer JSON-LD for the desk (no telephone, no organisation).
 echo renderLocalBusinessSchema(
     [
         'display_name' => $desk['display_name'],
@@ -628,8 +607,7 @@ echo renderLocalBusinessSchema(
         'city'         => $desk['city'],
         'province'     => $desk['province'],
     ],
-    $canonicalUrl,
-    $org ? ['name' => $org['name'], 'url' => $siteUrl . sdOrgHubPath($org)] : null
+    $canonicalUrl
 );
 ?>
 
@@ -653,39 +631,24 @@ echo renderLocalBusinessSchema(
 
         <div>
           <h1 class="ds-hero__name" id="dsName"><?= $e($desk['display_name']) ?></h1>
-          <p class="ds-hero__broker">
-            <?= $e($brokerName) ?> · <?= $org ? 'Agent at ' . $e($org['name']) : 'Independent SalesDesk broker' ?>
-          </p>
+          <?php if ($brokerName !== $desk['display_name']): ?>
+          <p class="ds-hero__broker"><?= $e($brokerName) ?> · SalesDesk car broker</p>
+          <?php else: ?>
+          <p class="ds-hero__broker">SalesDesk car broker</p>
+          <?php endif; ?>
           <div class="ds-hero__tags">
             <?php if ($location): ?>
             <span class="ds-tag"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> <?= $e($location) ?></span>
             <?php endif; ?>
-            <?php if ($org && !in_array((int) $org['id'], $vipNetIds, true)): ?>
-            <a class="ds-tag ds-tag--link<?= $isOrgVerified ? ' ds-tag--verified' : '' ?>" href="<?= $e(sdOrgHubPath($org)) ?>">
-              <i class="fa-solid <?= $isOrgVerified ? 'fa-circle-check' : 'fa-building' ?>" aria-hidden="true"></i> <?= $e($org['name']) ?>
-            </a>
+            <?php if ($deskCars > 0): ?>
+            <span class="ds-tag"><i class="fa-solid fa-car-side" aria-hidden="true"></i> <?= number_format($deskCars, 0, '.', ' ') ?> car<?= $deskCars === 1 ? '' : 's' ?></span>
             <?php endif; ?>
-            <?php foreach ($vipNets as $vn): /* 4b: VIP network badge */ ?>
-            <a class="ds-tag ds-tag--link ds-tag--vip" href="<?= $e(sdOrgHubPath($vn)) ?>" title="Verified broker in <?= $e($vn['name']) ?>’s network">
-              <i class="fa-solid fa-crown" aria-hidden="true"></i> <?= $e($vn['name']) ?> network
-            </a>
-            <?php endforeach; ?>
             <span class="ds-tag"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Verified dealer stock</span>
           </div>
         </div>
       </div>
 
       <div class="ds-hero__actions">
-        <?php if ($waLink): ?>
-        <a class="pub-btn pub-btn-whatsapp" href="<?= $e($waLink) ?>" target="_blank" rel="noopener">
-          <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> WhatsApp
-        </a>
-        <?php endif; ?>
-        <?php if ($desk['phone']): ?>
-        <a class="pub-btn pub-btn-on-ink" href="tel:<?= $e($phoneDigits) ?>">
-          <i class="fa-solid fa-phone" aria-hidden="true"></i> Call
-        </a>
-        <?php endif; ?>
         <button class="pub-btn pub-btn-on-ink" type="button" data-share-open>
           <i class="fa-solid fa-arrow-up-from-bracket" aria-hidden="true"></i> Share desk
         </button>
@@ -696,69 +659,25 @@ echo renderLocalBusinessSchema(
     <p class="ds-hero__tagline"><?= $e($desk['tagline']) ?></p>
     <?php endif; ?>
 
-    <ul class="ds-hero__stats">
-      <li><strong><?= $deskCars ?></strong><span>Car<?= $deskCars === 1 ? '' : 's' ?> on this desk</span></li>
-      <li><strong><?= (int) ($stats['deals_closed'] ?? 0) ?></strong><span>Deals closed</span></li>
-      <li><strong><?= (int) ($stats['total_leads'] ?? 0) ?></strong><span>Buyer enquiries</span></li>
-      <li><strong><?= number_format((int) ($stats['total_views'] ?? 0)) ?></strong><span>Listing views</span></li>
-    </ul>
+    <?php if ($desk['bio']): ?>
+    <div class="ds-hero__bio is-clamped" id="deskBio" data-clamp><?= $e($desk['bio']) ?></div>
+    <button class="ds-hero__more" type="button" data-clamp-toggle="deskBio" aria-expanded="false" aria-controls="deskBio">
+      <span>Read more</span> <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+    </button>
+    <?php endif; ?>
   </section>
 
-  <!-- ══════════════════════════════════
-       ABOUT + CONTACT
-       ══════════════════════════════════ -->
-  <div class="ds-about ds-about--split">
-    <?php if ($desk['bio']): ?>
-    <section class="ds-panel" aria-labelledby="dsAboutTitle">
-      <h2 class="ds-panel__title" id="dsAboutTitle">About <?= $e($brokerName) ?></h2>
-      <div class="ds-panel__text is-clamped" id="deskBio" data-clamp><?= $e($desk['bio']) ?></div>
-      <button class="pub-link" type="button" data-clamp-toggle="deskBio" aria-expanded="false" aria-controls="deskBio">
-        <span>Read more</span> <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
-      </button>
-    </section>
-    <?php else: ?>
-    <!-- No bio yet: explain the model instead of leaving a half-empty row -->
-    <section class="ds-panel" aria-labelledby="dsHowTitle">
-      <h2 class="ds-panel__title" id="dsHowTitle">Buying through a SalesDesk broker</h2>
-      <ol class="ds-steps">
-        <li><span class="ds-steps__n">1</span><span><strong>Pick a car</strong> from this desk — every listing comes from a verified dealership.</span></li>
-        <li><span class="ds-steps__n">2</span><span><strong>Enquire once.</strong> <?= $e(explode(' ', $brokerName)[0]) ?> handles the dealer, the viewing and the paperwork with you.</span></li>
-        <li><span class="ds-steps__n">3</span><span><strong>Pay nothing extra.</strong> The dealer pays the commission — the price you see is the price you pay.</span></li>
-      </ol>
-    </section>
-    <?php endif; ?>
-
-    <section class="ds-panel ds-contact" aria-labelledby="dsContactTitle">
-      <h2 class="ds-panel__title" id="dsContactTitle">Talk to <?= $e(explode(' ', $brokerName)[0]) ?></h2>
-      <div class="ds-contact__row">
-        <span class="ds-contact__icon"><i class="fa-solid fa-user-tie" aria-hidden="true"></i></span>
-        <span>
-          <strong><?= $e($brokerName) ?></strong><br>
-          <?= $e($location ?: 'South Africa') ?>
-        </span>
-      </div>
-      <div class="ds-contact__actions">
-        <?php if ($waLink): ?>
-        <a class="pub-btn pub-btn-whatsapp pub-btn-full" href="<?= $e($waLink) ?>" target="_blank" rel="noopener">
-          <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Message on WhatsApp
-        </a>
-        <?php endif; ?>
-        <?php if ($desk['phone']): ?>
-        <a class="pub-btn pub-btn-ghost pub-btn-full" href="tel:<?= $e($phoneDigits) ?>">
-          <i class="fa-solid fa-phone" aria-hidden="true"></i> <?= $e($desk['phone']) ?>
-        </a>
-        <?php else: ?>
-        <a class="pub-btn pub-btn-primary pub-btn-full" href="#inventory">
-          <i class="fa-solid fa-car" aria-hidden="true"></i> Enquire on a car
-        </a>
-        <?php endif; ?>
-      </div>
-      <ul class="ds-trust">
-        <li><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Your enquiry goes to this broker, who handles it with the dealer</li>
-        <li><i class="fa-solid fa-lock" aria-hidden="true"></i> POPIA compliant · free for buyers</li>
-      </ul>
-    </section>
-  </div>
+  <?php if (!$desk['bio']): ?>
+  <!-- No bio yet: how buying through a desk works -->
+  <section class="ds-panel ds-how" aria-labelledby="dsHowTitle">
+    <h2 class="ds-panel__title" id="dsHowTitle">Buying through a SalesDesk broker</h2>
+    <ol class="ds-steps ds-steps--row">
+      <li><span class="ds-steps__n">1</span><span><strong>Pick a car</strong> from this desk. Every listing comes from a verified dealership.</span></li>
+      <li><span class="ds-steps__n">2</span><span><strong>Enquire on the car.</strong> The dealership’s team comes back to you about availability, a viewing and the paperwork.</span></li>
+      <li><span class="ds-steps__n">3</span><span><strong>Pay nothing extra.</strong> The dealer pays the commission — the price you see is the price you pay.</span></li>
+    </ol>
+  </section>
+  <?php endif; ?>
 
   <!-- ══════════════════════════════════
        INVENTORY
@@ -783,18 +702,20 @@ echo renderLocalBusinessSchema(
       <span class="pub-empty__icon"><i class="fa-solid fa-car-side" aria-hidden="true"></i></span>
       <h3 class="pub-empty__title">No cars on this desk yet</h3>
       <p class="pub-empty__sub">
-        <?= $e($brokerName) ?> is still adding stock. Browse every car on SalesDesk in the meantime —
-        <?= $e(explode(' ', $brokerName)[0]) ?> can still help you buy any of them.
+        <?= $e($brokerName) ?> is still adding stock. Tell us what you’re looking for below and we’ll email you
+        when a matching car is listed here.
       </p>
       <div class="pub-empty__actions">
-        <a class="pub-btn pub-btn-primary" href="/cars-for-sale/">Browse all cars</a>
-        <?php if ($waLink): ?>
-        <a class="pub-btn pub-btn-whatsapp" href="<?= $e($waLink) ?>" target="_blank" rel="noopener">
-          <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> WhatsApp <?= $e(explode(' ', $brokerName)[0]) ?>
-        </a>
-        <?php endif; ?>
+        <a class="pub-btn pub-btn-ghost" href="/cars-for-sale/">Browse all cars</a>
       </div>
     </div>
+    <?php
+      $crPrefill = [];
+      $crDeskId  = (int) $salesdeskId;
+      $crPrices  = $pricePresets;
+      $crEmpty   = true;
+      require __DIR__ . '/../views/partials/car-request-form.php';
+    ?>
     <?php else: ?>
 
     <div class="browse-sidebar-overlay" id="browseSidebarOverlay" aria-hidden="true"></div>
@@ -996,18 +917,7 @@ echo renderLocalBusinessSchema(
     <?php endif; ?>
   </section>
 
-  <!-- ══════════════════════════════════
-       CTA
-       ══════════════════════════════════ -->
-  <section class="ds-cta pub-reveal">
-    <div>
-      <h2 class="ds-cta__title">Looking for something <?= $e($brokerName) ?> doesn't have yet?</h2>
-      <p class="ds-cta__sub">Search every car on SalesDesk — <?= $e(explode(' ', $brokerName)[0]) ?> can still help you buy it.</p>
-    </div>
-    <a href="/cars-for-sale/" class="pub-btn pub-btn-primary pub-btn-lg">
-      Browse all cars <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
-    </a>
-  </section>
+
 
 </div>
 

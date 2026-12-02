@@ -121,6 +121,10 @@ c/                    legacy /c/ redirect shims only
   UI kit shows them all); FAQs through `views/partials/faq.php`; the how-it-works pages share `hiw.css` (the dark
   theme); code one page uses lives in that page's file, not `public.js` / `public.css`; `browse.css` is opt-in
   (`$includeBrowseCss`).
+- **What buyers see** (Sfiso, 2 Dec 2026): no commission on any public page or public API response (trade accounts
+  only in `api/cars/search.php`); no broker phone or WhatsApp on desks (buyers enquire on a car, which makes the lead);
+  no desk deals / enquiries / views figures; no public organisation layer (no org hubs, cards, tags or org in titles;
+  `/desks/{org}/` 301s to `/desks/`). Business networks stay in the portal (`docs/decisions/desk-org-seo.md`).
 - **Car enquiries by WhatsApp** are saved as leads first (`api/leads/submit.php`, `channel=whatsapp`) and go to the sales
   exec working the lead or the dealer (`includes/enquiry.php`), **never the broker**. Never put a dealer or exec number
   in a public page. Price context comes only from `sdPriceContext()` (`includes/price_context.php`): never label a car

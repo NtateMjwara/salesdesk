@@ -29,9 +29,9 @@
  *   UX-D  Enquiry form: 2-up name/phone, intent as tappable chips,
  *         inline validation, accessible success state.
  *   UX-E  Finance estimator gains term, balloon and rate controls.
- *   UX-F  "Broker earns R…" is shown only to signed-in trade users
- *         (broker / sales exec / dealer / admin). Buyers no longer see
- *         the commission figure next to the price.
+ *   UX-F  No commission on this page for anyone (Sfiso, 2 Dec 2026; was
+ *         shown to signed-in trade users). Brokers see it in the
+ *         Marketplace; this page is the buyer's.
  *   UX-G  ALL inline <style>, <script>, style="" and onclick="" removed.
  *         Page CSS: assets/css/car-detail.css. Behaviour: public.js.
  *   DATA-3 "More from this dealer" no longer drops cars that aren't on a
@@ -363,32 +363,22 @@ $dealerStats = $statsStmt->fetch();
 
 // ── Desk stats ─────────────────────────────────────────────────
 if (!$isPlatformCar) {
+    // Dec 2026: the desk's enquiry and closed-deal counts are no longer shown (Sfiso, as on the desk page).
     $deskStatsStmt = $pdo->prepare("
         SELECT
             (SELECT COUNT(*) FROM broker_inventory WHERE salesdesk_id = :s1)                AS cars_on_desk,
             (SELECT COUNT(*) FROM broker_inventory bi JOIN cars c4 ON c4.id = bi.car_id AND c4.status = 'active'
-              WHERE bi.salesdesk_id = :s2)                                                  AS active_cars,
-            (SELECT COUNT(*) FROM leads WHERE salesdesk_id = :s3)                           AS desk_leads,
-            (SELECT COUNT(*) FROM leads WHERE salesdesk_id = :s4 AND status = 'closed')     AS desk_closed
+              WHERE bi.salesdesk_id = :s2)                                                  AS active_cars
     ");
     $sid = (int)$deskRow['salesdesk_id'];
-    $deskStatsStmt->execute([':s1' => $sid, ':s2' => $sid, ':s3' => $sid, ':s4' => $sid]);
+    $deskStatsStmt->execute([':s1' => $sid, ':s2' => $sid]);
     $deskStats = $deskStatsStmt->fetch();
 } else {
     // No desk on the platform branch — the SalesDesk info card is
     // hidden entirely for platform cars in the markup below.
-    $deskStats = ['active_cars' => 0, 'desk_leads' => 0, 'desk_closed' => 0];
+    $deskStats = ['active_cars' => 0];
 }
 
-// ── Org membership (for desk badge) ───────────────────────────
-// broker_user_id is null on the platform branch — skip the lookup
-// rather than querying organization_members for user_id = 0.
-// SEO-1: presentation only (title / breadcrumb / badge) — the lead
-// form still posts desk_slug + tracking_code, unchanged.
-$org = null;
-if (!$isPlatformCar) {
-    $org = sdDeskOrg((int)$deskRow['broker_user_id']);
-}
 
 // ── SEO-5: platform page steps aside when a desk carries the car ──
 // Desks own their organic traffic. /cars-for-sale/car/{slug}/ stays
@@ -423,10 +413,6 @@ $dealerLoc = implode(', ', array_filter([
     $car['dealer_suburb'], $car['dealer_city'], $car['dealer_province'],
 ]));
 
-$commRand = $car['commission_type'] === 'fixed'
-    ? (float)$car['commission_value']
-    : round((float)$car['price'] * (float)$car['commission_value'] / 100, 2);
-$commRandDisp = sdRand($commRand);
 
 // Both already degrade safely when broker_first/last/desk_name are
 // null (the ?: 'SD' / ?: $deskRow['desk_name'] fallbacks existed
@@ -458,21 +444,20 @@ $shareUrl   = $activeTrackingCode
 $shareTitle = "{$carTitle} — {$priceDisp}";
 
 // ── SEO / OG ──────────────────────────────────────────────────
-// SEO-1: desk pages → "{car} — {price} | {Desk} | {Org} | SalesDesk",
+// SEO-1: desk pages → "{car} — {price} | {Desk} | SalesDesk" (Dec 2026: no organisation),
 // suffixes dropped from the right when long. Platform pages unchanged.
 $deskHasRealName = !$isPlatformCar && sdDeskHasRealName($deskRow['desk_name']);
 $pageTitle = $isPlatformCar
     ? "{$carTitle} — {$priceDisp} | SalesDesk"
     : sdSeoTitle("{$carTitle} — {$priceDisp}", [
         $deskHasRealName ? $deskRow['desk_name'] : '',
-        $org['name'] ?? '',
         'SalesDesk',
     ], 70);
 $ogTitle       = $shareTitle;
 $carPlace      = implode(', ', array_filter([$car['dealer_city'], $car['dealer_province']]));
 $sellerLabel   = $isPlatformCar
     ? 'SalesDesk'
-    : $deskRow['desk_name'] . ($org ? " ({$org['name']} agent)" : '');
+    : $deskRow['desk_name'];
 $ogDescription = mb_strimwidth(
     "{$carTitle} for sale" . ($carPlace ? " in {$carPlace}" : '')
     . " · {$priceDisp}"
@@ -494,7 +479,6 @@ $breadcrumbs = $isPlatformCar
     ]
     : [
         ['Find a SalesDesk', '/desks/'],
-        sdOrgCrumb($org),
         [$deskRow['desk_name'], '/' . rawurlencode($deskRow['desk_slug']) . '/'],
         ["{$carTitle}", null],
     ];
@@ -608,9 +592,6 @@ $vehicleJsonLd = array_filter($vehicleJsonLd, fn($v) => $v !== null);
 
 // ── v4 view-model ──────────────────────────────────────────────
 require_once __DIR__ . '/../../views/partials/vehicle-card.php';
-
-$isTradeViewer = !empty($_SESSION['user_id'])
-    && in_array($_SESSION['user_role'] ?? '', ['broker', 'sales_exec', 'dealer', 'admin'], true);
 
 $e = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 
@@ -1024,17 +1005,12 @@ ob_start();
                 <span class="cd-seller__role">Your SalesDesk broker</span>
                 <span class="cd-seller__name"><?= $e($deskRow['desk_name']) ?></span>
                 <?php if ($brokerDisplayName !== $deskRow['desk_name']): ?>
-                <span class="cd-seller__sub"><?= $e($brokerDisplayName) ?> · <?= $org ? 'Agent' : 'Independent broker' ?></span>
-                <?php endif; ?>
-                <?php if ($org): ?>
-                <a class="pub-badge pub-badge-desk cd-seller__org" href="<?= $e(sdOrgHubPath($org)) ?>"><i class="fa-solid <?= $org['verification_status'] === 'verified' ? 'fa-circle-check' : 'fa-building' ?>" aria-hidden="true"></i><?= $e($org['name']) ?></a>
+                <span class="cd-seller__sub"><?= $e($brokerDisplayName) ?></span>
                 <?php endif; ?>
               </span>
             </div>
             <div class="cd-seller__stats">
               <span><strong><?= (int) ($deskStats['active_cars'] ?? 0) ?></strong> listings</span>
-              <span><strong><?= (int) ($deskStats['desk_closed'] ?? 0) ?></strong> deals closed</span>
-              <span><strong><?= (int) ($deskStats['desk_leads'] ?? 0) ?></strong> enquiries</span>
             </div>
             <div class="cd-seller__actions">
               <a href="/<?= $e($deskRow['desk_slug']) ?>/" class="pub-btn pub-btn-ghost pub-btn-sm">View desk</a>
@@ -1079,11 +1055,6 @@ ob_start();
           </a>
           <?php if ($priceCtx && $priceCtx['good']): ?>
           <a class="cd-price__badge cd-price__badge--link" href="#price"><i class="fa-solid fa-tag" aria-hidden="true"></i> Good price</a>
-          <?php endif; ?>
-          <?php if ($isTradeViewer): ?>
-          <div class="cd-enquiry__comm" title="Visible to signed-in trade accounts only">
-            <i class="fa-solid fa-hand-holding-dollar" aria-hidden="true"></i> Broker commission <strong><?= $e($commRandDisp) ?></strong>
-          </div>
           <?php endif; ?>
         </div>
 

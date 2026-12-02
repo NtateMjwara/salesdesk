@@ -1,23 +1,19 @@
 <?php
 /**
- * SalesDesk — Find a SalesDesk (Organisations + Broker Directory)  (v3)
+ * SalesDesk — Find a SalesDesk (broker directory)  (v4)
  * Route: /desks/  →  /desks/index.php
  *
- * Public, searchable directory. Linked from the site footer
- * ("Find a SalesDesk").
+ * Public, searchable directory of broker desks. Linked from the header and footer ("Find a SalesDesk").
+ * Every desk, searchable by name, filterable by province, sortable.
  *
- *   1. Organisations — one card per desk organisation with live desks,
- *      plus an "Independent brokers" tile. Each links to its hub
- *      (/desks/{org-slug}/, /desks/independent/ → desks/org.php).
- *      Shown on the unsearched first page; a province filter narrows
- *      it to orgs with desks in that province.
- *   2. All brokers — every desk, searchable by name, filterable by
- *      province, sortable. Unchanged behaviour from v2.
+ * v4 (Dec 2026, Sfiso): the public organisation layer is retired — no organisation cards, no "Independent
+ * brokers" tile, no /desks/{org}/ hubs (they 301 here), no organisation badge on desk cards, and desk cards
+ * no longer show closed deals or views (docs/decisions/desk-org-seo.md).
  *
  * Filters:  q (name/broker search), province, sort
  * Sort:     active (most cars) | popular (most views) | newest | name
  *
- * v3 (organisations as the directory's top level):
+ * v3 (organisations as the directory's top level; retired in v4):
  *   ORG-1  Organisation cards + independent tile above the desk list.
  *   ORG-2  Queries moved to includes/desk-directory.php and cards to
  *          views/partials/desk-card.php — shared with the org hubs.
@@ -42,6 +38,7 @@ require_once '../includes/database.php';
 require_once '../includes/functions.php';
 require_once '../includes/visitor.php';
 require_once '../includes/desk-directory.php';
+require_once '../includes/desk-seo.php';      // sdSeoTitle()
 require_once '../views/partials/desk-card.php';
 
 applyCachePolicy('public');
@@ -64,26 +61,16 @@ if (!array_key_exists($sort, sdDeskSorts())) {
 // ============================================================
 // PROVINCES (chips + select) — only accept a real one
 // ============================================================
-$provinceCounts = sdDeskProvinceCounts(null);
+$provinceCounts = sdDeskProvinceCounts();
 $provinces      = $provinceCounts ? array_keys($provinceCounts) : sdAllProvinces();
 if ($province !== '' && !in_array($province, $provinces, true)) {
     $province = '';
 }
 
 // ============================================================
-// ORGANISATIONS (unsearched first page only)
-// ============================================================
-$showOrgs    = ($q === '' && $page === 1);
-$orgs        = $showOrgs ? sdOrgDirectory($province) : [];
-$orgPreviews = $orgs ? sdOrgPreviews(array_map(static fn($o) => (int) $o['id'], $orgs)) : [];
-$indStats    = $showOrgs ? sdIndependentStats($province) : ['desk_count' => 0, 'car_count' => 0];
-$showOrgs    = $showOrgs && ($orgs || $indStats['desk_count'] > 0);
-
-// ============================================================
 // ALL BROKERS
 // ============================================================
 $listing = sdDeskListing([
-    'scope'    => null,
     'q'        => $q,
     'province' => $province,
     'sort'     => $sort,
@@ -116,7 +103,6 @@ $globalStats['closed_count'] = (int) $pdo->query("
     JOIN salesdesks sd ON sd.id = l.salesdesk_id AND sd.is_active = 1
     WHERE l.status = 'closed'
 ")->fetchColumn();
-$orgCount = ($q === '' && $page === 1 && $province === '') ? count($orgs) : count(sdOrgDirectory(''));
 
 // ============================================================
 // URL HELPERS (preserve filters across pagination / sort links)
@@ -146,16 +132,15 @@ function desksUrl(array $overrides = []): string
 $siteUrl       = defined('SITE_URL') ? SITE_URL : 'https://salesdesk.co.za';
 $pageTitle     = sdSeoTitle(
     $province ? 'Car Brokers in ' . $province : 'Find a Car Broker',
-    ['Organisations & Desks', 'SalesDesk'],
+    ['Broker Desks', 'SalesDesk'],
     60
 );
 $ogTitle       = 'Find a Broker — SalesDesk Directory';
 $ogDescription = $province
-    ? 'Car broker organisations and desks in ' . $province . ': ' . number_format($totalDesks, 0, '.', ' ')
+    ? 'Car broker desks in ' . $province . ': ' . number_format($totalDesks, 0, '.', ' ')
       . ' broker' . ($totalDesks === 1 ? '' : 's') . ' selling cars from verified dealers. Find a trusted SalesDesk near you.'
-    : 'Browse ' . number_format($orgCount, 0, '.', ' ') . ' car broker organisation' . ($orgCount === 1 ? '' : 's')
-      . ' and ' . number_format((int) $globalStats['desk_count'])
-      . ' broker desks across South Africa. Find a trusted SalesDesk near you.';
+    : 'Browse ' . number_format((int) $globalStats['desk_count'], 0, '.', ' ')
+      . ' car broker desks across South Africa, every car from a verified dealership. Find a trusted SalesDesk near you.';
 
 // SEO-6: canonical = /desks/ (+ province, + page). Name searches and
 // non-default sorts are thin duplicates → noindex,follow.
@@ -172,7 +157,6 @@ require_once __DIR__ . '/../includes/assets.php';   // content-hash asset URLs (
 $extraCss             = '<link rel="stylesheet" href="' . sdAsset('/assets/css/desks.css') . '">' . "\n"
                       . '<link rel="stylesheet" href="' . sdAsset('/assets/css/desk-card.css') . '">' . "\n";
 $includeBrowseCss     = false;
-$includeHowItWorksCss = false;
 
 $e = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 
@@ -196,9 +180,8 @@ ob_start();
     </h1>
 
     <p class="dk-hero__sub">
-      Browse broker organisations by the brands they sell, or find an individual
-      broker by name or province — every desk verified and backed by real dealer
-      stock.
+      Find a broker by name or province. Every desk is backed by real stock from
+      verified dealerships.
     </p>
 
     <form class="dk-search" method="GET" action="/desks/" role="search" data-clean-submit>
@@ -232,9 +215,6 @@ ob_start();
     </form>
 
     <ul class="dk-hero__stats">
-      <?php if ($orgCount > 0): ?>
-      <li><strong><?= number_format($orgCount, 0, '.', ' ') ?></strong> organisation<?= $orgCount === 1 ? '' : 's' ?></li>
-      <?php endif; ?>
       <li><strong><?= number_format((int) $globalStats['desk_count']) ?></strong> active brokers</li>
       <li><strong><?= number_format((int) $globalStats['listing_count']) ?></strong> cars on desks</li>
       <li><strong><?= number_format((int) $globalStats['closed_count']) ?></strong> deals closed</li>
@@ -244,33 +224,6 @@ ob_start();
 
 
 <div class="sd-container dk-body">
-
-  <?php if ($showOrgs): ?>
-  <!-- ══════════════════════════════════
-       ORGANISATIONS
-       ══════════════════════════════════ -->
-  <section class="dk-orgs" aria-labelledby="dkOrgsTitle">
-    <div class="pub-section__head dk-section-head">
-      <div>
-        <span class="pub-eyebrow">Organisations</span>
-        <h2 class="pub-section__title pub-section__title--sm" id="dkOrgsTitle">
-          Browse by organisation<?= $province ? ' in ' . $e($province) : '' ?>
-        </h2>
-        <p class="pub-section__sub">Each dealership business runs its own network of broker desks.</p>
-      </div>
-    </div>
-
-    <div class="dk-grid">
-      <?php foreach ($orgs as $org): ?>
-      <?= sdOrgCard($org, $orgPreviews[(int) $org['id']] ?? [], ['heading' => 'h3']) ?>
-      <?php endforeach; ?>
-      <?php if ($indStats['desk_count'] > 0): ?>
-      <?= sdIndependentCard($indStats, ['heading' => 'h3']) ?>
-      <?php endif; ?>
-    </div>
-  </section>
-  <?php endif; ?>
-
 
   <!-- ══════════════════════════════════
        ALL BROKERS — TOOLBAR
@@ -353,7 +306,7 @@ ob_start();
 
   <div class="dk-grid">
     <?php foreach ($desks as $desk): ?>
-    <?= sdDeskCard($desk, $deskPreviews[(int) $desk['id']] ?? [], ['heading' => 'h3', 'show_org' => true]) ?>
+    <?= sdDeskCard($desk, $deskPreviews[(int) $desk['id']] ?? [], ['heading' => 'h3']) ?>
     <?php endforeach; ?>
   </div>
 
@@ -370,8 +323,8 @@ ob_start();
       <span class="pub-eyebrow">Brokers &amp; sales executives</span>
       <h2 class="dk-cta__title" id="dkCtaTitle">Your desk could be on this page.</h2>
       <p class="dk-cta__sub">
-        Create a free SalesDesk, join an organisation or stay independent, add cars from
-        verified dealerships and share your link. No stock, no showroom, free to start.
+        Create a free SalesDesk, add cars from verified dealerships and share your link.
+        No stock, no showroom, free to start.
       </p>
     </div>
     <div class="dk-cta__actions">

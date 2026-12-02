@@ -22,9 +22,10 @@
  *   drivetrain[]   array  optional  — whitelisted (UX-COUNT)
  *   mileage_min  int      optional  (UX-COUNT)
  *   mileage_max  int      optional  (UX-COUNT)
- *   comm_type    string   optional  fixed|percentage
- *   sort         string   optional  commission_desc (default)|newest|fewest_brokers|
- *                                   price_asc|price_desc
+ *   comm_type    string   optional  fixed|percentage (trade accounts only)
+ *   sort         string   optional  commission_desc (trade default)|newest (public default)|
+ *                                   fewest_brokers (trade only)|price_asc|price_desc
+ *   Commission fields and broker_count are returned to signed-in trade accounts only (Dec 2026).
  *   exclude_desk int      optional  — salesdesk_id to exclude already-added cars
  *   on_desk_only bool     optional  — 1 = only count/return cars that have been
  *                                     added to at least one broker's desk.
@@ -109,8 +110,17 @@ if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
 $q           = trim($_GET['q']           ?? '');
 $make        = trim($_GET['make']        ?? '');
 $province    = trim($_GET['province']    ?? '');
-$commType    = trim($_GET['comm_type']   ?? '');
-$sort        = trim($_GET['sort']        ?? 'commission_desc');
+// Dec 2026 (Sfiso): commission never leaves the server for the public. This endpoint answers anyone (the "Show N
+// cars" counts on the homepage and Cars for sale call it), so the commission fields, broker counts, the commission
+// filter and the commission / broker-count sorts are for signed-in trade accounts only; everyone else gets newest
+// first and no commission data. (A sort by commission would still reveal which cars pay most.)
+$isTradeViewer = !empty($_SESSION['user_id'])
+    && in_array($_SESSION['user_role'] ?? '', ['broker', 'sales_exec', 'dealer', 'admin'], true);
+$commType    = $isTradeViewer ? trim($_GET['comm_type'] ?? '') : '';
+$sort        = trim($_GET['sort']        ?? ($isTradeViewer ? 'commission_desc' : 'newest'));
+if (!$isTradeViewer && !in_array($sort, ['newest', 'price_asc', 'price_desc'], true)) {
+    $sort = 'newest';
+}
 $excludeDesk = (int) ($_GET['exclude_desk'] ?? 0);
 $onDeskOnly  = !empty($_GET['on_desk_only']); // BUG-SEARCH-01 fix
 $page        = max(1, (int) ($_GET['page']     ?? 1));
@@ -364,7 +374,7 @@ try {
     $rows = $rowStmt->fetchAll();
 
     // ── Format output ──────────────────────────────────────────
-    $cars = array_map(function (array $row): array {
+    $cars = array_map(function (array $row) use ($isTradeViewer): array {
         $commDisplay = $row['commission_type'] === 'fixed'
             ? 'R ' . number_format((float) $row['commission_value'], 0, '.', ',')
             : number_format((float) $row['commission_value'], 1) . '%';
@@ -373,7 +383,7 @@ try {
             ? (float) $row['commission_value']
             : round((float)$row['price'] * ((float)$row['commission_value'] / 100), 2);
 
-        return [
+        $car = [
             'id'                    => (int)   $row['id'],
             'uuid'                  =>          $row['uuid'],
             'slug'                  =>          $row['slug'],
@@ -388,10 +398,6 @@ try {
             'colour'                =>          $row['colour'],
             'transmission'          =>          $row['transmission'],
             'fuel_type'             =>          $row['fuel_type'],
-            'commission_type'       =>          $row['commission_type'],
-            'commission_value'      => (float) $row['commission_value'],
-            'commission_value_rand' =>          $commRand,
-            'commission_display'    =>          $commDisplay,
             'image_urls'            => json_decode($row['image_urls'] ?? '[]', true) ?: [],
             'dealer_id'             => (int)   $row['dealer_id'],
             'dealer_name'           =>          $row['dealer_name'],
@@ -399,9 +405,18 @@ try {
             'dealer_verified'       =>          $row['dealer_verification'] === 'verified',
             'dealer_city'           =>          $row['dealer_city'],
             'dealer_province'       =>          $row['dealer_province'],
-            'broker_count'          => (int)   $row['broker_count'],
             'on_desk'               =>          (bool)((int)$row['on_desk']),
         ];
+        if ($isTradeViewer) {   // trade accounts only (see the top of this file)
+            $car += [
+                'commission_type'       =>          $row['commission_type'],
+                'commission_value'      => (float) $row['commission_value'],
+                'commission_value_rand' =>          $commRand,
+                'commission_display'    =>          $commDisplay,
+                'broker_count'          => (int)   $row['broker_count'],
+            ];
+        }
+        return $car;
     }, $rows);
 
     echo json_encode([

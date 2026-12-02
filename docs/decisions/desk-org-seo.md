@@ -1,5 +1,28 @@
 # Desk organisations & SEO — decisions (Sep 2026)
 
+> **Retired (Sfiso, 2 Dec 2026): the public organisation layer is gone.** An organisation is now a dealership's
+> business account (plan, billing, broker network, VIP perks, lead attribution), not something buyers browse.
+> Removed from public pages:
+> - the homepage "Desk organisations" section;
+> - the organisation cards and the "Independent brokers" tile on /desks/;
+> - the hubs (/desks/{org-slug}/ and /desks/independent/ now 301 to /desks/; `desks/org.php` deleted);
+> - sitemap-orgs.xml (410 Gone);
+> - the organisation in desk and car titles, meta descriptions, breadcrumbs and JSON-LD (`memberOf`);
+> - the organisation and VIP network tags on desks and the organisation badge on desk cards and car pages;
+> - the "Network page" links in the broker and dealer portals and the admin Business panel.
+>
+> Why: since September an organisation means a dealership with a broker network. Desk titles such as "Desk | Dealership"
+> implied the broker represents that dealership (any broker lists any dealer's cars), the hubs listed brokers rather than
+> cars, and they showed publicly which brokers work with which dealer.
+>
+> Unchanged: networks in the portal (apply / invite / approve, network-only stock, network bonus, business dashboard,
+> announcements), lead org attribution (`leads.organization_id`), and the org slug (kept internally).
+>
+> The VIP network badge (perk 4b) went too: the pricing page and the broker how-it-works page no longer list it.
+>
+> The rules below are history, except attribution (unchanged), flat URLs, merit-based ordering on /desks/, platform
+> car pages being noindex when a desk carries the car, and "My SalesDesk" desks being noindex.
+
 > **Note (Nov 2026):** "desk organisations" are now **business networks** (see `plans-and-billing.md`). The attribution,
 > URL, title, directory and noindex rules below still apply. The org hubs at `/desks/{org-slug}/` now show business
 > networks, and a hub 404s until it has a verified broker with an active desk.

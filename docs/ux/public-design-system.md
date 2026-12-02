@@ -139,3 +139,15 @@ cards (38px drawn, 44px to tap), the desk storefront's network tags. The show-pa
   - The homepage loads `desk-card.css` (the desk and organisation cards, 5 KB) instead of all of `desks.css` (26 KB).
   - Rule: a module or section used by one page lives in that page's file; `public.js` / `public.css` hold only
     what several pages share.
+
+## 8. What buyers see of brokers and money (Sfiso, 2 Dec 2026)
+- **No commission on public pages**, for anyone (the car page's trade-only line is gone). The public search API
+  (`api/cars/search.php`) returns commission fields, broker counts and the commission sorts / filter to signed-in
+  trade accounts only.
+- **No broker contact details on a desk:** no phone, WhatsApp or "Talk to" card. Buyers enquire on a car, which saves
+  a lead (attribution, commission). The desk keeps its name, logo, location, live car count, "Verified dealer stock",
+  "Share desk", and the broker's About text in the hero (three lines, "Read more").
+- **No desk performance figures in public:** no deals closed, enquiries or views (desk page, car page seller card,
+  /desks/ cards). Views still order the directory.
+- **No public organisation layer** (`docs/decisions/desk-org-seo.md`).
+

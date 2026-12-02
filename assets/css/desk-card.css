@@ -1,9 +1,8 @@
 /**
- * SalesDesk — Desk and organisation cards (views/partials/desk-card.php: sdDeskCard(), sdOrgCard()), Dec 2026.
+ * SalesDesk — Desk cards (views/partials/desk-card.php: sdDeskCard()), Dec 2026.
  *
- * Public phase 6: moved out of desks.css so the homepage, which shows these cards, doesn't download the
- * whole desk directory and storefront stylesheet (26 KB) for them. Loaded by index.php, desks/index.php and
- * desks/org.php. Was desks.css §3, the organisation cards from §10 and the VIP badge (PLANS-4b).
+ * Was desks.css §3 (split out in public phase 6). Loaded by desks/index.php. The organisation, independent and
+ * VIP-badge styles went with the public organisation layer (Dec 2026).
  */
 
 /* ══════════════════════════════════════
@@ -146,31 +145,6 @@
 
 .dk-empty { margin-top: 4px; }
 .dk-empty__btn { margin-top: 14px; }
-
-
-/* Organisation and independent cards (was desks.css §10) */
-.dk-avatar--org {
-  color: var(--p);
-  background: var(--white);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-}
-
-.dk-avatar--org img { object-fit: contain; padding: 6px; }
-.dk-avatar--org i { font-size: 22px; }
-
-.dk-card__brands {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.dk-card--independent { background: linear-gradient(180deg, var(--white) 0%, var(--bg) 100%); }
-
-
-/* VIP network member badge (PLANS-4b; desks/org.php) */
-.dk-vip-badge { color: var(--vip); background: var(--vip-bg); border-color: var(--vip-b); }
-.dk-vip-badge i { color: var(--vip-icon); }
 
 
 /* Touch: the desk cards' inline links sit in dense rows */

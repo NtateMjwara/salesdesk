@@ -108,7 +108,7 @@
 .home-hero__title {
   margin: 18px 0 16px;
   font-family: var(--font-d);
-  font-size: var(--fs-4xl);
+  font-size: calc(var(--fs-4xl) * .8);   /* Sfiso, 2 Dec 2026: 20% smaller */
   font-weight: 700;
   line-height: 1.04;
   letter-spacing: -.045em;
@@ -181,14 +181,14 @@
   .home-hero__title { margin: 16px 0 12px; }
   .home-hero__popular { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 20px calc(var(--page-gutter) * -1) 0; padding-inline: var(--page-gutter); }
   .home-hero__popular::-webkit-scrollbar { display: none; }
-  .home-hero__popular-label { display: none; }
+  .home-hero__popular-label { flex: none; }   /* "Budget:" stays on phones: the chips are amounts */
   .home-hero__trust { display: none; }
 }
 
 /* Landscape phones: the hero must not eat the whole screen */
 @media (orientation: landscape) and (max-height: 520px) {
   .home-hero__inner { padding-block: 18px 22px; gap: 18px; }
-  .home-hero__title { margin: 10px 0 8px; font-size: clamp(24px, 4.2vw, 34px); }
+  .home-hero__title { margin: 10px 0 8px; font-size: calc(clamp(24px, 4.2vw, 34px) * .8); }
   .home-hero__sub { font-size: var(--fs-md); }
   .home-hero__popular { margin-top: 14px; }
   .home-hero__trust { display: none; }

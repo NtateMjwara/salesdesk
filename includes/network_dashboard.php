@@ -17,9 +17,8 @@
  *       desk, views (car_views by the broker's tracking codes), leads,
  *       sales and commission on the business's cars
  *
- *   NETWORK BADGE (presentation)
- *     • sdBrokerVipNetworks(userId) — the VIP businesses a broker is a
- *       verified member of, for badges on the public desk
+ *   NETWORK BADGE: retired Dec 2026 with the public organisation layer
+ *     (no network badges on public desks; docs/decisions/desk-org-seo.md).
  *
  * Who may post: sdCanManageNetwork() (the caller checks). Everyone in the
  * dealer workspace can read the dashboard.
@@ -349,28 +348,3 @@ function sdNetworkPerformance(int $orgId, int $days = 30): array
     return $out;
 }
 
-
-// ============================================================
-// NETWORK BADGE
-// ============================================================
-
-/** VIP businesses a broker is a verified member of (for desk badges). */
-function sdBrokerVipNetworks(int $userId): array
-{
-    if (!sdPlansReady()) {
-        return [];
-    }
-    try {
-        $s = Database::getInstance()->prepare("
-            SELECT o.id, o.name, o.slug, o.logo_url, o.verification_status
-            FROM organization_members m
-            JOIN organizations o ON o.id = m.organization_id AND o.is_active = 1
-            WHERE m.user_id = ?" . sdVerifiedMemberSql('m') . "
-            ORDER BY m.verified_at, m.id
-        ");
-        $s->execute([$userId]);
-        return array_values(array_filter($s->fetchAll(), static fn ($o) => sdNetDashVip((int) $o['id'])));
-    } catch (Throwable) {
-        return [];
-    }
-}

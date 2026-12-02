@@ -23,8 +23,8 @@
  *     public site now focuses solely on cars and operations.
  *   - LEAN-2 (Oct 2026): "Why SalesDesk" section removed.
  *   - DESK-ORG-1 (Oct 2026): "Top SalesDesks" broker cards replaced by
- *     the top 3 desk organisations, rendered with the shared sdOrgCard()
- *     partial and desks.css (same cards as /desks/).
+ *     the top 3 desk organisations. Removed Dec 2026 (Sfiso): the public
+ *     organisation layer is retired (docs/decisions/desk-org-seo.md).
  *
  * PERF FIX (this pass):
  *   home.css was being <link>'d from the *middle of the page body*
@@ -181,18 +181,6 @@ try {
     $featuredCars = [];
 }
 
-// ── Live: top desk organisations (DESK-ORG-1) ──────────────────
-// Same source and merit ordering as the /desks/ directory (live cars,
-// then desks), so the homepage teaser and the directory always agree.
-require_once __DIR__ . '/includes/desk-directory.php';
-require_once __DIR__ . '/views/partials/desk-card.php';
-try {
-    $topOrgs     = array_slice(sdOrgDirectory(), 0, 3);
-    $orgPreviews = $topOrgs ? sdOrgPreviews(array_map(static fn($o) => (int) $o['id'], $topOrgs)) : [];
-} catch (Throwable) {
-    $topOrgs     = [];
-    $orgPreviews = [];
-}
 
 // ── Live: Recently Viewed (RV-1: last 5 distinct cars, last 30 days) ──
 // The strip shows 4 or 5 cards depending on width (home.css .home-recent);
@@ -366,7 +354,6 @@ $includeHowItWorksCss = false;
 $assetVersion = $assetVersion ?? date('Ymd');
 require_once __DIR__ . '/includes/assets.php';   // CACHE-2: content-hash URLs, never a date
 $extraCss     = '<link rel="stylesheet" href="' . sdAsset('/assets/css/hero-search.css') . '">' . "\n"
-              . '<link rel="stylesheet" href="' . sdAsset('/assets/css/desk-card.css') . '">' . "\n"   // phase 6: the cards only, not all of desks.css
               . '<link rel="stylesheet" href="' . sdAsset('/assets/css/finance-estimator.css') . '">' . "\n"   // phase 6: out of public.css
               . '<link rel="stylesheet" href="' . sdAsset('/assets/css/home.css') . '">' . "\n";
 $extraJs      = ['/assets/js/home.js'];
@@ -388,21 +375,19 @@ ob_start();
       </span>
 
       <h1 class="home-hero__title" id="homeHeroTitle">
-        New &amp; used cars for sale in <span class="home-hero__accent">South&nbsp;Africa</span>
+        New &amp; used cars <span class="home-hero__accent">for&nbsp;sale</span>
       </h1>
 
       <p class="home-hero__sub">
-        Salesdesk is a premium commerce community where people can discover, 
-        meet, and shop the best car brands across South Africa.
+        SalesDesk is a premium automotive community where car buyers discover,
+        connect with, and shop the best car brands in South Africa.
       </p>
 
       <div class="home-hero__popular">
-        <span class="home-hero__popular-label">Popular:</span>
-        <a class="pub-chip pub-chip--on-ink" href="/cars-for-sale/?body_type[]=Bakkie">Bakkies</a>
-        <a class="pub-chip pub-chip--on-ink" href="/cars-for-sale/?price_max=200000">Under R200k</a>
-        <a class="pub-chip pub-chip--on-ink" href="/cars-for-sale/?body_type[]=SUV">SUVs</a>
-        <a class="pub-chip pub-chip--on-ink" href="/cars-for-sale/?make=Toyota&amp;model=Hilux">Toyota Hilux</a>
-        <a class="pub-chip pub-chip--on-ink" href="/cars-for-sale/?gearbox=auto">Automatic</a>
+        <span class="home-hero__popular-label">Budget:</span>
+        <?php foreach ([100000, 200000, 300000, 400000] as $budget): /* Sfiso, 2 Dec 2026: budgets up to … */ ?>
+        <a class="pub-chip pub-chip--on-ink" href="/cars-for-sale/?price_max=<?= $budget ?>" aria-label="Cars up to <?= htmlspecialchars(sdRand($budget)) ?>"><?= htmlspecialchars(sdRand($budget)) ?></a>
+        <?php endforeach; ?>
       </div>
 
       <ul class="home-hero__trust">
@@ -681,27 +666,6 @@ ob_start();
   </div>
 </section>
 
-<?php if (!empty($topOrgs)): ?>
-<!-- ════════════════════════════════════════════════
-     DESK ORGANISATIONS (DESK-ORG-1 — shared sdOrgCard + desks.css)
-     ════════════════════════════════════════════════ -->
-<section class="pub-section" aria-labelledby="homeOrgsTitle">
-  <div class="sd-container">
-    <div class="pub-section__head">
-      <div>
-        <span class="pub-eyebrow">Desk organisations</span>
-        <h2 class="pub-section__title" id="homeOrgsTitle">Shop by brand network</h2>
-      </div>
-      <a href="/desks/" class="pub-btn pub-btn-ghost pub-section__link">All organisations <i class="fa-solid fa-arrow-right"></i></a>
-    </div>
-    <div class="dk-grid">
-      <?php foreach ($topOrgs as $org): ?>
-      <?= sdOrgCard($org, $orgPreviews[(int) $org['id']] ?? [], ['heading' => 'h3']) ?>
-      <?php endforeach; ?>
-    </div>
-  </div>
-</section>
-<?php endif; ?>
 
 <!-- ════════════════════════════════════════════════
      FOR BROKERS & DEALERSHIPS (phase 2: one quiet line; the buyer

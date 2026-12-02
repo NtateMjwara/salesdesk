@@ -224,6 +224,7 @@ RewriteRule ^sitemap\.xml$                        sitemap/index.php             
 RewriteRule ^sitemap-static\.xml$                 sitemap/static.php                 [L]
 RewriteRule ^sitemap-desks\.xml$                  sitemap/desks.php                  [L]
 RewriteRule ^sitemap-news\.xml$                   -                                  [G,L]
+RewriteRule ^sitemap-orgs\.xml$                   -                                  [G,L]
 RewriteRule ^sitemap-cars-for-sale-([0-9]{1,4})\.xml$ sitemap/cars-for-sale.php?page=$1 [L]
 # Legacy chunk URLs (possibly still indexed) — kept on the old generator.
 RewriteRule ^sitemap-cars-([0-9]{1,4})\.xml$      sitemap/cars.php?page=$1           [L]
@@ -236,13 +237,10 @@ RewriteRule ^cars-for-sale/car/([a-z0-9][a-z0-9\-]{1,99})/?$ cars-for-sale/car-d
 # desk-slug: 2–60 chars | car-slug: 2–100 chars. QSA keeps ?ref=.
 RewriteRule ^cars-for-sale/([a-z0-9][a-z0-9\-]{1,59})/([a-z0-9][a-z0-9\-]{1,99})/?$ cars-for-sale/car-detail/index.php?desk_slug=$1&car_slug=$2 [L,QSA]
 
-# ── /desks/{org-slug}/ and /desks/independent/ — network hubs (desks/org.php) ──
-# The directory (/desks/) links here, and so do the desk storefront's network tag and
-# sitemap-orgs; without this rule every hub returned 404 (fixed 30 Nov 2026).
-RewriteCond %{ENV:REDIRECT_STATUS} ^$
-RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
-RewriteRule ^desks/([a-z0-9][a-z0-9\-]{1,79})$ /desks/$1/ [R=301,L]
-RewriteRule ^desks/([a-z0-9][a-z0-9\-]{1,79})/?$ desks/org.php?slug=$1 [L,QSA]
+# ── /desks/{org-slug}/ and /desks/independent/ — retired network hubs ──
+# Dec 2026 (Sfiso): the public organisation layer is retired; every old hub address
+# goes to the broker directory for good (docs/decisions/desk-org-seo.md).
+RewriteRule ^desks/([a-z0-9][a-z0-9\-]{1,79})/?$ /desks/ [R=301,L]
 
 # ── Removed sections: 410 Gone, so search engines drop them ──
 # News, the newsletter, careers and outreach went in the October 2026 lean-up; /vehicle/ was an old

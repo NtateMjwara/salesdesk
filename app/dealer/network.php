@@ -193,9 +193,6 @@ ob_start();
       <?= $sum['accepting']
           ? 'Brokers can find your network on their My networks page and apply. You review every application.'
           : 'Brokers can’t apply right now. Open your network to let brokers find it and apply.' ?>
-      <?php if ($sum['verified'] > 0): ?>
-        <a href="/desks/<?= htmlspecialchars(rawurlencode($sum['slug'])) ?>/" target="_blank" rel="noopener">View your network page ↗</a>
-      <?php endif; ?>
     </span>
   </div>
   <?php if ($canWrite): ?>

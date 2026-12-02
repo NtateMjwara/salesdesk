@@ -41,13 +41,6 @@ $bizSuper = isSuperadmin($adminId);
       </p>
       <dl class="biz-facts">
         <div><dt>Name</dt><dd><?= htmlspecialchars($org['name']) ?></dd></div>
-        <div><dt>Network page</dt><dd>
-          <?php if ((int) $biz['brokers'] > 0): ?>
-          <a class="adm-mono" href="/desks/<?= htmlspecialchars(rawurlencode($org['slug'])) ?>/" target="_blank" rel="noopener">/desks/<?= htmlspecialchars($org['slug']) ?>/ ↗</a>
-          <?php else: ?>
-          <span class="adm-mono">/desks/<?= htmlspecialchars($org['slug']) ?>/</span>
-          <div class="adm-sub">Goes live once a verified broker joins the network.</div>
-          <?php endif; ?></dd></div>
         <div><dt>Owner</dt><dd><?= $org['owner_email'] ? htmlspecialchars($org['owner_email']) : '<span class="adm-sub">No principal yet (admin-managed)</span>' ?></dd></div>
         <div><dt>Verification</dt><dd><?= adminStatusBadge($org['verification_status']) ?></dd></div>
         <div><dt>Dealerships</dt><dd><?= count($biz['dealers']) ?>
@@ -158,7 +151,6 @@ $bizSuper = isSuperadmin($adminId);
             <input class="ui-input" id="business_name" name="business_name" maxlength="120" required value="<?= htmlspecialchars($org['name']) ?>">
             <button class="ui-btn ui-btn--ghost" type="submit">Rename</button>
           </div>
-          <p class="adm-sub">The network page address stays <span class="adm-mono">/desks/<?= htmlspecialchars($org['slug']) ?>/</span>.</p>
         </form>
 
         <?php $ownerChoices = array_filter($bizDealers, static fn ($bd) => !empty($bd['user_id'])); ?>

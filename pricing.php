@@ -85,7 +85,6 @@ $includes = [
 $vipPerks = [
     ['fa-lock',            'Network-only stock',  'Keep chosen cars off the public marketplace — only your network’s brokers can sell them.'],
     ['fa-gift',            'Network bonus',       'Add a bonus on top of commission for brokers in your network.'],
-    ['fa-certificate',     'VIP network badge',   'Your brokers’ desks show they sell for your network.'],
     ['fa-chart-column',    'Network dashboard',   'Sales, leads and commission by broker, with CSV export.'],
     ['fa-bullhorn',        'Announcements',       'Send news and specials to every broker in your network.'],
 ];
@@ -128,7 +127,7 @@ if ($cat['ready']) {
 }
 if ($hasVip) {
     $faqs[] = ['What are VIP network perks?',
-        'Tools for dealerships that run their own broker network: network-only stock, a network bonus on top of commission, a VIP badge on your brokers’ desks, a network dashboard and announcements.'];
+        'Tools for dealerships that run their own broker network: network-only stock, a network bonus on top of commission, a network dashboard and announcements.'];
 }
 
 // ── Page meta ────────────────────────────────────────────────────

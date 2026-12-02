@@ -377,7 +377,6 @@
 }
 
 .ds-tag i { font-size: 11px; color: var(--accent-2); }
-.ds-tag--verified i { color: var(--green-on-ink); }
 
 .ds-hero__actions {
   display: flex;
@@ -386,37 +385,10 @@
   justify-content: flex-end;
 }
 
-.ds-hero__stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin: 26px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.ds-hero__stats li {
-  flex: 1 1 140px;
-  padding: 14px 16px;
-  background: rgba(255, 255, 255, .06);
-  border: 1px solid rgba(255, 255, 255, .1);
-  border-radius: var(--r-lg);
-}
-
-.ds-hero__stats strong {
-  display: block;
-  font: 700 var(--fs-2xl)/1.1 var(--font-d);
-  letter-spacing: -.03em;
-  color: #fff;
-}
-
-.ds-hero__stats span { font-size: var(--fs-xs); color: var(--on-ink-2); }
-
 @media (max-width: 760px) {
   .ds-hero__grid { grid-template-columns: minmax(0, 1fr); }
   .ds-hero__actions { justify-content: flex-start; }
   .ds-hero__id { gap: 14px; }
-  .ds-hero__stats li { flex-basis: calc(50% - 6px); padding: 12px 14px; }
 }
 
 /* Phones (30 Nov 2026): the avatar sits beside the name only; the tags take the full width under
@@ -439,26 +411,55 @@
   .ds-hero__tags { grid-column: 1 / -1; margin-top: 14px; }
   .ds-tag { height: auto; min-height: 28px; padding-block: 4px; }
   .ds-hero__actions { display: flex; flex-wrap: wrap; gap: 8px; }
-  .ds-hero__actions .pub-btn { flex: 1 1 calc(50% - 4px); justify-content: center; min-height: 44px; }
-  .ds-hero__actions .pub-btn-whatsapp { flex-basis: 100%; }
+  .ds-hero__actions .pub-btn { flex: 1 1 100%; justify-content: center; min-height: 44px; }
+  .ds-hero__bio { margin-top: 14px; }
   .ds-hero__tagline { margin-top: 16px; font-size: var(--fs-lg); }
-  .ds-hero__stats { gap: 8px; margin-top: 18px; }
-  .ds-hero__stats li { flex-basis: calc(50% - 4px); }
-  .ds-hero__stats strong { font-size: var(--fs-xl); }
 }
 
 
 /* ══════════════════════════════════════
    6. STOREFRONT CONTACT + ABOUT
    ══════════════════════════════════════ */
-.ds-about {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
+
+/* Dec 2026: the broker's About text sits in the hero (it was a panel beside a "Talk to" card with the broker's
+   phone and WhatsApp, both removed). Three lines, then "Read more" (public.js §7 [data-clamp]). */
+.ds-hero__bio {
+  max-width: 760px;
   margin-top: 16px;
+  font-size: var(--fs-md);
+  line-height: 1.7;
+  color: var(--on-ink-2);
+  white-space: pre-line;
 }
 
-.ds-about--split { grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); }
+.ds-hero__bio.is-clamped {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: normal;
+}
+
+.ds-hero__more {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-top: 2px;
+  padding: 0;
+  font: 600 var(--fs-sm)/1 var(--sans);
+  color: #fff;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.ds-hero__more i { font-size: 11px; transition: transform var(--dur-2) var(--ease); }
+.ds-hero__more[aria-expanded="true"] i { transform: rotate(180deg); }
+.ds-hero__more:focus-visible { outline: none; box-shadow: 0 0 0 4px var(--p-ring); border-radius: var(--r-xs); }
+
+/* No bio yet: how buying through a desk works, one row under the hero */
+.ds-how { margin-top: 16px; }
 
 .ds-panel {
   padding: 20px 22px;
@@ -499,6 +500,10 @@
   counter-reset: none;
 }
 
+@media (min-width: 761px) {
+  .ds-steps--row { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+}
+
 .ds-steps li {
   display: flex;
   align-items: flex-start;
@@ -518,47 +523,6 @@
   color: var(--p);
   background: var(--p-light);
   border-radius: 50%;
-}
-
-.ds-contact { display: grid; gap: 10px; align-content: start; }
-
-.ds-contact__row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: var(--fs-md);
-  color: var(--text2);
-}
-
-.ds-contact__icon {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  flex-shrink: 0;
-  color: var(--p);
-  background: var(--p-light);
-  border-radius: var(--r-md);
-}
-
-.ds-contact__actions { display: grid; gap: 8px; margin-top: 4px; }
-
-.ds-trust {
-  display: grid;
-  gap: 6px;
-  margin: 6px 0 0;
-  padding: 12px 0 0;
-  border-top: 1px solid var(--border);
-  list-style: none;
-  font-size: var(--fs-xs);
-  color: var(--muted);
-}
-
-.ds-trust li { display: flex; align-items: center; gap: 8px; }
-.ds-trust i { width: 14px; text-align: center; color: var(--green); }
-
-@media (max-width: 860px) {
-  .ds-about--split { grid-template-columns: minmax(0, 1fr); }
 }
 
 
@@ -589,33 +553,6 @@
 /* ══════════════════════════════════════
    8. STOREFRONT CTA
    ══════════════════════════════════════ */
-.ds-cta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 20px;
-  margin-top: clamp(32px, 4vw, 56px);
-  padding: clamp(22px, 3vw, 36px);
-  background: var(--white);
-  border: 1px solid var(--border);
-  border-radius: var(--r-2xl);
-}
-
-.ds-cta__title {
-  font-family: var(--font-d);
-  font-size: var(--fs-xl);
-  font-weight: 700;
-  letter-spacing: -.025em;
-  color: var(--text);
-}
-
-.ds-cta__sub { margin-top: 6px; color: var(--muted); }
-
-@media (max-width: 560px) {
-  .ds-cta { text-align: left; }
-  .ds-cta .pub-btn { width: 100%; }
-}
 
 
 /* ══════════════════════════════════════
@@ -740,55 +677,11 @@
 
 
 /* ══════════════════════════════════════
-   10. ORGANISATIONS
-       /desks/ org section + org / independent cards,
-       /desks/{org-slug}/ hub hero brand pills,
-       storefront org tag as a link.
+   10. DIRECTORY SECTION TITLE
+       (Dec 2026: the organisation section, hub hero brand pills and the storefront's
+       organisation / network tags were retired with the public organisation layer.)
    ══════════════════════════════════════ */
-.dk-orgs {
-  margin-top: clamp(24px, 3vw, 36px);
-  margin-bottom: clamp(28px, 4vw, 48px);
-}
-
 .dk-section-title { margin-top: clamp(24px, 3vw, 36px); }
-.dk-orgs + .dk-section-title { margin-top: 0; }
-
-/* Organisation and independent cards → desk-card.css */
-
-.dk-hero__brands {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  margin: 0 0 14px;
-  padding: 0;
-  list-style: none;
-}
-
-.dk-hero__brand {
-  display: inline-flex;
-  align-items: center;
-  height: 30px;
-  padding: 0 14px;
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  color: var(--on-ink);
-  background: rgba(255, 255, 255, .08);
-  border: 1px solid rgba(255, 255, 255, .14);
-  border-radius: var(--r-full);
-}
-
-.ds-tag--link { transition: background var(--dur-2), border-color var(--dur-2); }
-/* TAP-1 (Dec 2026): a tag that is a link is 44px to a finger (an invisible band above and below it). */
-.ds-tag--link { position: relative; }
-@media (pointer: coarse) {
-  .ds-tag--link::after { content: ''; position: absolute; inset: -8px 0; }
-}
-.ds-tag--link:hover {
-  text-decoration: none;
-  background: rgba(255, 255, 255, .14);
-  border-color: rgba(255, 255, 255, .26);
-}
 
 
 /* ══════════════════════════════════════
@@ -804,19 +697,10 @@
 }
 
 /* Touch: the storefront's inline links sit in dense rows (the desk cards' rule is in desk-card.css) */
-@media (pointer: coarse) {
-  .ds-about__link { padding-block: 8px; }
-}
 
 /* ═══════════════════════════════════════════
    PLANS-4b — VIP network badges
    .ds-tag--vip   broker desk hero (broker/index.php)
    .dk-vip-badge  member cards on a VIP network's page (desks/org.php)
    ═══════════════════════════════════════════ */
-.ds-tag--vip {
-  background: linear-gradient(135deg, rgba(250, 204, 21, .22), rgba(250, 204, 21, .08));
-  border-color: rgba(250, 204, 21, .55);
-  font-weight: 600;
-}
-.ds-tag--vip i { color: var(--vip-star); }
 /* .dk-vip-badge → desk-card.css */

@@ -55,7 +55,7 @@ c/                    legacy /c/ redirect shims only
 - `php -S` ignores `.htaccess`, so clean URLs and desk slugs won't route. Test through Apache (or a local
   Apache/MariaDB container) when routing matters.
 - Cron: `php cron/crm-alerts.php` (every 15 minutes), `billing-daily.php` (daily 02:15), `nudge-check.php` (daily
-  08:00), `popia-scrub.php` (Sundays 02:00), `motus-weekly.php` (Mondays 04:00), `westvaal-nightly.php` (daily 01:30), `broker-stock-weekly.php` (Mondays hourly 07:00–17:00), `car-requests.php` (daily 07:40), `reach-nightly.php` (daily 03:20), `pushes-hourly.php` (hourly at :07), `push-payouts-monthly.php` (1st of the month, 05:40). All run through `includes/cron.php`; Admin → Scheduled jobs shows their runs,
+  08:00), `popia-scrub.php` (Sundays 02:00), `motus-weekly.php` (Mondays 04:00), `westvaal-nightly.php` (daily 01:30), `broker-stock-weekly.php` (Mondays hourly 07:00–17:00), `car-requests.php` (daily 07:40), `reach-nightly.php` (daily 03:20), `pushes-hourly.php` (hourly at :07), `push-payouts-monthly.php` (1st of the month, 05:40), `car-thumbs.php` (daily 03:50). All run through `includes/cron.php`; Admin → Scheduled jobs shows their runs,
   the exact crontab lines, and has "Run now".
 
 ## Conventions (follow these)
@@ -111,6 +111,12 @@ c/                    legacy /c/ redirect shims only
   execs multiplies rows); use one subquery per count. Never join the "first desk" derived table to list cars: fetch the
   page, then `sdAttachFirstDesks()` (`includes/listing-helpers.php`). Public, non-personal aggregates (facet counts,
   directory figures, filter options) go through `sdCache()` (`includes/cache.php`, 2 minutes).
+- **Speed, part 2** (2 Dec 2026 audit, `docs/open-items.md`): a car card's photo goes through `sdCarThumbUrl()`
+  (`includes/car_thumbs.php`): the 640 px WebP copy of a hand-uploaded photo, or the photo itself (imports keep full
+  size). In a card grid, the first 4 photos load straight away (the first with `fetchpriority="high"`) and the rest
+  lazily. A page listing many businesses or accounts calls `sdPrimeAccounts()` (`includes/entitlements.php`) first, so
+  plan and limit checks don't run 2 queries per row; batch helpers: `sdNetworkPerkSummaries()`,
+  `sdResolveAdminDealerAccessMany()`.
 - **Buyer search** (`q`) goes through `includes/buyer_search.php`: browse pages redirect with `sdSearchRedirectUrl()`,
   APIs use `sdSearchParse()` / `sdSearchWhere()`. A page with a car search must also honour `model`, `gearbox`, `drive`,
   `cab` (`sdSearchExtraParams()` / `sdSearchExtraWhere()`).

@@ -8,11 +8,12 @@
  *        $carEditPath (edit-car: '/app/dealer/car-edit' or '/app/exec/car-edit', when 'edit' is allowed).
  */
 $e = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+require_once __DIR__ . '/../../../includes/car_thumbs.php';
 ?>
 <div class="car-grid">
-  <?php foreach ($cars as $car):
+  <?php foreach (array_values($cars) as $cardIdx => $car):
     $images = json_decode($car['image_urls'] ?? '[]', true) ?: [];
-    $thumb  = $images[0] ?? null;
+    $thumb  = sdCarThumbUrl($images[0] ?? null);   // card-size copy of an uploaded photo
     $title  = trim("{$car['year']} {$car['make']} {$car['model']}");
     $comm   = $car['commission_type'] === 'fixed'
         ? sdRand((float) $car['commission_value'])
@@ -36,7 +37,7 @@ $e = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8')
   <article class="car-card">
     <div class="car-card__media">
       <?php if ($thumb): ?>
-      <img src="<?= $e($thumb) ?>" alt="" loading="lazy">
+      <img src="<?= $e($thumb) ?>" alt="" decoding="async"<?= $cardIdx < 4 ? ($cardIdx === 0 ? ' fetchpriority="high"' : '') : ' loading="lazy"' ?>>
       <?php else: ?>
       <span class="car-card__noimg"><i class="fa-solid fa-car-side" aria-hidden="true"></i><span>No photo yet</span></span>
       <?php endif; ?>

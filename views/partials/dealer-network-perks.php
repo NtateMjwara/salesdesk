@@ -14,6 +14,8 @@
  * Script: assets/js/dealer-perks.js.
  */
 
+require_once __DIR__ . '/../../includes/car_thumbs.php';   // sdCarThumbUrl() for the car rows
+
 $vip      = !empty($perks['vip']);
 $raw      = $perks['raw_bonus'] ?? null;
 $editable = $vip && $canWrite && sdVipReady();
@@ -114,7 +116,7 @@ $markedN  = count(array_filter($perkCars, static fn ($c) => (int) $c['network_on
     <ul class="perk-list">
       <?php foreach ($perkCars as $pc):
         $imgs = json_decode($pc['image_urls'] ?? '[]', true) ?: [];
-        $img  = $imgs[0] ?? null; ?>
+        $img  = sdCarThumbUrl($imgs[0] ?? null); ?>
       <li class="perk-row">
         <label class="perk-row__label">
           <input type="hidden" name="scope[]" value="<?= (int) $pc['id'] ?>">

@@ -115,6 +115,7 @@
       // The API has no desk filter — show a generic label rather than a wrong number.
       if (p.has('desk') || form.hasAttribute('data-desk-scoped')) { label.textContent = 'Show results'; return; }
       p.set('per_page', '1');
+      p.set('count_only', '1');   // perf: the API stops after the (cached) count
 
       if (countCtrl && countCtrl.abort) countCtrl.abort();
       countCtrl = window.AbortController ? new AbortController() : null;

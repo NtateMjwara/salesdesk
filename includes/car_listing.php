@@ -24,6 +24,7 @@ require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/functions.php';
 require_once __DIR__ . '/vehicle_vocab.php';
 require_once __DIR__ . '/vehicle_taxonomy.php';   // the car form's option lists
+require_once __DIR__ . '/car_thumbs.php';         // card-size copies of uploaded photos
 
 /** Percentage commissions above this are refused (same rule as the step form and the importers). */
 const SD_CAR_MAX_COMMISSION_PERCENT = 30;
@@ -278,6 +279,7 @@ function sdCarSaveUploads(array $files, int $already): array
         $name = generateUuidV4() . $ext;
         if (move_uploaded_file($tmp, $dir . $name)) {
             $urls[] = '/uploads/cars/' . $name;
+            sdMakeCarThumb($dir . $name);   // small WebP for cards; a failure just shows the full photo
         } else {
             $error = 'A photo couldn’t be saved. Please try again, or contact SalesDesk if it keeps happening.';
         }

@@ -8,11 +8,13 @@
  *   My desk:     meta = views · leads · mileage; action = Share (or "paused by the dealership");
  *                the ⋯ menu holds Remove from desk.
  *
+ * Optional: $cardIdx (position in the grid): the first row (4) loads straight away, the first photo first (LCP).
  * Needs: $car, $cardMode ('market' | 'desk'), $e, $rand, $csrf, $myBonuses; market: $rules, $atLimit, $carLimit,
  * $mktBackQs; desk: $siteUrl, $deskSlug.
  */
 $imgs     = json_decode((string) ($car['image_urls'] ?? '[]'), true) ?: [];
-$img      = $imgs[0] ?? null;
+require_once __DIR__ . '/../../../includes/car_thumbs.php';
+$img      = sdCarThumbUrl($imgs[0] ?? null);   // card-size copy of an uploaded photo
 $commRand = $car['commission_type'] === 'fixed'
     ? (float) $car['commission_value']
     : round((float) $car['price'] * ((float) $car['commission_value'] / 100), 2);
@@ -32,7 +34,7 @@ if ($isDesk) {
 ?>
 <article class="mk-card<?= $onDesk ? ' is-added' : '' ?><?= $live ? '' : ' is-off' ?>">
   <div class="mk-card__media">
-    <?php if ($img): ?><img src="<?= $e($img) ?>" alt="" loading="lazy"><?php else: ?><span class="mk-card__noimg"><i class="fa-solid fa-car-side" aria-hidden="true"></i></span><?php endif; ?>
+    <?php if ($img): ?><img src="<?= $e($img) ?>" alt="" decoding="async"<?= ($cardIdx ?? 99) < 4 ? (($cardIdx ?? 99) === 0 ? ' fetchpriority="high"' : '') : ' loading="lazy"' ?>><?php else: ?><span class="mk-card__noimg"><i class="fa-solid fa-car-side" aria-hidden="true"></i></span><?php endif; ?>
     <?php if (!$live): ?>
     <span class="mk-card__badge"><?= sdUiPill($status) ?></span>
     <?php elseif (($car['dealer_verification'] ?? '') === 'verified'): ?>

@@ -27,6 +27,7 @@ require_once '../../includes/org_membership.php';
 require_once '../../includes/entitlements.php';
 require_once '../../includes/plan_grace.php';
 require_once '../../includes/ui.php';   // UX phase 3: shared components
+require_once '../../includes/car_thumbs.php';
 
 applyCachePolicy('auth');
 requireLogin();
@@ -90,7 +91,7 @@ ob_start();
   <ul class="keep-list">
     <?php foreach ($cars as $car):
       $imgs = json_decode($car['image_urls'] ?? '[]', true) ?: [];
-      $img  = $imgs[0] ?? null;
+      $img  = sdCarThumbUrl($imgs[0] ?? null);   // card-size copy of an uploaded photo
       $id   = (int) $car['inv_id'];
     ?>
     <li class="keep-row">

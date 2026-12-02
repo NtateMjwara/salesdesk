@@ -152,3 +152,49 @@ homepage, Cars for sale and car page; the same facet counts recomputed on every 
 measurable difference. Also fixed: "Revenue attributed" on the dealer dashboard and analytics was inflated by those
 joins. Not measurable locally: car photos served full size from the feeds' hosts, and the server's own load (Monday's
 hourly broker stock email job, the nightly Westvaal import). Still to do: a PageSpeed Insights run on the live site.
+
+## Front-end and speed audit (2 Dec 2026)
+
+Full report: the "SalesDesk front-end and performance audit" doc (Claude Docs, 2 Dec 2026); summary in the project doc
+`claude/audit-2026-12-02.md`. Measured locally with 60 dealerships, 300 desks, 6 600 cars, 40 000 desk listings and
+250 000 car views (Lighthouse 12, mobile). Fixes go in three branches, in order.
+
+**Priority 1, branch `claude/perf-p1` (done).** Before → after, measured on the same data:
+
+| Page | Before | After |
+|---|---|---|
+| Homepage (Lighthouse mobile) | score 74, 1.9 MB, LCP 11.3 s | score 96, 241 KB, LCP 2.6 s |
+| Cars for sale | 74, 3.8 MB, LCP 13.4 s | 97, 368 KB, LCP 2.5 s |
+| A desk's storefront | 74, 2.7 MB, LCP 12.8 s | 97, 291 KB, LCP 2.5 s |
+| Desk directory | 7.7 MB of photos, 142 ms warm | 616 KB, 4 ms warm |
+| Broker Marketplace | 75, 3.7 MB, LCP 14.9 s | 98, 332 KB, LCP 2.3 s |
+| Dealer Inventory | 74, 3.2 MB, LCP 13.9 s | 98, 299 KB, LCP 2.3 s |
+| Broker Networks | 319 queries, 72 ms | 23 queries, 25 ms |
+| Admin → Dealerships | 198 queries, 39 ms | 21 queries, 8 ms |
+
+(The photo figures use 400 KB test photos; dealers' phone photos are up to 2 MB, so the live gain is larger.)
+
+- Card photos: hand-uploaded photos get a 640 px WebP copy (`includes/car_thumbs.php`) used by every card and list;
+  the car page keeps the full photo. Imports keep full size (Sfiso: "only for uploads"). Existing uploads: Admin →
+  Scheduled jobs → Photo thumbnails → Run now, until it says every photo is done.
+- Card grids: first 4 photos eager (the first `fetchpriority="high"`), the rest lazy.
+- SVG, icons and the manifest are now compressed (`.htaccess` DEFLATE list).
+- Desk directory listing and province counts cached (2 and 5 minutes; searches aren't cached), and the stats strip.
+- Car search API: the count is cached for a minute, and the live "Show N cars" counter asks for the count only
+  (`count_only=1`). **Bug fixed:** a filtered search returned the right total but no cars (parameters in the wrong
+  order). The site itself only uses the API's count, so nothing visible broke, but any other caller would have.
+- N+1 queries: plan and limit lookups cached per request and loaded in one go for lists (`sdPrimeAccounts()`); network
+  perks (`sdNetworkPerkSummaries()`) and Admin → Dealerships access (`sdResolveAdminDealerAccessMany()`) batched.
+
+**Priority 2, branch `claude/perf-p2` (to do):** one CSS bundle per layout (and no duplicate preloads); self-host the
+Google fonts; split `public.js`; no `visitor_sessions` write for visits without the cookie, and the wishlist call
+only when the cookie is there; dealer Inventory paged (24–48 cars) with one shared menu form; cache the
+`information_schema` readiness checks.
+
+**Priority 3, branch `claude/perf-p3` (to do):** move the remaining inline JS/CSS out (auth pages, admin database,
+dealer website import, reset password, notifications, analytics bars, exec guard, verify email, login,
+layout-public), then drop `'unsafe-inline'` and cdnjs from the CSP; delete unused files (`home1.js`, old logos); a
+year-long cache for images with `?v=`; accessibility nits (pagination "next" link name, heading order, register text
+under 12 px); a migration for car columns the code uses but no migration creates (`fuel_consumption_l100km`,
+`co2_emissions_gkm`); check HSTS. Also: `og:image` on Cars for sale is a relative URL (`/uploads/...`); share
+previews need the full address.

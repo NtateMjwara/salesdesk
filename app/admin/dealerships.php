@@ -165,6 +165,7 @@ $subLine = count($dealers) . ' ' . (isSuperadmin($adminId) ? 'on the platform' :
       <tr><th>Dealership</th><th>Location</th><th>Status</th><th>Principal</th><th class="is-num">Team</th><th class="is-num">Live cars</th><th><span class="sr-only">Actions</span></th></tr>
     </thead>
     <tbody>
+    <?php $accessRows = sdResolveAdminDealerAccessMany($adminId, array_column($dealers, 'id'));   // perf: one batch ?>
     <?php foreach ($dealers as $d): $did = (int) $d['id']; ?>
       <tr>
         <td class="is-primary">
@@ -183,7 +184,7 @@ $subLine = count($dealers) . ' ' . (isSuperadmin($adminId) ? 'on the platform' :
         <td class="is-num" data-label="Live cars"><?= (int) $d['active_cars'] ?></td>
         <td data-label="">
           <div class="ui-actions">
-            <?php if ($d['is_active'] && ($wsRow = sdResolveDealerAccess($adminId, 'admin', $did))): ?>
+            <?php if ($d['is_active'] && ($wsRow = $accessRows[$did] ?? null)): ?>
             <?= sdUiPostButton($wsRow['mode'] === 'operator' ? 'Open' : 'View portal', $csrfIn + ['action' => 'enter', 'dealer_id' => $did], 'ghost',
                   $wsRow['mode'] === 'operator' ? 'fa-solid fa-screwdriver-wrench' : 'fa-solid fa-eye', '', '/app/admin/workspace') ?>
             <?php endif; ?>

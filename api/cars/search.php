@@ -31,6 +31,7 @@
  *                                     added to at least one broker's desk.
  *                                     See BUG-SEARCH-01 below for why this is
  *                                     opt-in rather than the default.
+ *   count_only   bool     optional  1 = return only { total } (the live "Show N cars" count; Dec 2026)
  *   page         int      optional  default 1
  *   per_page     int      optional  max 24
  *
@@ -324,12 +325,25 @@ try {
         LEFT JOIN addresses a ON a.id = d.address_id
         {$whereClause}
     ";
-    $countStmt = $pdo->prepare($countSql);
-    $countStmt->execute($countParams);
-    $total = (int) $countStmt->fetchColumn();
+    // Perf (Dec 2026 audit): the live "Show N cars" button asks for count_only=1 on every filter change. Counts
+    // are cached for a minute per filter set, and a count-only call stops here, before the sorted listing.
+    require_once __DIR__ . '/../../includes/cache.php';
+    $total = (int) sdCache('car_search_count_' . md5($whereClause . '|' . json_encode($countParams)), 60,
+        static function () use ($pdo, $countSql, $countParams): int {
+            $countStmt = $pdo->prepare($countSql);
+            $countStmt->execute($countParams);
+            return (int) $countStmt->fetchColumn();
+        });
+
+    if (!empty($_GET['count_only'])) {
+        echo json_encode(['total' => $total], JSON_THROW_ON_ERROR);
+        exit;
+    }
 
     // ── Fetch page ─────────────────────────────────────────────
-    $rowParams = array_merge($params, [$currentSalesdeskId ?: 0, $perPage, $offset]);
+    // The desk placeholder (on_desk, in the SELECT list) comes before the WHERE placeholders, so its value goes
+    // first. It used to go after them, which gave every filtered search an empty car list (Dec 2026 fix).
+    $rowParams = array_merge([$currentSalesdeskId ?: 0], $params, [$perPage, $offset]);
     $sql = "
         SELECT
             c.id,

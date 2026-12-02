@@ -97,7 +97,7 @@ DirectoryIndex index.php index.html
 
 # ── PERF-2: Gzip compression ────────────────────────────────
 <IfModule mod_deflate.c>
-  AddOutputFilterByType DEFLATE text/html text/css text/plain text/xml application/javascript application/json application/xml image/svg+xml
+  AddOutputFilterByType DEFLATE text/html text/css text/plain text/xml text/javascript application/javascript application/json application/manifest+json application/xml image/svg+xml image/x-icon image/vnd.microsoft.icon
 </IfModule>
 
 # ── PERF-3: Vary header for proxy/CDN correctness ───────────

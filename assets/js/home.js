@@ -62,6 +62,7 @@
     if (ctrl && ctrl.abort) ctrl.abort();
     ctrl = window.AbortController ? new AbortController() : null;
     p.set('per_page', '1');
+    p.set('count_only', '1');   // perf: the API stops after the (cached) count
     submit.classList.add('is-loading');
 
     fetch('/api/cars/search.php?' + p.toString(), ctrl ? { signal: ctrl.signal } : {})

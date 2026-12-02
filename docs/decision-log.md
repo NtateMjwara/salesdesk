@@ -99,6 +99,12 @@ decisions win. Undecided items are marked **(undecided)**: ask before building o
   used to count every desk row, sold and dealer-paused included; its "Listing views" was also multiplied by the number
   of enquiries (fixed).
 
+## Speed audit (2 Dec 2026)
+- Fix the audit's findings in its order, one branch per priority (`claude/perf-p1`, `-p2`, `-p3`). Details and
+  numbers in `open-items.md`.
+- Small card photos **only for photos uploaded by hand**. Imported and linked photos stay as they are. The copies are
+  640 px wide WebP (the audit suggested 480; 640 stays sharp on phone screens at about 25–40 KB).
+
 ## Content admin
 - Whether content pages stay open to all admins: **(undecided)**. Most content features were removed in October,
   so this may be moot.

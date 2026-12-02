@@ -93,7 +93,8 @@ widening the page.
 | `billing.php` | PayFast checkout, ITN, cancel, lapse |
 | `invoicing.php` | Enterprise invoices (EFT) |
 | `plan_grace.php` | 7-day downgrade windows, parked cars, paused dealership listings |
-| `vip_network.php` | Network-only stock, network bonus |
+| `vip_network.php` | Network-only stock, network bonus (`sdNetworkPerkSummaries()` for lists) |
+| `car_thumbs.php` | 640 px WebP card copies of hand-uploaded car photos (`sdCarThumbUrl()`, Dec 2026) |
 | `network_dashboard.php` | Business dashboard, announcements, badges |
 | `pricing.php` | /pricing data |
 | `desk-seo.php`, `desk-directory.php`, `structured-data.php` | Titles, canonicals, JSON-LD, directory |
@@ -190,6 +191,13 @@ pages not read yet (branch, photos, features). Then it re-imports every dealersh
 copy, using its last import's branch (`vehicle_imports.source_ref` = `westvaal:<branch id>`) and the commission on its
 newest Westvaal car. Each crawl is logged in `westvaal_crawls`. The run is reported failed when the Westvaal site
 couldn't be read at all. See `docs/decisions/brand-importers.md`.
+
+`cron/car-thumbs.php` (daily 03:50, job `photo_thumbs`, Dec 2026): `sdCarThumbsBackfill()` in `includes/car_thumbs.php`
+makes the 640 px WebP card copy (`/uploads/cars/thumbs/<name>.webp`) of every hand-uploaded photo that hasn't one yet.
+New uploads get theirs at upload (`sdCarSaveUploads()`), so this catches photos from before Dec 2026 and any copy that
+failed. Photos the importers re-host (`/uploads/cars/<car uuid>/…`) and linked photos are left alone. Each run stops
+after about 50 seconds and says how many are left; after the first upload of this change, "Run now" until it reports
+every photo done.
 
 ## Legacy and stale things to know about
 

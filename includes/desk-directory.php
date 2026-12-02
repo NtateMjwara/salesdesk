@@ -17,6 +17,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/functions.php';
+require_once __DIR__ . '/car_thumbs.php';   // sdCarThumbUrl(): card-size copies of uploaded photos
 
 /** Sort keys accepted by every directory page. */
 function sdDeskSorts(): array
@@ -36,6 +37,19 @@ function sdDeskSorts(): array
  * @return array{desks:array,total:int,page:int,total_pages:int,previews:array}
  */
 function sdDeskListing(array $o): array
+{
+    // Perf (Dec 2026 audit): the "most active" and "most cars" sorts count every desk's cars, which grows with
+    // the whole marketplace. Browsing (no search) is cached for 2 minutes per page/sort/province; a search runs live.
+    if (trim((string) ($o['q'] ?? '')) === '') {
+        require_once __DIR__ . '/cache.php';
+        $key = 'desk_listing_' . md5(json_encode([$o['province'] ?? '', $o['sort'] ?? '', (int) ($o['page'] ?? 1), (int) ($o['per_page'] ?? 12)]));
+        return sdCache($key, 120, static fn() => sdDeskListingLive($o));
+    }
+    return sdDeskListingLive($o);
+}
+
+/** sdDeskListing() without the cache. */
+function sdDeskListingLive(array $o): array
 {
     $pdo      = Database::getInstance();
     $q        = trim((string) ($o['q'] ?? ''));
@@ -150,7 +164,7 @@ function sdDeskPreviewsLive(array $deskIds): array
             $imgs = json_decode($row['image_urls'] ?? '[]', true) ?: [];
             if (!empty($imgs[0])) {
                 $out[(int) $row['salesdesk_id']][] = [
-                    'src' => $imgs[0],
+                    'src' => sdCarThumbUrl($imgs[0]),
                     'alt' => trim(($row['make'] ?? '') . ' ' . ($row['model'] ?? '')),
                 ];
             }
@@ -166,6 +180,13 @@ function sdDeskPreviewsLive(array $deskIds): array
  * @return array<string,int>
  */
 function sdDeskProvinceCounts(): array
+{
+    require_once __DIR__ . '/cache.php';
+    return sdCache('desk_province_counts', 300, static fn() => sdDeskProvinceCountsLive());
+}
+
+/** sdDeskProvinceCounts() without the cache. */
+function sdDeskProvinceCountsLive(): array
 {
     $stmt = Database::getInstance()->prepare("
         SELECT a.province, COUNT(DISTINCT sd.id) AS desk_count

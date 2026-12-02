@@ -91,7 +91,7 @@ $initial = static fn (string $name): string => mb_strtoupper(mb_substr(trim($nam
 $annsBy = sdBrokerAnnouncements($userId);
 
 // 4a: VIP perks per business (cached per page)
-$perkCache = [];
+$perkCache = sdNetworkPerkSummaries(array_merge(array_column($mine, 'org_id'), array_column($allOpen, 'id')));   // perf: one batch
 $perkOf = static function (int $orgId) use (&$perkCache): array {
     return $perkCache[$orgId] ??= sdNetworkPerkSummary($orgId);
 };

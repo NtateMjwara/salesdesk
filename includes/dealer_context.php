@@ -105,10 +105,64 @@ function sdResolveDealerAccess(int $userId, string $role, ?int $dealerId): ?arra
     if ($access === false && !$isSuper) {
         return null;                            // not their dealership
     }
+    // 0017: the principal may have let SalesDesk in for a while.
+    $deleg = ($d['user_id'] !== null && function_exists('sdActiveDelegation')) ? sdActiveDelegation((int) $d['id']) : null;
+    return sdAdminWorkspaceRow($d, $access, $isSuper, $deleg, $userId);
+}
 
+/**
+ * Perf (Dec 2026 audit): sdResolveDealerAccess() for an admin over many dealerships (admin → Dealerships list),
+ * with the dealerships, manager rows and active delegations read in one query each. Same rules, same rows.
+ *
+ * @return array<int, array>  dealerId => workspace row (dealerships the admin can't open are left out)
+ */
+function sdResolveAdminDealerAccessMany(int $userId, array $dealerIds): array
+{
+    $ids = array_values(array_filter(array_unique(array_map('intval', $dealerIds)), static fn (int $i): bool => $i > 0));
+    if (!$ids) {
+        return [];
+    }
+    $pdo = Database::getInstance();
+    $in  = implode(',', array_fill(0, count($ids), '?'));
+    $ds  = $pdo->prepare("SELECT id, company_name, user_id, is_active FROM dealers WHERE id IN ({$in})");
+    $ds->execute($ids);
+    $dealers = [];
+    foreach ($ds->fetchAll() as $d) {
+        $dealers[(int) $d['id']] = $d;
+    }
+    $accessCol = sdWorkspaceSchemaReady() ? 'access' : "'view' AS access";
+    $ms = $pdo->prepare("SELECT dealer_id, {$accessCol} FROM dealer_managers WHERE admin_user_id = ? AND dealer_id IN ({$in})");
+    $ms->execute(array_merge([$userId], $ids));
+    $access = [];
+    foreach ($ms->fetchAll() as $m) {
+        $access[(int) $m['dealer_id']] ??= $m['access'];
+    }
+    $delegs = [];
+    if (function_exists('sdPhase3Ready') && sdPhase3Ready()) {
+        $dl = $pdo->prepare("SELECT * FROM dealer_delegations
+                             WHERE dealer_id IN ({$in}) AND revoked_at IS NULL AND starts_at <= NOW() AND expires_at > NOW()
+                             ORDER BY id DESC");
+        $dl->execute($ids);
+        foreach ($dl->fetchAll() as $row) {
+            $delegs[(int) $row['dealer_id']] ??= $row;   // newest first, like sdActiveDelegation()
+        }
+    }
+    $isSuper = isSuperadmin($userId);
+    $out = [];
+    foreach ($dealers as $id => $d) {
+        $a = $access[$id] ?? false;
+        if ($a === false && !$isSuper) {
+            continue;
+        }
+        $out[$id] = sdAdminWorkspaceRow($d, $a, $isSuper, $d['user_id'] !== null ? ($delegs[$id] ?? null) : null, $userId);
+    }
+    return $out;
+}
+
+/** The admin's workspace row for one dealership, from what sdResolveDealerAccess() looked up. */
+function sdAdminWorkspaceRow(array $d, string|false $access, bool $isSuper, ?array $deleg, int $userId): array
+{
     if ($d['user_id'] !== null) {
-        // 0017: the principal may have let SalesDesk in for a while.
-        $deleg = function_exists('sdActiveDelegation') ? sdActiveDelegation((int) $d['id']) : null;
         if ($deleg) {
             $row = sdWorkspaceRow($d, 'delegate', true, $userId, '');
             $row['delegation_expires_at'] = $deleg['expires_at'];

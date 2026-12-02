@@ -138,6 +138,51 @@ function sdBrokerVerifiedOrgIdsFresh(int $userId): array
 }
 
 /** Does the business have VIP perks on its plan? */
+/**
+ * sdNetworkPerkSummary() for many businesses at once (perf, Dec 2026 audit): plans and limits, network-only stock
+ * counts and bonuses in one query each, instead of four per business.
+ *
+ * @return array<int, array{vip:bool, bonus:?array, network_only:int, in_force:int, raw_bonus:?array}>
+ */
+function sdNetworkPerkSummaries(array $orgIds): array
+{
+    $ids = array_values(array_filter(array_unique(array_map('intval', $orgIds)), static fn (int $i): bool => $i > 0));
+    $out = [];
+    if (!$ids) {
+        return $out;
+    }
+    if (function_exists('sdPrimeAccounts')) {
+        sdPrimeAccounts('organization', $ids);
+    }
+    foreach ($ids as $id) {
+        $out[$id] = ['vip' => sdOrgVipActive($id), 'bonus' => null, 'raw_bonus' => null, 'network_only' => 0, 'in_force' => 0];
+    }
+    if (!sdVipReady()) {
+        return $out;
+    }
+    $pdo = Database::getInstance();
+    $in  = implode(',', array_fill(0, count($ids), '?'));
+    $s   = $pdo->prepare("SELECT d.organization_id, SUM(c.network_only = 1), SUM(c.network_exclusive = 1)
+                          FROM cars c JOIN dealers d ON d.id = c.dealer_id
+                          WHERE d.organization_id IN ({$in}) AND c.status = 'active'
+                          GROUP BY d.organization_id");
+    $s->execute($ids);
+    foreach ($s->fetchAll(PDO::FETCH_NUM) as [$org, $no, $nf]) {
+        $out[(int) $org]['network_only'] = (int) $no;
+        $out[(int) $org]['in_force']     = (int) $nf;
+    }
+    $b = $pdo->prepare("SELECT id, network_bonus_type, network_bonus_value FROM organizations WHERE id IN ({$in})");
+    $b->execute($ids);
+    foreach ($b->fetchAll() as $r) {
+        if ($r['network_bonus_type']) {
+            $id = (int) $r['id'];
+            $out[$id]['raw_bonus'] = ['type' => (string) $r['network_bonus_type'], 'value' => (float) $r['network_bonus_value']];
+            $out[$id]['bonus']     = $out[$id]['vip'] ? $out[$id]['raw_bonus'] : null;
+        }
+    }
+    return $out;
+}
+
 function sdOrgVipActive(int $orgId): bool
 {
     return $orgId > 0 && sdPlansReady() && canDo('organization', $orgId, 'vip_perks');

@@ -29,6 +29,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../includes/functions.php';   // sdRand()
+require_once __DIR__ . '/../../includes/car_thumbs.php';  // sdCarThumbUrl()
 
 if (!function_exists('sdVehicleCardUrl')) {
 
@@ -83,7 +84,7 @@ if (!function_exists('sdVehicleCardUrl')) {
         $e = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 
         $images   = json_decode((string) ($car['image_urls'] ?? '[]'), true) ?: [];
-        $thumb    = $images[0] ?? null;
+        $thumb    = sdCarThumbUrl($images[0] ?? null);   // card-size copy of an uploaded photo
         if ($thumb && !empty($opts['eager'])) {
             sdPreconnectFor((string) $thumb);   // the first photos' host, connected early (layout-public)
         }

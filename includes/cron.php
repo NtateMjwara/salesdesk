@@ -133,6 +133,16 @@ const SD_CRON_JOBS = [
         'lock'   => 'sd_cron_push_payouts',
         'log'    => 'push-payouts.log',
     ],
+    'photo_thumbs' => [
+        'label'  => 'Photo thumbnails',
+        'what'   => 'Makes the small card copies (640 px WebP) of car photos uploaded by hand that don’t have one yet: photos uploaded before thumbnails existed, or whose copy failed. Imported and linked photos are left as they are. Runs for up to a minute; run it again until it says every photo has one.',
+        'script' => 'cron/car-thumbs.php',
+        'cron'   => '50 3 * * *',
+        'when'   => 'Daily at 03:50',
+        'every'  => 1440,
+        'lock'   => 'sd_cron_photo_thumbs',
+        'log'    => 'car-thumbs.log',
+    ],
 ];
 const SD_CRON_KEEP_DAYS = 90;
 const SD_CRON_OUTPUT_MAX = 60000;   // characters kept per run
@@ -198,6 +208,9 @@ function sdCronJobWork(string $job, string $operator): array
         case 'push_payouts_monthly':
             require_once $inc . '/push_earnings.php';
             return sdPushPayoutsRunMonthly();
+        case 'photo_thumbs':
+            require_once $inc . '/car_thumbs.php';
+            return sdCarThumbsBackfill(50.0);
     }
     throw new InvalidArgumentException("Unknown job: {$job}");
 }

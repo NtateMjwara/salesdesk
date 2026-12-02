@@ -182,12 +182,92 @@ function sdSubscriptionGrants(?array $sub): bool
  */
 function sdAccountPlan(string $type, int $accountId, bool $fresh = false): ?array
 {
-    static $cache = [];
+    $cache =& sdEntPlanCache();
     $k = $type . ':' . $accountId;
     if (!$fresh && array_key_exists($k, $cache)) {
         return $cache[$k];
     }
-    $sub  = sdSubscription($type, $accountId);
+    return $cache[$k] = sdPlanFromSubscription($type, sdSubscription($type, $accountId));
+}
+
+/** Per-request cache of sdAccountPlan(), shared with sdPrimeAccounts(). */
+function &sdEntPlanCache(): array
+{
+    static $cache = [];
+    return $cache;
+}
+
+/** Per-request cache of sdLimitOverrides(); writers call sdLimitOverridesForget(). */
+function &sdEntOverrideCache(): array
+{
+    static $cache = [];
+    return $cache;
+}
+
+/** Drop an account's cached custom limits (after writing account_limit_overrides). */
+function sdLimitOverridesForget(string $type, int $accountId): void
+{
+    $cache =& sdEntOverrideCache();
+    unset($cache[$type . ':' . $accountId]);
+}
+
+/**
+ * Perf (Dec 2026 audit): load the plans and custom limits of many accounts in two queries, so a page that lists
+ * businesses (broker Networks, dashboard) doesn't look each one up separately. Later entitlement() calls for these
+ * accounts read the per-request caches.
+ */
+function sdPrimeAccounts(string $type, array $accountIds): void
+{
+    if (!sdPlansReady() || !in_array($type, SD_ACCOUNT_TYPES, true)) {
+        return;
+    }
+    $plans =& sdEntPlanCache();
+    $ovr   =& sdEntOverrideCache();
+    $need  = [];
+    foreach (array_unique(array_map('intval', $accountIds)) as $id) {
+        if ($id > 0 && (!array_key_exists("{$type}:{$id}", $plans) || !array_key_exists("{$type}:{$id}", $ovr))) {
+            $need[] = $id;
+        }
+    }
+    $pdo = Database::getInstance();
+    foreach (array_chunk($need, 500) as $chunk) {
+        $in = implode(',', array_fill(0, count($chunk), '?'));
+        $s  = $pdo->prepare("SELECT * FROM subscriptions WHERE account_type = ? AND account_id IN ({$in})");
+        $s->execute(array_merge([$type], $chunk));
+        $subs = [];
+        foreach ($s->fetchAll() as $r) {
+            $subs[(int) $r['account_id']] ??= $r;
+        }
+        $o = $pdo->prepare("
+            SELECT o.account_id, o.limit_key, o.limit_value, o.reason, o.set_by, o.set_at,
+                   TRIM(CONCAT(COALESCE(p.first_name, ''), ' ', COALESCE(p.last_name, ''))) AS set_by_name
+            FROM account_limit_overrides o
+            LEFT JOIN profiles p ON p.user_id = o.set_by
+            WHERE o.account_type = ? AND o.account_id IN ({$in})
+        ");
+        $o->execute(array_merge([$type], $chunk));
+        $byAccount = [];
+        foreach ($o->fetchAll() as $r) {
+            $acc = (int) $r['account_id'];
+            unset($r['account_id']);
+            $r['limit_value'] = $r['limit_value'] === null ? null : (int) $r['limit_value'];
+            $byAccount[$acc][$r['limit_key']] = $r;
+        }
+        foreach ($chunk as $id) {
+            $k = "{$type}:{$id}";
+            if (!array_key_exists($k, $plans)) {
+                $plans[$k] = sdPlanFromSubscription($type, $subs[$id] ?? null);
+            }
+            if (!array_key_exists($k, $ovr)) {
+                $ovr[$k] = $byAccount[$id] ?? [];
+            }
+        }
+    }
+}
+
+/** The plan a subscription row puts in force (or the default plan), with 'subscription' and 'source'. */
+function sdPlanFromSubscription(string $type, ?array $sub): ?array
+{
     $plan = null;
     if (sdSubscriptionGrants($sub)) {
         $plan = sdPlans()[(int) $sub['plan_id']] ?? null;
@@ -198,7 +278,7 @@ function sdAccountPlan(string $type, int $accountId, bool $fresh = false): ?arra
         $plan['subscription'] = $sub;
         $plan['source']       = $source;
     }
-    return $cache[$k] = $plan;
+    return $plan;
 }
 
 /** Superadmin overrides for an account: key => row (limit_value ?int, reason, set_by, set_at). */
@@ -206,6 +286,11 @@ function sdLimitOverrides(string $type, int $accountId): array
 {
     if (!sdPlansReady()) {
         return [];
+    }
+    $cache =& sdEntOverrideCache();
+    $ck    = $type . ':' . $accountId;
+    if (array_key_exists($ck, $cache)) {
+        return $cache[$ck];
     }
     $stmt = Database::getInstance()->prepare("
         SELECT o.limit_key, o.limit_value, o.reason, o.set_by, o.set_at,
@@ -220,7 +305,7 @@ function sdLimitOverrides(string $type, int $accountId): array
         $r['limit_value'] = $r['limit_value'] === null ? null : (int) $r['limit_value'];
         $out[$r['limit_key']] = $r;
     }
-    return $out;
+    return $cache[$ck] = $out;
 }
 
 /** 0041: has broker_inventory.push_id been added (pushed placements marked on the desk)? */
@@ -605,6 +690,7 @@ function sdSetLimitOverride(string $type, int $accountId, string $key, ?int $val
             VALUES (?, ?, ?, ?, ?, ?, NOW())
         ")->execute([$type, $accountId, $key, $value, $reason, $actorId]);
     }
+    sdLimitOverridesForget($type, $accountId);
     writeAuditLog('plan.limit_override_set', sdAuditEntity($type), $accountId,
         $before ? ['key' => $key, 'value' => $before['limit_value'], 'reason' => $before['reason']] : null,
         ['key' => $key, 'value' => $value, 'reason' => $reason], $actorId);
@@ -632,6 +718,7 @@ function sdClearLimitOverride(string $type, int $accountId, string $key, int $ac
     Database::getInstance()->prepare("
         DELETE FROM account_limit_overrides WHERE account_type = ? AND account_id = ? AND limit_key = ?
     ")->execute([$type, $accountId, $key]);
+    sdLimitOverridesForget($type, $accountId);
     writeAuditLog('plan.limit_override_cleared', sdAuditEntity($type), $accountId,
         ['key' => $key, 'value' => $before['limit_value'], 'reason' => $before['reason']], null, $actorId);
     $label = SD_LIMIT_KEYS[$key]['label'] ?? $key;

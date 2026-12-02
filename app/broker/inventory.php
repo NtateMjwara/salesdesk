@@ -487,7 +487,7 @@ if ($deskTotal > 0) {
     [['Clear filters', '/app/broker/inventory?tab=desk', 'secondary']], 'fa-solid fa-magnifying-glass', 'no-results') ?>
 <?php else: ?>
 <div class="mk-grid">
-  <?php $cardMode = 'desk'; foreach ($deskCars as $car) { require __DIR__ . '/../../views/partials/broker/car-card.php'; } ?>
+  <?php $cardMode = 'desk'; foreach (array_values($deskCars) as $cardIdx => $car) { require __DIR__ . '/../../views/partials/broker/car-card.php'; } ?>
 </div>
 <?= sdUiPager($page, max(1, (int) ceil($deskFound / $perPage)), static fn(int $p): string => '/app/broker/inventory?' . http_build_query(array_filter(
     $deskParams + ['page' => $p > 1 ? $p : ''], static fn($v) => $v !== '' && $v !== null))) ?>
@@ -578,7 +578,7 @@ $filtered = $q !== '' || $make !== '' || $body !== '' || $priceMax > 0 || $provi
     : sdUiEmpty('No cars to share right now', 'Dealerships are adding cars all the time. Check back soon.', [], 'fa-solid fa-car-on') ?>
 <?php else: ?>
 <div class="mk-grid">
-  <?php $cardMode = 'market'; foreach ($mktCars as $car) { require __DIR__ . '/../../views/partials/broker/car-card.php'; } ?>
+  <?php $cardMode = 'market'; foreach (array_values($mktCars) as $cardIdx => $car) { require __DIR__ . '/../../views/partials/broker/car-card.php'; } ?>
 </div>
 <?= sdUiPager($page, $totalPages, static fn(int $p): string => '/app/broker/inventory?' . http_build_query(array_filter(
     ['q' => $q, 'make' => $make, 'body' => $body, 'price_max' => $priceMaxQ, 'province' => $province, 'comm_type' => $commType, 'net' => $net, 'sort' => $sort === 'commission_desc' ? '' : $sort, 'page' => $p > 1 ? $p : ''],

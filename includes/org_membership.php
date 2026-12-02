@@ -169,6 +169,9 @@ function listOpenNetworks(?int $userId = null, string $province = ''): array
     ");
     $stmt->execute($params);
     $rows = $stmt->fetchAll();
+    if (function_exists('sdPrimeAccounts')) {   // perf: every business's plan and limits in two queries
+        sdPrimeAccounts('organization', array_column($rows, 'id'));
+    }
     foreach ($rows as &$r) {
         $r['brand_list']   = orgBrands($r['brand_focus']);
         $r['broker_limit'] = entitlement('organization', (int) $r['id'], 'max_network_brokers');

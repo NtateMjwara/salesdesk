@@ -86,23 +86,29 @@ $page         = $listing['page'];
 // ============================================================
 // PLATFORM-WIDE STAT STRIP
 // ============================================================
-$globalStatsStmt = $pdo->prepare("
-    SELECT
-        COUNT(DISTINCT sd.id) AS desk_count,
-        COUNT(DISTINCT CASE WHEN c.id IS NOT NULL THEN bi.id END) AS listing_count
-    FROM salesdesks sd
-    JOIN users u ON u.id = sd.user_id AND u.status = 'active'
-    LEFT JOIN broker_inventory bi ON bi.salesdesk_id = sd.id
-    LEFT JOIN cars c ON c.id = bi.car_id AND c.status = 'active'
-    WHERE sd.is_active = 1
-");
-$globalStatsStmt->execute();
-$globalStats = $globalStatsStmt->fetch() ?: ['desk_count' => 0, 'listing_count' => 0];
-$globalStats['closed_count'] = (int) $pdo->query("
-    SELECT COUNT(*) FROM leads l
-    JOIN salesdesks sd ON sd.id = l.salesdesk_id AND sd.is_active = 1
-    WHERE l.status = 'closed'
-")->fetchColumn();
+// Perf (Dec 2026 audit): two counts over every desk car and every lead, cached for 2 minutes like the
+// other directory figures.
+require_once __DIR__ . '/../includes/cache.php';
+$globalStats = sdCache('desks_stat_strip', 120, static function () use ($pdo): array {
+    $globalStatsStmt = $pdo->prepare("
+        SELECT
+            COUNT(DISTINCT sd.id) AS desk_count,
+            COUNT(DISTINCT CASE WHEN c.id IS NOT NULL THEN bi.id END) AS listing_count
+        FROM salesdesks sd
+        JOIN users u ON u.id = sd.user_id AND u.status = 'active'
+        LEFT JOIN broker_inventory bi ON bi.salesdesk_id = sd.id
+        LEFT JOIN cars c ON c.id = bi.car_id AND c.status = 'active'
+        WHERE sd.is_active = 1
+    ");
+    $globalStatsStmt->execute();
+    $stats = $globalStatsStmt->fetch() ?: ['desk_count' => 0, 'listing_count' => 0];
+    $stats['closed_count'] = (int) $pdo->query("
+        SELECT COUNT(*) FROM leads l
+        JOIN salesdesks sd ON sd.id = l.salesdesk_id AND sd.is_active = 1
+        WHERE l.status = 'closed'
+    ")->fetchColumn();
+    return $stats;
+});
 
 // ============================================================
 // URL HELPERS (preserve filters across pagination / sort links)

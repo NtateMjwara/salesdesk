@@ -13,7 +13,7 @@
  * Script: assets/js/dealer-perks.js (character counters).
  */
 
-$fmtR    = static fn ($v): string => 'R ' . number_format((float) $v, 0, '.', ',');
+$fmtR    = static fn ($v): string => sdRand((float) $v);   // includes/functions.php
 $annLeft = $dashVip ? max(0, SD_NETWORK_ANNOUNCEMENTS_PER_DAY - sdAnnouncementsToday((int) $orgId)) : 0;
 $people  = (int) ($sum['verified'] ?? 0);
 ?>

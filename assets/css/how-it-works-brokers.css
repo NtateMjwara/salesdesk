@@ -227,6 +227,12 @@
 .bpv2-calc-mode{margin-bottom:1.4rem;}
 .bpv2-calc-field-wide{margin-bottom:1.4rem;}
 
+/* TAP-1 (Dec 2026): the calculator's sliders and choices are 44px to a finger on touch screens. */
+@media (pointer: coarse) {
+  .bpv2-calc-field input[type=range] { height: 44px; }
+  .bpv2-calc-radio { min-height: 44px; }
+}
+
 /* ───────── Responsive ───────── */
 @media (max-width:960px){
   .bpv2-hero-grid{grid-template-columns:1fr; gap:32px;}

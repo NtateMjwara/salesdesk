@@ -28,6 +28,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/../../includes/functions.php';   // sdRand()
+
 if (!function_exists('sdVehicleCardUrl')) {
 
     /** Detail URL — desk-attributed when the car is on a desk, platform route otherwise. */
@@ -41,11 +43,7 @@ if (!function_exists('sdVehicleCardUrl')) {
         return '/cars-for-sale/car/' . rawurlencode($slug) . '/';
     }
 
-    /** "R 689 900" with non-breaking thin grouping. */
-    function sdRand(float|int|string|null $amount): string
-    {
-        return 'R' . "\u{00A0}" . number_format((float) $amount, 0, '.', "\u{00A0}");
-    }
+    // sdRand() ("R 689 900") lives in includes/functions.php since Dec 2026: one rand format everywhere.
 
     function sdFuelIconClass(?string $fuel): string
     {
@@ -59,14 +57,11 @@ if (!function_exists('sdVehicleCardUrl')) {
         };
     }
 
+    /** Short province code: from the taxonomy (includes/vehicle_taxonomy.php). */
     function sdProvinceAbbr(?string $province): string
     {
-        static $map = [
-            'Gauteng' => 'GP', 'Western Cape' => 'WC', 'KwaZulu-Natal' => 'KZN',
-            'Eastern Cape' => 'EC', 'Limpopo' => 'LP', 'Mpumalanga' => 'MP',
-            'North West' => 'NW', 'Free State' => 'FS', 'Northern Cape' => 'NC',
-        ];
-        return $map[(string) $province] ?? (string) $province;
+        require_once __DIR__ . '/../../includes/vehicle_taxonomy.php';
+        return sdTaxProvinceShort($province);
     }
 
     /**

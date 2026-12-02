@@ -317,21 +317,12 @@ try {
     $savedSearches = [];
 }
 
-// ── Province display data ──────────────────────────────────────
-$provinces = [
-    'Gauteng'       => 'Johannesburg · Pretoria',
-    'Western Cape'  => 'Cape Town · Stellenbosch',
-    'KwaZulu-Natal' => 'Durban · Pietermaritzburg',
-    'Eastern Cape'  => 'Gqeberha · East London',
-    'Limpopo'       => 'Polokwane · Tzaneen',
-    'Mpumalanga'    => 'Mbombela · Witbank',
-    'North West'    => 'Rustenburg · Mahikeng',
-    'Free State'    => 'Bloemfontein · Welkom',
-    'Northern Cape' => 'Kimberley · Upington',
-];
-
-// ── Body-type tiles (filter value => label): the taxonomy's first eight (includes/vehicle_taxonomy.php) ──
 require_once __DIR__ . '/includes/vehicle_taxonomy.php';
+
+// ── Province tiles: the taxonomy's provinces, in its order, with two towns each ──
+$provinces = array_combine(SD_TAX_PROVINCES, array_map(static fn ($p) => SD_TAX_PROVINCE_TOWNS[$p] ?? '', SD_TAX_PROVINCES));
+
+// ── Body-type tiles (filter value => label): the taxonomy's first eight ──
 $bodyTiles = array_map(static fn ($l) => $l[1], array_slice(SD_TAX_BODY_TYPES, 0, 8, true));
 // Counts per canonical type (a car saved before 0033 tidied it, e.g. "Hatch", counts as a Hatchback).
 $bodyTileCounts = [];
@@ -645,7 +636,7 @@ ob_start();
     <div class="home-conds">
       <?php
       $condCards = [
-          'used' => ['Pre-owned', 'The widest choice and the best value. Every listing comes from a verified dealership.', 'fa-car'],
+          'used' => ['Used', 'The widest choice and the best value. Every listing comes from a verified dealership.', 'fa-car'],
           'new'  => ['Brand new', 'Latest models with full manufacturer warranty and service plans.', 'fa-star'],
           'demo' => ['Demo',      'Nearly new, low mileage and still under warranty — at a used-car price.', 'fa-gauge-simple-high'],
       ];

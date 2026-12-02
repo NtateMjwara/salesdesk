@@ -246,6 +246,15 @@
   transition: all .15s;
 }
 .fc-term-chip:hover { border-color: var(--p); color: var(--p); }
+
+/* TAP-1 (Dec 2026): 44px to a finger on touch screens (chips, tabs, sliders). */
+@media (pointer: coarse) {
+  .fc-term-chip { min-height: 44px; padding-inline: 16px; }
+  .fc-tab { min-height: 44px; }
+  .fc-range { height: 44px; margin-bottom: 0; }
+  .fc-toggle, .fc-amort-toggle, .fc-download-btn { min-height: 44px; }
+  .fc-amort-toggle { display: inline-flex; align-items: center; }
+}
 .fc-term-chip--active {
   background: var(--p);
   color: #fff;

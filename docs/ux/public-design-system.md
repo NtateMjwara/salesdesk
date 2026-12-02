@@ -30,6 +30,11 @@ taxonomy decides how it is *shown*.
 - Conditions (Any · Used · New · Demo), the nine provinces, fuel / transmission / drivetrain lists, price steps
   (R50k … R2m) and mileage steps, with one formatter each (`sdTaxPriceLabel()` "R1.5m", `sdTaxKmLabel()` "30k km").
 - URL values never change (`body_type[]=SUV`, `condition=used`); only labels come from here.
+- Phase 2 (2 Dec 2026) finished it: short province codes (`sdTaxProvinceShort()`, car cards), towns under the
+  homepage province tiles, the plural inside sentences (`sdTaxBodyPhrase()`: "Used Toyota bakkies for sale",
+  search labels), condition labels (`sdTaxConditionLabel()`), the car-request form (taxonomy body types,
+  provinces and the filters' price steps), the car form's lists (`sdCarFieldOptions()`), `SD_REQ_PROVINCES` and the
+  portal's push page all read the taxonomy. **"Used" everywhere** (Sfiso): never "Pre-owned".
 
 ## 3. One set of filter fields
 `views/partials/filter-fields.php` renders every car-search control: keyword (with the shared typeahead),
@@ -67,9 +72,18 @@ condition, price, make, body type tiles, year, mileage, fuel, transmission, driv
 
 ## 5. Words and numbers
 - Thousands are separated with a space, South African style: "1 412 cars", "R 349 900", "25 000"
-  (`number_format($n, 0, '.', ' ')`; the live counts in JavaScript use `en-ZA`).
+  (`number_format($n, 0, '.', ' ')`).
+- **Rands:** `sdRand()` (`includes/functions.php`, non-breaking spaces so a price never wraps); `formatZAR()` is
+  `sdRand()` with two decimals (invoices, payouts, emails); `sdTaxPriceLabel()` for short filter labels ("R250k");
+  `sdPriceText()` for plan prices ("R99"). In page scripts: `window.sdFmt.num()` / `window.sdFmt.rand()` (`public.js`).
 - Body types, conditions and provinces use the taxonomy's labels; prices use `sdTaxPriceLabel()` in filters and
   chips.
+
+## 5b. Touch targets (TAP-1, 2 Dec 2026)
+Every control is at least 44px to a finger. On touch screens (`@media (pointer: coarse)`) segments, price pills,
+chips, the finance calculator's chips, tabs, toggles and sliders, and the how-it-works calculator grow to 44px;
+desktop looks the same. Where growing would change the look, an invisible ring takes the tap: the save heart on car
+cards (38px drawn, 44px to tap), the desk storefront's network tags. The show-password eye is a 44px button.
 
 ## 6. Accessibility (WCAG 2.1 AA)
 - Text contrast at least 4.5:1. `--faint` is now `#5f6e85` (was `#7d8ba1`, 3.4:1); WhatsApp buttons are
@@ -79,6 +93,9 @@ condition, price, make, body type tiles, year, mileage, fuel, transmission, driv
 - After this pass every public page tested scores 100 for accessibility in Lighthouse.
 
 ## 7. Performance
+- Phase 1 (2 Dec 2026): `browse.css` is **opt-in** (`$includeBrowseCss = true` on Cars for sale and the desk
+  storefront only; it loaded unused on six pages). `how-it-works.css` (47 KB, no users), `browse-additions.css` and
+  `public-fonts.css` were deleted, with the lean-up leftovers (see `docs/open-items.md`).
 - Fonts: the render-blocking Google Fonts `@import` in `global.css` was removed. Public pages load their fonts
   asynchronously (`layout-public.php`); the portal and auth layouts link theirs in `<head>`.
 - Every local CSS/JS URL through `sdAsset()`; public HTML `private, no-cache`; `.htaccess` compresses and caches

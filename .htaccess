@@ -19,8 +19,8 @@
 #     3. /api/ is exempt from step 1: fetch() calls to /api/*.php keep
 #        working with no redirect hop. Clean /api/ URLs also resolve.
 #   Canonical form: no trailing slash for pages (/brokers). A trailing
-#   slash is reserved for real directories (/cars-for-sale/, /news/)
-#   and slug routes (/{broker-slug}/, /news/{slug}/).
+#   slash is reserved for real directories (/cars-for-sale/, /desks/)
+#   and slug routes (/{broker-slug}/).
 #
 # ── Route map ──────────────────────────────────────────────────
 #   /                                        → index.php
@@ -28,9 +28,7 @@
 #   /cars-for-sale/                          → cars-for-sale/index.php
 #   /cars-for-sale/car/{car-slug}/           → cars-for-sale/car-detail/index.php  (platform)
 #   /cars-for-sale/{desk-slug}/{car-slug}/   → cars-for-sale/car-detail/index.php  (desk)
-#   /news/{slug}/                            → news/article.php
-#   /newsletter/confirmed                    → newsletter/newsletter-confirmed.php
-#   /newsletter/unsubscribe/                 → newsletter/newsletter-unsubscribe.php
+#   /news…, /newsletter…, /careers…, /outreach…, /vehicle…   → 410 Gone (removed, Oct–Dec 2026)
 #   /sitemap.xml, /sitemap-*.xml             → sitemap/*.php
 #   /{broker-slug}/                          → broker/index.php  (catch-all, LAST)
 #
@@ -225,7 +223,7 @@ RewriteRule ^ - [L]
 RewriteRule ^sitemap\.xml$                        sitemap/index.php                  [L]
 RewriteRule ^sitemap-static\.xml$                 sitemap/static.php                 [L]
 RewriteRule ^sitemap-desks\.xml$                  sitemap/desks.php                  [L]
-RewriteRule ^sitemap-news\.xml$                   sitemap/news.php                   [L]
+RewriteRule ^sitemap-news\.xml$                   -                                  [G,L]
 RewriteRule ^sitemap-cars-for-sale-([0-9]{1,4})\.xml$ sitemap/cars-for-sale.php?page=$1 [L]
 # Legacy chunk URLs (possibly still indexed) — kept on the old generator.
 RewriteRule ^sitemap-cars-([0-9]{1,4})\.xml$      sitemap/cars.php?page=$1           [L]
@@ -246,13 +244,11 @@ RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
 RewriteRule ^desks/([a-z0-9][a-z0-9\-]{1,79})$ /desks/$1/ [R=301,L]
 RewriteRule ^desks/([a-z0-9][a-z0-9\-]{1,79})/?$ desks/org.php?slug=$1 [L,QSA]
 
-# ── /news/{slug}/ — blog article ─────────────────────────────
-RewriteRule ^news/([a-z0-9][a-z0-9\-]{1,149})/?$ news/article.php?slug=$1 [L,QSA]
-
-# ── Newsletter (route name ≠ file name) ──────────────────────
-# Old emails linking to /newsletter/confirmed.php are 301'd by 3c.
-RewriteRule ^newsletter/confirmed/?$   newsletter/newsletter-confirmed.php   [L,QSA]
-RewriteRule ^newsletter/unsubscribe/?$ newsletter/newsletter-unsubscribe.php [L,QSA]
+# ── Removed sections: 410 Gone, so search engines drop them ──
+# News, the newsletter, careers and outreach went in the October 2026 lean-up; /vehicle/ was an old
+# mock-up page. Their files were deleted in Dec 2026 (branch claude/public-phase1-3).
+RewriteRule ^(news|newsletter|careers|outreach|vehicle)(/.*)?$ - [G,L]
+RewriteRule ^careers\.php$ - [G,L]
 
 
 # ════════════════════════════════════════════════════════════

@@ -74,6 +74,7 @@ require_once '../../includes/desk-seo.php';
 require_once '../../includes/vip_network.php';   // 4a: network-only cars
 require_once '../../includes/enquiry.php';       // phase 3: WhatsApp enquiries go to the dealership side
 require_once '../../includes/price_context.php'; // phase 3: price against similar cars on SalesDesk
+require_once '../../includes/vehicle_taxonomy.php'; // condition labels
 
 applyCachePolicy('public');
 
@@ -414,9 +415,9 @@ $coverImg  = $images[0] ?? '';
 
 $carNameOnly = "{$car['year']} {$car['make']} {$car['model']}";
 $carTitle    = $carNameOnly . ($car['variant'] ? " {$car['variant']}" : '');
-$priceDisp   = 'R ' . number_format((float)$car['price'], 0, '.', ' ');
+$priceDisp   = sdRand((float) $car['price']);
 $monthlyEst  = estimateMonthlyPayment((float)$car['price']);
-$monthlyDisp = 'R ' . number_format($monthlyEst, 0, '.', ' ') . ' /mo';
+$monthlyDisp = sdRand($monthlyEst) . ' /mo';
 
 $dealerLoc = implode(', ', array_filter([
     $car['dealer_suburb'], $car['dealer_city'], $car['dealer_province'],
@@ -425,7 +426,7 @@ $dealerLoc = implode(', ', array_filter([
 $commRand = $car['commission_type'] === 'fixed'
     ? (float)$car['commission_value']
     : round((float)$car['price'] * (float)$car['commission_value'] / 100, 2);
-$commRandDisp = 'R ' . number_format($commRand, 0, '.', ' ');
+$commRandDisp = sdRand($commRand);
 
 // Both already degrade safely when broker_first/last/desk_name are
 // null (the ?: 'SD' / ?: $deskRow['desk_name'] fallbacks existed
@@ -442,11 +443,7 @@ $brokerDisplayName = $isPlatformCar
     ? 'SalesDesk'
     : (trim(($deskRow['broker_first'] ?? '') . ' ' . ($deskRow['broker_last'] ?? '')) ?: $deskRow['desk_name']);
 
-$conditionLabel = match($car['condition_type']) {
-    'new'   => 'New',
-    'demo'  => 'Demo',
-    default => 'Used',
-};
+$conditionLabel = sdTaxConditionLabel($car['condition_type'] ?? null);   // includes/vehicle_taxonomy.php
 
 // Canonical URL always uses desk slug in path (no ?ref=)
 $siteUrl      = defined('SITE_URL') ? SITE_URL : 'https://salesdesk.co.za';

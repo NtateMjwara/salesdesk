@@ -18,6 +18,7 @@ require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/vip_network.php';
 require_once __DIR__ . '/listing-helpers.php';
 require_once __DIR__ . '/vehicle_vocab.php';
+require_once __DIR__ . '/vehicle_taxonomy.php';   // provinces, body types, price steps
 require_once __DIR__ . '/buyer_search.php';
 require_once __DIR__ . '/buyer_mail.php';
 
@@ -26,8 +27,7 @@ const SD_REQ_PENDING_DAYS   = 7;
 const SD_REQ_PER_EMAIL      = 5;     // open requests (waiting or active) one address may have
 const SD_REQ_CARS_PER_EMAIL = 6;
 const SD_REQ_PER_RUN        = 400;   // requests checked per run of the daily job
-const SD_REQ_PROVINCES      = ['Gauteng', 'Western Cape', 'KwaZulu-Natal', 'Eastern Cape', 'Free State', 'Limpopo',
-                               'Mpumalanga', 'North West', 'Northern Cape'];
+const SD_REQ_PROVINCES      = SD_TAX_PROVINCES;   // the taxonomy's list and order (includes/vehicle_taxonomy.php)
 
 function sdCarRequestsReady(): bool
 {

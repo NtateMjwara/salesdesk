@@ -103,7 +103,8 @@ $hiddenIds = static function (string $name, array $ids) use ($e): string {
 <?php else: ?>
 
 <?php
-$provinces = ['Eastern Cape', 'Free State', 'Gauteng', 'KwaZulu-Natal', 'Limpopo', 'Mpumalanga', 'North West', 'Northern Cape', 'Western Cape'];
+require_once __DIR__ . '/../../../includes/vehicle_taxonomy.php';
+$provinces = SD_TAX_PROVINCES;   // same list and order as the public site
 echo sdUiFilterBar([
     'action' => $self, 'params' => $pp['filters'],
     'search' => ['name' => 'q', 'placeholder' => 'Search desks or brokers'],

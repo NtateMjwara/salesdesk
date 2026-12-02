@@ -1545,9 +1545,21 @@ a.active-filter-tag__dismiss:hover { background: rgba(15, 76, 158, .12); opacity
 }
 
 /* ── Touch ergonomics ────────────────────────────────────────────── */
+/* TAP-1 (Dec 2026): every control is at least 44px to a finger. Where a bigger control would change the
+   look (the save heart), an invisible ring around it takes the tap instead; elsewhere the control grows on
+   touch screens only, so desktop looks the same. */
+.vc__save::after {
+  content: '';
+  position: absolute;
+  inset: -3px;               /* 38px heart, 44px to tap */
+  border-radius: 50%;
+}
+
 @media (pointer: coarse) {
-  .fin__row input[type="range"] { height: 28px; }
-  .pub-chip { min-height: 36px; }
+  .fin__row input[type="range"] { height: 44px; }
+  .pub-chip { min-height: 44px; }
+  .pub-segment__opt span { height: 44px; }
+  .price-pill { height: 44px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

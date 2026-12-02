@@ -26,6 +26,7 @@
  */
 
 require_once __DIR__ . '/vehicle_vocab.php';
+require_once __DIR__ . '/vehicle_taxonomy.php';   // body type phrases ("SUVs", "bakkies")
 
 const SD_SEARCH_GEARBOX = ['auto' => ['Automatic', 'DSG', 'CVT', 'Semi-Automatic'], 'manual' => ['Manual']];
 const SD_SEARCH_CABS    = ['single' => 'Single cab', 'double' => 'Double cab', 'extended' => 'Extended cab'];
@@ -517,11 +518,7 @@ function sdSearchDistance(string $a, string $b): int
 /** A tidy restatement of what was understood, that reads well and parses back to the same search. */
 function sdSearchLabel(array $p, string $text = ''): string
 {
-    $bodyPlural = static fn(string $b): string => match ($b) {
-        'SUV' => 'SUVs', 'MPV' => 'MPVs', 'Bakkie' => 'bakkies', 'Hatchback' => 'hatchbacks', 'Sedan' => 'sedans',
-        'Crossover' => 'crossovers', 'Coupe' => 'coupes', 'Convertible' => 'convertibles', 'Station Wagon' => 'station wagons',
-        'Van' => 'vans', 'Minibus' => 'minibuses', 'Truck' => 'trucks', default => $b,
-    };
+    $bodyPlural = 'sdTaxBodyPhrase';   // includes/vehicle_taxonomy.php
     $r = static fn(int $n): string => 'R' . number_format($n, 0, '.', ' ');
     $parts = [];
     if (!empty($p['condition'])) $parts[] = ucfirst($p['condition']);

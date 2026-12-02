@@ -15,7 +15,7 @@ $e = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8')
     $thumb  = $images[0] ?? null;
     $title  = trim("{$car['year']} {$car['make']} {$car['model']}");
     $comm   = $car['commission_type'] === 'fixed'
-        ? 'R ' . number_format((float) $car['commission_value'], 0, '.', ' ')
+        ? sdRand((float) $car['commission_value'])
         : rtrim(rtrim(number_format((float) $car['commission_value'], 2), '0'), '.') . '% (R ' . number_format((float) $car['price'] * (float) $car['commission_value'] / 100, 0, '.', ' ') . ')';
     $specs  = array_filter([$car['colour'] ?? null, $car['transmission'] ?? null, !empty($car['mileage']) ? number_format((float) $car['mileage'], 0, '.', ' ') . ' km' : null]);
     $held   = $car['status'] === 'paused' && !empty($car['hold_reason']);

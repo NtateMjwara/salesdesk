@@ -15,7 +15,9 @@
   if (!card) return;
 
   function $(id) { return document.getElementById(id); }
-  function rands(n) { return 'R ' + Math.round(n).toLocaleString('en-ZA'); }
+  // The site's number format (public.js window.sdFmt), with a fallback if it hasn't loaded.
+  function num(n)   { return window.sdFmt ? window.sdFmt.num(n) : Math.round(n).toLocaleString('en-ZA'); }
+  function rands(n) { return 'R\u00a0' + num(n); }
 
   // ── Commission ──────────────────────────────────────────────
   var fee         = parseFloat(card.getAttribute('data-fee')) || 0;
@@ -66,7 +68,7 @@
     var cars     = parseInt(carsEl.value, 10);
     var grossC   = cars * pushPrice;
     var feeC     = cars * Math.round(pushPrice * pushFee / 100);   // the fee is rounded per car, as in the payout
-    $('bpv2PushCarsDisplay').textContent = cars.toLocaleString('en-ZA') + ' cars at ' + priceText;
+    $('bpv2PushCarsDisplay').textContent = num(cars) + ' cars at ' + priceText;
     $('bpv2PushGross').textContent       = rands(grossC / 100);
     $('bpv2PushFee').textContent         = '− ' + rands(feeC / 100);
     $('bpv2PushNet').textContent         = rands((grossC - feeC) / 100);

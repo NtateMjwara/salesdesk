@@ -28,23 +28,45 @@ const SD_TAX_PROVINCES = [
     'Mpumalanga', 'North West', 'Free State', 'Northern Cape',
 ];
 
+/** Two main towns per province, shown under the homepage's province tiles. */
+const SD_TAX_PROVINCE_TOWNS = [
+    'Gauteng'       => 'Johannesburg · Pretoria',
+    'Western Cape'  => 'Cape Town · Stellenbosch',
+    'KwaZulu-Natal' => 'Durban · Pietermaritzburg',
+    'Eastern Cape'  => 'Gqeberha · East London',
+    'Limpopo'       => 'Polokwane · Tzaneen',
+    'Mpumalanga'    => 'Mbombela · Witbank',
+    'North West'    => 'Rustenburg · Mahikeng',
+    'Free State'    => 'Bloemfontein · Welkom',
+    'Northern Cape' => 'Kimberley · Upington',
+];
+
+/** Short province codes (car card badges). */
+const SD_TAX_PROVINCE_SHORT = [
+    'Gauteng' => 'GP', 'Western Cape' => 'WC', 'KwaZulu-Natal' => 'KZN', 'Eastern Cape' => 'EC',
+    'Limpopo' => 'LP', 'Mpumalanga' => 'MP', 'North West' => 'NW', 'Free State' => 'FS', 'Northern Cape' => 'NC',
+];
+
 /**
- * Body types in display order (most-searched first), with their singular and plural labels.
+ * Body types in display order (most-searched first), with three labels each:
+ *   [0] singular, for filters and chips          "SUV"
+ *   [1] plural, for tiles and menus              "SUVs & 4×4s"
+ *   [2] plural inside a sentence (headings, search labels: "Used Toyota SUVs for sale")   "SUVs", "bakkies"
  * Keys are the vocabulary's canonical values (sdVocabBodyTypes()). The first eight are the homepage tiles.
  */
 const SD_TAX_BODY_TYPES = [
-    'SUV'           => ['SUV',           'SUVs & 4×4s'],
-    'Bakkie'        => ['Bakkie',        'Bakkies'],
-    'Hatchback'     => ['Hatchback',     'Hatchbacks'],
-    'Sedan'         => ['Sedan',         'Sedans'],
-    'Crossover'     => ['Crossover',     'Crossovers'],
-    'MPV'           => ['MPV',           'Family & MPV'],
-    'Coupe'         => ['Coupe',         'Coupes'],
-    'Station Wagon' => ['Station wagon', 'Wagons'],
-    'Convertible'   => ['Convertible',   'Convertibles'],
-    'Minibus'       => ['Minibus',       'Minibuses'],
-    'Van'           => ['Van',           'Vans'],
-    'Truck'         => ['Truck',         'Trucks'],
+    'SUV'           => ['SUV',           'SUVs & 4×4s',  'SUVs'],
+    'Bakkie'        => ['Bakkie',        'Bakkies',      'bakkies'],
+    'Hatchback'     => ['Hatchback',     'Hatchbacks',   'hatchbacks'],
+    'Sedan'         => ['Sedan',         'Sedans',       'sedans'],
+    'Crossover'     => ['Crossover',     'Crossovers',   'crossovers'],
+    'MPV'           => ['MPV',           'Family & MPV', 'MPVs'],
+    'Coupe'         => ['Coupe',         'Coupes',       'coupes'],
+    'Station Wagon' => ['Station wagon', 'Wagons',       'station wagons'],
+    'Convertible'   => ['Convertible',   'Convertibles', 'convertibles'],
+    'Minibus'       => ['Minibus',       'Minibuses',    'minibuses'],
+    'Van'           => ['Van',           'Vans',         'vans'],
+    'Truck'         => ['Truck',         'Trucks',       'trucks'],
 ];
 
 /** Price steps for the min / max price selects (rand). */
@@ -65,6 +87,25 @@ function sdTaxBodyLabel(?string $raw, bool $plural = false): string
 {
     $c = sdTaxBodyCanonical($raw);
     return SD_TAX_BODY_TYPES[$c][$plural ? 1 : 0] ?? $c;
+}
+
+/** "SUVs", "bakkies": the plural that reads inside a sentence ("Used Toyota bakkies for sale"). */
+function sdTaxBodyPhrase(?string $raw): string
+{
+    $c = sdTaxBodyCanonical($raw);
+    return SD_TAX_BODY_TYPES[$c][2] ?? strtolower($c);
+}
+
+/** "GP" for Gauteng; anything unknown comes back as given. */
+function sdTaxProvinceShort(?string $province): string
+{
+    return SD_TAX_PROVINCE_SHORT[(string) $province] ?? (string) $province;
+}
+
+/** "Used" for used, "New", "Demo"; anything else reads "Used" (how the cars table defaults). */
+function sdTaxConditionLabel(?string $condition): string
+{
+    return SD_TAX_CONDITIONS[(string) $condition] ?? 'Used';
 }
 
 /**

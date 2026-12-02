@@ -592,9 +592,20 @@ function sanitizeInput(string $data): string
     return htmlspecialchars(trim($data), ENT_QUOTES, 'UTF-8');
 }
 
+/**
+ * Rands as the platform writes them: "R 349 900", with non-breaking spaces (after the R and between
+ * thousands) so a price never wraps. Moved here from views/partials/vehicle-card.php in Dec 2026 so every
+ * page uses it. Short filter labels ("R250k") are sdTaxPriceLabel(); plan prices ("R99") are sdPriceText().
+ */
+function sdRand(float|int|string|null $amount, int $decimals = 0): string
+{
+    return 'R' . "\u{00A0}" . number_format((float) $amount, $decimals, '.', "\u{00A0}");
+}
+
+/** "R 1 234.50" (two decimals): invoices, payouts, commission. Was "R 1,234.50" until Dec 2026. */
 function formatZAR(float $amount): string
 {
-    return 'R ' . number_format($amount, 2);
+    return sdRand($amount, 2);
 }
 
 /**

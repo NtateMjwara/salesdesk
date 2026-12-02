@@ -51,7 +51,7 @@
     if (!label) return;
     if (n === null) { label.textContent = 'Search cars'; return; }
     if (n === 0)    { label.textContent = 'No exact matches — search anyway'; return; }
-    label.textContent = 'Show ' + fmt.format(n).replace(/,/g, ' ') + ' ' + (n === 1 ? 'car' : 'cars');
+    label.textContent = 'Show ' + (window.sdFmt ? window.sdFmt.num(n) : fmt.format(n)) + ' ' + (n === 1 ? 'car' : 'cars');
     submit.setAttribute('aria-label', label.textContent + (filtered ? ' matching your filters' : ''));
   }
 

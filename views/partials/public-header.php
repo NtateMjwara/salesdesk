@@ -44,7 +44,7 @@ require_once __DIR__ . '/../../includes/vehicle_taxonomy.php';   // body type la
             </a>
             <a href="/cars-for-sale/?condition=used" class="pub-mega-item">
               <span class="pub-mega-icon"><i class="fa-solid fa-car"></i></span>
-              <span class="pub-mega-item-text">Pre-owned cars
+              <span class="pub-mega-item-text">Used cars
                 <span class="pub-mega-item-sub">From verified dealerships</span>
               </span>
             </a>
@@ -262,7 +262,7 @@ require_once __DIR__ . '/../../includes/vehicle_taxonomy.php';   // body type la
         <summary>Buy a car</summary>
         <div class="pub-mobile-nav__links">
           <a href="/cars-for-sale/?condition=new"        class="pub-mobile-nav__item"><i class="fa-solid fa-star"></i> New cars</a>
-          <a href="/cars-for-sale/?condition=used"       class="pub-mobile-nav__item"><i class="fa-solid fa-car"></i> Pre-owned cars</a>
+          <a href="/cars-for-sale/?condition=used"       class="pub-mobile-nav__item"><i class="fa-solid fa-car"></i> Used cars</a>
           <a href="/cars-for-sale/?condition=demo"       class="pub-mobile-nav__item"><i class="fa-solid fa-car-side"></i> Demo cars</a>
           <a href="/cars-for-sale/?body_type[]=Bakkie"   class="pub-mobile-nav__item"><i class="fa-solid fa-truck-pickup"></i> <?= htmlspecialchars(SD_TAX_BODY_TYPES['Bakkie'][1]) ?></a>
           <a href="/cars-for-sale/?body_type[]=SUV"      class="pub-mobile-nav__item"><i class="fa-solid fa-truck-monster"></i> <?= htmlspecialchars(SD_TAX_BODY_TYPES['SUV'][1]) ?></a>

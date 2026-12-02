@@ -23,6 +23,7 @@
 require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/functions.php';
 require_once __DIR__ . '/vehicle_vocab.php';
+require_once __DIR__ . '/vehicle_taxonomy.php';   // the car form's option lists
 
 /** Percentage commissions above this are refused (same rule as the step form and the importers). */
 const SD_CAR_MAX_COMMISSION_PERCENT = 30;
@@ -47,10 +48,12 @@ function sdCarFieldOptions(): array
 {
     return [
         'makes'         => sdVocabMakes(),
-        'body_types'    => sdVocabBodyTypes(),
-        'transmissions' => ['Automatic','Manual','Semi-Automatic','CVT','DSG'],
-        'fuel_types'    => ['Petrol','Diesel','Electric','Hybrid','Plug-in Hybrid (PHEV)','Hydrogen','LPG (Autogas)','CNG (Natural Gas)','Flex Fuel (E85/Ethanol)'],
-        'drivetrains'   => ['FWD','RWD','AWD','4WD'],
+        // Lists from the vehicle taxonomy (includes/vehicle_taxonomy.php, Dec 2026), so the car form and
+        // the public filters always offer the same choices.
+        'body_types'    => sdTaxSortBodyTypes(sdVocabBodyTypes()),
+        'transmissions' => sdTaxTransmissions(),
+        'fuel_types'    => sdTaxFuelTypes(),
+        'drivetrains'   => sdTaxDrivetrains(),
         'induction'     => [
             ''             => '— Select —',
             'na'           => 'Naturally Aspirated',

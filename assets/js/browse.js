@@ -126,7 +126,7 @@
           var n = typeof d.total === 'number' ? d.total : null;
           label.textContent = n === null ? 'Show results'
             : n === 0 ? 'No matches — adjust filters'
-            : 'Show ' + fmt.format(n).replace(/,/g, '\u00a0') + ' ' + (n === 1 ? 'car' : 'cars');
+            : 'Show ' + (window.sdFmt ? window.sdFmt.num(n) : fmt.format(n)) + ' ' + (n === 1 ? 'car' : 'cars');
         })
         .catch(function (err) { if (!err || err.name !== 'AbortError') label.textContent = 'Show results'; });
     }, 220);

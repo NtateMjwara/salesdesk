@@ -34,9 +34,9 @@
  * NEW VARIABLES in v7 (all optional):
  *   bool   $hideNavSearch        hide the inline nav search (homepage —
  *                                the hero search already owns that job)
- *   bool   $includeBrowseCss     default true; pages that render no
- *                                browse components set false
- *   bool   $includeHowItWorksCss default true; same idea
+ *   bool   $includeBrowseCss     default false since Dec 2026; the pages with the car
+ *                                search sidebar (Cars for sale, desk storefront) set true
+ *   (bool $includeHowItWorksCss: gone in Dec 2026 with how-it-works.css, which no page used)
  *   string $bodyClass            extra class(es) on <body>
  *   string $navMode              ignored since Dec 2026: every public page uses the same header
  *                                (Sfiso: "the header of the homepage, cars for sale and car detail,
@@ -111,8 +111,9 @@ $extraCss       = $extraCss       ?? '';
 $extraJs        = $extraJs        ?? [];
 $hideNavSearch  = $hideNavSearch  ?? false;
 $navMode        = 'buyer';   // one header for the whole public site (Dec 2026); $navMode from pages is ignored
-$includeBrowseCss     = $includeBrowseCss     ?? true;
-$includeHowItWorksCss = $includeHowItWorksCss ?? true;
+$includeBrowseCss     = $includeBrowseCss     ?? false;
+// PERF (Dec 2026): browse.css only where the car search sidebar is (Cars for sale, desk storefront);
+// those pages set $includeBrowseCss = true. It was opt-out and loaded unused on six pages.
 $bodyClass      = trim('sd-public ' . ($bodyClass ?? ''));
 
 // Site root (scheme://host, no path) — used by the Organization and
@@ -225,9 +226,8 @@ foreach (array_slice(array_keys($GLOBALS['sdPreconnectOrigins'] ?? []), 0, 3) as
       2. public-shell.css  nav, drawer, search sheet, breadcrumb, footer (sole owner)
       3. public.css        shared public components (buttons, vehicle card,
                            chips, sections, share sheet, toasts, lightbox)
-      4. browse.css        browse components   (opt-out: $includeBrowseCss)
-      5. how-it-works.css  async                (opt-out: $includeHowItWorksCss)
-      6. $extraCss         page-specific stylesheet(s)
+      4. browse.css        the car search sidebar and results (opt-in: $includeBrowseCss = true)
+      5. $extraCss         page-specific stylesheet(s)
   -->
   <link rel="stylesheet" href="<?= sdAsset('/assets/css/global.css') ?>">
   <link rel="stylesheet" href="<?= sdAsset('/assets/css/public-shell.css') ?>">
@@ -236,14 +236,6 @@ foreach (array_slice(array_keys($GLOBALS['sdPreconnectOrigins'] ?? []), 0, 3) as
   <?php if ($includeBrowseCss): ?>
   <link rel="stylesheet" href="<?= sdAsset('/assets/css/browse.css') ?>">
   <?php endif; ?>
-  <?php if ($includeHowItWorksCss): ?>
-  <link rel="stylesheet" href="<?= sdAsset('/assets/css/how-it-works.css') ?>"
-        media="print" onload="this.media='all'">
-  <noscript>
-    <link rel="stylesheet" href="<?= sdAsset('/assets/css/how-it-works.css') ?>">
-  </noscript>
-  <?php endif; ?>
-
   <?= $extraCss ?>
 </head>
 <body class="<?= htmlspecialchars($bodyClass) ?>">
@@ -320,7 +312,7 @@ foreach (array_slice(array_keys($GLOBALS['sdPreconnectOrigins'] ?? []), 0, 3) as
         <div class="sd-footer__links">
           <a href="/cars-for-sale/"                class="sd-footer__link">All cars for sale</a>
           <a href="/cars-for-sale/?condition=new"  class="sd-footer__link">New cars</a>
-          <a href="/cars-for-sale/?condition=used" class="sd-footer__link">Pre-owned cars</a>
+          <a href="/cars-for-sale/?condition=used" class="sd-footer__link">Used cars</a>
           <a href="/cars-for-sale/?condition=demo" class="sd-footer__link">Demo cars</a>
           <a href="/desks/"                        class="sd-footer__link">Find a SalesDesk</a>
           <a href="/tools/finance-calculator/"     class="sd-footer__link">Finance calculator</a>

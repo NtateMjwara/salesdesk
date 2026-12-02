@@ -60,9 +60,10 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
 
 - [x] Duplicate copies removed (UX phase 1): `app/exec/*(001).php`, `settings002.php`, `dashboard1.php`,
       `api/leads/submit1.php`. Delete them on the server too.
-- [ ] The public `careers/`, `outreach/` and `newsletter/` folders (and `includes/careers.php`, `includes/outreach.php`)
-      look dead: `.htaccess` returns 404 for `/careers` and `/outreach`, and their admin pages are gone. Review in the
-      public-site campaign (newsletter confirm/unsubscribe links in old emails still route).
+- [x] Done 2 Dec 2026 (Sfiso: delete): `careers.php`, `careers/`, `news/`, `outreach/`, `newsletter/`, `public/`,
+      `vehicle/`, `broker/brokers.php`, `includes/careers.php`, `includes/outreach.php`, `includes/newsletter.php`,
+      `api/outreach/`, `api/newsletter/`, `sitemap/news.php` deleted; their URLs answer 410 Gone (`.htaccess`).
+      Their database tables are kept.
 - [ ] `includes/cache.php` and `includes/cache-reset.php` aren't used anywhere. Keep for the public-site work or remove.
 - [ ] Migration 0010 (cars `variant`, `vin`, `mm_code` and the other vehicle-detail columns) isn't in `db/`, so a
       database built from the repo lacks those columns and the broker "My desk" page fails on it. Recover 0010 from the

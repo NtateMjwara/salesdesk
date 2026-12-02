@@ -469,9 +469,13 @@
 .pw-wrap .finput { padding-right: 44px; }
 .pw-toggle {
   position: absolute;
-  right: 12px;
+  right: 0;
   top: 50%;
   transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 44px;               /* TAP-1 (Dec 2026): was the 16×14 icon alone */
+  height: 44px;
   background: none;
   border: none;
   color: var(--faint);

@@ -8,6 +8,8 @@
  * Modules:
  *   1.  Toasts            window.sdToast(msg, {icon, href, linkText, action})
  *   1b. Click guard       window.sdBusy — no double clicks / double submits (ONCE-1)
+ *   0.  Numbers           window.sdFmt.num(1412) → "1 412", window.sdFmt.rand(349900) → "R 349 900"
+ *                         (Dec 2026: the one number format for page scripts; non-breaking spaces)
  *   2.  Wishlist          [data-wishlist="carId"] (+ legacy window.toggleWishlist)
  *                         v2: state hydration, exact counts, saved-page undo
  *   3.  Share             [data-share-open] / [data-share-copy] / [data-share-close]
@@ -35,7 +37,10 @@
   var ZAR     = new Intl.NumberFormat('en-ZA', { maximumFractionDigits: 0 });
   var REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-  function rand(n) { return 'R ' + ZAR.format(Math.round(n)).replace(/,/g, ' '); }
+  // Thousands and the gap after R are non-breaking spaces, so a price never wraps.
+  function num(n)  { return ZAR.format(Math.round(n)).replace(/[,\s\u202f]/g, '\u00a0'); }
+  function rand(n) { return 'R\u00a0' + num(n); }
+  window.sdFmt = { num: num, rand: rand };
 
   function isTypingTarget(el) {
     if (!el) return false;

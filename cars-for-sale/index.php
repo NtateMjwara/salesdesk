@@ -474,12 +474,6 @@ $filterQs = http_build_query(array_filter([
     'ref'          => $ref ?: null,
 ], fn($v) => $v !== null && $v !== '' && $v !== []));
 
-// ── Province abbreviations (for card badges) ──────────────────
-$provAbbr = [
-    'Gauteng'       => 'GP',  'Western Cape'  => 'WC',  'KwaZulu-Natal' => 'KZN',
-    'Eastern Cape'  => 'EC',  'Limpopo'       => 'LP',  'Mpumalanga'    => 'MP',
-    'North West'    => 'NW',  'Free State'    => 'FS',  'Northern Cape' => 'NC',
-];
 
 /**
  * FIX-C: Build a dismissal query-string that removes one multi-select
@@ -664,16 +658,9 @@ $browseUrl = static function (array $set = [], array $remove = []) use ($current
 $deskName = '';
 foreach ($desks as $dk) { if ($dk['slug'] === $deskSlug) { $deskName = $dk['display_name']; break; } }
 
-$bodyPlural = static function (string $b): string {
-    return match (strtolower($b)) {
-        'suv' => 'SUVs', 'mpv' => 'MPVs', 'bakkie' => 'bakkies', 'hatchback' => 'hatchbacks',
-        'sedan' => 'sedans', 'crossover' => 'crossovers', 'coupe' => 'coupes', 'convertible' => 'convertibles',
-        'station wagon' => 'station wagons', 'van' => 'vans', 'minibus' => 'minibuses', 'truck' => 'trucks',
-        default => $b,
-    };
-};
+$bodyPlural = 'sdTaxBodyPhrase';   // "SUVs", "bakkies" (includes/vehicle_taxonomy.php)
 $h1Parts = array_filter([
-    $condition ? ['new' => 'New', 'used' => 'Used', 'demo' => 'Demo'][$condition] : '',
+    $condition ? sdTaxConditionLabel($condition) : '',
     count($fuelTypes) === 1 ? $fuelTypes[0] : '',
     isset($searchX['gearbox']) ? ($searchX['gearbox'] === 'auto' ? 'automatic' : 'manual') : '',
     isset($searchX['drive']) ? '4x4' : '',
@@ -1020,4 +1007,5 @@ $crPrices  = $pricePresets;
 
 <?php
 $pageContent = ob_get_clean();
+$includeBrowseCss = true;   // the search sidebar and results (browse.css is opt-in since Dec 2026)
 require_once '../views/layout-public.php';

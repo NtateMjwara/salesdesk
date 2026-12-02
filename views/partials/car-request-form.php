@@ -8,7 +8,7 @@
  *   $crDeskId   ?int   the desk the page belongs to (matching cars on it will link through it)
  *   $crMakes    array  make names for the make list (optional; default every known make, so a buyer can ask for
  *                      a make that isn't in stock right now)
- *   $crPrices   array  budget presets (rand)
+ *   $crPrices   array  budget presets (rand); default: the filters' price steps (SD_TAX_PRICE_STEPS, Dec 2026)
  *   $crEmpty    bool   true inside the "no cars match" state (different heading)
  * Posts to /api/car-requests/create.php via assets/js/public.js §Car requests; works only after 0036.
  */
@@ -22,9 +22,9 @@ require_once __DIR__ . '/../../includes/session.php';   // the form carries a CS
 require_once __DIR__ . '/../../includes/csrf.php';
 $crE      = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 $crP      = ($crPrefill ?? []) + ['make' => '', 'model' => '', 'body_type' => '', 'condition_type' => '', 'price_min' => null, 'price_max' => null, 'province' => ''];
-$crPrices = $crPrices ?? [100000, 150000, 200000, 250000, 300000, 400000, 500000, 750000, 1000000];
+$crPrices = $crPrices ?? SD_TAX_PRICE_STEPS;   // the same price list as the filters (includes/vehicle_taxonomy.php)
 $crId     = 'creq' . substr(md5((string) ($crEmpty ?? '') . ($crDeskId ?? '')), 0, 6);
-$crMoney  = static fn(int $v): string => 'R ' . number_format($v, 0, '.', ' ');
+$crMoney  = 'sdTaxPriceLabel';   // "R250k", as in the filters
 ?>
 <section class="creq-form<?= !empty($crEmpty) ? ' creq-form--empty' : '' ?>" aria-labelledby="<?= $crId ?>T">
   <div class="creq-form__intro">
@@ -47,7 +47,7 @@ $crMoney  = static fn(int $v): string => 'R ' . number_format($v, 0, '.', ' ');
         <label class="pub-form-label" for="<?= $crId ?>Body">Body type</label>
         <select class="pub-form-input" id="<?= $crId ?>Body" name="body_type">
           <option value="">Any</option>
-          <?php foreach (sdVocabBodyTypes() as $b): ?><option value="<?= $crE($b) ?>"<?= $crP['body_type'] === $b ? ' selected' : '' ?>><?= $crE($b) ?></option><?php endforeach; ?>
+          <?php foreach (sdTaxSortBodyTypes(sdVocabBodyTypes()) as $b): ?><option value="<?= $crE($b) ?>"<?= $crP['body_type'] === $b ? ' selected' : '' ?>><?= $crE(sdTaxBodyLabel($b)) ?></option><?php endforeach; ?>
         </select>
       </div>
       <div class="pub-field">

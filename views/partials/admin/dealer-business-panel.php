@@ -302,7 +302,7 @@ $bizSuper = isSuperadmin($adminId);
         $bOnline  = sdSubIsOnline($bSub);   // 0043: PayFast or Stitch
         $bProv    = ($bSub['provider'] ?? '') === 'stitch' ? 'Stitch' : 'PayFast';
         $bInvoice = $bSub && ($bSub['provider'] ?? '') === 'invoice' && sdSubscriptionGrants($bSub);
-        $bMoney   = static fn (int $c): string => 'R ' . number_format($c / 100, 2, '.', ','); ?>
+        $bMoney   = static fn (int $c): string => sdRand($c / 100, 2); ?>
       <div class="biz-billing" id="billing">
         <?php if ($bOnline): ?>
         <div class="alert <?= (int) $bSub['cancel_at_period_end'] ? 'alert-info' : ($bSub['status'] === 'past_due' ? 'alert-warn' : 'alert-success') ?> adm-gap">

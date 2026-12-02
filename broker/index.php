@@ -470,11 +470,6 @@ function brokerDismissQs(
     return http_build_query($merged);
 }
 
-$provAbbr = [
-    'Gauteng'       => 'GP',  'Western Cape'  => 'WC',  'KwaZulu-Natal' => 'KZN',
-    'Eastern Cape'  => 'EC',  'Limpopo'       => 'LP',  'Mpumalanga'    => 'MP',
-    'North West'    => 'NW',  'Free State'    => 'FS',  'Northern Cape' => 'NC',
-];
 
 // ── Page meta ──────────────────────────────────────────────────
 $brokerName     = trim(($desk['first_name'] ?? '') . ' ' . ($desk['last_name'] ?? ''))
@@ -1018,4 +1013,5 @@ echo renderLocalBusinessSchema(
 
 <?php
 $pageContent = ob_get_clean();
+$includeBrowseCss = true;   // the search sidebar and results (browse.css is opt-in since Dec 2026)
 require_once '../views/layout-public.php';

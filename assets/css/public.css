@@ -1330,7 +1330,7 @@ input[type="submit"][data-busy] { opacity: .78; }
   transform: translateX(-50%);
 }
 .cmp-tray[hidden] { display: none; }
-.cmp-tray__text { font-size: var(--fs-md); font-weight: 600; white-space: nowrap; }
+.cmp-tray__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-md); font-weight: 600; white-space: nowrap; }   /* shrinks on small phones */
 .cmp-tray .pub-btn { white-space: nowrap; }
 .cmp-tray__clear { min-width: 44px; min-height: 44px; color: rgba(255,255,255,.75); background: none; border: 0; border-radius: 50%; cursor: pointer; }
 .cmp-tray__clear:hover { color: #fff; background: rgba(255,255,255,.1); }

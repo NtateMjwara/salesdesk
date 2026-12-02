@@ -447,6 +447,10 @@
 }
 
 .home-afford__result .fin__monthly { color: var(--p-dark); }
+/* Dec 2026: amounts use non-breaking spaces ("R 1 234 000" never splits), so nothing here may insist on its
+   one-line width — "Show cars under R 1 234 000" made the page wider than a 360px phone. */
+.home-budget > *, .home-afford__result > * { min-width: 0; }
+.home-afford__result .pub-btn { max-width: 100%; white-space: normal; text-align: center; }
 
 .home-budget__tiles {
   display: grid;
@@ -501,6 +505,7 @@
 /* Phones keep the tablet's two columns (30 Nov 2026): five full-width tiles were a long column of
    mostly empty boxes. The last tile spans both columns when the count is odd (rule above). */
 @media (max-width: 560px) {
+  .home-afford__result .pub-btn { width: 100%; justify-content: center; }
   .home-budget__tile { padding: 14px 14px; }
   .home-budget__label { font-size: var(--fs-md); }
 }

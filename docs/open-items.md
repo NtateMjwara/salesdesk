@@ -178,7 +178,8 @@ Full report: the "SalesDesk front-end and performance audit" doc (Claude Docs, 2
   the car page keeps the full photo. Imports keep full size (Sfiso: "only for uploads"). Existing uploads: Admin →
   Scheduled jobs → Photo thumbnails → Run now, until it says every photo is done.
 - Card grids: first 4 photos eager (the first `fetchpriority="high"`), the rest lazy.
-- SVG, icons and the manifest are now compressed (`.htaccess` DEFLATE list).
+- JavaScript is compressed: Apache serves `.js` as `text/javascript`, which the `.htaccess` DEFLATE list lacked
+  (public.js 42 KB → 12 KB on the wire). Icons and the manifest added too.
 - Desk directory listing and province counts cached (2 and 5 minutes; searches aren't cached), and the stats strip.
 - Car search API: the count is cached for a minute, and the live "Show N cars" counter asks for the count only
   (`count_only=1`). **Bug fixed:** a filtered search returned the right total but no cars (parameters in the wrong

@@ -25,7 +25,7 @@ Built on `claude/dealer-hiw`: upload that branch first. **No migration.**
 | `app/broker/networks.php` | Uses it (319 → 23 queries) |
 | `includes/dealer_context.php` | `sdResolveAdminDealerAccessMany()`: admin access for a whole list at once |
 | `app/admin/dealerships.php` | Uses it (198 → 21 queries) |
-| `.htaccess` | SVG, icons and the web manifest are compressed too |
+| `.htaccess` | **JavaScript is now compressed** (Apache sends it as `text/javascript`, which wasn't in the list: public.js went out at 42 KB instead of 12 KB); icons and the web manifest too |
 | `CLAUDE.md`, `docs/architecture.md`, `docs/decision-log.md`, `docs/open-items.md` | The changes, your decisions, before/after numbers, P2 and P3 still to do |
 | `FILEPATHS-perf-p1.md` | This file |
 
@@ -40,4 +40,7 @@ Nothing.
    whose address ends in `/thumbs/….webp` (right-click → open image). The car page still shows full photos.
 3. If the job says "This server's PHP can't write WebP images", ask the host to enable WebP in GD; until then cards
    keep showing full photos, nothing breaks.
-4. Run PageSpeed Insights on the homepage, Cars for sale and a desk page and send me the numbers.
+4. Check compression: `curl -sI -H 'Accept-Encoding: gzip' https://<your site>/assets/js/public.js` should show
+   `Content-Encoding: gzip`. If it doesn't, the host compresses elsewhere (LiteSpeed or cPanel "Optimize Website");
+   tell me what it shows.
+5. Run PageSpeed Insights on the homepage, Cars for sale and a desk page and send me the numbers.

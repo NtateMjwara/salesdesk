@@ -111,7 +111,8 @@ c/                    legacy /c/ redirect shims only
   execs multiplies rows); use one subquery per count. Never join the "first desk" derived table to list cars: fetch the
   page, then `sdAttachFirstDesks()` (`includes/listing-helpers.php`). Public, non-personal aggregates (facet counts,
   directory figures, filter options) go through `sdCache()` (`includes/cache.php`, 2 minutes).
-- **Speed, part 2** (2 Dec 2026 audit, `docs/open-items.md`): a car card's photo goes through `sdCarThumbUrl()`
+- **Speed, part 2** (2 Dec 2026 audit, `docs/open-items.md`): a new file type served by Apache needs its MIME type in
+  the `.htaccess` DEFLATE list (`.js` is `text/javascript`; it went uncompressed until Dec 2026). A car card's photo goes through `sdCarThumbUrl()`
   (`includes/car_thumbs.php`): the 640 px WebP copy of a hand-uploaded photo, or the photo itself (imports keep full
   size). In a card grid, the first 4 photos load straight away (the first with `fetchpriority="high"`) and the rest
   lazily. A page listing many businesses or accounts calls `sdPrimeAccounts()` (`includes/entitlements.php`) first, so

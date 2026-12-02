@@ -181,7 +181,7 @@
   .home-hero__title { margin: 16px 0 12px; }
   .home-hero__popular { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 20px calc(var(--page-gutter) * -1) 0; padding-inline: var(--page-gutter); }
   .home-hero__popular::-webkit-scrollbar { display: none; }
-  .home-hero__popular-label { flex: none; }   /* "Budget:" stays on phones: the chips are amounts */
+  .home-hero__popular-label { display: none; }   /* Sfiso, 2 Dec 2026: "Budget:" hidden on phones */
   .home-hero__trust { display: none; }
 }
 

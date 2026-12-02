@@ -114,6 +114,7 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
                     $i('/app/admin/audit', 'Audit', 'fa-solid fa-shield-halved'),
                     $i('/app/admin/migrations', 'Database updates', 'fa-solid fa-database'),
                     $i('/app/admin/ui-kit', 'UI kit', 'fa-solid fa-swatchbook'),
+                    $i('/app/admin/public-ui-kit', 'Public UI kit', 'fa-solid fa-swatchbook'),
                 ]],
             ],
         ] : [

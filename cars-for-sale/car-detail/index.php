@@ -703,10 +703,11 @@ $wishIds       = array_map('intval', getWishlistCarIds((int) $visitor['id']));
 
 $assetVersion         = $assetVersion ?? date('Ymd');
 require_once __DIR__ . '/../../includes/assets.php';   // CACHE-2: content-hash URLs, never a date
-$extraCss             = '<link rel="stylesheet" href="' . sdAsset('/assets/css/car-detail.css') . '">' . "\n"
+$extraCss             = '<link rel="stylesheet" href="' . sdAsset('/assets/css/finance-estimator.css') . '">' . "\n"   // phase 6: out of public.css
+                      . '<link rel="stylesheet" href="' . sdAsset('/assets/css/car-detail.css') . '">' . "\n"
                       . ($coverImg ? '<link rel="preload" as="image" href="' . $e($coverImg) . '">' . "\n" : '');
+$extraJs              = ['/assets/js/car-detail.js'];   // phase 6: gallery, enquiry form, sticky bar, section nav (out of public.js)
 $includeBrowseCss     = false;
-$includeHowItWorksCss = false;
 $bodyClass            = 'cd-page';
 
 ob_start();

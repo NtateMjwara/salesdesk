@@ -62,43 +62,43 @@ $paidPlan = $paidPlan ?? null;
 ob_start();
 ?>
 
-<div class="dpv2-page">
+<div class="hiw-page">
 
 <!-- ═══════════════════════════════════════════════════════
      HERO — row on desktop (text left / network right),
      stacks to a column on tablet and mobile.
      ═══════════════════════════════════════════════════════ -->
-<section class="dpv2-hero">
-  <div class="dpv2-wrap">
-    <div class="dpv2-hero-grid">
+<section class="hiw-hero">
+  <div class="hiw-wrap">
+    <div class="hiw-hero-grid">
 
-      <div class="dpv2-hero-copy">
-        <div class="dpv2-eyebrow"><span class="dpv2-dot"></span>For dealerships</div>
+      <div class="hiw-hero-copy">
+        <div class="hiw-eyebrow"><span class="hiw-dot"></span>For dealerships</div>
         <h1>Turn one dealership into <em>thousands</em> of vehicle marketplaces.</h1>
-        <p class="dpv2-hero-sub">
+        <p class="hiw-hero-sub">
           Your inventory shouldn't live on one website. SalesDesk lets every approved promoter — brokers, agents, creators, and everyday people with real networks — turn your stock into their own digital showroom. You stay in control of every sale. <?= $push['live'] ? 'You pay commission only when one closes — or push cars to the desks you choose.' : 'You pay only when one closes.' ?>
         </p>
 
-        <div class="dpv2-stat-strip">
+        <div class="hiw-strip hiw-strip--flow">
           <span><b>1</b> dealership</span>
-          <span class="dpv2-arrow">→</span>
+          <span class="hiw-arrow">→</span>
           <span><b>5,000+</b> promoter storefronts</span>
-          <span class="dpv2-arrow">→</span>
+          <span class="hiw-arrow">→</span>
           <span><b>50,000+</b> social storefronts</span>
         </div>
 
-        <div class="dpv2-hero-actions">
-          <a href="/auth/register" class="dpv2-btn dpv2-btn-primary">
+        <div class="hiw-hero-actions">
+          <a href="/auth/register" class="pub-btn pub-btn-accent">
             <i class="fa-solid fa-store"></i> List your inventory
           </a>
-          <a href="/pricing#dealerships" class="dpv2-btn dpv2-btn-ghost-dark">
+          <a href="/pricing#dealerships" class="pub-btn pub-btn-on-ink">
             See pricing
           </a>
         </div>
       </div>
 
-      <div class="dpv2-hero-visual">
-        <div class="dpv2-stage">
+      <div class="hiw-hero-visual">
+        <div class="hiw-stage">
           <svg viewBox="0 0 620 620" xmlns="http://www.w3.org/2000/svg">
             <!-- faint scatter suggesting scale beyond the labeled nodes -->
             <g fill="#F2A93B" opacity="0.18">
@@ -171,19 +171,19 @@ ob_start();
 <!-- ═══════════════════════════════════════════════════════
      THE LIMITATION
      ═══════════════════════════════════════════════════════ -->
-<section class="dpv2-band">
-  <div class="dpv2-wrap">
-    <div class="dpv2-kicker">The limitation every dealer already knows</div>
+<section class="hiw-band">
+  <div class="hiw-wrap">
+    <div class="hiw-kicker">The limitation every dealer already knows</div>
     <h2>You wait for buyers to come to you.</h2>
     <p>
       Every dealership has a website. Many advertise on paid platforms. Some spend thousands every month on Facebook and Google. All of it shares the same weakness — it's a single destination, competing against every other dealer on the same platform. When the budget stops, so does the visibility.
     </p>
-    <div class="dpv2-channels">
-      <span class="dpv2-strike">Your website</span>
-      <span class="dpv2-strike">Paid Platform</span>
-      <span class="dpv2-strike">Other Paid Platforms</span>
-      <span class="dpv2-strike">Facebook ads</span>
-      <span class="dpv2-strike">Google ads</span>
+    <div class="hiw-channels">
+      <span class="hiw-strike">Your website</span>
+      <span class="hiw-strike">Paid Platform</span>
+      <span class="hiw-strike">Other Paid Platforms</span>
+      <span class="hiw-strike">Facebook ads</span>
+      <span class="hiw-strike">Google ads</span>
     </div>
   </div>
 </section>
@@ -191,30 +191,30 @@ ob_start();
 <!-- ═══════════════════════════════════════════════════════
      COMPARISON
      ═══════════════════════════════════════════════════════ -->
-<section class="dpv2-section">
-  <div class="dpv2-wrap">
-    <div class="dpv2-kicker-light">The difference</div>
-    <h2 class="dpv2-title">One marketplace vs. thousands, running on the same stock.</h2>
-    <div class="dpv2-compare-grid">
-      <div class="dpv2-compare-card dpv2-trad">
-        <span class="dpv2-compare-label">Traditional advertising</span>
+<section class="hiw-section">
+  <div class="hiw-wrap">
+    <div class="hiw-kicker-light">The difference</div>
+    <h2 class="hiw-title">One marketplace vs. thousands, running on the same stock.</h2>
+    <div class="hiw-compare-grid">
+      <div class="hiw-compare-card hiw-trad">
+        <span class="hiw-compare-label">Traditional advertising</span>
         <h3>One marketplace</h3>
-        <ul class="dpv2-compare-list">
+        <ul class="hiw-compare-list">
           <li>You pay to place vehicles where buyers might be looking</li>
           <li>You compete with every other dealer on the platform</li>
           <li>Visibility stops the moment budget stops</li>
         </ul>
-        <div class="dpv2-single-dot"><span></span></div>
+        <div class="hiw-single-dot"><span></span></div>
       </div>
-      <div class="dpv2-compare-card dpv2-sd">
-        <span class="dpv2-compare-label">SalesDesk</span>
+      <div class="hiw-compare-card hiw-sd">
+        <span class="hiw-compare-label">SalesDesk</span>
         <h3>Thousands of marketplaces</h3>
-        <ul class="dpv2-compare-list">
+        <ul class="hiw-compare-list">
           <li>Upload your inventory once, to your own dealership account</li>
           <li>Every approved promoter builds their own showroom from it</li>
           <li><?= $push['live'] ? 'Pay commission only when a vehicle sells, or pay to place cars on the desks you choose' : 'You pay a commission only when a vehicle actually sells' ?></li>
         </ul>
-        <div class="dpv2-many-dots">
+        <div class="hiw-many-dots">
           <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
         </div>
       </div>
@@ -222,181 +222,180 @@ ob_start();
   </div>
 </section>
 
-<hr class="dpv2-divider">
+<hr class="hiw-divider">
 
 <!-- ═══════════════════════════════════════════════════════
      IMAGINE THIS
      ═══════════════════════════════════════════════════════ -->
-<section class="dpv2-section">
-  <div class="dpv2-wrap">
-    <div class="dpv2-kicker-light">Imagine this</div>
-    <h2 class="dpv2-title">One vehicle, appearing everywhere your next buyer already is.</h2>
-    <p class="dpv2-lead">Every promoter markets under their own name, to people who already trust them. Every one of them is another opportunity to sell the exact same vehicle.</p>
-    <div class="dpv2-chip-field">
-      <span class="dpv2-chip"><span class="dpv2-chip-dot"></span>Finance broker's client network</span>
-      <span class="dpv2-chip"><span class="dpv2-chip-dot"></span>Property agent's buyers</span>
-      <span class="dpv2-chip"><span class="dpv2-chip-dot"></span>Fleet consultant's contacts</span>
-      <span class="dpv2-chip"><span class="dpv2-chip-dot"></span>Insurance advisor's customers</span>
-      <span class="dpv2-chip"><span class="dpv2-chip-dot"></span>TikTok creator's audience</span>
-      <span class="dpv2-chip"><span class="dpv2-chip-dot"></span>Facebook automotive page</span>
-      <span class="dpv2-chip"><span class="dpv2-chip-dot"></span>WhatsApp community</span>
-      <span class="dpv2-chip"><span class="dpv2-chip-dot"></span>Local influencer's followers</span>
-      <span class="dpv2-chip dpv2-ghost">+ hundreds of everyday referrers</span>
+<section class="hiw-section">
+  <div class="hiw-wrap">
+    <div class="hiw-kicker-light">Imagine this</div>
+    <h2 class="hiw-title">One vehicle, appearing everywhere your next buyer already is.</h2>
+    <p class="hiw-lead">Every promoter markets under their own name, to people who already trust them. Every one of them is another opportunity to sell the exact same vehicle.</p>
+    <div class="hiw-chip-field">
+      <span class="hiw-chip"><span class="hiw-chip-dot"></span>Finance broker's client network</span>
+      <span class="hiw-chip"><span class="hiw-chip-dot"></span>Property agent's buyers</span>
+      <span class="hiw-chip"><span class="hiw-chip-dot"></span>Fleet consultant's contacts</span>
+      <span class="hiw-chip"><span class="hiw-chip-dot"></span>Insurance advisor's customers</span>
+      <span class="hiw-chip"><span class="hiw-chip-dot"></span>TikTok creator's audience</span>
+      <span class="hiw-chip"><span class="hiw-chip-dot"></span>Facebook automotive page</span>
+      <span class="hiw-chip"><span class="hiw-chip-dot"></span>WhatsApp community</span>
+      <span class="hiw-chip"><span class="hiw-chip-dot"></span>Local influencer's followers</span>
+      <span class="hiw-chip hiw-ghost">+ hundreds of everyday referrers</span>
     </div>
   </div>
 </section>
 
-<hr class="dpv2-divider">
+<hr class="hiw-divider">
 
 <!-- ═══════════════════════════════════════════════════════
      HOW IT WORKS
      ═══════════════════════════════════════════════════════ -->
-<section class="dpv2-section">
-  <div class="dpv2-wrap">
-    <div class="dpv2-kicker-light">How it works</div>
-    <h2 class="dpv2-title">Six steps. No extra work on your side.</h2>
-    <div class="dpv2-flow-list">
-      <div class="dpv2-flow-step">
-        <div class="dpv2-step-num">1</div>
-        <div class="dpv2-step-body"><strong>Upload your inventory</strong><span>List your vehicles exactly as you already do. No new process, no extra data entry.</span></div>
+<section class="hiw-section">
+  <div class="hiw-wrap">
+    <div class="hiw-kicker-light">How it works</div>
+    <h2 class="hiw-title">Six steps. No extra work on your side.</h2>
+    <div class="hiw-flow-list">
+      <div class="hiw-flow-step">
+        <div class="hiw-step-num">1</div>
+        <div class="hiw-step-body"><strong>Upload your inventory</strong><span>List your vehicles exactly as you already do. No new process, no extra data entry.</span></div>
       </div>
-      <div class="dpv2-flow-step">
-        <div class="dpv2-step-num">2</div>
-        <div class="dpv2-step-body"><strong>Set your commission</strong><span>A fixed rand amount or a percentage of the sale price — you decide what a successful sale is worth.</span></div>
+      <div class="hiw-flow-step">
+        <div class="hiw-step-num">2</div>
+        <div class="hiw-step-body"><strong>Set your commission</strong><span>A fixed rand amount or a percentage of the sale price — you decide what a successful sale is worth.</span></div>
       </div>
-      <div class="dpv2-flow-step">
-        <div class="dpv2-step-num">3</div>
-        <div class="dpv2-step-body"><strong>SalesDesk activates the network</strong><span>Approved promoters browse participating dealership inventory and choose which vehicles to market.</span></div>
+      <div class="hiw-flow-step">
+        <div class="hiw-step-num">3</div>
+        <div class="hiw-step-body"><strong>SalesDesk activates the network</strong><span>Approved promoters browse participating dealership inventory and choose which vehicles to market.</span></div>
       </div>
-      <div class="dpv2-flow-step">
-        <div class="dpv2-step-num">4</div>
-        <div class="dpv2-step-body"><strong>Promoters create real demand</strong><span>Shared through trusted networks — not random advertising. Real relationships, real communities, real audiences.</span></div>
+      <div class="hiw-flow-step">
+        <div class="hiw-step-num">4</div>
+        <div class="hiw-step-body"><strong>Promoters create real demand</strong><span>Shared through trusted networks — not random advertising. Real relationships, real communities, real audiences.</span></div>
       </div>
-      <div class="dpv2-flow-step">
-        <div class="dpv2-step-num">5</div>
-        <div class="dpv2-step-body"><strong>You close the sale</strong><span>The customer buys directly from your dealership. Business continues exactly as it does today.</span></div>
+      <div class="hiw-flow-step">
+        <div class="hiw-step-num">5</div>
+        <div class="hiw-step-body"><strong>You close the sale</strong><span>The customer buys directly from your dealership. Business continues exactly as it does today.</span></div>
       </div>
-      <div class="dpv2-flow-step">
-        <div class="dpv2-step-num">6</div>
-        <div class="dpv2-step-body"><strong>Pay only when you sell</strong><span>Free to list, no advertising invoices, no monthly commitment — only a commission on a completed sale.</span></div>
+      <div class="hiw-flow-step">
+        <div class="hiw-step-num">6</div>
+        <div class="hiw-step-body"><strong>Pay only when you sell</strong><span>Free to list, no advertising invoices, no monthly commitment — only a commission on a completed sale.</span></div>
       </div>
     </div>
   </div>
 </section>
 
-<hr class="dpv2-divider">
+<hr class="hiw-divider">
 
 <?php if ($push['live']): ?>
 <!-- ═══════════════════════════════════════════════════════
      PUSH YOUR CARS (paid distribution)
      ═══════════════════════════════════════════════════════ -->
-<section class="dpv2-section" id="push">
-  <div class="dpv2-wrap">
-    <div class="dpv2-kicker-light">Paid distribution</div>
-    <h2 class="dpv2-title">Don't wait to be picked. Push your cars.</h2>
-    <p class="dpv2-lead">On <?= htmlspecialchars($push['push_plans']) ?>, you and your sales executives can pay to place cars on the desks of <?= htmlspecialchars($push['receive_plans']) ?> brokers. Choose desks by reach badge, verified followers, leads and province, then push one car or your whole stock.</p>
-    <div class="dpv2-push-grid">
-      <div class="dpv2-push-card"><span class="dpv2-push-tag">Pro desks</span><strong><?= htmlspecialchars($push['price']) ?> a car per 30 days</strong><span>Pushes go straight onto the desk.</span></div>
-      <div class="dpv2-push-card"><span class="dpv2-push-tag"><?= htmlspecialchars($push['elite']) ?> desks</span><strong>The broker's own price</strong><span>The broker accepts each push. You're only charged when they do.</span></div>
-      <div class="dpv2-push-card"><span class="dpv2-push-tag">Prepaid credit</span><strong>Top up from R100</strong><span>Pay online or by EFT. Let each sales executive spend it up to a monthly limit.</span></div>
-      <div class="dpv2-push-card"><span class="dpv2-push-tag">No commission</span><strong>On the desk it was pushed to</strong><span>A pushed car pays the push fee, not commission, on that desk. Placements renew every 30 days until you stop them.</span></div>
+<section class="hiw-section" id="push">
+  <div class="hiw-wrap">
+    <div class="hiw-kicker-light">Paid distribution</div>
+    <h2 class="hiw-title">Don't wait to be picked. Push your cars.</h2>
+    <p class="hiw-lead">On <?= htmlspecialchars($push['push_plans']) ?>, you and your sales executives can pay to place cars on the desks of <?= htmlspecialchars($push['receive_plans']) ?> brokers. Choose desks by reach badge, verified followers, leads and province, then push one car or your whole stock.</p>
+    <div class="hiw-push-grid">
+      <div class="hiw-push-card"><span class="hiw-push-tag">Pro desks</span><strong><?= htmlspecialchars($push['price']) ?> a car per 30 days</strong><span>Pushes go straight onto the desk.</span></div>
+      <div class="hiw-push-card"><span class="hiw-push-tag"><?= htmlspecialchars($push['elite']) ?> desks</span><strong>The broker's own price</strong><span>The broker accepts each push. You're only charged when they do.</span></div>
+      <div class="hiw-push-card"><span class="hiw-push-tag">Prepaid credit</span><strong>Top up from R100</strong><span>Pay online or by EFT. Let each sales executive spend it up to a monthly limit.</span></div>
+      <div class="hiw-push-card"><span class="hiw-push-tag">No commission</span><strong>On the desk it was pushed to</strong><span>A pushed car pays the push fee, not commission, on that desk. Placements renew every 30 days until you stop them.</span></div>
     </div>
   </div>
 </section>
 
-<hr class="dpv2-divider">
+<hr class="hiw-divider">
 
 <?php endif; ?>
 <!-- ═══════════════════════════════════════════════════════
      THREE PRODUCTS / LAYERS
      ═══════════════════════════════════════════════════════ -->
-<section class="dpv2-section">
-  <div class="dpv2-wrap">
-    <div class="dpv2-kicker-light">Why this changes everything</div>
-    <h2 class="dpv2-title">It isn't a referral platform. Referrals are the thinnest layer.</h2>
-    <div class="dpv2-layer-stack">
-      <div class="dpv2-layer dpv2-l1">
-        <div class="dpv2-l-left">
-          <span class="dpv2-l-tag dpv2-mono">LAYER 1</span>
-          <span class="dpv2-l-name">Marketplace Infrastructure</span>
+<section class="hiw-section">
+  <div class="hiw-wrap">
+    <div class="hiw-kicker-light">Why this changes everything</div>
+    <h2 class="hiw-title">It isn't a referral platform. Referrals are the thinnest layer.</h2>
+    <div class="hiw-layer-stack">
+      <div class="hiw-layer hiw-l1">
+        <div class="hiw-l-left">
+          <span class="hiw-l-tag hiw-mono">LAYER 1</span>
+          <span class="hiw-l-name">Marketplace Infrastructure</span>
         </div>
-        <span class="dpv2-l-desc">Publish your inventory once</span>
+        <span class="hiw-l-desc">Publish your inventory once</span>
       </div>
-      <div class="dpv2-layer dpv2-l2">
-        <div class="dpv2-l-left">
-          <span class="dpv2-l-tag dpv2-mono">LAYER 2</span>
-          <span class="dpv2-l-name">Distribution Network</span>
+      <div class="hiw-layer hiw-l2">
+        <div class="hiw-l-left">
+          <span class="hiw-l-tag hiw-mono">LAYER 2</span>
+          <span class="hiw-l-name">Distribution Network</span>
         </div>
-        <span class="dpv2-l-desc">Thousands of independent people distributing it</span>
+        <span class="hiw-l-desc">Thousands of independent people distributing it</span>
       </div>
-      <div class="dpv2-layer dpv2-l3">
-        <div class="dpv2-l-left">
-          <span class="dpv2-l-tag dpv2-mono">LAYER 3</span>
-          <span class="dpv2-l-name">Performance Commerce</span>
+      <div class="hiw-layer hiw-l3">
+        <div class="hiw-l-left">
+          <span class="hiw-l-tag hiw-mono">LAYER 3</span>
+          <span class="hiw-l-name">Performance Commerce</span>
         </div>
-        <span class="dpv2-l-desc"><?= $push['live'] ? 'Pay when it sells, or pay to place it' : 'Pay only when it sells' ?></span>
+        <span class="hiw-l-desc"><?= $push['live'] ? 'Pay when it sells, or pay to place it' : 'Pay only when it sells' ?></span>
       </div>
     </div>
-    <p class="dpv2-layer-caption">Notice where the commission sits — it's the incentive layer that powers the network, not the product itself. The infrastructure and the distribution are the real value.</p>
+    <p class="hiw-layer-caption">Notice where the commission sits — it's the incentive layer that powers the network, not the product itself. The infrastructure and the distribution are the real value.</p>
   </div>
 </section>
 
-<hr class="dpv2-divider">
+<hr class="hiw-divider">
 
 <!-- ═══════════════════════════════════════════════════════
      TRUST / PERFORMANCE
      ═══════════════════════════════════════════════════════ -->
-<section class="dpv2-section-tight">
-  <div class="dpv2-wrap">
-    <div class="dpv2-kicker-light">Built for performance</div>
-    <h2 class="dpv2-title dpv2-title-sm">Every enquiry attributed. Every sale accounted for.</h2>
-    <div class="dpv2-trust-strip">
-      <span class="dpv2-trust-pill"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Attribution locked at point of enquiry</span>
-      <span class="dpv2-trust-pill"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>POPIA compliant</span>
-      <span class="dpv2-trust-pill"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Full audit trail per lead</span>
-      <span class="dpv2-trust-pill"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9 12l2 2 4-4"/></svg>CIPC-verified dealer badge</span>
+<section class="hiw-section-tight">
+  <div class="hiw-wrap">
+    <div class="hiw-kicker-light">Built for performance</div>
+    <h2 class="hiw-title hiw-title-sm">Every enquiry attributed. Every sale accounted for.</h2>
+    <div class="hiw-trust-strip">
+      <span class="hiw-trust-pill"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Attribution locked at point of enquiry</span>
+      <span class="hiw-trust-pill"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>POPIA compliant</span>
+      <span class="hiw-trust-pill"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Full audit trail per lead</span>
+      <span class="hiw-trust-pill"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9 12l2 2 4-4"/></svg>CIPC-verified dealer badge</span>
     </div>
-    <div class="dpv2-attr-note">
+    <div class="hiw-attr-note">
       Every enquiry is recorded against the desk the buyer enquired through, timestamped and locked at that moment. After that it cannot be displaced — not by a walk-in, not by your own sales team, not by another promoter sharing the same vehicle — creating a clear, auditable record for every transaction and eliminating commission disputes before they start.
     </div>
   </div>
 </section>
 
-<hr class="dpv2-divider">
+<hr class="hiw-divider">
 
 <!-- ═══════════════════════════════════════════════════════
      COST
      ═══════════════════════════════════════════════════════ -->
-<section class="dpv2-section-tight">
-  <div class="dpv2-wrap">
-    <div class="dpv2-kicker-light">What it will cost you</div>
-    <table class="dpv2-cost-table">
-      <tr><td class="dpv2-cost-label">Commission per vehicle</td><td class="dpv2-cost-val">You set this — typically R2,500–R8,000 fixed, or 1%–3% of sale price</td></tr>
-      <tr><td class="dpv2-cost-label">Platform fee</td><td class="dpv2-cost-val"><?= $defaultFee ?>% deducted from the promoter's commission at payout — not charged to your dealership</td></tr>
+<section class="hiw-section-tight">
+  <div class="hiw-wrap">
+    <div class="hiw-kicker-light">What it will cost you</div>
+    <table class="hiw-cost-table">
+      <tr><td class="hiw-cost-label">Commission per vehicle</td><td class="hiw-cost-val">You set this — typically R2,500–R8,000 fixed, or 1%–3% of sale price</td></tr>
+      <tr><td class="hiw-cost-label">Platform fee</td><td class="hiw-cost-val"><?= $defaultFee ?>% deducted from the promoter's commission at payout — not charged to your dealership</td></tr>
       <?php if ($push['live']): ?>
-      <tr><td class="dpv2-cost-label">Upfront advertising spend</td><td class="dpv2-cost-val dpv2-green">R0 — commission is paid only on a sale</td></tr>
-      <tr><td class="dpv2-cost-label">Pushing cars (optional)</td><td class="dpv2-cost-val"><?= htmlspecialchars($push['push_plans']) ?>: <?= htmlspecialchars($push['price']) ?> a car per 30 days on Pro desks, <?= htmlspecialchars($push['elite']) ?> brokers set their own price · prepaid credit from R100</td></tr>
+      <tr><td class="hiw-cost-label">Upfront advertising spend</td><td class="hiw-cost-val hiw-green">R0 — commission is paid only on a sale</td></tr>
+      <tr><td class="hiw-cost-label">Pushing cars (optional)</td><td class="hiw-cost-val"><?= htmlspecialchars($push['push_plans']) ?>: <?= htmlspecialchars($push['price']) ?> a car per 30 days on Pro desks, <?= htmlspecialchars($push['elite']) ?> brokers set their own price · prepaid credit from R100</td></tr>
       <?php else: ?>
-      <tr><td class="dpv2-cost-label">Upfront advertising spend</td><td class="dpv2-cost-val dpv2-green">R0 — nothing until a vehicle sells</td></tr>
+      <tr><td class="hiw-cost-label">Upfront advertising spend</td><td class="hiw-cost-val hiw-green">R0 — nothing until a vehicle sells</td></tr>
       <?php endif; ?>
-      <tr><td class="dpv2-cost-label">Setup and onboarding</td><td class="dpv2-cost-val dpv2-green">Free — less than 30 minutes to go live</td></tr>
-      <tr><td class="dpv2-cost-label">Monthly plan</td><td class="dpv2-cost-val dpv2-green"><?= htmlspecialchars($pricingLine) ?> — <a href="/pricing#dealerships">see pricing</a></td></tr>
+      <tr><td class="hiw-cost-label">Setup and onboarding</td><td class="hiw-cost-val hiw-green">Free — less than 30 minutes to go live</td></tr>
+      <tr><td class="hiw-cost-label">Monthly plan</td><td class="hiw-cost-val hiw-green"><?= htmlspecialchars($pricingLine) ?> — <a href="/pricing#dealerships">see pricing</a></td></tr>
     </table>
   </div>
 </section>
 
-<hr class="dpv2-divider">
+<hr class="hiw-divider">
 
 <!-- ═══════════════════════════════════════════════════════
      FAQ
      ═══════════════════════════════════════════════════════ -->
-<section class="dpv2-section">
-  <div class="dpv2-wrap">
-    <div class="dpv2-kicker-light">Common questions</div>
-    <h2 class="dpv2-title">Dealer FAQ</h2>
+<section class="hiw-section">
+  <div class="hiw-wrap">
+    <div class="hiw-kicker-light">Common questions</div>
+    <h2 class="hiw-title">Dealer FAQ</h2>
 
-    <div class="dpv2-faq-list">
-      <?php
+    <?php
       $faqs = [
         [
           'Can I control which promoters market my vehicles?',
@@ -450,40 +449,32 @@ ob_start();
             'From prepaid push credit: one balance for your business, shared by its dealerships. Top up from R100 and pay online or by EFT. You can let each sales executive spend your credit up to a monthly limit, and executives can also top up their own. Credit doesn\'t expire and isn\'t refunded.'
           ];
       }
-      foreach ($faqs as [$q, $a]):
-      ?>
-      <details class="dpv2-faq-item">
-        <summary>
-          <span><?= htmlspecialchars($q) ?></span>
-          <i class="fa-solid fa-plus dpv2-faq-icon"></i>
-        </summary>
-        <div class="dpv2-faq-answer"><?= $a ?></div>
-      </details>
-      <?php endforeach; ?>
-    </div>
+      $faqItems = $faqs; $faqAnswerHtml = true;   // answers are written here, with links
+      require __DIR__ . '/../views/partials/faq.php';
+    ?>
   </div>
 </section>
 
-<hr class="dpv2-divider">
+<hr class="hiw-divider">
 
 <!-- ═══════════════════════════════════════════════════════
      CROSS-LINKS
      ═══════════════════════════════════════════════════════ -->
-<section class="dpv2-section-tight">
-  <div class="dpv2-wrap">
-    <div class="dpv2-cross-grid">
-      <a href="/how-it-works/brokers" class="dpv2-cross-card">
-        <div class="dpv2-cross-icon"><i class="fa-solid fa-id-card"></i></div>
+<section class="hiw-section-tight">
+  <div class="hiw-wrap">
+    <div class="hiw-cross-grid">
+      <a href="/how-it-works/brokers" class="hiw-cross-card">
+        <div class="hiw-cross-icon"><i class="fa-solid fa-id-card"></i></div>
         <div>
-          <div class="dpv2-cross-title">How it works for brokers</div>
-          <div class="dpv2-cross-desc">Understand the promoter network that drives your leads.</div>
+          <div class="hiw-cross-title">How it works for brokers</div>
+          <div class="hiw-cross-desc">Understand the promoter network that drives your leads.</div>
         </div>
       </a>
-      <a href="/how-it-works/sales-exec" class="dpv2-cross-card">
-        <div class="dpv2-cross-icon"><i class="fa-solid fa-user-tie"></i></div>
+      <a href="/how-it-works/sales-exec" class="hiw-cross-card">
+        <div class="hiw-cross-icon"><i class="fa-solid fa-user-tie"></i></div>
         <div>
-          <div class="dpv2-cross-title">How it works for sales execs</div>
-          <div class="dpv2-cross-desc">See how your floor staff use their SalesDesk login.</div>
+          <div class="hiw-cross-title">How it works for sales execs</div>
+          <div class="hiw-cross-desc">See how your floor staff use their SalesDesk login.</div>
         </div>
       </a>
     </div>
@@ -495,19 +486,19 @@ ob_start();
      (Real site footer from layout-public.php follows this —
      no standalone pitch-doc footer needed on this page.)
      ═══════════════════════════════════════════════════════ -->
-<section class="dpv2-cta-band">
-  <div class="dpv2-wrap">
-    <div class="dpv2-cta-inner">
-      <div class="dpv2-kicker-light dpv2-mono">Ready when you are</div>
-      <div class="dpv2-cta-title">Turn your inventory into a national sales network.</div>
-      <div class="dpv2-cta-body">
+<section class="hiw-cta-band">
+  <div class="hiw-wrap">
+    <div class="hiw-cta-inner">
+      <div class="hiw-kicker-light hiw-mono">Ready when you are</div>
+      <div class="hiw-cta-title">Turn your inventory into a national sales network.</div>
+      <div class="hiw-cta-body">
         Upload your inventory once. Activate thousands of potential promoters. It's free to list: no advertising spend and no risk — only a commission when a vehicle sells through SalesDesk. <?= $push['live'] ? 'Paid plans for broker networks and paid pushing are optional.' : 'Paid plans for broker networks are optional.' ?>
       </div>
-      <div class="dpv2-cta-actions">
-        <a href="/auth/register" class="dpv2-btn dpv2-btn-primary">
+      <div class="hiw-cta-actions">
+        <a href="/auth/register" class="pub-btn pub-btn-accent">
           <i class="fa-solid fa-store"></i> List your inventory
         </a>
-        <a href="/auth/login" class="dpv2-btn dpv2-btn-ghost">
+        <a href="/auth/login" class="pub-btn pub-btn-on-ink">
           Sign in to your dealer portal
         </a>
       </div>
@@ -515,12 +506,12 @@ ob_start();
   </div>
 </section>
 
-</div><!-- /dpv2-page -->
+</div><!-- /hiw-page -->
 
 
 <?php
 $extraCss = ''   // site fonts come from layout-public.php (Dec 2026: no extra Google Fonts)
-          . '<link rel="stylesheet" href="' . htmlspecialchars(sdAsset('/assets/css/how-it-works-dealers.css')) . '">';
+          . '<link rel="stylesheet" href="' . htmlspecialchars(sdAsset('/assets/css/hiw.css')) . '">';
 
 $pageContent = ob_get_clean();
 require_once '../views/layout-public.php';

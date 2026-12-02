@@ -105,6 +105,31 @@
   --pur-bg:      #faf5ff;
   --pur-b:       #ede9fe;
 
+  /* State colours (Dec 2026, public phase 5): the one-off hexes the public CSS used, named once.
+     Success is the green above (--green / --gr-bg / --gr-b); these are its companions. */
+  --green-bright: #16a34a;   /* solid markers and "live" dots (not text) */
+  --green-on-ink: #6ee7a0;   /* green icons on the dark ink */
+  --gr-bg-hover:  #d4f0df;
+  --red-text:     #991b1b;   /* error text on --red-bg (≥7:1) */
+  --amb-text:     #92400e;   /* warning text on --amb-bg (≥7:1) */
+  --saved:        #e11d48;   /* saved / favourite (the heart) */
+  --saved-bg:     #fff1f2;
+  --saved-b:      #fecdd3;
+  --ev:           #065f46;   /* electric-car badge */
+  --ev-bg:        #d1fae5;
+  --vip:          #854d0e;   /* VIP network badge */
+  --vip-bg:       #fef9c3;
+  --vip-b:        #fde68a;
+  --vip-icon:     #ca8a04;
+  --vip-star:     #facc15;   /* on the ink */
+  --p-light-2:    #e0ebff;   /* hover on --p-light */
+  --p-b-2:        #a9c6f7;
+  --on-ink-link:  #93c5fd;   /* links on the ink (toasts) */
+  --ink-0:        #060c16;   /* deepest ink (lightbox) */
+  --border3:      #b7c2d3;   /* hover border on inputs */
+  --ph-a:         #e9eef6;   /* photo placeholder gradient */
+  --ph-b:         #dfe6f0;
+
   /* Brand third-party */
   --whatsapp:    #117a3b;   /* Dec 2026: was #1fb855 (white text 2.6:1); now 5.4:1, WCAG AA */
   --whatsapp-dk: #0d6630;
@@ -144,6 +169,7 @@
   --section-y: clamp(48px, 6vw, 88px);   /* v3: vertical rhythm between public sections */
 
   /* Radius */
+  --r-xs:  6px;   /* Dec 2026: small tags and swatches (was 4–7px written raw) */
   --r-sm:  8px;
   --r-md:  12px;
   --r-lg:  16px;

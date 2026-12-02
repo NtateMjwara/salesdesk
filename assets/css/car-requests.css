@@ -1,15 +1,15 @@
 /* SalesDesk: a buyer's car request page (/car-requests/) and the request form on browse pages (phase 4).
-   Loaded by car-requests/index.php; the form's styles live in public.css (.creq-form). */
+   Loaded by car-requests/index.php; the form's styles live in browse.css (.creq-form). */
 
 .creq { max-width: 640px; padding-block: 16px 56px; }
 .creq__title { margin-bottom: 16px; font-family: var(--font-d); font-size: var(--fs-3xl); font-weight: 700; letter-spacing: -.035em; color: var(--text); }
 .creq .pub-alert { margin-bottom: 16px; }
 .creq__card { padding: 22px; background: var(--white); border: 1px solid var(--border); border-radius: var(--r-lg); }
-.creq__label { font-size: 13px; font-weight: 600; color: var(--muted); }
-.creq__what { margin: 2px 0 14px; font-size: 20px; font-weight: 700; color: var(--text); line-height: 1.3; }
+.creq__label { font-size: var(--fs-sm); font-weight: 600; color: var(--muted); }
+.creq__what { margin: 2px 0 14px; font-size: var(--fs-xl); font-weight: 700; color: var(--text); line-height: 1.3; }
 .creq__text { margin-bottom: 16px; color: var(--text2); line-height: 1.6; }
-.creq__on { display: inline-flex; align-items: center; gap: 6px; margin-right: 6px; font-weight: 700; color: #0b6b3a; }
+.creq__on { display: inline-flex; align-items: center; gap: 6px; margin-right: 6px; font-weight: 700; color: var(--green); }
 .creq__actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .creq__actions form { margin: 0; }
 .creq__stop { color: var(--muted); }
-.creq__small { margin-top: 14px; font-size: 13px; color: var(--muted); }
+.creq__small { margin-top: 14px; font-size: var(--fs-sm); color: var(--muted); }

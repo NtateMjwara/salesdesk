@@ -1,0 +1,146 @@
+/**
+ * SalesDesk — Finance estimator (.fin), Dec 2026 (public phase 6).
+ * Moved out of public.css: only the homepage (index.php) and the car page (cars-for-sale/car-detail) show it.
+ * Behaviour: public.js §8 Finance ([data-finance]).
+ */
+/* ══════════════════════════════════════
+   10. FINANCE ESTIMATOR (.fin)
+   Behaviour: public.js initFinance() — any [data-finance] root
+   ══════════════════════════════════════ */
+.fin {
+  display: grid;
+  gap: 18px;
+}
+
+.fin__result {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.fin__label {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.fin__monthly {
+  font-family: var(--font-d);
+  font-size: clamp(28px, 3vw, 36px);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -.035em;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.fin__monthly small {
+  font-size: var(--fs-md);
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+
+.fin__meta {
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  text-align: right;
+}
+
+.fin__meta strong { color: var(--text); font-variant-numeric: tabular-nums; }
+/* Phones (30 Nov 2026): the figures wrap under the monthly amount, so they line up on the left with it */
+@media (max-width: 560px) { .fin__meta { text-align: left; } }
+
+.fin__row { display: grid; gap: 8px; }
+
+.fin__row-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--fs-sm);
+  color: var(--text2);
+}
+
+.fin__row-head output {
+  font-weight: 600;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.fin__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 20px;
+}
+
+@media (max-width: 560px) { .fin__grid { grid-template-columns: 1fr; } }
+
+/* Range slider */
+.fin input[type="range"],
+.pub-range {
+  --fill: 20%;
+  width: 100%;
+  height: 22px;
+  background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+.fin input[type="range"]::-webkit-slider-runnable-track,
+.pub-range::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: var(--r-xs);
+  background: linear-gradient(to right, var(--p) 0 var(--fill), var(--border) var(--fill) 100%);
+}
+
+.fin input[type="range"]::-moz-range-track,
+.pub-range::-moz-range-track {
+  height: 6px;
+  border-radius: var(--r-xs);
+  background: linear-gradient(to right, var(--p) 0 var(--fill), var(--border) var(--fill) 100%);
+}
+
+.fin input[type="range"]::-webkit-slider-thumb,
+.pub-range::-webkit-slider-thumb {
+  width: 22px;
+  height: 22px;
+  margin-top: -8px;
+  border-radius: 50%;
+  background: var(--white);
+  border: 2px solid var(--p);
+  box-shadow: var(--shadow-sm);
+  -webkit-appearance: none;
+  appearance: none;
+  transition: transform var(--dur-1);
+}
+
+.fin input[type="range"]::-moz-range-thumb,
+.pub-range::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--white);
+  border: 2px solid var(--p);
+}
+
+.fin input[type="range"]:active::-webkit-slider-thumb { transform: scale(1.12); }
+.fin input[type="range"]:focus-visible { outline: none; }
+.fin input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 5px var(--p-ring); }
+
+.fin__terms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.fin__note {
+  font-size: var(--fs-xs);
+  line-height: 1.55;
+  color: var(--faint);
+}
+
+

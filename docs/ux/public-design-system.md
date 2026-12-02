@@ -62,13 +62,25 @@ condition, price, make, body type tiles, year, mileage, fuel, transmission, driv
 - Chips `.pub-chip`, segmented control `.pub-segment`, badges `.pub-badge`, vehicle card `sdVehicleCard()`,
   body type icon `sdBodyTypeIcon()`, empty state `.pub-empty`, pagination, sort control and active-filter chips
   (`public.css`).
-- No inline `<style>`, `<script>`, `style=""` or `on*=""`. The cookie banner and the finance calculator were the
-  last public pages with inline blocks; both now use files (`cookie-consent.css/.js`,
-  `finance-calculator.css/.js`). Still to do: `/how-it-works/sales-exec` (inline `style=""` throughout).
+- **FAQ:** `views/partials/faq.php` (`.pub-faq`, `public.css` §3b): set `$faqItems` ([question, answer] pairs),
+  `$faqAnswerHtml` (true when the answers carry links) and `$faqOpenFirst`, then include it. Pricing and the three
+  how-it-works pages use it (they had three copies before Dec 2026).
+- No inline `<style>`, `<script>`, `style=""` or `on*=""`. The last public page with them, `/how-it-works/sales-exec`,
+  was rebuilt in phase 4 (2 Dec 2026); no public page has any now.
 
-- Fonts: Sora (headings, `--font-d`), DM Sans (text, `--sans`), DM Mono (labels, `--mono`) on every public page,
-  the how-it-works pages included (they used Space Grotesk, Inter and IBM Plex Mono until Dec 2026). Their own
-  colours (the dark "pitch" look) stay.
+- Fonts: Sora (headings, `--font-d`), DM Sans (text, `--sans`), DM Mono (labels, `--mono`) on every public page.
+
+## 4b. How-it-works pages: the dark theme (phase 4, 2 Dec 2026)
+- One stylesheet for all three, `assets/css/hiw.css` (`.hiw-*`), inside `<div class="hiw-page">`. It replaced
+  `how-it-works-brokers.css` / `how-it-works-dealers.css` (near twins, `.bpv2-` / `.dpv2-`) and the sales exec
+  page's ~185 inline styles.
+- **The dark look is a theme of the shared system** (Sfiso, 2 Dec 2026): ink hero and bands, amber highlights, white
+  content sections. `.hiw-page` points the site's `--accent` / `--accent-dark` / `--on-accent` at the theme's amber,
+  so the shared `.pub-btn-accent`, `.pub-btn-on-ink`, `.pub-faq` and `.pub-badge` follow it without copies. Sizes,
+  radii and text colours are the global tokens.
+- Page parts to reuse on a new how-it-works page: hero (`hiw-hero-grid`, `hiw-eyebrow`, `hiw-strip`), ink band
+  (`hiw-band`, `hiw-band-grid`), numbered steps (`hiw-flow-list`), comparison (`hiw-compare-grid`), chips, cost
+  table, trust pills, notes (`hiw-attr-note`), cross-links and the closing band (`hiw-cta-band`).
 
 ## 5. Words and numbers
 - Thousands are separated with a space, South African style: "1 412 cars", "R 349 900", "25 000"
@@ -78,6 +90,19 @@ condition, price, make, body type tiles, year, mileage, fuel, transmission, driv
   `sdPriceText()` for plan prices ("R99"). In page scripts: `window.sdFmt.num()` / `window.sdFmt.rand()` (`public.js`).
 - Body types, conditions and provinces use the taxonomy's labels; prices use `sdTaxPriceLabel()` in filters and
   chips.
+
+## 5a. Tokens (phase 5, 2 Dec 2026)
+- **Type:** every public font size is a step of the scale (`--fs-2xs` 11px … `--fs-4xl`). Raw px only for icon
+  glyphs (`i`, `::before`, `*__icon`) and 16px form fields (below 16px iPhones zoom in on focus). Mapping used:
+  ≤11.5 → 2xs, 12–12.5 → xs, 13–13.5 → sm, 14–15.5 → md, 16–18 → lg, 19–21 → xl, 22–28 → 2xl, 29–40 → 3xl.
+- **Colour:** tokens only. The one-off hexes got names in `global.css` ("State colours"): `--saved*` (the heart),
+  `--ev*`, `--vip*`, `--red-text`, `--amb-text`, `--green-bright`, `--green-on-ink`, `--gr-bg-hover`, `--border3`,
+  `--ph-a/b` (photo placeholder), `--on-ink-link`, `--ink-0`, `--p-light-2`, `--p-b-2`. The second success green
+  (`#0b6b3a` on `#e6f6ed`) became the one `--green` / `--gr-bg` / `--gr-b`. Exceptions: Facebook and X brand colours
+  on the share sheet, the finance result gradients, the desk-mock window dots on how-it-works.
+- **Radii:** `--r-xs` (6px, new) to `--r-full`; nothing raw.
+- **Public UI kit:** Admin → Public UI kit (`/app/admin/public-ui-kit`, superadmins): every token and shared
+  component, live, in the real public layout. Check a new page against it.
 
 ## 5b. Touch targets (TAP-1, 2 Dec 2026)
 Every control is at least 44px to a finger. On touch screens (`@media (pointer: coarse)`) segments, price pills,
@@ -105,3 +130,12 @@ cards (38px drawn, 44px to tap), the desk storefront's network tags. The show-pa
   0 on every page tested.
 - Lab results (Lighthouse, mobile, local copy, 1 Dec 2026): see the handover. The biggest remaining wins are
   outside the pages: minified CSS/JS (no build step today) and the dealers' photo sizes.
+- Phase 6 (2 Dec 2026): page-only code left the files every page downloads.
+  - `public.js` → the car page's lightbox, carousel counter, enquiry form, sticky bar and section nav moved to
+    `assets/js/car-detail.js` (car page only, `$extraJs`). `public.js` went from 64 KB to 41 KB.
+  - `public.css` → the lightbox moved to `car-detail.css`, the finance estimator to `finance-estimator.css` (home
+    and car page), the car request form to `browse.css` (Cars for sale and desk storefronts); the unused storefront
+    hero block was removed. 57 KB → 46 KB.
+  - The homepage loads `desk-card.css` (the desk and organisation cards, 5 KB) instead of all of `desks.css` (26 KB).
+  - Rule: a module or section used by one page lives in that page's file; `public.js` / `public.css` hold only
+    what several pages share.

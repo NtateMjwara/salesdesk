@@ -376,14 +376,7 @@ ob_start();
 <section class="pr-section pr-faq-wrap" id="faq">
   <div class="sd-container pr-faq">
     <h2 class="pr-sec-title">Questions about pricing</h2>
-    <div class="pr-faq__list">
-      <?php foreach ($faqs as $i => [$q, $a]): ?>
-      <details class="pr-faq__item"<?= $i === 0 ? ' open' : '' ?>>
-        <summary><?= htmlspecialchars($q) ?><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
-        <p><?= htmlspecialchars($a) ?></p>
-      </details>
-      <?php endforeach; ?>
-    </div>
+    <?php $faqItems = $faqs; $faqOpenFirst = true; require __DIR__ . '/views/partials/faq.php'; ?>
     <p class="pr-faq__more">
       More detail: <a href="/how-it-works/brokers">how it works for brokers</a> ·
       <a href="/how-it-works/dealers">how it works for dealerships</a> ·

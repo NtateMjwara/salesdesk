@@ -74,7 +74,7 @@
   gap: 10px;
   height: 32px;
   padding: 0 14px 0 12px;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--on-ink);
   background: rgba(255, 255, 255, .07);
@@ -87,7 +87,7 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #34d399;
+  background: var(--green-bright);
 }
 
 .home-hero__pulse::after {
@@ -95,7 +95,7 @@
   position: absolute;
   inset: -4px;
   border-radius: 50%;
-  border: 2px solid #34d399;
+  border: 2px solid var(--green-bright);
   opacity: 0;
   animation: home-pulse 2s var(--ease) infinite;
 }
@@ -141,11 +141,11 @@
 
 .home-hero__popular-label {
   margin-right: 4px;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: var(--on-ink-2);
 }
 
-.home-hero__popular .pub-chip { height: 34px; font-size: 13px; }
+.home-hero__popular .pub-chip { height: 34px; font-size: var(--fs-sm); }
 
 .home-hero__trust {
   display: flex;
@@ -154,7 +154,7 @@
   margin-top: 36px;
   padding: 0;
   list-style: none;
-  font-size: 14px;
+  font-size: var(--fs-md);
   color: var(--on-ink-2);
 }
 
@@ -189,7 +189,7 @@
 @media (orientation: landscape) and (max-height: 520px) {
   .home-hero__inner { padding-block: 18px 22px; gap: 18px; }
   .home-hero__title { margin: 10px 0 8px; font-size: clamp(24px, 4.2vw, 34px); }
-  .home-hero__sub { font-size: 15px; }
+  .home-hero__sub { font-size: var(--fs-md); }
   .home-hero__popular { margin-top: 14px; }
   .home-hero__trust { display: none; }
 }
@@ -203,7 +203,7 @@
     gap: 28px;
   }
   .home-hero__search { max-width: none; }
-  .home-hero__sub { font-size: 14.5px; }
+  .home-hero__sub { font-size: var(--fs-md); }
   .home-hero__popular { display: none; }
 }
 
@@ -249,13 +249,13 @@
 .home-body:hover .home-body__icon { color: var(--p); transform: translateX(4px); }
 
 .home-body__label {
-  font-size: 14px;
+  font-size: var(--fs-md);
   font-weight: 600;
   color: var(--text);
 }
 
 .home-body__count {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--muted);
 }
 
@@ -298,7 +298,7 @@
   gap: 8px;
   height: 38px;
   padding: 0 16px;
-  font: 600 14px/1 var(--sans);
+  font: 600 var(--fs-md)/1 var(--sans);
   color: var(--muted);
   white-space: nowrap;
   background: none;
@@ -318,7 +318,7 @@
   min-width: 20px;
   height: 20px;
   padding: 0 6px;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--text2);
   background: var(--bg);
   border-radius: var(--r-full);
@@ -407,7 +407,7 @@
 
 .home-saved__text { display: grid; min-width: 0; flex: 1; }
 .home-saved__label { font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.home-saved__meta  { font-size: 12px; color: var(--muted); }
+.home-saved__meta  { font-size: var(--fs-xs); color: var(--muted); }
 .home-saved__arrow { color: var(--faint); }
 
 
@@ -480,13 +480,13 @@
 
 .home-budget__label {
   font-family: var(--font-d);
-  font-size: 17px;
+  font-size: var(--fs-lg);
   font-weight: 600;
   letter-spacing: -.02em;
   color: var(--text);
 }
 
-.home-budget__hint { font-size: 13px; color: var(--muted); }
+.home-budget__hint { font-size: var(--fs-sm); color: var(--muted); }
 .home-budget__tile i { color: var(--p); }
 
 @media (max-width: 960px) {
@@ -502,7 +502,7 @@
    mostly empty boxes. The last tile spans both columns when the count is odd (rule above). */
 @media (max-width: 560px) {
   .home-budget__tile { padding: 14px 14px; }
-  .home-budget__label { font-size: 15px; }
+  .home-budget__label { font-size: var(--fs-md); }
 }
 
 
@@ -566,7 +566,7 @@
 .home-cond--demo .home-cond__icon { background: var(--green); }
 
 .home-cond__count {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   font-weight: 700;
   letter-spacing: .06em;
   text-transform: uppercase;
@@ -575,7 +575,7 @@
 
 .home-cond__title {
   font-family: var(--font-d);
-  font-size: 24px;
+  font-size: var(--fs-2xl);
   font-weight: 700;
   letter-spacing: -.03em;
 }
@@ -645,13 +645,13 @@
 
 .home-prov__text { display: grid; min-width: 0; }
 .home-prov__name { font-weight: 600; color: var(--text); }
-.home-prov__cities { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home-prov__cities { font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .home-prov__count {
   flex-shrink: 0;
   min-width: 42px;
   padding: 5px 10px;
-  font: 600 13px/1 var(--sans);
+  font: 600 var(--fs-sm)/1 var(--sans);
   text-align: center;
   color: var(--p);
   background: var(--p-light);
@@ -667,8 +667,8 @@
 @media (max-width: 560px) {
   .home-provs { gap: 8px; }
   .home-prov { padding: 12px 12px 12px 14px; gap: 8px; }
-  .home-prov__name { font-size: 14px; }
-  .home-prov__count { min-width: 32px; padding: 4px 8px; font-size: 12px; }
+  .home-prov__name { font-size: var(--fs-md); }
+  .home-prov__count { min-width: 32px; padding: 4px 8px; font-size: var(--fs-xs); }
   .home-prov__cities { display: none; }   /* too narrow to read in half a phone; still in the page for search */
   .home-prov__count--none { display: none; }   /* a "—" pill only took room from the name */
   .home-prov { min-height: 48px; }

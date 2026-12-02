@@ -117,7 +117,10 @@ c/                    legacy /c/ redirect shims only
 - **Public design system** (`docs/ux/public-design-system.md`, Dec 2026): one header on every public page (click-only
   menus, flush panels; `$navMode` is ignored), vehicle lists and labels only from `includes/vehicle_taxonomy.php`,
   car-search controls only from `views/partials/filter-fields.php`, section "see all" links as the ghost pill,
-  thousands separated by a space, WCAG AA contrast.
+  thousands separated by a space, WCAG AA contrast. Every font size, colour and radius is a token (Admin → Public
+  UI kit shows them all); FAQs through `views/partials/faq.php`; the how-it-works pages share `hiw.css` (the dark
+  theme); code one page uses lives in that page's file, not `public.js` / `public.css`; `browse.css` is opt-in
+  (`$includeBrowseCss`).
 - **Car enquiries by WhatsApp** are saved as leads first (`api/leads/submit.php`, `channel=whatsapp`) and go to the sales
   exec working the lead or the dealer (`includes/enquiry.php`), **never the broker**. Never put a dealer or exec number
   in a public page. Price context comes only from `sdPriceContext()` (`includes/price_context.php`): never label a car

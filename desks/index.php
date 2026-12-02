@@ -169,7 +169,8 @@ $breadcrumbs    = [['Find a SalesDesk', null]];
 
 $assetVersion         = $assetVersion ?? date('Ymd');
 require_once __DIR__ . '/../includes/assets.php';   // content-hash asset URLs (a CSS change reaches phones at once)
-$extraCss             = '<link rel="stylesheet" href="' . sdAsset('/assets/css/desks.css') . '">' . "\n";
+$extraCss             = '<link rel="stylesheet" href="' . sdAsset('/assets/css/desks.css') . '">' . "\n"
+                      . '<link rel="stylesheet" href="' . sdAsset('/assets/css/desk-card.css') . '">' . "\n";
 $includeBrowseCss     = false;
 $includeHowItWorksCss = false;
 

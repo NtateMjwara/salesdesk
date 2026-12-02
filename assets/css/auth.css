@@ -68,14 +68,14 @@
 .auth-heading { margin-bottom: 1.5rem; }
 .auth-heading h1 {
   font-family: var(--serif);
-  font-size: 1.45rem;
+  font-size: var(--fs-2xl);
   font-weight: 300;
   color: var(--text);
   margin-bottom: 4px;
   line-height: 1.2;
 }
 .auth-heading h1 em { font-style: italic; }
-.auth-heading p { font-size: 13px; color: var(--muted); line-height: 1.6; }
+.auth-heading p { font-size: var(--fs-sm); color: var(--muted); line-height: 1.6; }
 
 
 /* ══════════════════════════════════════
@@ -107,8 +107,8 @@
 }
 
 .role-icon  { font-size: 18px; margin-bottom: 5px; display: block; }
-.role-title { font-size: 12px; font-weight: 600; color: var(--text); display: block; }
-.role-sub   { font-size: 10px; color: var(--muted); display: block; margin-top: 2px; line-height: 1.3; }
+.role-title { font-size: var(--fs-xs); font-weight: 600; color: var(--text); display: block; }
+.role-sub   { font-size: var(--fs-2xs); color: var(--muted); display: block; margin-top: 2px; line-height: 1.3; }
 .role-label input:checked + .role-card .role-title { color: var(--p); }
 
 
@@ -141,12 +141,12 @@
 .dealer-result-item:last-child { border-bottom: none; }
 .dealer-result-item:hover { background: var(--p-light); }
 
-.dealer-result-name { font-size: 13px; font-weight: 600; color: var(--text); }
-.dealer-result-meta { font-size: 11px; color: var(--faint); margin-top: 1px; }
+.dealer-result-name { font-size: var(--fs-sm); font-weight: 600; color: var(--text); }
+.dealer-result-meta { font-size: var(--fs-2xs); color: var(--faint); margin-top: 1px; }
 .dealer-result-empty {
   padding: 14px;
   text-align: center;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: var(--faint);
 }
 
@@ -160,9 +160,9 @@
   border-radius: var(--r-md);
   margin-bottom: .6rem;
 }
-.dealer-selected-name { font-size: 13px; font-weight: 600; color: var(--green); flex: 1; }
+.dealer-selected-name { font-size: var(--fs-sm); font-weight: 600; color: var(--green); flex: 1; }
 .dealer-selected-clear {
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--muted);
   cursor: pointer;
   text-decoration: underline;
@@ -186,8 +186,8 @@
   gap: 10px;
 }
 .pending-notice-icon { color: var(--amber); flex-shrink: 0; margin-top: 1px; }
-.pending-notice-title { font-size: 13px; font-weight: 600; color: var(--amber); margin-bottom: 3px; }
-.pending-notice-body { font-size: 12px; color: var(--muted); line-height: 1.55; }
+.pending-notice-title { font-size: var(--fs-sm); font-weight: 600; color: var(--amber); margin-bottom: 3px; }
+.pending-notice-body { font-size: var(--fs-xs); color: var(--muted); line-height: 1.55; }
 
 
 /* ══════════════════════════════════════
@@ -201,7 +201,7 @@
   gap: 3px;
 }
 .pw-req {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--faint);
   display: flex;
   align-items: center;
@@ -212,7 +212,7 @@
 .pw-req.met { color: var(--green); }
 
 .match-hint {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--faint);
   margin-top: 5px;
   display: flex;
@@ -227,7 +227,7 @@
    6. ADDRESS CASCADE HINTS
    ══════════════════════════════════════ */
 .addr-hint {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--muted);
   background: var(--p-light);
   border: 1px solid var(--p-b);
@@ -249,14 +249,14 @@
   border: 1px solid var(--border);
   border-radius: var(--r-sm);
   padding: 9px 13px;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   font-family: var(--mono);
   display: flex;
   align-items: center;
   justify-content: space-between;
   margin-bottom: 1rem;
 }
-.email-change { font-size: 11px; color: var(--p); text-decoration: none; }
+.email-change { font-size: var(--fs-2xs); color: var(--p); text-decoration: none; }
 .email-change:hover { text-decoration: underline; }
 
 /* Used in verify_email.php centred variant */
@@ -267,7 +267,7 @@
   border-radius: var(--r-sm);
   padding: 4px 10px;
   font-family: var(--mono);
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: var(--text);
   margin: 4px 0;
 }
@@ -282,7 +282,7 @@
   gap: 5px;
   padding: 3px 9px;
   border-radius: var(--r-full);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   font-family: var(--mono);
   background: var(--p-light);
   color: var(--p);
@@ -311,14 +311,14 @@
 
 .success-wrap h1 {
   font-family: var(--serif);
-  font-size: 1.4rem;
+  font-size: var(--fs-2xl);
   font-weight: 300;
   margin-bottom: 6px;
   line-height: 1.2;
 }
 .success-wrap h1 em { font-style: italic; }
 .success-wrap > p {
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: var(--muted);
   line-height: 1.65;
   margin-bottom: 1.25rem;
@@ -337,14 +337,14 @@
   justify-content: space-between;
   align-items: center;
   padding: 5px 0;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   border-bottom: 1px solid var(--border);
 }
 .success-meta-row:last-child { border-bottom: none; }
 .success-meta-row span:first-child { color: var(--faint); }
 .success-meta-row span:last-child {
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--text);
   font-weight: 500;
 }
@@ -360,7 +360,7 @@
   background: var(--p);
   color: #fff;
   border: none;
-  font-size: 14px;
+  font-size: var(--fs-md);
   font-weight: 600;
   font-family: var(--sans);
   cursor: pointer;
@@ -384,7 +384,7 @@
   background: transparent;
   color: var(--muted);
   border: 1px solid var(--border);
-  font-size: 13px;
+  font-size: var(--fs-sm);
   font-weight: 500;
   font-family: var(--sans);
   cursor: pointer;
@@ -404,7 +404,7 @@
 .skip-link {
   text-align: center;
   margin-top: 12px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--faint);
 }
 .skip-link a { color: var(--muted); text-decoration: none; }
@@ -413,7 +413,7 @@
 .foot-link {
   text-align: center;
   margin-top: 1.25rem;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: var(--muted);
 }
 .foot-link a { color: var(--p); font-weight: 600; text-decoration: none; }
@@ -422,7 +422,7 @@
 /* Slug preview (broker desk step) */
 .slug-preview {
   margin-top: 6px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--faint);
   font-family: var(--mono);
 }
@@ -435,7 +435,7 @@
   border-radius: var(--r-sm);
   padding: 10px 13px;
   margin-bottom: 1.1rem;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--muted);
   line-height: 1.55;
 }
@@ -447,19 +447,19 @@
 .login-heading { margin-bottom: 1.5rem; }
 .login-heading h1 {
   font-family: var(--serif);
-  font-size: 1.45rem;
+  font-size: var(--fs-2xl);
   font-weight: 300;
   margin-bottom: 4px;
 }
 .login-heading h1 em { font-style: italic; }
-.login-heading p { font-size: 13px; color: var(--muted); }
+.login-heading p { font-size: var(--fs-sm); color: var(--muted); }
 
 .login-footer {
   display: flex;
   justify-content: space-between;
   align-items: center;
   margin-top: 1rem;
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 .login-footer a { color: var(--muted); text-decoration: none; }
 .login-footer a:hover { color: var(--text); text-decoration: underline; }
@@ -480,7 +480,7 @@
   border: none;
   color: var(--faint);
   cursor: pointer;
-  font-size: 14px;
+  font-size: var(--fs-md);
   padding: 0;
   line-height: 1;
 }
@@ -492,7 +492,7 @@
   border: 1px solid var(--border);
   border-radius: var(--r-sm);
   padding: 9px 13px;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   font-family: var(--mono);
   margin-bottom: 1rem;
   text-align: center;
@@ -562,7 +562,7 @@
 .org-choice legend { margin-bottom: .5rem; }
 .org-option {
   display: flex; gap: 10px; align-items: flex-start;
-  border: 1px solid var(--border); border-radius: 10px;
+  border: 1px solid var(--border); border-radius: var(--r-md);
   padding: 11px 13px; margin-bottom: 8px; cursor: pointer;
   background: var(--white); transition: border-color .15s, background .15s;
 }
@@ -570,6 +570,6 @@
 .org-option:has(input:checked) { border-color: var(--p); background: var(--p-light); }
 .org-option input { margin-top: 3px; accent-color: var(--p); }
 .org-option-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.org-option-name { font-size: 14px; font-weight: 600; color: var(--text); }
-.org-option-meta { font-size: 12px; color: var(--muted); line-height: 1.45; }
-.org-choice-note { font-size: 12px; color: var(--faint); line-height: 1.5; margin: 4px 0 0; }
+.org-option-name { font-size: var(--fs-md); font-weight: 600; color: var(--text); }
+.org-option-meta { font-size: var(--fs-xs); color: var(--muted); line-height: 1.45; }
+.org-choice-note { font-size: var(--fs-xs); color: var(--faint); line-height: 1.5; margin: 4px 0 0; }

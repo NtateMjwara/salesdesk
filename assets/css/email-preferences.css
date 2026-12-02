@@ -1,6 +1,6 @@
 /* Weekly stock email opt-out page (auth/email-preferences.php, 0031). */
 .su-panel { max-width: 460px; margin: 0 auto; padding: 56px 16px 72px; text-align: center; }
-.su-title { font-family: var(--font-d); font-size: 24px; font-weight: 700; color: var(--text); margin: 0 0 12px; }
-.su-text  { font-size: 15px; line-height: 1.7; color: var(--muted); margin: 0 0 24px; }
+.su-title { font-family: var(--font-d); font-size: var(--fs-2xl); font-weight: 700; color: var(--text); margin: 0 0 12px; }
+.su-text  { font-size: var(--fs-md); line-height: 1.7; color: var(--muted); margin: 0 0 24px; }
 .su-panel .pub-alert { text-align: left; margin: 0 0 20px; }
 .su-panel .pub-btn { min-height: 44px; }

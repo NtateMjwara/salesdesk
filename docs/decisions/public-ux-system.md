@@ -12,13 +12,14 @@ removed in the Oct 2026 lean-up.)
 ## CSS layers (load order)
 1. assets/css/global.css — tokens (accent orange #f26b1d, --accent-text/--on-accent for AA contrast, ink #0a1628, --container 1360px, --page-gutter, type scale, motion), .sd-container
 2. assets/css/public-shell.css — nav / mega panels / search sheet / drawer / breadcrumb / footer (only layout-public.php)
-3. assets/css/public.css — shared components: .pub-btn(-primary|-accent|-ghost|-dark|-soft|-on-ink|-whatsapp), .pub-chip, .pub-segment, .pub-badge, .pub-section scaffold, .pub-rail, .vc vehicle card, .vc-grid, .typeahead-box, .pub-empty, form kit, .fin finance widget, share sheet, toasts, lightbox, §16 pagination, §17 sort control + active-filter chips
-4. page CSS: home.css + hero-search.css, browse.css (sidebar/filter sheet/results grid; keeps the legacy class contract), car-detail.css, desks.css (directory .dk-*, storefront .ds-*, error page .err-*)
+3. assets/css/public.css — shared components: .pub-btn(-primary|-accent|-ghost|-dark|-soft|-on-ink|-whatsapp), .pub-chip, .pub-segment, .pub-badge, .pub-section scaffold, .pub-rail, .vc vehicle card, .vc-grid, .typeahead-box, .pub-empty, .pub-faq (§3b), form kit, share sheet, toasts, §16 pagination, §17 sort control + active-filter chips, §19 filter fields (Dec 2026: the finance widget, lightbox and car request form moved to page files, see docs/ux/public-design-system.md §7)
+4. page CSS: home.css + hero-search.css, browse.css (sidebar/filter sheet/results grid, car request form; keeps the legacy class contract), car-detail.css (+ lightbox), finance-estimator.css (home + car page), desks.css (directory, storefront .ds-*, error page .err-*), desk-card.css (desk and org cards: home, directory, org hubs), hiw.css (the three how-it-works pages)
 
 ## PHP partials
 - views/partials/vehicle-card.php → sdVehicleCard($car, ['wishlisted','ref','variant'=>'compact','eager','heading'])
 - views/partials/body-type-icon.php → sdBodyTypeIcon($bodyType, $class)
-- layout-public.php optional vars: $hideNavSearch, $includeBrowseCss, $includeHowItWorksCss, $bodyClass, $extraJs,
+- views/partials/faq.php → the shared FAQ ($faqItems, $faqAnswerHtml, $faqOpenFirst)
+- layout-public.php optional vars: $hideNavSearch, $includeBrowseCss (opt-in), $bodyClass, $extraJs,
   $navMode (ignored since Dec 2026: one header everywhere)
 - views/partials/filter-fields.php → sdFfKeyword/Condition/Price/Make/BodyTypes/Year/Mileage/Fuel/Transmission/
   Drivetrain/Province/Select: the one set of car-search controls (Cars for sale, desk storefront, hero)
@@ -33,11 +34,12 @@ style/script; Google Fonts @import removed from global.css; contrast fixes (--fa
 greys and greens); thousands separated by a space.
 
 ## JS (data-attribute driven, public.js)
-[data-wishlist], [data-share-open|copy|close], [data-lightbox-images]+[data-lightbox-open], [data-carousel],
-#enquiryForm, [data-clamp], [data-finance="repay|afford"], [data-tabs], [data-rail-prev|next], [data-sticky-cta],
-[data-scrollspy], .pub-reveal, window.sdToast(), and the shared GET-form module:
+[data-wishlist], [data-share-open|copy|close], [data-clamp], [data-finance="repay|afford"], [data-tabs],
+[data-rail-prev|next], compare, car requests, .pub-reveal, window.sdToast(), and the shared GET-form module:
 window.sdSubmitClean(form) + [data-autosubmit] / [data-clean-submit] / .sort-form.
 public-nav.js initialises every input[data-typeahead-box].
+car-detail.js (car page only, Dec 2026): [data-lightbox-images]+[data-lightbox-open], [data-carousel], #enquiryForm,
+[data-sticky-cta], [data-scrollspy].
 browse.js: filter sheet (≤1024px) + grid/list toggle; while the sheet is open it sets
 [data-autosubmit-suspended] on [data-browse-filters] and shows a live count from /api/cars/search.php
 (a form marked [data-desk-scoped] shows "Show results" instead — the API can't filter by desk).

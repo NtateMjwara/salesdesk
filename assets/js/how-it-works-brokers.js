@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  var card = document.querySelector('[data-bpv2-calc]');
+  var card = document.querySelector('[data-hiw-calc]');
   if (!card) return;
 
   function $(id) { return document.getElementById(id); }
@@ -21,28 +21,28 @@
 
   // ── Commission ──────────────────────────────────────────────
   var fee         = parseFloat(card.getAttribute('data-fee')) || 0;
-  var priceEl     = $('bpv2CalcPrice');
-  var commEl      = $('bpv2CalcComm');
-  var dealsEl     = $('bpv2CalcDeals');
-  var monthlyWrap = $('bpv2MonthlySliderWrap');
-  var typeRadios  = card.querySelectorAll('input[name="bpv2CalcType"]');
+  var priceEl     = $('hiwCalcPrice');
+  var commEl      = $('hiwCalcComm');
+  var dealsEl     = $('hiwCalcDeals');
+  var monthlyWrap = $('hiwMonthlySliderWrap');
+  var typeRadios  = card.querySelectorAll('input[name="hiwCalcType"]');
 
   function calcCommission() {
     var price = parseFloat(priceEl.value);
     var comm  = parseFloat(commEl.value);
-    var typed = card.querySelector('input[name="bpv2CalcType"]:checked');
+    var typed = card.querySelector('input[name="hiwCalcType"]:checked');
     var deals = parseInt(dealsEl.value, 10);
     var mult  = typed && typed.value === 'monthly' ? deals : 1;
 
     var gross  = price * (comm / 100) * mult;
     var feeAmt = gross * (fee / 100);
 
-    $('bpv2CalcPriceDisplay').textContent = rands(price);
-    $('bpv2CalcCommDisplay').textContent  = comm.toFixed(1) + '%';
-    $('bpv2DealsPerMonth').textContent    = deals;
-    $('bpv2CalcGross').textContent        = rands(gross);
-    $('bpv2CalcFee').textContent          = '− ' + rands(feeAmt);
-    $('bpv2CalcNet').textContent          = rands(gross - feeAmt);
+    $('hiwCalcPriceDisplay').textContent = rands(price);
+    $('hiwCalcCommDisplay').textContent  = comm.toFixed(1) + '%';
+    $('hiwDealsPerMonth').textContent    = deals;
+    $('hiwCalcGross').textContent        = rands(gross);
+    $('hiwCalcFee').textContent          = '− ' + rands(feeAmt);
+    $('hiwCalcNet').textContent          = rands(gross - feeAmt);
   }
 
   if (priceEl && commEl && dealsEl) {
@@ -59,7 +59,7 @@
   // ── Push fees (paid distribution) ───────────────────────────
   var pushPrice = parseInt(card.getAttribute('data-push-price'), 10);   // cents per car per 30 days
   var pushFee   = parseFloat(card.getAttribute('data-push-fee'));
-  var carsEl    = $('bpv2PushCars');
+  var carsEl    = $('hiwPushCars');
   if (!carsEl || !pushPrice) return;
 
   var priceText = pushPrice < 100 ? pushPrice + 'c' : 'R ' + (pushPrice / 100).toFixed(2);
@@ -68,20 +68,20 @@
     var cars     = parseInt(carsEl.value, 10);
     var grossC   = cars * pushPrice;
     var feeC     = cars * Math.round(pushPrice * pushFee / 100);   // the fee is rounded per car, as in the payout
-    $('bpv2PushCarsDisplay').textContent = num(cars) + ' cars at ' + priceText;
-    $('bpv2PushGross').textContent       = rands(grossC / 100);
-    $('bpv2PushFee').textContent         = '− ' + rands(feeC / 100);
-    $('bpv2PushNet').textContent         = rands((grossC - feeC) / 100);
+    $('hiwPushCarsDisplay').textContent = num(cars) + ' cars at ' + priceText;
+    $('hiwPushGross').textContent       = rands(grossC / 100);
+    $('hiwPushFee').textContent         = '− ' + rands(feeC / 100);
+    $('hiwPushNet').textContent         = rands((grossC - feeC) / 100);
   }
   carsEl.addEventListener('input', calcPush);
   calcPush();
 
   // ── Commission | Push fees switch ───────────────────────────
-  var panels = card.querySelectorAll('[data-bpv2-panel]');
-  Array.prototype.forEach.call(card.querySelectorAll('input[name="bpv2CalcMode"]'), function (r) {
+  var panels = card.querySelectorAll('[data-hiw-panel]');
+  Array.prototype.forEach.call(card.querySelectorAll('input[name="hiwCalcMode"]'), function (r) {
     r.addEventListener('change', function () {
       Array.prototype.forEach.call(panels, function (p) {
-        p.hidden = p.getAttribute('data-bpv2-panel') !== r.value;
+        p.hidden = p.getAttribute('data-hiw-panel') !== r.value;
       });
     });
   });

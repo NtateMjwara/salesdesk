@@ -1,0 +1,179 @@
+/**
+ * SalesDesk — Desk and organisation cards (views/partials/desk-card.php: sdDeskCard(), sdOrgCard()), Dec 2026.
+ *
+ * Public phase 6: moved out of desks.css so the homepage, which shows these cards, doesn't download the
+ * whole desk directory and storefront stylesheet (26 KB) for them. Loaded by index.php, desks/index.php and
+ * desks/org.php. Was desks.css §3, the organisation cards from §10 and the VIP badge (PLANS-4b).
+ */
+
+/* ══════════════════════════════════════
+   3. DESK CARDS
+   ══════════════════════════════════════ */
+.dk-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: clamp(14px, 1.6vw, 20px);
+}
+
+.dk-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  transition: box-shadow var(--dur-3) var(--ease), transform var(--dur-3) var(--ease), border-color var(--dur-2);
+}
+
+.dk-card:hover {
+  border-color: transparent;
+  box-shadow: var(--shadow-lg);
+  transform: translateY(-3px);
+}
+
+.dk-card:focus-within { box-shadow: 0 0 0 3px var(--p-ring), var(--shadow-md); }
+
+.dk-card__head { display: flex; align-items: center; gap: 14px; min-width: 0; }
+
+.dk-avatar {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+  font: 700 var(--fs-lg)/1 var(--font-d);
+  color: #fff;
+  background: linear-gradient(135deg, var(--p-bright), var(--p-dark));
+  border-radius: 50%;
+  overflow: hidden;
+}
+
+.dk-avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+.dk-card__id { display: grid; gap: 2px; min-width: 0; }
+
+.dk-card__name {
+  font-family: var(--font-d);
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -.02em;
+  color: var(--text);
+}
+
+.dk-card__link { color: inherit; }
+.dk-card__link:hover { color: var(--p); }
+
+/* Whole card is the link target; nothing else inside is interactive */
+.dk-card__link::after { content: ''; position: absolute; inset: 0; }
+
+.dk-card__broker { font-size: var(--fs-sm); color: var(--muted); }
+
+.dk-card__loc {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-xs);
+  color: var(--faint);
+}
+
+.dk-card__meta { display: grid; gap: 8px; justify-items: start; }
+
+.dk-card__tagline {
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+  color: var(--text2);
+}
+
+.dk-card__preview {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-top: auto;
+}
+
+.dk-card__thumb {
+  display: block;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--r-sm);
+  overflow: hidden;
+  background: linear-gradient(160deg, var(--ph-a), var(--ph-b));
+}
+
+.dk-card__thumb img { width: 100%; height: 100%; object-fit: cover; }
+
+.dk-card__thumb--empty {
+  display: grid;
+  place-items: center;
+  font-size: var(--fs-lg);
+  color: var(--border2);
+}
+
+.dk-card__stats {
+  display: flex;
+  align-items: center;
+  gap: 6px 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  flex-wrap: wrap;
+}
+
+.dk-card__stats strong {
+  font-family: var(--font-d);
+  font-size: var(--fs-md);
+  font-weight: 700;
+  color: var(--text);
+  margin-right: 2px;
+}
+
+.dk-card__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--p);
+  white-space: nowrap;
+}
+
+.dk-card__cta i { font-size: 11px; transition: transform var(--dur-2) var(--ease); }
+.dk-card:hover .dk-card__cta i { transform: translateX(4px); }
+
+.dk-empty { margin-top: 4px; }
+.dk-empty__btn { margin-top: 14px; }
+
+
+/* Organisation and independent cards (was desks.css §10) */
+.dk-avatar--org {
+  color: var(--p);
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+}
+
+.dk-avatar--org img { object-fit: contain; padding: 6px; }
+.dk-avatar--org i { font-size: 22px; }
+
+.dk-card__brands {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.dk-card--independent { background: linear-gradient(180deg, var(--white) 0%, var(--bg) 100%); }
+
+
+/* VIP network member badge (PLANS-4b; desks/org.php) */
+.dk-vip-badge { color: var(--vip); background: var(--vip-bg); border-color: var(--vip-b); }
+.dk-vip-badge i { color: var(--vip-icon); }
+
+
+/* Touch: the desk cards' inline links sit in dense rows */
+@media (pointer: coarse) {
+  .dk-card__visit { padding-block: 8px; }
+}

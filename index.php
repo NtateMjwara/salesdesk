@@ -366,7 +366,8 @@ $includeHowItWorksCss = false;
 $assetVersion = $assetVersion ?? date('Ymd');
 require_once __DIR__ . '/includes/assets.php';   // CACHE-2: content-hash URLs, never a date
 $extraCss     = '<link rel="stylesheet" href="' . sdAsset('/assets/css/hero-search.css') . '">' . "\n"
-              . '<link rel="stylesheet" href="' . sdAsset('/assets/css/desks.css') . '">' . "\n"
+              . '<link rel="stylesheet" href="' . sdAsset('/assets/css/desk-card.css') . '">' . "\n"   // phase 6: the cards only, not all of desks.css
+              . '<link rel="stylesheet" href="' . sdAsset('/assets/css/finance-estimator.css') . '">' . "\n"   // phase 6: out of public.css
               . '<link rel="stylesheet" href="' . sdAsset('/assets/css/home.css') . '">' . "\n";
 $extraJs      = ['/assets/js/home.js'];
 

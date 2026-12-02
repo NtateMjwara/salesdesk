@@ -358,7 +358,7 @@
   border-radius: 50%;
   box-shadow: var(--shadow-sm);
 }
-.pr-fee__stat strong { display: block; font: 700 38px/1 var(--font-d); color: var(--p); }
+.pr-fee__stat strong { display: block; font: 700 var(--fs-3xl)/1 var(--font-d); color: var(--p); }
 .pr-fee__stat span { display: block; margin-top: 6px; font-size: var(--fs-2xs); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .pr-fee__title { margin: 0 0 var(--sp-2); font: 700 var(--fs-2xl)/1.2 var(--font-d); color: var(--text); }
 .pr-fee__text p { margin: 0; font-size: var(--fs-md); line-height: 1.6; color: var(--text2); }
@@ -366,31 +366,8 @@
 /* ══════════════════════════════════════
    8. FAQ
    ══════════════════════════════════════ */
-.pr-faq { max-width: 820px; }
+.pr-faq { max-width: 820px; }   /* the questions are the shared .pub-faq (public.css, views/partials/faq.php) */
 .pr-faq .pr-sec-title { margin-bottom: var(--sp-6); text-align: center; }
-.pr-faq__list { display: grid; gap: var(--sp-3); }
-.pr-faq__item {
-  background: var(--white);
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
-}
-.pr-faq__item summary {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--sp-4);
-  align-items: center;
-  padding: 16px 20px;
-  font-weight: 600;
-  font-size: var(--fs-md);
-  color: var(--text);
-  cursor: pointer;
-  list-style: none;
-}
-.pr-faq__item summary::-webkit-details-marker { display: none; }
-.pr-faq__item summary i { flex: none; font-size: 12px; color: var(--muted); transition: transform var(--dur-2) var(--ease); }
-.pr-faq__item[open] summary i { transform: rotate(180deg); }
-.pr-faq__item summary:focus-visible { outline: none; box-shadow: 0 0 0 4px var(--p-ring); border-radius: var(--r-md); }
-.pr-faq__item p { margin: 0; padding: 0 20px 18px; font-size: var(--fs-sm); line-height: 1.65; color: var(--text2); }
 .pr-faq__more { margin: var(--sp-6) 0 0; font-size: var(--fs-sm); text-align: center; color: var(--muted); }
 .pr-faq__more a { color: var(--p); font-weight: 600; }
 
@@ -431,10 +408,9 @@
   .pr-table__plan { font-size: var(--fs-sm); }
   .pr-fee__inner { flex-direction: column; text-align: center; gap: var(--sp-5); }
   .pr-fee__stat { width: 112px; height: 112px; }
-  .pr-fee__stat strong { font-size: 32px; }
+  .pr-fee__stat strong { font-size: var(--fs-3xl); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pr-faq__item summary i,
   .pr-switch__btn { transition: none; }
 }

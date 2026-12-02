@@ -63,7 +63,7 @@
   gap: 8px;
   height: 32px;
   padding: 0 14px;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--on-ink);
   background: rgba(255, 255, 255, .07);
@@ -134,7 +134,7 @@
   width: 100%;
   height: 48px;
   padding: 0 14px 0 40px;
-  font: 500 15px/1 var(--sans);
+  font: 500 var(--fs-md)/1 var(--sans);
   color: #fff;
   background: transparent;
   border: 0;
@@ -168,13 +168,13 @@
   margin: 26px 0 0;
   padding: 0;
   list-style: none;
-  font-size: 14px;
+  font-size: var(--fs-md);
   color: var(--on-ink-2);
 }
 
 .dk-hero__stats strong {
   font-family: var(--font-d);
-  font-size: 19px;
+  font-size: var(--fs-xl);
   font-weight: 700;
   color: #fff;
   margin-right: 4px;
@@ -189,8 +189,8 @@
   .dk-search__field--select { flex: 1 1 100%; }
   .dk-search__input { height: 46px; font-size: 16px; }   /* 16px: no iOS zoom */
   .dk-search__btn { width: 100%; }
-  .dk-hero__stats { gap: 8px 20px; font-size: 13px; }
-  .dk-hero__stats strong { font-size: 17px; }
+  .dk-hero__stats { gap: 8px 20px; font-size: var(--fs-sm); }
+  .dk-hero__stats strong { font-size: var(--fs-lg); }
 }
 
 
@@ -215,7 +215,7 @@
 .dk-toolbar__count {
   flex: 1;
   min-width: 0;
-  font-size: 15px;
+  font-size: var(--fs-md);
   color: var(--muted);
 }
 
@@ -234,7 +234,7 @@
 
 .dk-provinces__n {
   padding: 2px 7px;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   font-weight: 700;
   color: var(--muted);
   background: var(--bg);
@@ -244,146 +244,8 @@
 .pub-chip.is-active .dk-provinces__n { color: var(--p); background: rgba(255, 255, 255, .7); }
 
 
-/* ══════════════════════════════════════
-   3. DESK CARDS
-   ══════════════════════════════════════ */
-.dk-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: clamp(14px, 1.6vw, 20px);
-}
-
-.dk-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 20px;
-  background: var(--white);
-  border: 1px solid var(--border);
-  border-radius: var(--r-xl);
-  transition: box-shadow var(--dur-3) var(--ease), transform var(--dur-3) var(--ease), border-color var(--dur-2);
-}
-
-.dk-card:hover {
-  border-color: transparent;
-  box-shadow: var(--shadow-lg);
-  transform: translateY(-3px);
-}
-
-.dk-card:focus-within { box-shadow: 0 0 0 3px var(--p-ring), var(--shadow-md); }
-
-.dk-card__head { display: flex; align-items: center; gap: 14px; min-width: 0; }
-
-.dk-avatar {
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  flex-shrink: 0;
-  font: 700 18px/1 var(--font-d);
-  color: #fff;
-  background: linear-gradient(135deg, var(--p-bright), var(--p-dark));
-  border-radius: 50%;
-  overflow: hidden;
-}
-
-.dk-avatar img { width: 100%; height: 100%; object-fit: cover; }
-
-.dk-card__id { display: grid; gap: 2px; min-width: 0; }
-
-.dk-card__name {
-  font-family: var(--font-d);
-  font-size: 17px;
-  font-weight: 700;
-  line-height: 1.25;
-  letter-spacing: -.02em;
-  color: var(--text);
-}
-
-.dk-card__link { color: inherit; }
-.dk-card__link:hover { color: var(--p); }
-
-/* Whole card is the link target; nothing else inside is interactive */
-.dk-card__link::after { content: ''; position: absolute; inset: 0; }
-
-.dk-card__broker { font-size: 13.5px; color: var(--muted); }
-
-.dk-card__loc {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12.5px;
-  color: var(--faint);
-}
-
-.dk-card__meta { display: grid; gap: 8px; justify-items: start; }
-
-.dk-card__tagline {
-  font-size: 13.5px;
-  line-height: 1.55;
-  color: var(--text2);
-}
-
-.dk-card__preview {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-  margin-top: auto;
-}
-
-.dk-card__thumb {
-  display: block;
-  aspect-ratio: 4 / 3;
-  border-radius: var(--r-sm);
-  overflow: hidden;
-  background: linear-gradient(160deg, #e9eef6, #dfe6f0);
-}
-
-.dk-card__thumb img { width: 100%; height: 100%; object-fit: cover; }
-
-.dk-card__thumb--empty {
-  display: grid;
-  place-items: center;
-  font-size: 18px;
-  color: var(--border2);
-}
-
-.dk-card__stats {
-  display: flex;
-  align-items: center;
-  gap: 6px 16px;
-  padding-top: 14px;
-  border-top: 1px solid var(--border);
-  font-size: 12.5px;
-  color: var(--muted);
-  flex-wrap: wrap;
-}
-
-.dk-card__stats strong {
-  font-family: var(--font-d);
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--text);
-  margin-right: 2px;
-}
-
-.dk-card__cta {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-left: auto;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--p);
-  white-space: nowrap;
-}
-
-.dk-card__cta i { font-size: 11px; transition: transform var(--dur-2) var(--ease); }
-.dk-card:hover .dk-card__cta i { transform: translateX(4px); }
-
-.dk-empty { margin-top: 4px; }
-.dk-empty__btn { margin-top: 14px; }
+/* 3. DESK CARDS → assets/css/desk-card.css (Dec 2026, public phase 6: the homepage needs the cards but
+   none of the rest of this file). */
 
 
 /* ══════════════════════════════════════
@@ -459,7 +321,7 @@
   width: clamp(64px, 7vw, 84px);
   height: clamp(64px, 7vw, 84px);
   flex-shrink: 0;
-  font: 700 26px/1 var(--font-d);
+  font: 700 var(--fs-2xl)/1 var(--font-d);
   color: #fff;
   background: rgba(255, 255, 255, .12);
   border: 2px solid rgba(255, 255, 255, .28);
@@ -481,7 +343,7 @@
 
 .ds-hero__broker {
   margin-top: 6px;
-  font-size: 15px;
+  font-size: var(--fs-md);
   color: var(--on-ink-2);
 }
 
@@ -506,7 +368,7 @@
   gap: 7px;
   height: 28px;
   padding: 0 12px;
-  font-size: 12.5px;
+  font-size: var(--fs-xs);
   font-weight: 500;
   color: var(--on-ink);
   background: rgba(255, 255, 255, .08);
@@ -515,7 +377,7 @@
 }
 
 .ds-tag i { font-size: 11px; color: var(--accent-2); }
-.ds-tag--verified i { color: #6ee7a0; }
+.ds-tag--verified i { color: var(--green-on-ink); }
 
 .ds-hero__actions {
   display: flex;
@@ -543,12 +405,12 @@
 
 .ds-hero__stats strong {
   display: block;
-  font: 700 22px/1.1 var(--font-d);
+  font: 700 var(--fs-2xl)/1.1 var(--font-d);
   letter-spacing: -.03em;
   color: #fff;
 }
 
-.ds-hero__stats span { font-size: 12.5px; color: var(--on-ink-2); }
+.ds-hero__stats span { font-size: var(--fs-xs); color: var(--on-ink-2); }
 
 @media (max-width: 760px) {
   .ds-hero__grid { grid-template-columns: minmax(0, 1fr); }
@@ -571,18 +433,18 @@
     align-items: center;
   }
   .ds-hero__id > div { display: contents; }
-  .ds-avatar { grid-row: 1 / span 2; width: 56px; height: 56px; font-size: 20px; }
+  .ds-avatar { grid-row: 1 / span 2; width: 56px; height: 56px; font-size: var(--fs-xl); }
   .ds-hero__name { grid-column: 2; font-size: clamp(24px, 7vw, 30px); }
-  .ds-hero__broker { grid-column: 2; margin-top: 4px; font-size: 14px; }
+  .ds-hero__broker { grid-column: 2; margin-top: 4px; font-size: var(--fs-md); }
   .ds-hero__tags { grid-column: 1 / -1; margin-top: 14px; }
   .ds-tag { height: auto; min-height: 28px; padding-block: 4px; }
   .ds-hero__actions { display: flex; flex-wrap: wrap; gap: 8px; }
   .ds-hero__actions .pub-btn { flex: 1 1 calc(50% - 4px); justify-content: center; min-height: 44px; }
   .ds-hero__actions .pub-btn-whatsapp { flex-basis: 100%; }
-  .ds-hero__tagline { margin-top: 16px; font-size: 16px; }
+  .ds-hero__tagline { margin-top: 16px; font-size: var(--fs-lg); }
   .ds-hero__stats { gap: 8px; margin-top: 18px; }
   .ds-hero__stats li { flex-basis: calc(50% - 4px); }
-  .ds-hero__stats strong { font-size: 20px; }
+  .ds-hero__stats strong { font-size: var(--fs-xl); }
 }
 
 
@@ -608,7 +470,7 @@
 .ds-panel__title {
   margin-bottom: 10px;
   font-family: var(--font-d);
-  font-size: 16px;
+  font-size: var(--fs-lg);
   font-weight: 700;
   letter-spacing: -.02em;
   color: var(--text);
@@ -641,7 +503,7 @@
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  font-size: 14px;
+  font-size: var(--fs-md);
   line-height: 1.6;
   color: var(--text2);
 }
@@ -652,7 +514,7 @@
   width: 26px;
   height: 26px;
   flex-shrink: 0;
-  font: 700 13px/1 var(--font-d);
+  font: 700 var(--fs-sm)/1 var(--font-d);
   color: var(--p);
   background: var(--p-light);
   border-radius: 50%;
@@ -664,7 +526,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  font-size: 14px;
+  font-size: var(--fs-md);
   color: var(--text2);
 }
 
@@ -688,7 +550,7 @@
   padding: 12px 0 0;
   border-top: 1px solid var(--border);
   list-style: none;
-  font-size: 12.5px;
+  font-size: var(--fs-xs);
   color: var(--muted);
 }
 
@@ -795,7 +657,7 @@
 .err__path {
   padding: 2px 8px;
   font-family: var(--mono);
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: var(--text2);
   background: var(--bg);
   border-radius: var(--r-sm);
@@ -821,7 +683,7 @@
 .err__search-input {
   flex: 1;
   min-width: 0;
-  font: 500 15px/1 var(--sans);
+  font: 500 var(--fs-md)/1 var(--sans);
   color: var(--text);
   background: transparent;
   border: 0;
@@ -855,7 +717,7 @@
 
 .err__link > span:nth-child(2) { display: grid; flex: 1; min-width: 0; }
 .err__link strong { font-weight: 600; }
-.err__link span span { font-size: 13px; color: var(--muted); }
+.err__link span span { font-size: var(--fs-sm); color: var(--muted); }
 .err__link > i { color: var(--p); font-size: 12px; }
 
 .err__link-icon {
@@ -891,23 +753,7 @@
 .dk-section-title { margin-top: clamp(24px, 3vw, 36px); }
 .dk-orgs + .dk-section-title { margin-top: 0; }
 
-.dk-avatar--org {
-  color: var(--p);
-  background: var(--white);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-}
-
-.dk-avatar--org img { object-fit: contain; padding: 6px; }
-.dk-avatar--org i { font-size: 22px; }
-
-.dk-card__brands {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.dk-card--independent { background: linear-gradient(180deg, var(--white) 0%, var(--bg) 100%); }
+/* Organisation and independent cards → desk-card.css */
 
 .dk-hero__brands {
   display: flex;
@@ -924,7 +770,7 @@
   align-items: center;
   height: 30px;
   padding: 0 14px;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--on-ink);
   background: rgba(255, 255, 255, .08);
@@ -957,9 +803,8 @@
   .dk-hero { padding-block: 22px; }
 }
 
-/* Touch: the desk cards' inline links sit in dense rows */
+/* Touch: the storefront's inline links sit in dense rows (the desk cards' rule is in desk-card.css) */
 @media (pointer: coarse) {
-  .dk-card__visit,
   .ds-about__link { padding-block: 8px; }
 }
 
@@ -973,6 +818,5 @@
   border-color: rgba(250, 204, 21, .55);
   font-weight: 600;
 }
-.ds-tag--vip i { color: #facc15; }
-.dk-vip-badge { color: #854d0e; background: #fef9c3; border-color: #fde68a; }
-.dk-vip-badge i { color: #ca8a04; }
+.ds-tag--vip i { color: var(--vip-star); }
+/* .dk-vip-badge → desk-card.css */

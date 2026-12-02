@@ -67,42 +67,42 @@ $paidPlan = $paidPlan ?? null;
 ob_start();
 ?>
 
-<div class="bpv2-page">
+<div class="hiw-page">
 
 <!-- ═══════════════════════════════════════════════════════
      HERO — row on desktop (text left / storefront right),
      stacks to a column on tablet and mobile.
      ═══════════════════════════════════════════════════════ -->
-<section class="bpv2-hero">
-  <div class="bpv2-wrap">
-    <div class="bpv2-hero-grid">
+<section class="hiw-hero">
+  <div class="hiw-wrap">
+    <div class="hiw-hero-grid">
 
-      <div class="bpv2-hero-copy">
-        <div class="bpv2-eyebrow"><span class="bpv2-dot"></span>Build your own automotive business</div>
+      <div class="hiw-hero-copy">
+        <div class="hiw-eyebrow"><span class="hiw-dot"></span>Build your own automotive business</div>
         <h1>Own a vehicle marketplace. Without owning <em>a single vehicle.</em></h1>
-        <p class="bpv2-hero-sub">
+        <p class="hiw-hero-sub">
           Build your own automotive business using inventory from verified dealerships across South Africa. You build the audience, the brand, and the reputation. We provide the inventory and the technology behind it.
         </p>
 
-        <div class="bpv2-build-strip">
+        <div class="hiw-strip">
           <span>No <b>stock</b></span>
           <span>No <b>premises</b></span>
           <span>No <b>employees</b></span>
           <span>No <b>capital</b></span>
         </div>
 
-        <div class="bpv2-hero-actions">
-          <a href="/auth/register" class="bpv2-btn bpv2-btn-primary">
+        <div class="hiw-hero-actions">
+          <a href="/auth/register" class="pub-btn pub-btn-accent">
             <i class="fa-solid fa-rocket"></i> Create my free SalesDesk
           </a>
-          <a href="/cars-for-sale/" class="bpv2-btn bpv2-btn-ghost">
+          <a href="/cars-for-sale/" class="pub-btn pub-btn-on-ink">
             Browse available cars
           </a>
         </div>
       </div>
 
-      <div class="bpv2-hero-visual">
-        <div class="bpv2-stage">
+      <div class="hiw-hero-visual">
+        <div class="hiw-stage">
           <svg viewBox="0 0 880 500" xmlns="http://www.w3.org/2000/svg">
             <!-- source dealership nodes on the left -->
             <g font-family="DM Mono, monospace" font-size="12" fill="rgba(255,255,255,0.55)">
@@ -184,16 +184,16 @@ ob_start();
 <!-- ═══════════════════════════════════════════════════════
      MORE THAN COMMISSION
      ═══════════════════════════════════════════════════════ -->
-<section class="bpv2-band">
-  <div class="bpv2-wrap">
-    <div class="bpv2-kicker">More than commission</div>
+<section class="hiw-band">
+  <div class="hiw-wrap">
+    <div class="hiw-kicker">More than commission</div>
     <h2>You're not becoming an affiliate. You're building a business.</h2>
     <p>Traditional vehicle sales require capital, premises, stock, and employees — millions to even get started. SalesDesk removes every one of those barriers, so you invest in relationships instead of inventory.</p>
-    <div class="bpv2-barrier-grid">
-      <div class="bpv2-barrier"><div class="bpv2-old">Invest in vehicles</div><div class="bpv2-new">Invest in relationships</div></div>
-      <div class="bpv2-barrier"><div class="bpv2-old">Manage inventory</div><div class="bpv2-new">Choose which vehicles to feature</div></div>
-      <div class="bpv2-barrier"><div class="bpv2-old">Pay overheads</div><div class="bpv2-new">Grow your audience</div></div>
-      <div class="bpv2-barrier"><div class="bpv2-old">Chase a salary</div><div class="bpv2-new"><?= $push['live'] ? 'Earn on every sale, and on your reach' : 'Earn a commission per sale' ?></div></div>
+    <div class="hiw-barrier-grid">
+      <div class="hiw-barrier"><div class="hiw-old">Invest in vehicles</div><div class="hiw-new">Invest in relationships</div></div>
+      <div class="hiw-barrier"><div class="hiw-old">Manage inventory</div><div class="hiw-new">Choose which vehicles to feature</div></div>
+      <div class="hiw-barrier"><div class="hiw-old">Pay overheads</div><div class="hiw-new">Grow your audience</div></div>
+      <div class="hiw-barrier"><div class="hiw-old">Chase a salary</div><div class="hiw-new"><?= $push['live'] ? 'Earn on every sale, and on your reach' : 'Earn a commission per sale' ?></div></div>
     </div>
   </div>
 </section>
@@ -201,135 +201,135 @@ ob_start();
 <!-- ═══════════════════════════════════════════════════════
      YOUR MARKETPLACE, YOUR BRAND
      ═══════════════════════════════════════════════════════ -->
-<section class="bpv2-section">
-  <div class="bpv2-wrap">
-    <div class="bpv2-split-grid">
+<section class="hiw-section">
+  <div class="hiw-wrap">
+    <div class="hiw-split-grid">
 
       <div>
-        <div class="bpv2-kicker-light">Your marketplace, your brand</div>
-        <h2 class="bpv2-title">Not a referral link. A complete vehicle marketplace.</h2>
-        <p class="bpv2-lead">To your customers, they're visiting your marketplace — not clicking an affiliate link. Every enquiry it generates belongs to you and is automatically attributed to your account.</p>
-        <div class="bpv2-feature-grid">
-          <div class="bpv2-feature"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/></svg><span>Browse hundreds of vehicles</span></div>
-          <div class="bpv2-feature"><svg viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg><span>Filter by make, model, price, location</span></div>
-          <div class="bpv2-feature"><svg viewBox="0 0 24 24"><path d="M9 3v18M15 3v18"/><rect x="3" y="3" width="18" height="18" rx="2"/></svg><span>Compare listings side by side</span></div>
-          <div class="bpv2-feature"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg><span>View full specifications and images</span></div>
-          <div class="bpv2-feature"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>Submit enquiries directly to dealerships</span></div>
-          <div class="bpv2-feature"><svg viewBox="0 0 24 24"><path d="M12 2l3 6 6 1-4.5 4 1 6-5.5-3-5.5 3 1-6L4 9l6-1z"/></svg><span>Every lead attributed to you, automatically</span></div>
+        <div class="hiw-kicker-light">Your marketplace, your brand</div>
+        <h2 class="hiw-title">Not a referral link. A complete vehicle marketplace.</h2>
+        <p class="hiw-lead">To your customers, they're visiting your marketplace — not clicking an affiliate link. Every enquiry it generates belongs to you and is automatically attributed to your account.</p>
+        <div class="hiw-feature-grid">
+          <div class="hiw-feature"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/></svg><span>Browse hundreds of vehicles</span></div>
+          <div class="hiw-feature"><svg viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg><span>Filter by make, model, price, location</span></div>
+          <div class="hiw-feature"><svg viewBox="0 0 24 24"><path d="M9 3v18M15 3v18"/><rect x="3" y="3" width="18" height="18" rx="2"/></svg><span>Compare listings side by side</span></div>
+          <div class="hiw-feature"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg><span>View full specifications and images</span></div>
+          <div class="hiw-feature"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>Submit enquiries directly to dealerships</span></div>
+          <div class="hiw-feature"><svg viewBox="0 0 24 24"><path d="M12 2l3 6 6 1-4.5 4 1 6-5.5-3-5.5 3 1-6L4 9l6-1z"/></svg><span>Every lead attributed to you, automatically</span></div>
         </div>
       </div>
 
       <!-- Your brand illustration — a live storefront mockup, not a link -->
-      <div class="bpv2-split-visual">
-        <div class="bpv2-storefront-mock">
-          <div class="bpv2-sf-browserbar">
-            <span class="bpv2-sf-dot bpv2-sf-dot-r"></span>
-            <span class="bpv2-sf-dot bpv2-sf-dot-a"></span>
-            <span class="bpv2-sf-dot bpv2-sf-dot-g"></span>
-            <span class="bpv2-sf-url">salesdesk.co.za/thembi</span>
+      <div class="hiw-split-visual">
+        <div class="hiw-mock hiw-storefront-mock">
+          <div class="hiw-sf-browserbar">
+            <span class="hiw-sf-dot hiw-sf-dot-r"></span>
+            <span class="hiw-sf-dot hiw-sf-dot-a"></span>
+            <span class="hiw-sf-dot hiw-sf-dot-g"></span>
+            <span class="hiw-sf-url">salesdesk.co.za/thembi</span>
           </div>
-          <div class="bpv2-sf-hero">
-            <div class="bpv2-sf-avatar">TN</div>
-            <div class="bpv2-sf-name">Thembi's AutoDesk</div>
-            <div class="bpv2-sf-loc">Johannesburg &middot; Gauteng</div>
-            <div class="bpv2-sf-stats">
+          <div class="hiw-sf-hero">
+            <div class="hiw-sf-avatar">TN</div>
+            <div class="hiw-sf-name">Thembi's AutoDesk</div>
+            <div class="hiw-sf-loc">Johannesburg &middot; Gauteng</div>
+            <div class="hiw-sf-stats">
               <div><strong>8</strong><span>Active</span></div>
               <div><strong>142</strong><span>Views</span></div>
               <div><strong>3</strong><span>Closed</span></div>
             </div>
           </div>
-          <div class="bpv2-sf-body">
-            <div class="bpv2-sf-label">Available cars (8)</div>
-            <div class="bpv2-sf-card">
-              <div class="bpv2-sf-card-img"><i class="fa-solid fa-car-side"></i></div>
-              <div class="bpv2-sf-card-body">
-                <div class="bpv2-sf-card-name">2022 Toyota RAV4</div>
-                <div class="bpv2-sf-card-price">R 549 900</div>
+          <div class="hiw-sf-body">
+            <div class="hiw-sf-label">Available cars (8)</div>
+            <div class="hiw-sf-card">
+              <div class="hiw-sf-card-img"><i class="fa-solid fa-car-side"></i></div>
+              <div class="hiw-sf-card-body">
+                <div class="hiw-sf-card-name">2022 Toyota RAV4</div>
+                <div class="hiw-sf-card-price">R 549 900</div>
               </div>
             </div>
           </div>
         </div>
-        <p class="bpv2-visual-caption">Illustrative — every SalesDesk gets its own branded URL, stats, and listings.</p>
+        <p class="hiw-visual-caption">Illustrative — every SalesDesk gets its own branded URL, stats, and listings.</p>
       </div>
 
     </div>
   </div>
 </section>
 
-<hr class="bpv2-divider">
+<hr class="hiw-divider">
 
 <!-- ═══════════════════════════════════════════════════════
      BUILD IT YOUR WAY
      ═══════════════════════════════════════════════════════ -->
-<section class="bpv2-section">
-  <div class="bpv2-wrap">
-    <div class="bpv2-kicker-light">Build your marketplace your way</div>
-    <h2 class="bpv2-title">There's no single way to grow a SalesDesk.</h2>
-    <p class="bpv2-lead">Some members build large social audiences. Others rely on professional relationships built over many years. SalesDesk doesn't dictate how you grow — it simply gives you the platform.</p>
-    <div class="bpv2-chip-field">
-      <span class="bpv2-chip"><span class="bpv2-chip-dot"></span>Facebook</span>
-      <span class="bpv2-chip"><span class="bpv2-chip-dot"></span>TikTok</span>
-      <span class="bpv2-chip"><span class="bpv2-chip-dot"></span>Instagram</span>
-      <span class="bpv2-chip"><span class="bpv2-chip-dot"></span>WhatsApp</span>
-      <span class="bpv2-chip"><span class="bpv2-chip-dot"></span>LinkedIn</span>
-      <span class="bpv2-chip"><span class="bpv2-chip-dot"></span>Your own website</span>
-      <span class="bpv2-chip"><span class="bpv2-chip-dot"></span>Email newsletters</span>
-      <span class="bpv2-chip"><span class="bpv2-chip-dot"></span>Existing clients</span>
-      <span class="bpv2-chip"><span class="bpv2-chip-dot"></span>Community organisations</span>
-      <span class="bpv2-chip bpv2-ghost">+ word of mouth</span>
+<section class="hiw-section">
+  <div class="hiw-wrap">
+    <div class="hiw-kicker-light">Build your marketplace your way</div>
+    <h2 class="hiw-title">There's no single way to grow a SalesDesk.</h2>
+    <p class="hiw-lead">Some members build large social audiences. Others rely on professional relationships built over many years. SalesDesk doesn't dictate how you grow — it simply gives you the platform.</p>
+    <div class="hiw-chip-field">
+      <span class="hiw-chip"><span class="hiw-chip-dot"></span>Facebook</span>
+      <span class="hiw-chip"><span class="hiw-chip-dot"></span>TikTok</span>
+      <span class="hiw-chip"><span class="hiw-chip-dot"></span>Instagram</span>
+      <span class="hiw-chip"><span class="hiw-chip-dot"></span>WhatsApp</span>
+      <span class="hiw-chip"><span class="hiw-chip-dot"></span>LinkedIn</span>
+      <span class="hiw-chip"><span class="hiw-chip-dot"></span>Your own website</span>
+      <span class="hiw-chip"><span class="hiw-chip-dot"></span>Email newsletters</span>
+      <span class="hiw-chip"><span class="hiw-chip-dot"></span>Existing clients</span>
+      <span class="hiw-chip"><span class="hiw-chip-dot"></span>Community organisations</span>
+      <span class="hiw-chip hiw-ghost">+ word of mouth</span>
     </div>
   </div>
 </section>
 
-<hr class="bpv2-divider">
+<hr class="hiw-divider">
 
 <!-- ═══════════════════════════════════════════════════════
      HOW IT WORKS
      ═══════════════════════════════════════════════════════ -->
-<section class="bpv2-section">
-  <div class="bpv2-wrap">
-    <div class="bpv2-kicker-light">How it works</div>
-    <h2 class="bpv2-title">Six steps from sign-up to payout.</h2>
-    <div class="bpv2-flow-list">
-      <div class="bpv2-flow-step"><div class="bpv2-step-num">1</div><div class="bpv2-step-body"><strong>Create your free SalesDesk</strong><span>Your personal vehicle marketplace is live in minutes. Free to start, no setup cost, no inventory to purchase.</span></div></div>
-      <div class="bpv2-flow-step"><div class="bpv2-step-num">2</div><div class="bpv2-step-body"><strong>Choose your inventory</strong><span>Browse vehicles from verified dealerships and select the listings that suit your audience. Commission is shown upfront on every listing.</span></div></div>
-      <div class="bpv2-flow-step"><div class="bpv2-step-num">3</div><div class="bpv2-step-body"><strong>Build your marketplace</strong><span>Create collections, share vehicles, publish content, and grow your reputation as a trusted automotive marketplace.</span></div></div>
-      <div class="bpv2-flow-step"><div class="bpv2-step-num">4</div><div class="bpv2-step-body"><strong>Generate enquiries</strong><span>When buyers enquire through your SalesDesk, every lead is securely attributed to your account from the first click.</span></div></div>
-      <div class="bpv2-flow-step"><div class="bpv2-step-num">5</div><div class="bpv2-step-body"><strong>Dealership completes the sale</strong><span>They handle test drives, finance, trade-ins, delivery, and documentation. You focus on generating customers.</span></div></div>
-      <div class="bpv2-flow-step"><div class="bpv2-step-num">6</div><div class="bpv2-step-body"><strong>Get paid</strong><span>Once the vehicle sells, your commission is processed. No chasing dealerships, no invoicing — everything is tracked within SalesDesk.</span></div></div>
+<section class="hiw-section">
+  <div class="hiw-wrap">
+    <div class="hiw-kicker-light">How it works</div>
+    <h2 class="hiw-title">Six steps from sign-up to payout.</h2>
+    <div class="hiw-flow-list">
+      <div class="hiw-flow-step"><div class="hiw-step-num">1</div><div class="hiw-step-body"><strong>Create your free SalesDesk</strong><span>Your personal vehicle marketplace is live in minutes. Free to start, no setup cost, no inventory to purchase.</span></div></div>
+      <div class="hiw-flow-step"><div class="hiw-step-num">2</div><div class="hiw-step-body"><strong>Choose your inventory</strong><span>Browse vehicles from verified dealerships and select the listings that suit your audience. Commission is shown upfront on every listing.</span></div></div>
+      <div class="hiw-flow-step"><div class="hiw-step-num">3</div><div class="hiw-step-body"><strong>Build your marketplace</strong><span>Create collections, share vehicles, publish content, and grow your reputation as a trusted automotive marketplace.</span></div></div>
+      <div class="hiw-flow-step"><div class="hiw-step-num">4</div><div class="hiw-step-body"><strong>Generate enquiries</strong><span>When buyers enquire through your SalesDesk, every lead is securely attributed to your account from the first click.</span></div></div>
+      <div class="hiw-flow-step"><div class="hiw-step-num">5</div><div class="hiw-step-body"><strong>Dealership completes the sale</strong><span>They handle test drives, finance, trade-ins, delivery, and documentation. You focus on generating customers.</span></div></div>
+      <div class="hiw-flow-step"><div class="hiw-step-num">6</div><div class="hiw-step-body"><strong>Get paid</strong><span>Once the vehicle sells, your commission is processed. No chasing dealerships, no invoicing — everything is tracked within SalesDesk.</span></div></div>
     </div>
   </div>
 </section>
 
-<hr class="bpv2-divider">
+<hr class="hiw-divider">
 
 <!-- ═══════════════════════════════════════════════════════
      WHY DIFFERENT
      ═══════════════════════════════════════════════════════ -->
-<section class="bpv2-section">
-  <div class="bpv2-wrap">
-    <div class="bpv2-kicker-light">Why SalesDesk is different</div>
-    <h2 class="bpv2-title">Every traditional barrier, removed.</h2>
-    <div class="bpv2-nb-grid">
-      <div class="bpv2-nb-card"><span class="bpv2-nb-tag">No inventory</span><div class="bpv2-nb-title">Sell vehicles without owning them</div></div>
-      <div class="bpv2-nb-card"><span class="bpv2-nb-tag">No dealership</span><div class="bpv2-nb-title">Operate entirely online, from anywhere</div></div>
-      <div class="bpv2-nb-card"><span class="bpv2-nb-tag">No employees</span><div class="bpv2-nb-title">Build at your own pace</div></div>
-      <div class="bpv2-nb-card"><span class="bpv2-nb-tag">No capital</span><div class="bpv2-nb-title">Start with your network and ambition</div></div>
+<section class="hiw-section">
+  <div class="hiw-wrap">
+    <div class="hiw-kicker-light">Why SalesDesk is different</div>
+    <h2 class="hiw-title">Every traditional barrier, removed.</h2>
+    <div class="hiw-nb-grid">
+      <div class="hiw-nb-card"><span class="hiw-nb-tag">No inventory</span><div class="hiw-nb-title">Sell vehicles without owning them</div></div>
+      <div class="hiw-nb-card"><span class="hiw-nb-tag">No dealership</span><div class="hiw-nb-title">Operate entirely online, from anywhere</div></div>
+      <div class="hiw-nb-card"><span class="hiw-nb-tag">No employees</span><div class="hiw-nb-title">Build at your own pace</div></div>
+      <div class="hiw-nb-card"><span class="hiw-nb-tag">No capital</span><div class="hiw-nb-title">Start with your network and ambition</div></div>
     </div>
   </div>
 </section>
 
-<hr class="bpv2-divider">
+<hr class="hiw-divider">
 
 <!-- ═══════════════════════════════════════════════════════
      SELL FOR THE NETWORKS YOU TRUST (brokers never own or create organisations)
      ═══════════════════════════════════════════════════════ -->
-<section class="bpv2-section">
-  <div class="bpv2-wrap">
-    <div class="bpv2-kicker-light">Business networks</div>
-    <h2 class="bpv2-title">Sell for the dealerships and brands you trust.</h2>
-    <p class="bpv2-lead">Dealerships and brands run their own broker networks on SalesDesk. Join the ones you sell for: VIP networks add perks such as network-only stock, a bonus on top of commission and a VIP badge on your desk. Joining a network never limits what else you can list — how many you can join depends on your plan (<a href="/pricing#brokers">see pricing</a>).</p>
-    <div class="bpv2-team-diagram">
+<section class="hiw-section">
+  <div class="hiw-wrap">
+    <div class="hiw-kicker-light">Business networks</div>
+    <h2 class="hiw-title">Sell for the dealerships and brands you trust.</h2>
+    <p class="hiw-lead">Dealerships and brands run their own broker networks on SalesDesk. Join the ones you sell for: VIP networks add perks such as network-only stock, a bonus on top of commission and a VIP badge on your desk. Joining a network never limits what else you can list — how many you can join depends on your plan (<a href="/pricing#brokers">see pricing</a>).</p>
+    <div class="hiw-team-diagram">
       <svg viewBox="0 0 520 160" xmlns="http://www.w3.org/2000/svg">
         <circle cx="60" cy="80" r="26" fill="#0B1220"/>
         <text x="60" y="84" text-anchor="middle" font-family="DM Mono, monospace" font-size="10" fill="#F2A93B">YOU</text>
@@ -362,26 +362,26 @@ ob_start();
   </div>
 </section>
 
-<hr class="bpv2-divider">
+<hr class="hiw-divider">
 
 <?php if ($push['live']): ?>
 <!-- ═══════════════════════════════════════════════════════
      GET PAID FOR YOUR REACH (paid distribution)
      ═══════════════════════════════════════════════════════ -->
-<section class="bpv2-section" id="push-fees">
-  <div class="bpv2-wrap">
-    <div class="bpv2-kicker-light">Paid distribution</div>
-    <h2 class="bpv2-title">Get paid for your reach, not only your sales.</h2>
-    <p class="bpv2-lead">On <?= htmlspecialchars($push['receive_plans']) ?>, dealerships pay to put their cars on your desk. You earn for every 30 days a car stays on, whether or not it sells. Your own picks still earn commission as before.</p>
+<section class="hiw-section" id="push-fees">
+  <div class="hiw-wrap">
+    <div class="hiw-kicker-light">Paid distribution</div>
+    <h2 class="hiw-title">Get paid for your reach, not only your sales.</h2>
+    <p class="hiw-lead">On <?= htmlspecialchars($push['receive_plans']) ?>, dealerships pay to put their cars on your desk. You earn for every 30 days a car stays on, whether or not it sells. Your own picks still earn commission as before.</p>
 
-    <div class="bpv2-push-plans">
+    <div class="hiw-push-plans">
       <?php foreach ($pushPlans as $pp): ?>
-      <div class="bpv2-push-plan">
-        <div class="bpv2-push-plan-head">
-          <span class="bpv2-push-plan-name"><?= htmlspecialchars($pp['name']) ?></span>
-          <span class="bpv2-push-plan-price"><?= htmlspecialchars($pp['price_text'] . $pp['per_text']) ?></span>
+      <div class="hiw-push-plan">
+        <div class="hiw-push-plan-head">
+          <span class="hiw-push-plan-name"><?= htmlspecialchars($pp['name']) ?></span>
+          <span class="hiw-push-plan-price"><?= htmlspecialchars($pp['price_text'] . $pp['per_text']) ?></span>
         </div>
-        <ul class="bpv2-push-plan-list">
+        <ul class="hiw-push-plan-list">
           <?php foreach ($pp['features'] as $f): if (!in_array($f['key'], ['max_pushed_cars', 'max_push_dealers', 'push_control'], true)) continue; ?>
           <li><i class="fa-solid fa-check" aria-hidden="true"></i><span><?= htmlspecialchars($f['text']) ?></span></li>
           <?php endforeach; ?>
@@ -390,16 +390,16 @@ ob_start();
       <?php endforeach; ?>
     </div>
 
-    <div class="bpv2-push-facts">
-      <div class="bpv2-push-fact"><strong>You keep <?= 100 - (int) $push['fee'] ?>%</strong><span><?= htmlspecialchars($push['net']) ?> of every <?= htmlspecialchars($push['price']) ?> push. SalesDesk’s fee is <?= (int) $push['fee'] ?>%, the same as on commission.</span></div>
-      <div class="bpv2-push-fact"><strong>Paid monthly</strong><span>Into your own bank account once <?= htmlspecialchars($push['payout_min']) ?> or more is due. Less carries over to the next month.</span></div>
-      <div class="bpv2-push-fact"><strong>Reach badges</strong><span>Silver, Gold and Platinum, from your verified followers and the leads your desk brings in. Dealers see your badge and numbers when they choose where to push.</span></div>
-      <div class="bpv2-push-fact"><strong>No commission on pushes</strong><span>A pushed car earns no commission on the desk it was pushed to. The push fee is what it pays you.</span></div>
+    <div class="hiw-push-facts">
+      <div class="hiw-push-fact"><strong>You keep <?= 100 - (int) $push['fee'] ?>%</strong><span><?= htmlspecialchars($push['net']) ?> of every <?= htmlspecialchars($push['price']) ?> push. SalesDesk’s fee is <?= (int) $push['fee'] ?>%, the same as on commission.</span></div>
+      <div class="hiw-push-fact"><strong>Paid monthly</strong><span>Into your own bank account once <?= htmlspecialchars($push['payout_min']) ?> or more is due. Less carries over to the next month.</span></div>
+      <div class="hiw-push-fact"><strong>Reach badges</strong><span>Silver, Gold and Platinum, from your verified followers and the leads your desk brings in. Dealers see your badge and numbers when they choose where to push.</span></div>
+      <div class="hiw-push-fact"><strong>No commission on pushes</strong><span>A pushed car earns no commission on the desk it was pushed to. The push fee is what it pays you.</span></div>
     </div>
   </div>
 </section>
 
-<hr class="bpv2-divider">
+<hr class="hiw-divider">
 
 <?php endif; ?>
 <!-- ═══════════════════════════════════════════════════════
@@ -407,98 +407,98 @@ ob_start();
      ═══════════════════════════════════════════════════════ -->
 <?php /* Commission tab always; Push fees tab once paid distribution is live.
          Script: assets/js/how-it-works-brokers.js (reads data-fee / data-push-*). */ ?>
-<section class="bpv2-section-tight">
-  <div class="bpv2-wrap">
-    <div class="bpv2-kicker-light">Your potential return</div>
-    <h2 class="bpv2-title bpv2-title-sm">See what you could earn.</h2>
-    <p class="bpv2-lead bpv2-lead-calc">Move the sliders to match a real listing — the numbers update as you go.</p>
+<section class="hiw-section-tight">
+  <div class="hiw-wrap">
+    <div class="hiw-kicker-light">Your potential return</div>
+    <h2 class="hiw-title hiw-title-sm">See what you could earn.</h2>
+    <p class="hiw-lead hiw-lead-calc">Move the sliders to match a real listing — the numbers update as you go.</p>
 
-    <div class="bpv2-calc-card" data-bpv2-calc
+    <div class="hiw-calc-card" data-hiw-calc
          data-fee="<?= (int) $defaultFee ?>"
          <?php if ($push['live']): ?>data-push-fee="<?= (int) $push['fee'] ?>" data-push-price="<?= (int) SD_PUSH_FEE_CENTS ?>"<?php endif; ?>>
 
       <?php if ($push['live']): ?>
-      <div class="bpv2-calc-toggle bpv2-calc-mode" role="radiogroup" aria-label="Earnings from">
-        <label class="bpv2-calc-radio">
-          <input type="radio" name="bpv2CalcMode" value="commission" checked> Commission on sales
+      <div class="hiw-calc-toggle hiw-calc-mode" role="radiogroup" aria-label="Earnings from">
+        <label class="hiw-calc-radio">
+          <input type="radio" name="hiwCalcMode" value="commission" checked> Commission on sales
         </label>
-        <label class="bpv2-calc-radio">
-          <input type="radio" name="bpv2CalcMode" value="push"> Push fees (<?= htmlspecialchars($push['receive_plans']) ?>)
+        <label class="hiw-calc-radio">
+          <input type="radio" name="hiwCalcMode" value="push"> Push fees (<?= htmlspecialchars($push['receive_plans']) ?>)
         </label>
       </div>
       <?php endif; ?>
 
-      <div data-bpv2-panel="commission">
-        <div class="bpv2-calc-controls">
-          <div class="bpv2-calc-field">
-            <label for="bpv2CalcPrice">Car sale price</label>
-            <input type="range" id="bpv2CalcPrice" min="50000" max="2000000" step="25000" value="350000">
-            <div class="bpv2-calc-range-labels"><span>R50k</span><span>R2m</span></div>
-            <div class="bpv2-calc-value" id="bpv2CalcPriceDisplay">R&nbsp;350&nbsp;000</div>
+      <div data-hiw-panel="commission">
+        <div class="hiw-calc-controls">
+          <div class="hiw-calc-field">
+            <label for="hiwCalcPrice">Car sale price</label>
+            <input type="range" id="hiwCalcPrice" min="50000" max="2000000" step="25000" value="350000">
+            <div class="hiw-calc-range-labels"><span>R50k</span><span>R2m</span></div>
+            <div class="hiw-calc-value" id="hiwCalcPriceDisplay">R&nbsp;350&nbsp;000</div>
           </div>
-          <div class="bpv2-calc-field">
-            <label for="bpv2CalcComm">Commission rate</label>
-            <input type="range" id="bpv2CalcComm" min="0.5" max="5" step="0.5" value="2.5">
-            <div class="bpv2-calc-range-labels"><span>0.5%</span><span>5%</span></div>
-            <div class="bpv2-calc-value" id="bpv2CalcCommDisplay">2.5%</div>
+          <div class="hiw-calc-field">
+            <label for="hiwCalcComm">Commission rate</label>
+            <input type="range" id="hiwCalcComm" min="0.5" max="5" step="0.5" value="2.5">
+            <div class="hiw-calc-range-labels"><span>0.5%</span><span>5%</span></div>
+            <div class="hiw-calc-value" id="hiwCalcCommDisplay">2.5%</div>
           </div>
         </div>
 
-        <div class="bpv2-calc-toggle">
-          <label class="bpv2-calc-radio">
-            <input type="radio" name="bpv2CalcType" value="single" checked> Single deal
+        <div class="hiw-calc-toggle">
+          <label class="hiw-calc-radio">
+            <input type="radio" name="hiwCalcType" value="single" checked> Single deal
           </label>
-          <label class="bpv2-calc-radio">
-            <input type="radio" name="bpv2CalcType" value="monthly"> Monthly (<span id="bpv2DealsPerMonth">3</span> deals)
+          <label class="hiw-calc-radio">
+            <input type="radio" name="hiwCalcType" value="monthly"> Monthly (<span id="hiwDealsPerMonth">3</span> deals)
           </label>
         </div>
 
-        <div class="bpv2-calc-deals-wrap" id="bpv2MonthlySliderWrap" hidden>
-          <input type="range" id="bpv2CalcDeals" min="1" max="20" step="1" value="3" aria-label="Deals per month">
-          <div class="bpv2-calc-range-labels"><span>1 deal</span><span>20 deals</span></div>
+        <div class="hiw-calc-deals-wrap" id="hiwMonthlySliderWrap" hidden>
+          <input type="range" id="hiwCalcDeals" min="1" max="20" step="1" value="3" aria-label="Deals per month">
+          <div class="hiw-calc-range-labels"><span>1 deal</span><span>20 deals</span></div>
         </div>
 
-        <div class="bpv2-calc-results">
-          <div class="bpv2-calc-result">
+        <div class="hiw-calc-results">
+          <div class="hiw-calc-result">
             <span>Gross commission</span>
-            <strong id="bpv2CalcGross">—</strong>
+            <strong id="hiwCalcGross">—</strong>
           </div>
-          <div class="bpv2-calc-result">
+          <div class="hiw-calc-result">
             <span>Platform fee (<?= (int) $defaultFee ?>%)</span>
-            <strong id="bpv2CalcFee" class="bpv2-calc-neg">—</strong>
+            <strong id="hiwCalcFee" class="hiw-calc-neg">—</strong>
           </div>
-          <div class="bpv2-calc-result bpv2-calc-highlight">
+          <div class="hiw-calc-result hiw-calc-highlight">
             <span>You receive</span>
-            <strong id="bpv2CalcNet">—</strong>
+            <strong id="hiwCalcNet">—</strong>
           </div>
         </div>
-        <p class="bpv2-calc-note">Illustrative only. Actual commission is set by the dealer and varies per listing. EFT paid within 7 business days of deal confirmation.</p>
+        <p class="hiw-calc-note">Illustrative only. Actual commission is set by the dealer and varies per listing. EFT paid within 7 business days of deal confirmation.</p>
       </div>
 
       <?php if ($push['live']): ?>
-      <div data-bpv2-panel="push" hidden>
-        <div class="bpv2-calc-field bpv2-calc-field-wide">
-          <label for="bpv2PushCars">Pushed cars on your desk</label>
-          <input type="range" id="bpv2PushCars" min="100" max="25000" step="100" value="1000">
-          <div class="bpv2-calc-range-labels"><span>100</span><span>25 000</span></div>
-          <div class="bpv2-calc-value" id="bpv2PushCarsDisplay">1&nbsp;000 cars at <?= htmlspecialchars($push['price']) ?></div>
+      <div data-hiw-panel="push" hidden>
+        <div class="hiw-calc-field hiw-calc-field-wide">
+          <label for="hiwPushCars">Pushed cars on your desk</label>
+          <input type="range" id="hiwPushCars" min="100" max="25000" step="100" value="1000">
+          <div class="hiw-calc-range-labels"><span>100</span><span>25 000</span></div>
+          <div class="hiw-calc-value" id="hiwPushCarsDisplay">1&nbsp;000 cars at <?= htmlspecialchars($push['price']) ?></div>
         </div>
 
-        <div class="bpv2-calc-results">
-          <div class="bpv2-calc-result">
+        <div class="hiw-calc-results">
+          <div class="hiw-calc-result">
             <span>Push fees per 30 days</span>
-            <strong id="bpv2PushGross">—</strong>
+            <strong id="hiwPushGross">—</strong>
           </div>
-          <div class="bpv2-calc-result">
+          <div class="hiw-calc-result">
             <span>Platform fee (<?= (int) $push['fee'] ?>%)</span>
-            <strong id="bpv2PushFee" class="bpv2-calc-neg">—</strong>
+            <strong id="hiwPushFee" class="hiw-calc-neg">—</strong>
           </div>
-          <div class="bpv2-calc-result bpv2-calc-highlight">
+          <div class="hiw-calc-result hiw-calc-highlight">
             <span>You receive</span>
-            <strong id="bpv2PushNet">—</strong>
+            <strong id="hiwPushNet">—</strong>
           </div>
         </div>
-        <p class="bpv2-calc-note">Illustrative only, at the Pro price of <?= htmlspecialchars($push['price']) ?> a car per 30 days; <?= htmlspecialchars($push['elite']) ?> brokers set their own price. Dealers choose which desks to push to, so pushes aren’t guaranteed. Paid monthly once <?= htmlspecialchars($push['payout_min']) ?> or more is due.</p>
+        <p class="hiw-calc-note">Illustrative only, at the Pro price of <?= htmlspecialchars($push['price']) ?> a car per 30 days; <?= htmlspecialchars($push['elite']) ?> brokers set their own price. Dealers choose which desks to push to, so pushes aren’t guaranteed. Paid monthly once <?= htmlspecialchars($push['payout_min']) ?> or more is due.</p>
       </div>
       <?php endif; ?>
     </div>
@@ -508,80 +508,79 @@ ob_start();
 <!-- ═══════════════════════════════════════════════════════
      WHAT IT COSTS
      ═══════════════════════════════════════════════════════ -->
-<section class="bpv2-section-tight">
-  <div class="bpv2-wrap">
-    <div class="bpv2-kicker-light">What it costs you</div>
-    <table class="bpv2-cost-table">
-      <tr><td class="bpv2-cost-label">Setup and registration</td><td class="bpv2-cost-val bpv2-green">Free</td></tr>
-      <tr><td class="bpv2-cost-label">Monthly plan</td><td class="bpv2-cost-val bpv2-green"><?= htmlspecialchars($pricingLine) ?> — <a href="/pricing">see pricing</a></td></tr>
-      <tr><td class="bpv2-cost-label">Stock or capital required</td><td class="bpv2-cost-val bpv2-green">None — you never own the vehicles</td></tr>
+<section class="hiw-section-tight">
+  <div class="hiw-wrap">
+    <div class="hiw-kicker-light">What it costs you</div>
+    <table class="hiw-cost-table">
+      <tr><td class="hiw-cost-label">Setup and registration</td><td class="hiw-cost-val hiw-green">Free</td></tr>
+      <tr><td class="hiw-cost-label">Monthly plan</td><td class="hiw-cost-val hiw-green"><?= htmlspecialchars($pricingLine) ?> — <a href="/pricing">see pricing</a></td></tr>
+      <tr><td class="hiw-cost-label">Stock or capital required</td><td class="hiw-cost-val hiw-green">None — you never own the vehicles</td></tr>
       <?php if ($push['live']): ?>
-      <tr><td class="bpv2-cost-label">Platform fee</td><td class="bpv2-cost-val"><?= (int) $defaultFee ?>% of your commission at payout<?= (int) $push['fee'] === (int) $defaultFee ? ', and of push fees' : ', and ' . (int) $push['fee'] . '% of push fees' ?></td></tr>
-      <tr><td class="bpv2-cost-label">Cost per lead that doesn't close</td><td class="bpv2-cost-val bpv2-green">R0 — you never pay for leads</td></tr>
+      <tr><td class="hiw-cost-label">Platform fee</td><td class="hiw-cost-val"><?= (int) $defaultFee ?>% of your commission at payout<?= (int) $push['fee'] === (int) $defaultFee ? ', and of push fees' : ', and ' . (int) $push['fee'] . '% of push fees' ?></td></tr>
+      <tr><td class="hiw-cost-label">Cost per lead that doesn't close</td><td class="hiw-cost-val hiw-green">R0 — you never pay for leads</td></tr>
       <?php else: ?>
-      <tr><td class="bpv2-cost-label">Platform fee</td><td class="bpv2-cost-val"><?= $defaultFee ?>% deducted from your commission at payout</td></tr>
-      <tr><td class="bpv2-cost-label">Cost per lead that doesn't close</td><td class="bpv2-cost-val bpv2-green">R0 — you only earn on concluded sales</td></tr>
+      <tr><td class="hiw-cost-label">Platform fee</td><td class="hiw-cost-val"><?= $defaultFee ?>% deducted from your commission at payout</td></tr>
+      <tr><td class="hiw-cost-label">Cost per lead that doesn't close</td><td class="hiw-cost-val hiw-green">R0 — you only earn on concluded sales</td></tr>
       <?php endif; ?>
     </table>
   </div>
 </section>
 
-<hr class="bpv2-divider">
+<hr class="hiw-divider">
 
 <!-- ═══════════════════════════════════════════════════════
      WHO IT'S FOR
      ═══════════════════════════════════════════════════════ -->
-<section class="bpv2-section">
-  <div class="bpv2-wrap">
-    <div class="bpv2-kicker-light">Who SalesDesk is for</div>
-    <h2 class="bpv2-title">If people trust your recommendations, you already qualify.</h2>
-    <div class="bpv2-who-grid">
-      <div class="bpv2-who-chip"><div class="bpv2-w-name">Insurance brokers</div></div>
-      <div class="bpv2-who-chip"><div class="bpv2-w-name">Finance professionals</div></div>
-      <div class="bpv2-who-chip"><div class="bpv2-w-name">Estate agents</div></div>
-      <div class="bpv2-who-chip"><div class="bpv2-w-name">Fleet consultants</div></div>
-      <div class="bpv2-who-chip"><div class="bpv2-w-name">Business owners</div></div>
-      <div class="bpv2-who-chip"><div class="bpv2-w-name">Ex sales executives</div></div>
-      <div class="bpv2-who-chip"><div class="bpv2-w-name">Influencers &amp; creators</div></div>
-      <div class="bpv2-who-chip"><div class="bpv2-w-name">Community leaders</div></div>
-      <div class="bpv2-who-chip"><div class="bpv2-w-name">Entrepreneurs</div></div>
+<section class="hiw-section">
+  <div class="hiw-wrap">
+    <div class="hiw-kicker-light">Who SalesDesk is for</div>
+    <h2 class="hiw-title">If people trust your recommendations, you already qualify.</h2>
+    <div class="hiw-who-grid">
+      <div class="hiw-who-chip"><div class="hiw-w-name">Insurance brokers</div></div>
+      <div class="hiw-who-chip"><div class="hiw-w-name">Finance professionals</div></div>
+      <div class="hiw-who-chip"><div class="hiw-w-name">Estate agents</div></div>
+      <div class="hiw-who-chip"><div class="hiw-w-name">Fleet consultants</div></div>
+      <div class="hiw-who-chip"><div class="hiw-w-name">Business owners</div></div>
+      <div class="hiw-who-chip"><div class="hiw-w-name">Ex sales executives</div></div>
+      <div class="hiw-who-chip"><div class="hiw-w-name">Influencers &amp; creators</div></div>
+      <div class="hiw-who-chip"><div class="hiw-w-name">Community leaders</div></div>
+      <div class="hiw-who-chip"><div class="hiw-w-name">Entrepreneurs</div></div>
     </div>
   </div>
 </section>
 
-<hr class="bpv2-divider">
+<hr class="hiw-divider">
 
 <!-- ═══════════════════════════════════════════════════════
      PROTECTIONS
      ═══════════════════════════════════════════════════════ -->
-<section class="bpv2-section-tight">
-  <div class="bpv2-wrap">
-    <div class="bpv2-kicker-light">Your commission is protected</div>
-    <h2 class="bpv2-title bpv2-title-sm">Recognised from first enquiry to final payout.</h2>
-    <div class="bpv2-trust-strip">
-      <span class="bpv2-trust-pill"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Attribution locked at first enquiry</span>
-      <span class="bpv2-trust-pill"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>POPIA compliant</span>
-      <span class="bpv2-trust-pill"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Full commission audit trail</span>
-      <span class="bpv2-trust-pill"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Dispute resolution built in</span>
+<section class="hiw-section-tight">
+  <div class="hiw-wrap">
+    <div class="hiw-kicker-light">Your commission is protected</div>
+    <h2 class="hiw-title hiw-title-sm">Recognised from first enquiry to final payout.</h2>
+    <div class="hiw-trust-strip">
+      <span class="hiw-trust-pill"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Attribution locked at first enquiry</span>
+      <span class="hiw-trust-pill"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>POPIA compliant</span>
+      <span class="hiw-trust-pill"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Full commission audit trail</span>
+      <span class="hiw-trust-pill"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Dispute resolution built in</span>
     </div>
-    <div class="bpv2-attr-note">
+    <div class="hiw-attr-note">
       The moment a buyer enquires through your tracked link, that referral is yours — permanently. The dealer cannot reassign it, claim it was a walk-in they already knew, or dispute the attribution. Every lead carries a timestamped, tamper-proof record that protects your commission all the way through to payout.
     </div>
   </div>
 </section>
 
-<hr class="bpv2-divider">
+<hr class="hiw-divider">
 
 <!-- ═══════════════════════════════════════════════════════
      FAQ
      ═══════════════════════════════════════════════════════ -->
-<section class="bpv2-section">
-  <div class="bpv2-wrap">
-    <div class="bpv2-kicker-light">Common questions</div>
-    <h2 class="bpv2-title">Broker FAQ</h2>
+<section class="hiw-section">
+  <div class="hiw-wrap">
+    <div class="hiw-kicker-light">Common questions</div>
+    <h2 class="hiw-title">Broker FAQ</h2>
 
-    <div class="bpv2-faq-list">
-      <?php
+    <?php
       $faqs = [
         [
           'Do I need a dealer license or any qualifications to do this?',
@@ -640,40 +639,32 @@ ob_start();
             'Not on the desk it was pushed to: the push fee is what that placement pays you. Leads on it still count towards your figures and reach badge. A car can\'t be pushed to a desk it\'s already on, so cars you picked yourself keep earning commission as before.'
           ];
       }
-      foreach ($faqs as [$q, $a]):
-      ?>
-      <details class="bpv2-faq-item">
-        <summary>
-          <span><?= htmlspecialchars($q) ?></span>
-          <i class="fa-solid fa-plus bpv2-faq-icon"></i>
-        </summary>
-        <div class="bpv2-faq-answer"><?= $a ?></div>
-      </details>
-      <?php endforeach; ?>
-    </div>
+      $faqItems = $faqs; $faqAnswerHtml = true;   // answers are written here, with links
+      require __DIR__ . '/../views/partials/faq.php';
+    ?>
   </div>
 </section>
 
-<hr class="bpv2-divider">
+<hr class="hiw-divider">
 
 <!-- ═══════════════════════════════════════════════════════
      CROSS-LINKS
      ═══════════════════════════════════════════════════════ -->
-<section class="bpv2-section-tight">
-  <div class="bpv2-wrap">
-    <div class="bpv2-cross-grid">
-      <a href="/how-it-works/dealers" class="bpv2-cross-card">
-        <div class="bpv2-cross-icon"><i class="fa-solid fa-building-user"></i></div>
+<section class="hiw-section-tight">
+  <div class="hiw-wrap">
+    <div class="hiw-cross-grid">
+      <a href="/how-it-works/dealers" class="hiw-cross-card">
+        <div class="hiw-cross-icon"><i class="fa-solid fa-building-user"></i></div>
         <div>
-          <div class="bpv2-cross-title">How it works for dealers</div>
-          <div class="bpv2-cross-desc">List your inventory and tap into the promoter network.</div>
+          <div class="hiw-cross-title">How it works for dealers</div>
+          <div class="hiw-cross-desc">List your inventory and tap into the promoter network.</div>
         </div>
       </a>
-      <a href="/how-it-works/sales-exec" class="bpv2-cross-card">
-        <div class="bpv2-cross-icon"><i class="fa-solid fa-user-tie"></i></div>
+      <a href="/how-it-works/sales-exec" class="hiw-cross-card">
+        <div class="hiw-cross-icon"><i class="fa-solid fa-user-tie"></i></div>
         <div>
-          <div class="bpv2-cross-title">How it works for sales execs</div>
-          <div class="bpv2-cross-desc">Upload cars on behalf of a dealership and track your own leads.</div>
+          <div class="hiw-cross-title">How it works for sales execs</div>
+          <div class="hiw-cross-desc">Upload cars on behalf of a dealership and track your own leads.</div>
         </div>
       </a>
     </div>
@@ -685,19 +676,19 @@ ob_start();
      (Real site footer from layout-public.php follows this —
      no standalone pitch-doc footer needed on this page.)
      ═══════════════════════════════════════════════════════ -->
-<section class="bpv2-cta-band">
-  <div class="bpv2-wrap">
-    <div class="bpv2-cta-inner">
-      <div class="bpv2-kicker-light bpv2-mono">Ready when you are</div>
-      <div class="bpv2-cta-title">Launch your own vehicle marketplace today.</div>
-      <div class="bpv2-cta-body">
+<section class="hiw-cta-band">
+  <div class="hiw-wrap">
+    <div class="hiw-cta-inner">
+      <div class="hiw-kicker-light hiw-mono">Ready when you are</div>
+      <div class="hiw-cta-title">Launch your own vehicle marketplace today.</div>
+      <div class="hiw-cta-body">
         Every successful automotive business starts with a single customer. No stock, no premises, no employees, no capital investment — just your ambition, your network, and a marketplace that's entirely your own.
       </div>
-      <div class="bpv2-cta-actions">
-        <a href="/auth/register" class="bpv2-btn bpv2-btn-primary">
+      <div class="hiw-cta-actions">
+        <a href="/auth/register" class="pub-btn pub-btn-accent">
           <i class="fa-solid fa-rocket"></i> Create my free SalesDesk
         </a>
-        <a href="/auth/login" class="bpv2-btn bpv2-btn-ghost">
+        <a href="/auth/login" class="pub-btn pub-btn-on-ink">
           Sign in
         </a>
       </div>
@@ -705,12 +696,12 @@ ob_start();
   </div>
 </section>
 
-</div><!-- /bpv2-page -->
+</div><!-- /hiw-page -->
 
 
 <?php
 $extraCss = ''   // site fonts come from layout-public.php (Dec 2026: no extra Google Fonts)
-          . '<link rel="stylesheet" href="' . htmlspecialchars(sdAsset('/assets/css/how-it-works-brokers.css')) . '">';
+          . '<link rel="stylesheet" href="' . htmlspecialchars(sdAsset('/assets/css/hiw.css')) . '">';
 $extraJs  = ['/assets/js/how-it-works-brokers.js'];
 
 $pageContent = ob_get_clean();

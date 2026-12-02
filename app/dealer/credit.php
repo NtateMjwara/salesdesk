@@ -31,7 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     validateCSRF();
     $action = (string) ($_POST['action'] ?? '');
     if (!$manage && $action !== '') {
-        [$ok, $msg] = [false, 'Only the business owner can manage push credit.'];
+        [$ok, $msg] = [false, 'Only the business owner can manage listing credit.'];
     } elseif ($action === 'topup') {
         [$ok, $msg, $newId] = sdCreditRequestTopup('organization', $orgId, (string) ($_POST['amount'] ?? ''), $actorId);
     } elseif ($action === 'cancel_topup') {
@@ -73,19 +73,19 @@ $payOnline = sdStitchPaymentsOn();   // 0043
 
 ob_start();
 ?>
-<?= sdUiPageHeader('Push *credit*', 'Credit for pushing your cars to brokers’ desks. Shared by every dealership in your business. Prices exclude VAT.') ?>
+<?= sdUiPageHeader('Listing *credit*', 'Credit for paid listings on brokers’ desks. Shared by every dealership in your business. Prices exclude VAT.') ?>
 
 <?php if (!$ready): ?>
-<?= sdUiEmpty('Push credit isn’t on yet', 'It arrives with paid pushing. Check back soon.', [], 'fa-solid fa-wallet') ?>
+<?= sdUiEmpty('Listing credit isn’t on yet', 'It arrives with paid listings. Check back soon.', [], 'fa-solid fa-wallet') ?>
 <?php elseif (!$canPush): ?>
-<?= sdUiEmpty('Pushing comes with Business Pro and Enterprise',
-    'Paying business plans can push cars to brokers’ desks and buy credit for it.',
+<?= sdUiEmpty('Paid listings come with Business Pro and Enterprise',
+    'Paying business plans can place paid listings on brokers’ desks and buy credit for it.',
     $launched ? [['See plans', '/app/dealer/plan']] : [], 'fa-solid fa-paper-plane') ?>
 <?php else: ?>
 
 <div class="ui-stats">
   <?= sdUiStat(sdCreditMoney($bal['available']), 'Available', $bal['promo'] > 0 ? sdCreditMoney($bal['promo']) . ' promotional, spent first' : 'Doesn’t expire', null, 'green') ?>
-  <?= sdUiStat(sdCreditMoney($bal['held']), 'Set aside', 'For pushes waiting for a broker') ?>
+  <?= sdUiStat(sdCreditMoney($bal['held']), 'Set aside', 'For paid listings waiting for a broker') ?>
   <?= sdUiStat((string) count($awaiting), 'Invoices to pay', $awaiting ? sdCreditMoney(array_sum(array_map('intval', array_column($awaiting, 'amount_cents')))) . ($payOnline ? ' to pay' : ' by EFT') : 'None waiting', null, $awaiting ? 'amber' : '') ?>
 </div>
 
@@ -94,7 +94,7 @@ ob_start();
     '<form method="post" action="' . $self . '" class="credit-topup">'
     . '<input type="hidden" name="csrf_token" value="' . htmlspecialchars($csrf) . '"><input type="hidden" name="action" value="topup">'
     . sdUiField('Amount (rand)', '<input class="ui-input" id="ctAmount" name="amount" inputmode="decimal" required maxlength="12" placeholder="500">', 'ctAmount',
-        'From ' . sdCreditMoney(SD_CREDIT_MIN_TOPUP_CENTS) . '. A push to a Pro desk is 50c per car per 30 days, so R500 covers 1 000 cars for a month.')
+        'From ' . sdCreditMoney(SD_CREDIT_MIN_TOPUP_CENTS) . '. A paid listing on a Pro desk is 50c per car per 30 days, so R500 covers 1 000 cars for a month.')
     . '<div class="credit-topup__go">' . ($payOnline ? sdUiButton('Pay now', null, 'primary', 'fa-solid fa-lock', ['type' => 'submit'])
                                                      : sdUiButton('Get the invoice', null, 'primary', 'fa-solid fa-file-invoice', ['type' => 'submit'])) . '</div>'
     . '</form><p class="credit-fine">' . ($payOnline
@@ -104,7 +104,7 @@ ob_start();
 <?php elseif (!$manage): ?>
 <p class="credit-fine">Only the business owner can top up and choose which execs may spend this credit.</p>
 <?php elseif (!$launched): ?>
-<p class="credit-fine">Top-ups open when paid pushing goes live.</p>
+<p class="credit-fine">Top-ups open when paid listings go live.</p>
 <?php endif; ?>
 
 <?php if ($awaiting): ?>
@@ -129,7 +129,7 @@ ob_start();
 <section aria-labelledby="creditExecs" id="execs">
   <h2 class="ui-section-title" id="creditExecs">Execs who can spend this credit</h2>
   <?php if (!$execs): ?>
-  <?= sdUiEmpty('No sales execs yet', 'When your execs join, you can let each one push cars using the business’s credit, up to a monthly limit you set.', [['Team', '/app/dealer/team', 'secondary']], 'fa-solid fa-users') ?>
+  <?= sdUiEmpty('No sales execs yet', 'When your execs join, you can let each one place paid listings using the business’s credit, up to a monthly limit you set.', [['Team', '/app/dealer/team', 'secondary']], 'fa-solid fa-users') ?>
   <?php else: foreach ($execs as $x):
     $on   = $x['monthly_limit_cents'] !== null;
     $name = trim((string) $x['name']) !== '' ? $x['name'] : $x['email']; ?>
@@ -160,7 +160,7 @@ ob_start();
 <section aria-labelledby="creditStatement">
   <h2 class="ui-section-title" id="creditStatement">Statement</h2>
   <?php if (!$ledger): ?>
-  <?= sdUiEmpty('Nothing yet', 'Top-ups, promotional credit and pushes show here.', [], 'fa-solid fa-file-invoice') ?>
+  <?= sdUiEmpty('Nothing yet', 'Top-ups, promotional credit and paid listings show here.', [], 'fa-solid fa-file-invoice') ?>
   <?php else: ?>
   <div class="ui-list">
     <?php foreach ($ledger as $l):
@@ -178,6 +178,6 @@ ob_start();
 <?php endif; ?>
 <?php
 $pageContent = ob_get_clean();
-$pageTitle   = 'Push credit';
+$pageTitle   = 'Listing credit';
 $pageStyles  = ['/assets/css/credit.css'];
 require_once '../../views/layout-app.php';

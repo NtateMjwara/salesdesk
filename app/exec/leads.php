@@ -278,7 +278,7 @@ ob_start();
         <div class="lead-detail__pills">
           <?= sdUiPill($detailLead['status']) ?>
           <?php if (($detailLead['enquiry_channel'] ?? '') === 'whatsapp'): ?><?= sdUiPill('whatsapp', 'Chose WhatsApp', 'green') ?><?php endif; ?>
-          <?php if (!empty($detailLead['push_id'])): /* 0041 */ ?><?= sdUiPill('pushed', 'Pushed car · no commission', 'purple') ?><?php endif; ?>
+          <?php if (!empty($detailLead['push_id'])): /* 0041 */ ?><?= sdUiPill('pushed', 'Paid listing · no commission', 'purple') ?><?php endif; ?>
           <?php if ($detailLead['buyer_intent'] === 'within_30d'): ?><?= sdUiPill('hot', 'Buying within 30 days', 'green') ?><?php elseif ($detailLead['buyer_intent'] === 'one_to_3mo'): ?><?= sdUiPill('warm', 'Buying in 1–3 months', 'amber') ?><?php endif; ?>
           <?php if ($crmReady && sdCrmIsUntouched($detailLead, $untouchedHours)): ?><?= sdUiPill('untouched', 'Untouched', 'red') ?><?php elseif ($crmReady && sdCrmIsStale($detailLead)): ?><?= sdUiPill('stale', 'Gone quiet', 'amber') ?><?php endif; ?>
         </div>

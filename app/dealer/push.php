@@ -19,7 +19,7 @@ $ws = requireDealerWorkspace();
 $ctx = sdPushContext('dealer', (int) $ws['actor_id'], (int) $ws['dealer_id']);
 $pp  = sdPushPage($ctx, !empty($ws['can_write']), '/app/dealer/push', '/app/dealer/credit');
 
-$pageTitle   = 'Push cars';
+$pageTitle   = 'Paid listings';
 $pageStyles  = ['/assets/css/push.css'];
 $pageScripts = ['/assets/js/push.js'];
 ob_start();

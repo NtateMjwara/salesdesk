@@ -160,7 +160,7 @@ function sdPushPayoutsForBroker(int $brokerId, int $limit = 24): array
 function sdPushPayoutsPrepare(?int $actorId = null, ?DateTimeImmutable $now = null): array
 {
     if (!sdPushEarningsReady()) {
-        return [0, ['Push earnings aren’t set up yet: run database update 0042.']];
+        return [0, ['Listing fee earnings aren’t set up yet: run database update 0042.']];
     }
     $pdo     = Database::getInstance();
     $now   ??= new DateTimeImmutable('now');
@@ -168,7 +168,7 @@ function sdPushPayoutsPrepare(?int $actorId = null, ?DateTimeImmutable $now = nu
     $cutoff  = $cutoffT->format('Y-m-d H:i:s');
     $month   = $cutoffT->modify('-1 month')->format('Y-m');
     $label   = sdPushMonthLabel($month);
-    $lines   = ['Push payouts for earnings up to ' . $cutoffT->modify('-1 day')->format('j M Y') . ' (' . $label . ').'];
+    $lines   = ['Listing fee payouts for earnings up to ' . $cutoffT->modify('-1 day')->format('j M Y') . ' (' . $label . ').'];
 
     $st = $pdo->prepare("
         SELECT broker_user_id, SUM(net_cents) AS net
@@ -231,8 +231,8 @@ function sdPushPayoutsPrepare(?int $actorId = null, ?DateTimeImmutable $now = nu
         writeAuditLog('push_payout.scheduled', 'push_payout', $payoutId, null,
             ['broker_user_id' => $brokerId, 'month' => $month, 'periods' => (int) $s['n'], 'net_cents' => (int) $s['net'],
              'promo_net_cents' => (int) $s['promo_net']], $actorId);
-        sdPushPayoutNotify($brokerId, 'Push fees for ' . $label . ': ' . sdPushMoney((int) $s['net']) . ' on the way',
-            'SalesDesk is paying your push fees into your bank account. You’ll get the EFT reference when it’s paid.');
+        sdPushPayoutNotify($brokerId, 'Listing fees for ' . $label . ': ' . sdPushMoney((int) $s['net']) . ' on the way',
+            'SalesDesk is paying your listing fees into your bank account. You’ll get the EFT reference when it’s paid.');
         $made++;
         $lines[] = '  broker #' . $brokerId . ': ' . sdPushMoney((int) $s['net']) . ' scheduled (' . (int) $s['n'] . ' placements).';
     }
@@ -274,11 +274,11 @@ function sdPushPayoutRemindBank(int $brokerId, int $net, string $since): void
         return;
     }
     sdPushPayoutNotify($brokerId, 'Add your bank account to be paid ' . sdPushMoney($net),
-        'You’ve earned push fees, but SalesDesk has no bank account to pay them into. Add one on your Earnings page; '
+        'You’ve earned listing fees, but SalesDesk has no bank account to pay them into. Add one on your Earnings page; '
         . 'the money waits for you and is paid in the next monthly payout.', 'push_payout_bank');
     sdPushPayoutEmail($brokerId, 'Add your bank account to be paid ' . sdPushMoney($net),
         '<p style="font-size:15px;color:#475569;line-height:1.65;margin:0 0 16px;">You’ve earned <strong>' . sdPushMoney($net)
-        . '</strong> in push fees, but we have no bank account to pay them into. Add yours on your Earnings page and it’s paid in the next monthly payout. Nothing is lost while you wait.</p>');
+        . '</strong> in listing fees, but we have no bank account to pay them into. Add yours on your Earnings page and it’s paid in the next monthly payout. Nothing is lost while you wait.</p>');
 }
 
 function sdPushPayoutEmail(int $brokerId, string $subject, string $html): void
@@ -329,7 +329,7 @@ function sdPushPayoutBlock(int $payoutId, int $actorId): ?string
                                             WHERE pp.payout_id = ? AND cp.pushed_by = ? LIMIT 1");
     $st->execute([$payoutId, $actorId]);
     if ($st->fetchColumn()) {
-        return 'You pushed cars included in this payout, so another superadmin has to pay it (four-eyes rule).';
+        return 'You placed paid listings included in this payout, so another superadmin has to pay it (four-eyes rule).';
     }
     return null;
 }
@@ -360,12 +360,12 @@ function sdPushPayoutMarkPaid(int $payoutId, string $reference, int $actorId, st
         ['status' => 'paid', 'reference_number' => $reference, 'net_cents' => (int) $po['net_cents'], 'via' => $via], $actorId);
     $amt   = sdPushMoney((int) $po['net_cents']);
     $label = sdPushMonthLabel((string) $po['period_month']);
-    sdPushPayoutNotify((int) $po['broker_user_id'], 'Push fees paid: ' . $amt, 'Your push fees for ' . $label . ' were paid by EFT, reference ' . $reference . '.');
-    sdPushPayoutEmail((int) $po['broker_user_id'], 'Push fees paid: ' . $amt . ' for ' . $label,
-        '<p style="font-size:15px;color:#475569;line-height:1.65;margin:0 0 16px;">Your push fees for <strong>' . htmlspecialchars($label, ENT_QUOTES, 'UTF-8')
+    sdPushPayoutNotify((int) $po['broker_user_id'], 'Listing fees paid: ' . $amt, 'Your listing fees for ' . $label . ' were paid by EFT, reference ' . $reference . '.');
+    sdPushPayoutEmail((int) $po['broker_user_id'], 'Listing fees paid: ' . $amt . ' for ' . $label,
+        '<p style="font-size:15px;color:#475569;line-height:1.65;margin:0 0 16px;">Your listing fees for <strong>' . htmlspecialchars($label, ENT_QUOTES, 'UTF-8')
         . '</strong> were paid into your bank account.</p>'
         . '<table cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;background:#f8faff;border:1px solid #e2e8f0;border-radius:10px;margin:0 0 18px;font-size:13px;">'
-        . '<tr><td style="padding:10px 16px;color:#475569;">Push fees (' . (int) $po['periods'] . ' placements)</td><td style="padding:10px 16px;font-family:monospace;text-align:right;">' . sdPushMoney((int) $po['gross_cents']) . '</td></tr>'
+        . '<tr><td style="padding:10px 16px;color:#475569;">Listing fees (' . (int) $po['periods'] . ' placements)</td><td style="padding:10px 16px;font-family:monospace;text-align:right;">' . sdPushMoney((int) $po['gross_cents']) . '</td></tr>'
         . '<tr><td style="padding:10px 16px;color:#475569;">SalesDesk fee (' . SD_PUSH_FEE_PCT . '%)</td><td style="padding:10px 16px;font-family:monospace;text-align:right;color:#dc2626;">&minus; ' . sdPushMoney((int) $po['fee_cents']) . '</td></tr>'
         . '<tr><td style="padding:12px 16px;font-weight:700;color:#1e293b;">Paid to you</td><td style="padding:12px 16px;font-family:monospace;font-weight:800;text-align:right;color:#15803d;">' . $amt . '</td></tr>'
         . '<tr><td style="padding:10px 16px;color:#475569;">EFT reference</td><td style="padding:10px 16px;font-family:monospace;text-align:right;">' . htmlspecialchars($reference, ENT_QUOTES, 'UTF-8') . '</td></tr></table>'
@@ -388,11 +388,11 @@ function sdPushPayoutMarkFailed(int $payoutId, string $reason, int $actorId): ar
         ->execute([$reason, $actorId, $payoutId]);
     writeAuditLog('push_payout.failed', 'push_payout', $payoutId, ['status' => $po['status']], ['status' => 'failed', 'error_message' => $reason], $actorId);
     $amt = sdPushMoney((int) $po['net_cents']);
-    sdPushPayoutNotify((int) $po['broker_user_id'], 'Action needed: your push fee payout didn’t go through',
+    sdPushPayoutNotify((int) $po['broker_user_id'], 'Action needed: your listing fee payout didn’t go through',
         'We couldn’t pay ' . $amt . ' into your bank account. Check your bank details on your Earnings page; we’ll try again.', 'payout_failed');
-    sdPushPayoutEmail((int) $po['broker_user_id'], 'Action needed: your push fee payout didn’t go through',
+    sdPushPayoutEmail((int) $po['broker_user_id'], 'Action needed: your listing fee payout didn’t go through',
         '<p style="font-size:15px;color:#475569;line-height:1.65;margin:0 0 16px;">We couldn’t pay <strong>' . $amt
-        . '</strong> in push fees into your bank account. Please check your bank details on your Earnings page. Once they’re right, we’ll pay it again.</p>');
+        . '</strong> in listing fees into your bank account. Please check your bank details on your Earnings page. Once they’re right, we’ll pay it again.</p>');
     return [true, 'Payout marked as failed. The broker has been asked to check their bank details.'];
 }
 

@@ -171,7 +171,7 @@ ob_start();
         <div class="lead-detail__pills">
           <?= sdUiPill($ld['status']) ?>
           <?php if ($ld['buyer_intent'] === 'within_30d'): ?><?= sdUiPill('hot', 'Buying within 30 days', 'green') ?><?php endif; ?>
-          <?php if (!empty($ld['push_id'])): /* 0041 */ ?><?= sdUiPill('pushed', 'Pushed car · no commission', 'purple') ?><?php endif; ?>
+          <?php if (!empty($ld['push_id'])): /* 0041 */ ?><?= sdUiPill('pushed', 'Paid listing · no commission', 'purple') ?><?php endif; ?>
         </div>
       </header>
 
@@ -214,7 +214,7 @@ ob_start();
             <div><dt>Credited to you</dt><dd><?= $fmtDate($ld['attributed_at'], 'j M Y, H:i') ?></dd></div>
             <div><dt>Lead reference</dt><dd class="bl-mono"><?= $e(strtoupper(substr((string) $ld['uuid'], 0, 8))) ?></dd></div>
           </dl>
-          <p class="ui-field__help"><?= !empty($ld['push_id']) ? 'This car was pushed to your desk: the dealership paid you the push fee, so there’s no commission on it.' : 'Locked: if this buyer buys the car, the commission is yours.' ?></p>
+          <p class="ui-field__help"><?= !empty($ld['push_id']) ? 'This car is a paid listing on your desk: the dealership pays you the listing fee, so there’s no commission on it.' : 'Locked: if this buyer buys the car, the commission is yours.' ?></p>
         </section>
       </div>
     </article>

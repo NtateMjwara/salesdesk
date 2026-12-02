@@ -106,8 +106,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $ppId = (int) ($_POST['push_payout_id'] ?? 0);
         if ($action === 'push_prepare') {
             [$made, $lines] = sdPushPayoutsPrepare($adminId);
-            [$ok, $msg] = [true, $made ? $made . ' push fee payout' . ($made === 1 ? '' : 's') . ' scheduled. ' . end($lines)
-                                       : 'No new push fee payouts. ' . end($lines)];
+            [$ok, $msg] = [true, $made ? $made . ' listing fee payout' . ($made === 1 ? '' : 's') . ' scheduled. ' . end($lines)
+                                       : 'No new listing fee payouts. ' . end($lines)];
         } elseif ($action === 'push_mark_paid') {
             [$ok, $msg] = $encryptionEnabled
                 ? sdPushPayoutMarkPaid($ppId, (string) ($_POST['reference_number'] ?? ''), $adminId)
@@ -688,23 +688,23 @@ ob_start();
 <!-- ══════════════════════════════════
      0042: Push fee payouts (monthly)
      ══════════════════════════════════ -->
-<h2 class="ui-section-title" id="push">Push fee payouts <span class="adm-count"><?= count($pushScheduled) ?></span></h2>
-<p class="adm-sub adm-gap">Brokers earn each push fee less SalesDesk’s <?= SD_PUSH_FEE_PCT ?>% fee. On the 1st of each month every broker
+<h2 class="ui-section-title" id="push">Listing fee payouts <span class="adm-count"><?= count($pushScheduled) ?></span></h2>
+<p class="adm-sub adm-gap">Brokers earn each listing fee less SalesDesk’s <?= SD_PUSH_FEE_PCT ?>% fee. On the 1st of each month every broker
   with <?= htmlspecialchars(sdPushMoney(SD_PUSH_PAYOUT_MIN_CENTS)) ?> or more earned by the end of last month gets one payout here; less carries
   over. Pay it with Stitch, or by EFT into the account shown. Nobody can pay a payout to themselves or one that includes cars they pushed.</p>
 <div class="ui-stats">
-  <?= sdUiStat(sdPushMoney($pushTotals['scheduled']), 'Push fees to pay', $pushTotals['scheduled_n'] . ' payout' . ($pushTotals['scheduled_n'] === 1 ? '' : 's')) ?>
+  <?= sdUiStat(sdPushMoney($pushTotals['scheduled']), 'Listing fees to pay', $pushTotals['scheduled_n'] . ' payout' . ($pushTotals['scheduled_n'] === 1 ? '' : 's')) ?>
   <?= sdUiStat(sdPushMoney($pushTotals['carry']), 'Waiting from earlier months', $pushTotals['carry_n'] . ' broker' . ($pushTotals['carry_n'] === 1 ? '' : 's') . ' under R500 or no bank account') ?>
   <?= sdUiStat(sdPushMoney($pushTotals['month']), 'Earned this month', 'Paid out on ' . sdPushNextPayoutDate()->format('j M')) ?>
   <?= sdUiStat(sdPushMoney($pushTotals['fees_30d']), 'SalesDesk fees, 30 days', 'Paid in 30 days: ' . sdPushMoney($pushTotals['paid_30d'])) ?>
 </div>
 <div class="adm-gap">
   <?= sdUiPostButton('Prepare last month’s payouts', [CSRF_TOKEN_NAME => generateCSRFToken(), 'action' => 'push_prepare'], 'secondary', 'fa-solid fa-rotate',
-      sdUiConfirmAttrs('Prepare push fee payouts now?', 'The monthly job does this on the 1st. Running it again is safe: nothing is scheduled twice.', 'Prepare', false)) ?>
+      sdUiConfirmAttrs('Prepare listing fee payouts now?', 'The monthly job does this on the 1st. Running it again is safe: nothing is scheduled twice.', 'Prepare', false)) ?>
 </div>
 
 <?php if (empty($pushScheduled)): ?>
-<?= sdUiEmpty('No push fee payouts to pay.', 'The monthly job schedules them on the 1st.', [], 'fa-solid fa-circle-check', 'done') ?>
+<?= sdUiEmpty('No listing fee payouts to pay.', 'The monthly job schedules them on the 1st.', [], 'fa-solid fa-circle-check', 'done') ?>
 <?php else: ?>
 <div class="ui-table-wrap adm-gap">
   <table class="ui-table">
@@ -713,7 +713,7 @@ ob_start();
     <?php foreach ($pushScheduled as $pp): $block = sdPushPayoutBlock((int) $pp['id'], $adminId); ?>
     <tr>
       <td><div><?= htmlspecialchars($ppName($pp)) ?></div><div class="adm-sub"><?= htmlspecialchars($pp['broker_email']) ?></div></td>
-      <td>Push fees · <?= htmlspecialchars(sdPushMonthLabel((string) $pp['period_month'])) ?>
+      <td>Listing fees · <?= htmlspecialchars(sdPushMonthLabel((string) $pp['period_month'])) ?>
         <div class="adm-sub"><?= (int) $pp['periods'] ?> placements<?= (int) $pp['retry_count'] ? ' · retry ' . (int) $pp['retry_count'] : '' ?></div></td>
       <td><?= htmlspecialchars((string) ($pp['bank_name'] ?? '—')) ?><br><span class="adm-sub">···<?= htmlspecialchars(substr((string) ($pp['account_number'] ?? ''), -4)) ?></span></td>
       <td class="is-num"><?= htmlspecialchars(sdPushMoney((int) $pp['net_cents'])) ?>
@@ -732,7 +732,7 @@ ob_start();
         </form>
         <div class="adm-sub">or record an EFT:</div>
         <?php endif; ?>
-        <form method="POST" class="ui-actions" <?= sdUiConfirmAttrs('Mark this push fee payout as paid?', 'Check the EFT reference first: the broker sees it on their earnings.', 'Mark paid', false) ?>>
+        <form method="POST" class="ui-actions" <?= sdUiConfirmAttrs('Mark this listing fee payout as paid?', 'Check the EFT reference first: the broker sees it on their earnings.', 'Mark paid', false) ?>>
           <?= csrf_hidden_field() ?>
           <input type="hidden" name="action" value="push_mark_paid">
           <input type="hidden" name="push_payout_id" value="<?= (int) $pp['id'] ?>">
@@ -766,7 +766,7 @@ ob_start();
     <?php foreach ($pushSending as $pp): ?>
     <tr>
       <td><?= htmlspecialchars($ppName($pp)) ?><div class="adm-sub"><?= htmlspecialchars($pp['broker_email']) ?></div></td>
-      <td>Push fees · <?= htmlspecialchars(sdPushMonthLabel((string) $pp['period_month'])) ?></td>
+      <td>Listing fees · <?= htmlspecialchars(sdPushMonthLabel((string) $pp['period_month'])) ?></td>
       <td class="is-num"><?= htmlspecialchars(sdPushMoney((int) $pp['net_cents'])) ?></td>
       <td><?= sdUiPill('processing', sdStitchDisbursementLabel((string) ($pp['provider_status'] ?? '')), ($pp['provider_status'] ?? '') === 'DisbursementPaused' ? 'amber' : 'blue') ?></td>
     </tr>
@@ -777,7 +777,7 @@ ob_start();
 <?php endif; ?>
 
 <?php if (!empty($pushFailed)): ?>
-<h3 class="ui-section-title">Failed push fee payouts <span class="adm-count"><?= count($pushFailed) ?></span></h3>
+<h3 class="ui-section-title">Failed listing fee payouts <span class="adm-count"><?= count($pushFailed) ?></span></h3>
 <div class="ui-table-wrap adm-gap">
   <table class="ui-table">
     <thead><tr><th>Broker</th><th>For</th><th>Amount</th><th>Error</th><th>Action</th></tr></thead>
@@ -785,7 +785,7 @@ ob_start();
     <?php foreach ($pushFailed as $pp): $block = sdPushPayoutBlock((int) $pp['id'], $adminId); ?>
     <tr>
       <td><?= htmlspecialchars($ppName($pp)) ?><div class="adm-sub"><?= htmlspecialchars($pp['broker_email']) ?></div></td>
-      <td>Push fees · <?= htmlspecialchars(sdPushMonthLabel((string) $pp['period_month'])) ?></td>
+      <td>Listing fees · <?= htmlspecialchars(sdPushMonthLabel((string) $pp['period_month'])) ?></td>
       <td class="is-num"><?= htmlspecialchars(sdPushMoney((int) $pp['net_cents'])) ?></td>
       <td><?= htmlspecialchars((string) ($pp['error_message'] ?? '')) ?></td>
       <td>
@@ -804,7 +804,7 @@ ob_start();
 <?php endif; ?>
 
 <?php if (!empty($pushPaid)): ?>
-<h3 class="ui-section-title">Push fees paid <span class="adm-sub">last 30 days</span></h3>
+<h3 class="ui-section-title">Listing fees paid <span class="adm-sub">last 30 days</span></h3>
 <div class="ui-table-wrap">
   <table class="ui-table">
     <thead><tr><th>Broker</th><th>For</th><th>Net paid</th><th>EFT reference</th><th>Paid on</th></tr></thead>
@@ -812,7 +812,7 @@ ob_start();
     <?php foreach ($pushPaid as $pp): ?>
     <tr>
       <td><?= htmlspecialchars($pp['broker_email']) ?></td>
-      <td>Push fees · <?= htmlspecialchars(sdPushMonthLabel((string) $pp['period_month'])) ?></td>
+      <td>Listing fees · <?= htmlspecialchars(sdPushMonthLabel((string) $pp['period_month'])) ?></td>
       <td class="is-num"><?= htmlspecialchars(sdPushMoney((int) $pp['net_cents'])) ?></td>
       <td class="is-num"><?= htmlspecialchars((string) ($pp['reference_number'] ?? '—')) ?></td>
       <td><?= $pp['processed_at'] ? date('d M Y', strtotime((string) $pp['processed_at'])) : '—' ?></td>

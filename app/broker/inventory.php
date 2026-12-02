@@ -169,7 +169,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($carStatus === 'sold') {
             $msg = 'Sold cars cannot be removed from your desk.';
         } elseif ($pushedUntil) {
-            $msg = 'This car was pushed to your desk and stays until ' . date('j M Y', strtotime((string) $pushedUntil)) . '. You can stop it renewing on Pushed cars.';
+            $msg = 'This car is a paid listing on your desk and stays until ' . date('j M Y', strtotime((string) $pushedUntil)) . '. You can stop it renewing on Paid listings.';
         } else {
             $pdo->prepare("DELETE FROM broker_inventory WHERE salesdesk_id = ? AND car_id = ?")
                 ->execute([$salesdeskId, $carId]);

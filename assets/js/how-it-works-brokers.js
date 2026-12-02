@@ -1,88 +1,67 @@
 /**
- * SalesDesk — How it works for brokers: earnings calculator.
- * Page: how-it-works/brokers.php (moved out of an inline <script>, Dec 2026).
+ * SalesDesk — How it works for brokers: earnings calculator (Dec 2026, branch claude/broker-hiw).
+ * Page: how-it-works/brokers.php. The page renders the default figures, so it reads correctly without JS.
  *
- * The card carries the numbers as data attributes:
+ * The card carries the live numbers as data attributes:
  *   data-fee          platform fee % on commission
- *   data-push-fee     platform fee % on push fees     (only once paid distribution is live)
- *   data-push-price   Pro push price per car, in cents (only once paid distribution is live)
- * Without the push attributes the card is commission-only.
+ *   data-listing-net  what the broker keeps of one paid listing per 30 days, in cents (price less SalesDesk's fee)
+ * Modes: listing (paid listings less membership), commission (net commission; Free plan, no membership), both.
  */
 (function () {
   'use strict';
 
-  var card = document.querySelector('[data-hiw-calc]');
+  var card = document.querySelector('[data-hwb-calc]');
   if (!card) return;
 
   function $(id) { return document.getElementById(id); }
-  // The site's number format (public.js window.sdFmt), with a fallback if it hasn't loaded.
-  function num(n)   { return window.sdFmt ? window.sdFmt.num(n) : Math.round(n).toLocaleString('en-ZA'); }
-  function rands(n) { return 'R\u00a0' + num(n); }
+  function num(n)  { return window.sdFmt ? window.sdFmt.num(n) : Math.round(n).toLocaleString('en-ZA'); }
+  function rand(n) { return window.sdFmt ? window.sdFmt.rand(n) : 'R ' + num(n); }
 
-  // ── Commission ──────────────────────────────────────────────
-  var fee         = parseFloat(card.getAttribute('data-fee')) || 0;
-  var priceEl     = $('hiwCalcPrice');
-  var commEl      = $('hiwCalcComm');
-  var dealsEl     = $('hiwCalcDeals');
-  var monthlyWrap = $('hiwMonthlySliderWrap');
-  var typeRadios  = card.querySelectorAll('input[name="hiwCalcType"]');
+  var fee        = parseFloat(card.getAttribute('data-fee')) || 0;
+  var listingNet = (parseFloat(card.getAttribute('data-listing-net')) || 0) / 100;
+  var mode       = 'both';
+  var buttons    = card.querySelectorAll('[data-mode]');
+  var groups     = card.querySelectorAll('[data-hwb-group]');
 
-  function calcCommission() {
-    var price = parseFloat(priceEl.value);
-    var comm  = parseFloat(commEl.value);
-    var typed = card.querySelector('input[name="hiwCalcType"]:checked');
-    var deals = parseInt(dealsEl.value, 10);
-    var mult  = typed && typed.value === 'monthly' ? deals : 1;
+  var cars = $('hwbCars'), plan = $('hwbPlan'), deals = $('hwbDeals'), comm = $('hwbComm');
 
-    var gross  = price * (comm / 100) * mult;
-    var feeAmt = gross * (fee / 100);
+  function update() {
+    var c = +cars.value, d = +deals.value, k = +comm.value;
+    var p = Math.max(0, +plan.value || 0);
+    var l = mode === 'commission' ? 0 : c * listingNet;
+    var s = mode === 'listing' ? 0 : d * k * (100 - fee) / 100;
+    var m = mode === 'commission' ? 0 : p;
+    var total = l + s - m;
 
-    $('hiwCalcPriceDisplay').textContent = rands(price);
-    $('hiwCalcCommDisplay').textContent  = comm.toFixed(1) + '%';
-    $('hiwDealsPerMonth').textContent    = deals;
-    $('hiwCalcGross').textContent        = rands(gross);
-    $('hiwCalcFee').textContent          = '− ' + rands(feeAmt);
-    $('hiwCalcNet').textContent          = rands(gross - feeAmt);
+    $('hwbCarsOut').textContent  = num(c);
+    $('hwbDealsOut').textContent = d;
+    $('hwbCommOut').textContent  = rand(k);
+    $('hwbTotal').textContent    = (total < 0 ? '− ' : '') + rand(Math.abs(total));
+    $('hwbListingTotal').textContent = rand(l);
+    $('hwbSalesTotal').textContent   = rand(s);
+    $('hwbPlanTotal').textContent    = '− ' + rand(m);
+
+    var sum = Math.max(1, l + s);
+    $('hwbListingBar').style.width = (l / sum * 100) + '%';
+    $('hwbSalesBar').style.width   = (s / sum * 100) + '%';
+
+    for (var i = 0; i < groups.length; i++) {
+      var g = groups[i].getAttribute('data-hwb-group');
+      groups[i].hidden = (g === 'listing' && mode === 'commission') || (g === 'commission' && mode === 'listing');
+    }
   }
 
-  if (priceEl && commEl && dealsEl) {
-    [priceEl, commEl, dealsEl].forEach(function (el) { el.addEventListener('input', calcCommission); });
-    Array.prototype.forEach.call(typeRadios, function (r) {
-      r.addEventListener('change', function () {
-        monthlyWrap.hidden = r.value !== 'monthly';
-        calcCommission();
-      });
+  for (var b = 0; b < buttons.length; b++) {
+    buttons[b].addEventListener('click', function () {
+      mode = this.getAttribute('data-mode');
+      for (var j = 0; j < buttons.length; j++) {
+        var on = buttons[j] === this;
+        buttons[j].classList.toggle('is-active', on);
+        buttons[j].setAttribute('aria-pressed', on ? 'true' : 'false');
+      }
+      update();
     });
-    calcCommission();
   }
-
-  // ── Push fees (paid distribution) ───────────────────────────
-  var pushPrice = parseInt(card.getAttribute('data-push-price'), 10);   // cents per car per 30 days
-  var pushFee   = parseFloat(card.getAttribute('data-push-fee'));
-  var carsEl    = $('hiwPushCars');
-  if (!carsEl || !pushPrice) return;
-
-  var priceText = pushPrice < 100 ? pushPrice + 'c' : 'R ' + (pushPrice / 100).toFixed(2);
-
-  function calcPush() {
-    var cars     = parseInt(carsEl.value, 10);
-    var grossC   = cars * pushPrice;
-    var feeC     = cars * Math.round(pushPrice * pushFee / 100);   // the fee is rounded per car, as in the payout
-    $('hiwPushCarsDisplay').textContent = num(cars) + ' cars at ' + priceText;
-    $('hiwPushGross').textContent       = rands(grossC / 100);
-    $('hiwPushFee').textContent         = '− ' + rands(feeC / 100);
-    $('hiwPushNet').textContent         = rands((grossC - feeC) / 100);
-  }
-  carsEl.addEventListener('input', calcPush);
-  calcPush();
-
-  // ── Commission | Push fees switch ───────────────────────────
-  var panels = card.querySelectorAll('[data-hiw-panel]');
-  Array.prototype.forEach.call(card.querySelectorAll('input[name="hiwCalcMode"]'), function (r) {
-    r.addEventListener('change', function () {
-      Array.prototype.forEach.call(panels, function (p) {
-        p.hidden = p.getAttribute('data-hiw-panel') !== r.value;
-      });
-    });
-  });
+  [cars, plan, deals, comm].forEach(function (el) { el.addEventListener('input', update); });
+  update();
 })();

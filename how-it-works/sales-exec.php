@@ -53,7 +53,7 @@ $canDo = [
     'Link to a new dealership if you change employers',
 ];
 if ($push['live']) {
-    $canDo[] = 'Push cars to brokers’ desks from your own credit, or your dealership’s when it allows ('
+    $canDo[] = 'Place paid listings on brokers’ desks from your own credit, or your dealership’s when it allows ('
              . $push['push_plans'] . ')';
 }
 $principalDoes = [

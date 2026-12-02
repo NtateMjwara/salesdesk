@@ -76,7 +76,7 @@ $company = getPlatformConfig('salesdesk_bank_holder', 'SalesDesk (Pty) Ltd');
       <thead><tr><th scope="col">Description</th><th scope="col">Type</th><th scope="col" class="num">Amount</th></tr></thead>
       <tbody>
         <tr>
-          <td>SalesDesk push credit</td>
+          <td>SalesDesk listing credit</td>
           <td>Prepaid credit (no expiry, not refundable)</td>
           <td class="num"><?= $e($money((int) $t['amount_cents'])) ?></td>
         </tr>

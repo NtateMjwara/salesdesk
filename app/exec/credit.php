@@ -65,18 +65,18 @@ $csrf     = generateCSRFToken();
 
 ob_start();
 ?>
-<?= sdUiPageHeader('Push *credit*', 'Credit for pushing your dealership’s cars to brokers’ desks. Prices exclude VAT.') ?>
+<?= sdUiPageHeader('Listing *credit*', 'Credit for your dealership’s paid listings on brokers’ desks. Prices exclude VAT.') ?>
 
 <?php if (!$ready): ?>
-<?= sdUiEmpty('Push credit isn’t on yet', 'It arrives with paid pushing. Check back soon.', [], 'fa-solid fa-wallet') ?>
+<?= sdUiEmpty('Listing credit isn’t on yet', 'It arrives with paid listings. Check back soon.', [], 'fa-solid fa-wallet') ?>
 <?php elseif (!$canPush): ?>
-<?= sdUiEmpty('Your dealership’s plan doesn’t include pushing',
-    'Pushing cars to brokers’ desks comes with Business Pro and Enterprise. Ask your dealer principal about upgrading.', [], 'fa-solid fa-paper-plane') ?>
+<?= sdUiEmpty('Your dealership’s plan doesn’t include paid listings',
+    'Placing paid listings on brokers’ desks comes with Business Pro and Enterprise. Ask your dealer principal about upgrading.', [], 'fa-solid fa-paper-plane') ?>
 <?php else: ?>
 
 <div class="ui-stats">
   <?= sdUiStat(sdCreditMoney($bal['available']), 'Your credit', $bal['promo'] > 0 ? sdCreditMoney($bal['promo']) . ' promotional, spent first' : 'Doesn’t expire', null, 'green') ?>
-  <?= sdUiStat(sdCreditMoney($bal['held']), 'Set aside', 'For pushes waiting for a broker') ?>
+  <?= sdUiStat(sdCreditMoney($bal['held']), 'Set aside', 'For paid listings waiting for a broker') ?>
   <?php if ($access): ?>
   <?= sdUiStat(sdCreditMoney($bizLeft), 'Business credit you can use', 'Spent ' . sdCreditMoney($bizSpent) . ' of ' . sdCreditMoney((int) $access['monthly_limit_cents']) . ' this month', null, 'blue') ?>
   <?php endif; ?>
@@ -90,7 +90,7 @@ ob_start();
     '<form method="post" action="' . $self . '" class="credit-topup">'
     . '<input type="hidden" name="csrf_token" value="' . htmlspecialchars($csrf) . '"><input type="hidden" name="action" value="topup">'
     . sdUiField('Amount (rand)', '<input class="ui-input" id="ctAmount" name="amount" inputmode="decimal" required maxlength="12" placeholder="100">', 'ctAmount',
-        'From ' . sdCreditMoney(SD_CREDIT_MIN_TOPUP_CENTS) . '. A push to a Pro desk is 50c per car per 30 days, so R100 covers 200 cars for a month.')
+        'From ' . sdCreditMoney(SD_CREDIT_MIN_TOPUP_CENTS) . '. A paid listing on a Pro desk is 50c per car per 30 days, so R100 covers 200 cars for a month.')
     . '<div class="credit-topup__go">' . ($payOnline ? sdUiButton('Pay now', null, 'primary', 'fa-solid fa-lock', ['type' => 'submit'])
                                                      : sdUiButton('Get the invoice', null, 'primary', 'fa-solid fa-file-invoice', ['type' => 'submit'])) . '</div>'
     . '</form><p class="credit-fine">' . ($payOnline
@@ -98,7 +98,7 @@ ob_start();
         : 'You pay by EFT using the invoice number as the reference; the credit is added when the payment arrives.') . ' Credit doesn’t expire and isn’t refundable.</p>',
     '', 'credit-card') ?>
 <?php else: ?>
-<p class="credit-fine">Top-ups open when paid pushing goes live.</p>
+<p class="credit-fine">Top-ups open when paid listings go live.</p>
 <?php endif; ?>
 
 <?php if ($awaiting): ?>
@@ -122,7 +122,7 @@ ob_start();
 <section aria-labelledby="creditStatement">
   <h2 class="ui-section-title" id="creditStatement">Your statement</h2>
   <?php if (!$ledger): ?>
-  <?= sdUiEmpty('Nothing yet', 'Top-ups, promotional credit and pushes show here.', [], 'fa-solid fa-file-invoice') ?>
+  <?= sdUiEmpty('Nothing yet', 'Top-ups, promotional credit and paid listings show here.', [], 'fa-solid fa-file-invoice') ?>
   <?php else: ?>
   <div class="ui-list">
     <?php foreach ($ledger as $l):
@@ -139,6 +139,6 @@ ob_start();
 <?php endif; ?>
 <?php
 $pageContent = ob_get_clean();
-$pageTitle   = 'Push credit';
+$pageTitle   = 'Listing credit';
 $pageStyles  = ['/assets/css/credit.css'];
 require_once '../../views/layout-app.php';

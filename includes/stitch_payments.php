@@ -51,13 +51,13 @@ function sdStitchPayTarget(string $purpose, int $id): array
         }
         $out['row']  = $t;
         $out['back'] = sdCreditPagePath((string) $t['owner_type']);
-        $out['label'] = 'Push credit, invoice ' . $t['invoice_number'];
+        $out['label'] = 'Listing credit, invoice ' . $t['invoice_number'];
         if ($t['status'] !== 'awaiting') {
             $out['why'] = $t['status'] === 'paid' ? 'This top-up is already paid.' : 'This top-up was cancelled.';
             return $out;
         }
         return ['ok' => true, 'why' => '', 'amount_cents' => (int) $t['amount_cents'], 'reference' => (string) $t['invoice_number'],
-                'label' => 'Push credit, invoice ' . $t['invoice_number'], 'back' => $out['back'], 'row' => $t];
+                'label' => 'Listing credit, invoice ' . $t['invoice_number'], 'back' => $out['back'], 'row' => $t];
     }
     if ($purpose === 'invoice') {
         require_once __DIR__ . '/invoicing.php';

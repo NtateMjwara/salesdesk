@@ -5,6 +5,13 @@ Paid distribution can launch now (tick "Offered" on Elite in Admin → Plans): b
 monthly, by Stitch (or EFT) once Stitch is set up.** Not a pivot: the commission model stays as it is for Free brokers, and paid distribution is added for
 paying brokers.
 
+## Name: "paid listings" (Sfiso, 2 Dec 2026)
+People see **paid listings**, never "pushes": public pages, portal menus, page titles, buttons, notifications and
+emails (branch `claude/broker-hiw`). Glossary: a push → a **paid listing**; push fee(s) → **listing fee(s)**; push
+credit → **listing credit**; push price (Elite) → **listing price**; Push cars / Pushed cars (menus) → **Paid listings**;
+to push → **to place a paid listing** (button "Place N cars"). Code, tables, URLs, audit actions and cron file names keep
+"push" (`car_pushes`, `/app/dealer/push`, `push.*`), so this doc and the code still say push.
+
 ## Why
 Today brokers find cars and earn commission when one sells. Paid distribution adds the reverse: dealerships and sales
 execs pay to place cars on the desks of brokers who can market them. Brokers on paid plans earn from that placement,
@@ -154,6 +161,21 @@ Prices, fee, R500 minimum and plan names come from the code and the live plan ca
   `assets/css/how-it-works-brokers.css`, `how-it-works-dealers.css` and `assets/js/how-it-works-brokers.js`.
 - Still open: the sales exec page is styled with inline `style=""` throughout (move out when it's next reworked); the
   dealer hero's "5,000+ promoter storefronts / 50,000+ social storefronts" figures are not SalesDesk's real numbers.
+
+## Broker how-it-works rebuilt (2 Dec 2026, branch `claude/broker-hiw`, no migration)
+- `/how-it-works/brokers` follows Sfiso's mockup: "Your marketplace. Your audience. Your business."; two ways to earn
+  (sales commissions, paid listings); how it works as two branches; a calculator with Paid listings / Commission / Both
+  (listings at the Pro price less 10%, commission less the platform fee, membership cost); commercial partnerships;
+  who it's for; membership; transparency; ten FAQs answered with the decided rules; closing band.
+- **Membership cards, three lines each (Sfiso, 2 Dec 2026)**: Free = up to 150 cars on your desk · earn commission on
+  cars you choose · join up to 3 business networks. Pro = unlimited cars and networks · earn from paid listings: R0.50 a
+  car per 30 days · reach badge: Silver, Gold or Platinum. Elite = choose which paid listings you accept · set your own
+  price per listing · shown first when dealers choose desks. Prices, limits and which plans show come from Admin →
+  Plans (an unoffered Elite leaves two cards); buttons follow the visitor like /pricing.
+- The page is written for launch: Sfiso ticks Elite "Offered" when he uploads it (decided 2 Dec 2026), so it doesn't
+  wait for `sdPricingPushFacts()['live']`.
+- Look: the mockup's light layout on the site's tokens (orange, Sora / DM Sans, green for earnings), in its own
+  `assets/css/how-it-works-brokers.css`; dealers and sales exec keep the dark theme in `hiw.css`.
 
 ## Step 1 as built (1 Dec 2026, 0038)
 - **The Elite plan** (`broker_elite`, R199/month) exists but is **not offered**. Elite and the push settings stay off

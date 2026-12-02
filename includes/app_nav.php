@@ -33,14 +33,14 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
                     $i('/app/dealer/leads', 'Leads', 'fa-solid fa-user-group', true),
                     $i('/app/dealer/inventory', 'Cars', 'fa-solid fa-car', true, ['/app/dealer/car-upload', '/app/dealer/car-edit']),
                     $i('/app/dealer/import', 'Import', 'fa-solid fa-file-import', false, ['/app/dealer/import-']),
-                    ...($pushLive ? [$i('/app/dealer/push', 'Push cars', 'fa-solid fa-paper-plane')] : []),
+                    ...($pushLive ? [$i('/app/dealer/push', 'Paid listings', 'fa-solid fa-paper-plane')] : []),
                 ]],
                 ['label' => 'Dealership', 'items' => [
                     $i('/app/dealer/team', 'Team', 'fa-solid fa-users', true),
                     $i('/app/dealer/network', 'Network', 'fa-solid fa-people-group'),
                     $i('/app/dealer/analytics', 'Analytics', 'fa-solid fa-chart-column'),
                     $i('/app/dealer/demand', 'Buyer demand', 'fa-solid fa-chart-line'),
-                    ...($pushLive ? [$i('/app/dealer/credit', 'Push credit', 'fa-solid fa-wallet')] : []),
+                    ...($pushLive ? [$i('/app/dealer/credit', 'Listing credit', 'fa-solid fa-wallet')] : []),
                     $i('/app/dealer/plan', 'Plan', 'fa-solid fa-gem'),
                     $i('/app/dealer/settings', 'Settings', 'fa-solid fa-gear'),
                 ]],
@@ -54,11 +54,11 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
                     $i('/app/exec/leads', 'Leads', 'fa-solid fa-user-group', true),
                     $i('/app/exec/inventory', 'Cars', 'fa-solid fa-car', true, ['/app/exec/car-upload', '/app/exec/car-edit']),
                     ...(!empty($flags['exec_import']) ? [$i((string) $flags['exec_import'], 'Import', 'fa-solid fa-file-import', false, ['/app/exec/import-'])] : []),
-                    ...($pushLive ? [$i('/app/exec/push', 'Push cars', 'fa-solid fa-paper-plane')] : []),
+                    ...($pushLive ? [$i('/app/exec/push', 'Paid listings', 'fa-solid fa-paper-plane')] : []),
                 ]],
                 ['label' => 'You', 'items' => [
                     $i('/app/exec/analytics', 'Analytics', 'fa-solid fa-chart-column'),
-                    ...($pushLive ? [$i('/app/exec/credit', 'Push credit', 'fa-solid fa-wallet')] : []),
+                    ...($pushLive ? [$i('/app/exec/credit', 'Listing credit', 'fa-solid fa-wallet')] : []),
                     $i('/app/exec/settings', 'Settings', 'fa-solid fa-gear'),
                 ]],
             ],
@@ -71,7 +71,7 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
                     $i('/app/broker/inventory', 'Marketplace', 'fa-solid fa-store', true, ['/app/broker/keep-cars']),
                     $i('/app/broker/inventory', 'My desk', 'fa-solid fa-table-columns', true, [], ['tab' => 'desk']),
                     $i('/app/broker/leads', 'Leads', 'fa-solid fa-user-group', true),
-                    ...($pushLive ? [$i('/app/broker/pushes', 'Pushed cars', 'fa-solid fa-paper-plane')] : []),
+                    ...($pushLive ? [$i('/app/broker/pushes', 'Paid listings', 'fa-solid fa-paper-plane')] : []),
                 ]],
                 ['label' => 'Business', 'items' => [
                     $i('/app/broker/earnings', 'Earnings', 'fa-solid fa-wallet'),
@@ -104,7 +104,7 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
                 ['label' => 'Money', 'items' => [
                     $i('/app/admin/payouts', 'Payouts', 'fa-solid fa-money-bill-transfer', true),
                     $i('/app/admin/plans', 'Plans', 'fa-solid fa-gem'),
-                    $i('/app/admin/credit', 'Push credit', 'fa-solid fa-wallet'),
+                    $i('/app/admin/credit', 'Listing credit', 'fa-solid fa-wallet'),
                     $i('/app/admin/stitch', 'Stitch', 'fa-solid fa-credit-card'),   // 0043: payments set-up and log
                 ]],
                 ['label' => 'System', 'items' => [

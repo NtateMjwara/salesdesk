@@ -65,17 +65,17 @@ $csrf     = generateCSRFToken();
 
 ob_start();
 ?>
-<?= sdUiPageHeader('Push *credit*', 'Record EFT payments for top-up invoices, award promotional credit, and see every balance. Credit doesn’t expire and isn’t refundable.') ?>
+<?= sdUiPageHeader('Listing *credit*', 'Record EFT payments for top-up invoices, award promotional credit, and see every balance. Credit doesn’t expire and isn’t refundable.') ?>
 
 <?php if (!$ready): ?>
-<?= sdUiEmpty('Push credit isn’t on yet', 'Run database update 0040 in Database updates first.', [['Database updates', '/app/admin/migrations']], 'fa-solid fa-wallet') ?>
+<?= sdUiEmpty('Listing credit isn’t on yet', 'Run database update 0040 in Database updates first.', [['Database updates', '/app/admin/migrations']], 'fa-solid fa-wallet') ?>
 <?php else: ?>
 
 <div class="ui-stats">
   <?= sdUiStat((string) count($awaiting), 'Invoices waiting', $awaiting ? sdCreditMoney(array_sum(array_map('intval', array_column($awaiting, 'amount_cents')))) . ' by EFT' : 'None', null, $awaiting ? 'amber' : '') ?>
-  <?= sdUiStat(sdCreditMoney($totPaid), 'Bought credit held', 'Owed in pushes to brokers', null, 'blue') ?>
+  <?= sdUiStat(sdCreditMoney($totPaid), 'Bought credit held', 'Owed in paid listings to brokers', null, 'blue') ?>
   <?= sdUiStat(sdCreditMoney($totPromo), 'Promotional credit', 'Paid by SalesDesk when spent') ?>
-  <?= sdUiStat(sdCreditMoney($totHeld), 'Set aside', 'Pushes waiting for a broker') ?>
+  <?= sdUiStat(sdCreditMoney($totHeld), 'Set aside', 'Paid listings waiting for a broker') ?>
 </div>
 
 <section aria-labelledby="crAwaiting">
@@ -114,12 +114,12 @@ foreach ($orgs as $id => $n) { $orgOpts .= '<option value="' . $id . '">' . html
     '<form method="post" action="' . $self . '" class="credit-promo">'
     . '<input type="hidden" name="csrf_token" value="' . htmlspecialchars($csrf) . '"><input type="hidden" name="action" value="promo">'
     . sdUiField('Give it to', '<select class="ui-input" id="cpTarget" name="target"><option value="organization">A business (Business Pro or Enterprise)</option><option value="exec">A sales exec</option></select>', 'cpTarget')
-    . sdUiField('Business', '<select class="ui-input" id="cpOrg" name="org_id">' . $orgOpts . '</select>', 'cpOrg', $orgs ? 'Only businesses that can push are listed.' : 'No business is on Business Pro or Enterprise yet.')
+    . sdUiField('Business', '<select class="ui-input" id="cpOrg" name="org_id">' . $orgOpts . '</select>', 'cpOrg', $orgs ? 'Only businesses that can place paid listings are listed.' : 'No business is on Business Pro or Enterprise yet.')
     . sdUiField('Or the exec’s email', '<input class="ui-input" id="cpExec" name="exec_email" type="email" maxlength="190" placeholder="exec@dealership.co.za">', 'cpExec', 'Used when “A sales exec” is chosen.')
     . sdUiField('Amount (rand)', '<input class="ui-input" id="cpAmount" name="amount" inputmode="decimal" required maxlength="10" placeholder="100">', 'cpAmount', 'Up to ' . sdCreditMoney(SD_CREDIT_MAX_PROMO_CENTS) . ' at a time. Spent before bought credit; never refunded.')
     . sdUiField('Reason', '<input class="ui-input" id="cpReason" name="reason" required maxlength="200" placeholder="e.g. Launch pilot">', 'cpReason', 'They see it on their statement; it’s in the audit log.')
     . '<div class="credit-topup__go">' . sdUiButton('Award credit', null, 'primary', 'fa-solid fa-gift', ['type' => 'submit']) . '</div>'
-    . '</form>', 'Brokers still earn the normal push fee on promotional pushes; SalesDesk pays it.', 'credit-card') ?>
+    . '</form>', 'Brokers still earn the normal listing fee on promotional paid listings; SalesDesk pays it.', 'credit-card') ?>
 
 <section aria-labelledby="crAccounts">
   <h2 class="ui-section-title" id="crAccounts">Balances</h2>
@@ -141,6 +141,6 @@ foreach ($orgs as $id => $n) { $orgOpts .= '<option value="' . $id . '">' . html
 <?php endif; ?>
 <?php
 $pageContent = ob_get_clean();
-$pageTitle   = 'Push credit';
+$pageTitle   = 'Listing credit';
 $pageStyles  = ['/assets/css/credit.css'];
 require_once '../../views/layout-app.php';

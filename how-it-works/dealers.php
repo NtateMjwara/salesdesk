@@ -76,7 +76,7 @@ ob_start();
         <div class="hiw-eyebrow"><span class="hiw-dot"></span>For dealerships</div>
         <h1>Turn one dealership into <em>thousands</em> of vehicle marketplaces.</h1>
         <p class="hiw-hero-sub">
-          Your inventory shouldn't live on one website. SalesDesk lets every approved promoter — brokers, agents, creators, and everyday people with real networks — turn your stock into their own digital showroom. You stay in control of every sale. <?= $push['live'] ? 'You pay commission only when one closes — or push cars to the desks you choose.' : 'You pay only when one closes.' ?>
+          Your inventory shouldn't live on one website. SalesDesk lets every approved promoter — brokers, agents, creators, and everyday people with real networks — turn your stock into their own digital showroom. You stay in control of every sale. <?= $push['live'] ? 'You pay commission only when one closes — or place paid listings on the desks you choose.' : 'You pay only when one closes.' ?>
         </p>
 
         <div class="hiw-strip hiw-strip--flow">
@@ -293,13 +293,13 @@ ob_start();
 <section class="hiw-section" id="push">
   <div class="hiw-wrap">
     <div class="hiw-kicker-light">Paid distribution</div>
-    <h2 class="hiw-title">Don't wait to be picked. Push your cars.</h2>
-    <p class="hiw-lead">On <?= htmlspecialchars($push['push_plans']) ?>, you and your sales executives can pay to place cars on the desks of <?= htmlspecialchars($push['receive_plans']) ?> brokers. Choose desks by reach badge, verified followers, leads and province, then push one car or your whole stock.</p>
+    <h2 class="hiw-title">Don't wait to be picked. Place paid listings.</h2>
+    <p class="hiw-lead">On <?= htmlspecialchars($push['push_plans']) ?>, you and your sales executives can pay to place cars on the desks of <?= htmlspecialchars($push['receive_plans']) ?> brokers. Choose desks by reach badge, verified followers, leads and province, then list one car or your whole stock.</p>
     <div class="hiw-push-grid">
-      <div class="hiw-push-card"><span class="hiw-push-tag">Pro desks</span><strong><?= htmlspecialchars($push['price']) ?> a car per 30 days</strong><span>Pushes go straight onto the desk.</span></div>
-      <div class="hiw-push-card"><span class="hiw-push-tag"><?= htmlspecialchars($push['elite']) ?> desks</span><strong>The broker's own price</strong><span>The broker accepts each push. You're only charged when they do.</span></div>
+      <div class="hiw-push-card"><span class="hiw-push-tag">Pro desks</span><strong><?= htmlspecialchars($push['price']) ?> a car per 30 days</strong><span>Paid listings go straight onto the desk.</span></div>
+      <div class="hiw-push-card"><span class="hiw-push-tag"><?= htmlspecialchars($push['elite']) ?> desks</span><strong>The broker's own price</strong><span>The broker accepts each paid listing. You're only charged when they do.</span></div>
       <div class="hiw-push-card"><span class="hiw-push-tag">Prepaid credit</span><strong>Top up from R100</strong><span>Pay online or by EFT. Let each sales executive spend it up to a monthly limit.</span></div>
-      <div class="hiw-push-card"><span class="hiw-push-tag">No commission</span><strong>On the desk it was pushed to</strong><span>A pushed car pays the push fee, not commission, on that desk. Placements renew every 30 days until you stop them.</span></div>
+      <div class="hiw-push-card"><span class="hiw-push-tag">No commission</span><strong>On the desk it’s listed on</strong><span>A paid listing pays the listing fee, not commission, on that desk. Placements renew every 30 days until you stop them.</span></div>
     </div>
   </div>
 </section>
@@ -375,7 +375,7 @@ ob_start();
       <tr><td class="hiw-cost-label">Platform fee</td><td class="hiw-cost-val"><?= $defaultFee ?>% deducted from the promoter's commission at payout — not charged to your dealership</td></tr>
       <?php if ($push['live']): ?>
       <tr><td class="hiw-cost-label">Upfront advertising spend</td><td class="hiw-cost-val hiw-green">R0 — commission is paid only on a sale</td></tr>
-      <tr><td class="hiw-cost-label">Pushing cars (optional)</td><td class="hiw-cost-val"><?= htmlspecialchars($push['push_plans']) ?>: <?= htmlspecialchars($push['price']) ?> a car per 30 days on Pro desks, <?= htmlspecialchars($push['elite']) ?> brokers set their own price · prepaid credit from R100</td></tr>
+      <tr><td class="hiw-cost-label">Paid listings (optional)</td><td class="hiw-cost-val"><?= htmlspecialchars($push['push_plans']) ?>: <?= htmlspecialchars($push['price']) ?> a car per 30 days on Pro desks, <?= htmlspecialchars($push['elite']) ?> brokers set their own price · prepaid credit from R100</td></tr>
       <?php else: ?>
       <tr><td class="hiw-cost-label">Upfront advertising spend</td><td class="hiw-cost-val hiw-green">R0 — nothing until a vehicle sells</td></tr>
       <?php endif; ?>
@@ -404,7 +404,7 @@ ob_start();
         [
           'Is there a monthly fee?',
           'Listing your stock is free on the Free plan, and you only pay the commission you set when a car sells.'
-          . ($paidPlan ? ' ' . htmlspecialchars($paidPlan['name']) . ' (from ' . htmlspecialchars(sdPriceText((int) $paidPlan['price_cents'])) . '/month, optional) adds a bigger broker network, broker invitations and VIP network perks' . ($push['live'] ? ', and lets you push cars to brokers’ desks' : '') . ' — <a href="/pricing#dealerships">see pricing</a>.' : '')
+          . ($paidPlan ? ' ' . htmlspecialchars($paidPlan['name']) . ' (from ' . htmlspecialchars(sdPriceText((int) $paidPlan['price_cents'])) . '/month, optional) adds a bigger broker network, broker invitations and VIP network perks' . ($push['live'] ? ', and lets you place paid listings on brokers’ desks' : '') . ' — <a href="/pricing#dealerships">see pricing</a>.' : '')
         ],
         [
           'What stops two promoters fighting over the same buyer?',
@@ -437,16 +437,16 @@ ob_start();
       ];
       if ($push['live']) {
           $faqs[] = [
-            'What does pushing a car cost?',
-            'On a Pro broker\'s desk, ' . htmlspecialchars($push['price']) . ' a car per 30 days, and the car goes straight on. ' . htmlspecialchars($push['elite']) . ' brokers set their own price and accept each push; your credit is set aside when you push and only charged if they accept within 3 days. Each desk is a separate push. Pushing is for ' . htmlspecialchars($push['push_plans']) . ' — <a href="/pricing#dealerships">see pricing</a>.'
+            'What does a paid listing cost?',
+            'On a Pro broker\'s desk, ' . htmlspecialchars($push['price']) . ' a car per 30 days, and the car goes straight on. ' . htmlspecialchars($push['elite']) . ' brokers set their own price and accept each paid listing; your credit is set aside when you place it and only charged if they accept within 3 days. Each desk is a separate paid listing. Paid listings are for ' . htmlspecialchars($push['push_plans']) . ' — <a href="/pricing#dealerships">see pricing</a>.'
           ];
           $faqs[] = [
-            'Do we pay commission on a pushed car?',
-            'Not to the broker it was pushed to: the push fee is what that placement costs. The car stays on their desk for the 30 days you paid for and renews from your credit until you stop it, the broker stops it renewing, or the car sells. A car can\'t be pushed to a desk it\'s already on, and brokers who list your cars themselves still earn your commission as before.'
+            'Do we pay commission on a paid listing?',
+            'Not to the broker whose desk it’s on: the listing fee is what that placement costs. The car stays on their desk for the 30 days you paid for and renews from your credit until you stop it, the broker stops it renewing, or the car sells. You can\'t place a paid listing for a car that\'s already on that desk, and brokers who list your cars themselves still earn your commission as before.'
           ];
           $faqs[] = [
-            'How do we pay for pushes?',
-            'From prepaid push credit: one balance for your business, shared by its dealerships. Top up from R100 and pay online or by EFT. You can let each sales executive spend your credit up to a monthly limit, and executives can also top up their own. Credit doesn\'t expire and isn\'t refunded.'
+            'How do we pay for paid listings?',
+            'From prepaid listing credit: one balance for your business, shared by its dealerships. Top up from R100 and pay online or by EFT. You can let each sales executive spend your credit up to a monthly limit, and executives can also top up their own. Credit doesn\'t expire and isn\'t refunded.'
           ];
       }
       $faqItems = $faqs; $faqAnswerHtml = true;   // answers are written here, with links
@@ -492,7 +492,7 @@ ob_start();
       <div class="hiw-kicker-light hiw-mono">Ready when you are</div>
       <div class="hiw-cta-title">Turn your inventory into a national sales network.</div>
       <div class="hiw-cta-body">
-        Upload your inventory once. Activate thousands of potential promoters. It's free to list: no advertising spend and no risk — only a commission when a vehicle sells through SalesDesk. <?= $push['live'] ? 'Paid plans for broker networks and paid pushing are optional.' : 'Paid plans for broker networks are optional.' ?>
+        Upload your inventory once. Activate thousands of potential promoters. It's free to list: no advertising spend and no risk — only a commission when a vehicle sells through SalesDesk. <?= $push['live'] ? 'Paid plans for broker networks and paid listings are optional.' : 'Paid plans for broker networks are optional.' ?>
       </div>
       <div class="hiw-cta-actions">
         <a href="/auth/register" class="pub-btn pub-btn-accent">

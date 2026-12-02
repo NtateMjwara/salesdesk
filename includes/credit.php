@@ -184,9 +184,9 @@ function sdCreditLedgerLabel(array $row): string
     return match ($row['kind']) {
         'topup'   => 'Top-up' . ($row['invoice_number'] ? ' ' . $row['invoice_number'] : ''),
         'promo'   => 'Promotional credit',
-        'hold'    => 'Set aside: push pending',
+        'hold'    => 'Set aside: paid listing pending',
         'release' => 'Returned: not accepted',
-        'charge'  => (int) $row['paid_delta'] + (int) $row['promo_delta'] === 0 ? 'Push accepted' : 'Push to a desk',
+        'charge'  => (int) $row['paid_delta'] + (int) $row['promo_delta'] === 0 ? 'Paid listing accepted' : 'Paid listing on a desk',
         default   => ucfirst((string) $row['kind']),
     } . ($row['note'] && in_array($row['kind'], ['promo', 'hold'], true) ? ' · ' . $row['note'] : '');
 }
@@ -226,13 +226,13 @@ function sdCreditTopups(int $accountId, int $limit = 24): array
 function sdCreditRequestTopup(string $type, int $ownerId, string $amount, int $userId): array
 {
     if (!sdCreditReady()) {
-        return [false, 'Push credit isn’t switched on yet.', null];
+        return [false, 'Listing credit isn’t switched on yet.', null];
     }
     if (!sdPushLaunched()) {
-        return [false, 'Paid pushing isn’t live yet, so credit can’t be bought yet.', null];
+        return [false, 'Paid listings aren’t live yet, so credit can’t be bought yet.', null];
     }
     if (!sdCreditOwnerCanPush($type, $ownerId)) {
-        return [false, 'Pushing cars to brokers comes with Business Pro and Enterprise.', null];
+        return [false, 'Placing paid listings on brokers comes with Business Pro and Enterprise.', null];
     }
     $cents = sdCreditParseRand($amount);
     if ($cents === null || $cents < SD_CREDIT_MIN_TOPUP_CENTS) {
@@ -301,10 +301,10 @@ function sdCreditEmailTopup(int $id): int
     $url = $e(SITE_URL . '/app/billing/topup?id=' . (int) $t['id']);
     $row = static fn(string $k, string $v, bool $mono = false): string => '<tr><td style="color:#64748b;padding:2px 16px 2px 0;">' . $k
         . '</td><td style="color:#1e293b;' . ($mono ? 'font-family:monospace;' : '') . '">' . $v . '</td></tr>';
-    $body = '<h2 style="font-size:20px;font-weight:700;color:#0f4c9e;margin:0 0 4px;">Push credit invoice ' . $num . '</h2>'
+    $body = '<h2 style="font-size:20px;font-weight:700;color:#0f4c9e;margin:0 0 4px;">Listing credit invoice ' . $num . '</h2>'
           . '<p style="font-size:13px;color:#94a3b8;margin:0 0 18px;">For ' . $e($t['billed_to']) . ' · due ' . $due . '</p>'
           . '<table cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;background:#f8faff;border:1px solid #e2e8f0;border-radius:10px;margin:0 0 18px;">'
-          . '<tr><td style="padding:12px 16px;font-size:14px;font-weight:700;color:#1e293b;">Push credit</td>'
+          . '<tr><td style="padding:12px 16px;font-size:14px;font-weight:700;color:#1e293b;">Listing credit</td>'
           . '<td style="padding:12px 16px;font-size:16px;font-family:monospace;font-weight:800;text-align:right;color:#0f4c9e;">' . $amt . '</td></tr></table>'
           . '<p style="font-size:13px;color:#475569;line-height:1.6;margin:0 0 6px;"><strong>Pay by EFT</strong>, using <strong>' . $num . '</strong> as the reference. The credit is added when the payment arrives.</p>'
           . '<table cellpadding="0" cellspacing="0" style="font-size:13px;margin:0 0 18px;">'
@@ -313,12 +313,12 @@ function sdCreditEmailTopup(int $id): int
           . $row('Account number', $e(getPlatformConfig('salesdesk_bank_account', '62000000000')), true)
           . $row('Branch code', $e(getPlatformConfig('salesdesk_bank_branch', '250655')), true) . '</table>'
           . '<a href="' . $url . '" style="display:inline-block;background:#0f4c9e;color:#fff;font-size:15px;font-weight:600;padding:12px 26px;border-radius:8px;text-decoration:none;">View or print the invoice</a>'
-          . '<p style="font-size:12px;color:#94a3b8;line-height:1.6;margin:18px 0 0;">Prices exclude VAT. Push credit doesn’t expire and isn’t refundable. Questions? Reply to this email.</p>';
+          . '<p style="font-size:12px;color:#94a3b8;line-height:1.6;margin:18px 0 0;">Prices exclude VAT. Listing credit doesn’t expire and isn’t refundable. Questions? Reply to this email.</p>';
     $sent = 0;
     if ($ids) {
         $s = $pdo->query("SELECT email FROM users WHERE status = 'active' AND id IN (" . implode(',', array_map('intval', $ids)) . ")");
         foreach ($s->fetchAll(PDO::FETCH_COLUMN) as $email) {
-            if (sendEmail((string) $email, 'SalesDesk push credit invoice ' . $t['invoice_number'] . ' — R ' . number_format(((int) $t['amount_cents']) / 100, 2, '.', ','), $body)) {
+            if (sendEmail((string) $email, 'SalesDesk listing credit invoice ' . $t['invoice_number'] . ' — R ' . number_format(((int) $t['amount_cents']) / 100, 2, '.', ','), $body)) {
                 $sent++;
             }
         }
@@ -366,7 +366,7 @@ function sdCreditTopupMarkPaid(int $id, string $reference, int $actorId, string 
     $t = sdCreditTopup($id);
     writeAuditLog('credit.topup_paid', $t['owner_type'] === 'organization' ? 'organization' : 'user', (int) $t['owner_id'],
         ['status' => 'awaiting'], ['invoice' => $t['invoice_number'], 'amount_cents' => (int) $t['amount_cents'], 'reference' => $reference, 'via' => $via], $online ? null : $actorId);
-    sdCreditNotify((string) $t['owner_type'], (int) $t['owner_id'], 'Push credit added',
+    sdCreditNotify((string) $t['owner_type'], (int) $t['owner_id'], 'Listing credit added',
         sdCreditMoney((int) $t['amount_cents']) . ' from invoice ' . $t['invoice_number'] . ' is now in your credit. Thank you.', sdCreditPagePath((string) $t['owner_type']));
     return [true, 'Payment recorded: ' . sdCreditMoney((int) $t['amount_cents']) . ' added to ' . $t['billed_to'] . '.'];
 }
@@ -418,7 +418,7 @@ function sdCreditAwardPromo(string $type, int $ownerId, string $amount, string $
 {
     require_once __DIR__ . '/superadmin.php';
     if (!sdCreditReady()) {
-        return [false, 'Push credit isn’t switched on yet.'];
+        return [false, 'Listing credit isn’t switched on yet.'];
     }
     if (!isSuperadmin($actorId)) {
         return [false, 'Only a superadmin can award promotional credit.'];
@@ -432,7 +432,7 @@ function sdCreditAwardPromo(string $type, int $ownerId, string $amount, string $
         return [false, 'Say why (it shows on their statement and in the audit log).'];
     }
     if (!sdCreditOwnerCanPush($type, $ownerId)) {
-        return [false, ($type === 'organization' ? 'This business' : 'This exec’s dealership') . ' isn’t on Business Pro or Enterprise, so it can’t push.'];
+        return [false, ($type === 'organization' ? 'This business' : 'This exec’s dealership') . ' isn’t on Business Pro or Enterprise, so it can’t place paid listings.'];
     }
     $acct = sdCreditAccount($type, $ownerId, true);
     $pdo  = Database::getInstance();
@@ -452,7 +452,7 @@ function sdCreditAwardPromo(string $type, int $ownerId, string $amount, string $
     writeAuditLog('credit.promo_awarded', $type === 'organization' ? 'organization' : 'user', $ownerId, null,
         ['amount_cents' => $cents, 'reason' => $reason], $actorId);
     sdCreditNotify($type, $ownerId, 'Promotional credit from SalesDesk',
-        sdCreditMoney($cents) . ' of push credit has been added: ' . $reason, sdCreditPagePath($type));
+        sdCreditMoney($cents) . ' of listing credit has been added: ' . $reason, sdCreditPagePath($type));
     return [true, sdCreditMoney($cents) . ' of promotional credit added for ' . $name . '.'];
 }
 
@@ -511,7 +511,7 @@ function sdCreditExecAccess(int $accountId, int $execUserId): ?array
 function sdCreditSetExecAccess(int $orgId, int $execUserId, ?string $limit, int $actorId): array
 {
     if (!sdCreditReady()) {
-        return [false, 'Push credit isn’t switched on yet.'];
+        return [false, 'Listing credit isn’t switched on yet.'];
     }
     $ctx = sdCreditExecContext($execUserId);
     if (!$ctx || $ctx['org_id'] !== $orgId) {
@@ -537,8 +537,8 @@ function sdCreditSetExecAccess(int $orgId, int $execUserId, ?string $limit, int 
         ['exec' => $execUserId, 'limit_cents' => $cents], $actorId);
     try {
         $pdo->prepare("INSERT INTO notifications (user_id, type, title, body, meta, created_at) VALUES (?, 'credit', ?, ?, ?, NOW())")
-            ->execute([$execUserId, 'You can use your dealership’s push credit',
-                'Up to ' . sdCreditMoney($cents) . ' a month, for pushing cars to brokers’ desks.', json_encode(['link' => '/app/exec/credit'])]);
+            ->execute([$execUserId, 'You can use your dealership’s listing credit',
+                'Up to ' . sdCreditMoney($cents) . ' a month, for placing paid listings on brokers’ desks.', json_encode(['link' => '/app/exec/credit'])]);
     } catch (Throwable) {
     }
     return [true, $name . ' can now spend up to ' . sdCreditMoney($cents) . ' a month of the business’s credit.'];
@@ -609,7 +609,7 @@ function sdCreditHold(int $accountId, int $cents, int $spender, string $refType,
 function sdCreditSpend(string $kind, int $accountId, int $cents, int $spender, string $refType, int $refId, string $note): array
 {
     if (!sdCreditReady() || $cents <= 0) {
-        return [false, 'Push credit isn’t available.', null];
+        return [false, 'Listing credit isn’t available.', null];
     }
     $pdo = Database::getInstance();
     $pdo->beginTransaction();
@@ -617,7 +617,7 @@ function sdCreditSpend(string $kind, int $accountId, int $cents, int $spender, s
         $a = sdCreditLockAccount($accountId);
         if (!sdCreditOwnerCanPush((string) $a['owner_type'], (int) $a['owner_id'])) {
             $pdo->rollBack();
-            return [false, 'Pushing comes with Business Pro and Enterprise.', null];
+            return [false, 'Paid listings come with Business Pro and Enterprise.', null];
         }
         if (sdCreditSpendable($a, $spender) < $cents) {
             $pdo->rollBack();
@@ -662,7 +662,7 @@ function sdCreditReleaseHold(int $holdId, ?int $actorId = null): array
 function sdCreditCloseHold(int $holdId, string $to, ?int $actorId): array
 {
     if (!sdCreditReady()) {
-        return [false, 'Push credit isn’t available.'];
+        return [false, 'Listing credit isn’t available.'];
     }
     $pdo = Database::getInstance();
     $pdo->beginTransaction();

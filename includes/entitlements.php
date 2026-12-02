@@ -48,10 +48,10 @@ const SD_LIMIT_KEYS = [
     'biz_demand_detail'   => ['audience' => 'organization', 'label' => 'Full buyer demand',       'type' => 'bool',  'fallback' => 0],
     // 0038: paid distribution (docs/decisions/paid-distribution.md). 'launch' => 'push': hidden on /pricing and the
     // Plan pages until paid pushing launches (sdPushLaunched()); Admin → Plans always shows them.
-    'max_pushed_cars'     => ['audience' => 'broker',       'label' => 'Paid pushed cars on your desk', 'type' => 'count', 'fallback' => 0, 'launch' => 'push'],
-    'max_push_dealers'    => ['audience' => 'broker',       'label' => 'Dealerships that can push to you', 'type' => 'count', 'fallback' => 0, 'launch' => 'push'],
-    'push_control'        => ['audience' => 'broker',       'label' => 'Choose and price your pushes', 'type' => 'bool', 'fallback' => 0, 'launch' => 'push'],
-    'can_push'            => ['audience' => 'organization', 'label' => 'Push cars to brokers’ desks', 'type' => 'bool', 'fallback' => 0, 'launch' => 'push'],
+    'max_pushed_cars'     => ['audience' => 'broker',       'label' => 'Paid listings on your desk', 'type' => 'count', 'fallback' => 0, 'launch' => 'push'],
+    'max_push_dealers'    => ['audience' => 'broker',       'label' => 'Dealerships that can list on your desk', 'type' => 'count', 'fallback' => 0, 'launch' => 'push'],
+    'push_control'        => ['audience' => 'broker',       'label' => 'Choose and price your paid listings', 'type' => 'bool', 'fallback' => 0, 'launch' => 'push'],
+    'can_push'            => ['audience' => 'organization', 'label' => 'Place paid listings on brokers’ desks', 'type' => 'bool', 'fallback' => 0, 'launch' => 'push'],
 ];
 
 const SD_ACCOUNT_TYPES = ['broker', 'organization'];

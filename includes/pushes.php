@@ -78,7 +78,7 @@ function sdPushBrokerPrice(int $brokerUserId): int
 function sdPushSetPrice(int $brokerUserId, string $rand): array
 {
     if (!sdPushReady()) {
-        return [false, 'Pushing isn’t switched on yet.'];
+        return [false, 'Paid listings aren’t switched on yet.'];
     }
     if (!sdPushBrokerChooses($brokerUserId)) {
         return [false, 'Setting your own price comes with Elite.'];
@@ -91,7 +91,7 @@ function sdPushSetPrice(int $brokerUserId, string $rand): array
     Database::getInstance()->prepare("INSERT INTO broker_push_prices (user_id, price_cents) VALUES (?, ?) ON DUPLICATE KEY UPDATE price_cents = VALUES(price_cents)")
         ->execute([$brokerUserId, $cents]);
     writeAuditLog('push.price_set', 'user', $brokerUserId, ['price_cents' => $old], ['price_cents' => $cents], $brokerUserId);
-    return [true, 'Your push price is now ' . sdCreditMoney($cents) . ' per car per 30 days. Cars already on your desk keep the price they were pushed at.'];
+    return [true, 'Your listing price is now ' . sdCreditMoney($cents) . ' per car per 30 days. Cars already on your desk keep the price they were listed at.'];
 }
 
 /** A desk's live push counts: pushes on it (pending + active) and dealerships pushing to it. */
@@ -232,11 +232,11 @@ function sdPushPreview(array $ctx, array $deskIds, array $carIds): array
 {
     $out = ['ok' => false, 'message' => '', 'desks' => [], 'total_pushes' => 0, 'total_cents' => 0, 'skipped' => 0];
     if (!sdPushLaunched()) {
-        $out['message'] = 'Paid pushing isn’t live yet.';
+        $out['message'] = 'Paid listings aren’t live yet.';
         return $out;
     }
     if (!sdCreditOrgCanPush($ctx['org_id'])) {
-        $out['message'] = 'Pushing cars to brokers comes with Business Pro and Enterprise.';
+        $out['message'] = 'Placing paid listings on brokers comes with Business Pro and Enterprise.';
         return $out;
     }
     $deskIds = array_values(array_unique(array_filter(array_map('intval', $deskIds))));
@@ -246,7 +246,7 @@ function sdPushPreview(array $ctx, array $deskIds, array $carIds): array
         return $out;
     }
     if (count($deskIds) * count($carIds) > SD_PUSH_MAX_BATCH) {
-        $out['message'] = 'That’s more than ' . number_format(SD_PUSH_MAX_BATCH, 0, '.', ' ') . ' pushes in one go. Please push in smaller batches.';
+        $out['message'] = 'That’s more than ' . number_format(SD_PUSH_MAX_BATCH, 0, '.', ' ') . ' paid listings in one go. Please place them in smaller batches.';
         return $out;
     }
     $pdo = Database::getInstance();
@@ -265,7 +265,7 @@ function sdPushPreview(array $ctx, array $deskIds, array $carIds): array
         $desk = $d->fetch();
         $line = ['desk_id' => $deskId, 'name' => $desk['display_name'] ?? 'Desk #' . $deskId, 'cars' => [], 'skipped' => [], 'price_cents' => 0, 'elite' => false, 'problem' => ''];
         if (!$desk || !(int) $desk['is_active'] || !sdPushBrokerReceives((int) $desk['user_id'])) {
-            $line['problem'] = 'This desk can’t take pushes right now.';
+            $line['problem'] = 'This desk can’t take paid listings right now.';
             $out['desks'][] = $line;
             continue;
         }
@@ -278,7 +278,7 @@ function sdPushPreview(array $ctx, array $deskIds, array $carIds): array
         $dealerOn = $pdo->prepare("SELECT 1 FROM car_pushes WHERE salesdesk_id = ? AND dealer_id = ? AND status IN ('pending','active') LIMIT 1");
         $dealerOn->execute([$deskId, $ctx['dealer_id']]);
         if (!$dealerOn->fetchColumn() && $maxDeal !== null && $counts['dealers'] >= $maxDeal) {
-            $line['problem'] = 'This desk already takes pushes from ' . $maxDeal . ' dealerships, its most.';
+            $line['problem'] = 'This desk already takes paid listings from ' . $maxDeal . ' dealerships, its most.';
             $out['desks'][] = $line;
             continue;
         }
@@ -306,7 +306,7 @@ function sdPushPreview(array $ctx, array $deskIds, array $carIds): array
     }
     $out['ok'] = $out['total_pushes'] > 0;
     if (!$out['ok']) {
-        $out['message'] = 'Nothing can be pushed: every car is already on those desks, or the desks are full.';
+        $out['message'] = 'Nothing can be listed: every car is already on those desks, or the desks are full.';
     }
     return $out;
 }
@@ -373,13 +373,13 @@ function sdPushCreate(array $ctx, array $deskIds, array $carIds, int $accountId)
     writeAuditLog('push.created', 'dealer', (int) $ctx['dealer_id'], null,
         ['by' => $ctx['user_id'], 'account' => $accountId, 'on_desk' => $done, 'waiting' => $held, 'not_enough_credit' => $short, 'cents' => $spent], $ctx['user_id']);
     if ($done + $held === 0) {
-        return [false, 'Not enough credit to push. Top up, then try again.'];
+        return [false, 'Not enough credit for these paid listings. Top up, then try again.'];
     }
     $parts = [];
     if ($done) { $parts[] = $done . ' car' . ($done === 1 ? '' : 's') . ' on Pro desks now'; }
     if ($held) { $parts[] = $held . ' waiting for Elite brokers to accept (credit set aside)'; }
-    $msg = 'Pushed: ' . implode('; ', $parts) . '. ' . sdCreditMoney($spent) . ' for 30 days.';
-    if ($short) { $msg .= ' ' . $short . ' not pushed: not enough credit.'; }
+    $msg = 'Listed: ' . implode('; ', $parts) . '. ' . sdCreditMoney($spent) . ' for 30 days.';
+    if ($short) { $msg .= ' ' . $short . ' not listed: not enough credit.'; }
     if ($pv['skipped']) { $msg .= ' ' . $pv['skipped'] . ' skipped (already on the desk or desk full).'; }
     return [true, $msg];
 }
@@ -439,10 +439,10 @@ function sdPushNotifyBroker(int $brokerId, bool $elite, int $n, int $dealerId): 
     $st = Database::getInstance()->prepare("SELECT company_name FROM dealers WHERE id = ?");
     $st->execute([$dealerId]);
     $dealer = (string) ($st->fetchColumn() ?: 'A dealership');
-    $title = $elite ? $dealer . ' wants to push ' . $n . ' car' . ($n === 1 ? '' : 's') . ' to your desk'
-                    : $dealer . ' pushed ' . $n . ' car' . ($n === 1 ? '' : 's') . ' to your desk';
-    $body  = $elite ? 'Accept or decline within ' . SD_PUSH_ANSWER_DAYS . ' days. You earn your push price for each car you accept.'
-                    : 'They’re on your desk for 30 days. You earn the push fee; no commission on these cars.';
+    $title = $elite ? $dealer . ' wants to list ' . $n . ' car' . ($n === 1 ? '' : 's') . ' on your desk'
+                    : $dealer . ' placed ' . $n . ' paid listing' . ($n === 1 ? '' : 's') . ' on your desk';
+    $body  = $elite ? 'Accept or decline within ' . SD_PUSH_ANSWER_DAYS . ' days. You earn your listing price for each car you accept.'
+                    : 'They’re on your desk for 30 days. You earn the listing fee; no commission on these cars.';
     try {
         Database::getInstance()->prepare("INSERT INTO notifications (user_id, type, title, body, meta, created_at) VALUES (?, 'push', ?, ?, ?, NOW())")
             ->execute([$brokerId, $title, $body, json_encode(['link' => '/app/broker/pushes'])]);
@@ -464,13 +464,13 @@ function sdPushAccept(int $pushId, int $brokerId): array
 {
     $p = sdPushFind($pushId);
     if (!$p || (int) $p['broker_user_id'] !== $brokerId || $p['status'] !== 'pending') {
-        return [false, 'That push isn’t waiting for you.'];
+        return [false, 'That paid listing isn’t waiting for you.'];
     }
     $car = Database::getInstance()->prepare("SELECT status FROM cars WHERE id = ?");
     $car->execute([(int) $p['car_id']]);
     if ($car->fetchColumn() !== 'active') {
         sdPushClose($p, 'lapsed', 'The car is no longer for sale');
-        return [false, 'That car is no longer for sale, so the push was cancelled and the dealer’s credit returned.'];
+        return [false, 'That car is no longer for sale, so the paid listing was cancelled and the dealer’s credit returned.'];
     }
     $hold = Database::getInstance()->prepare("SELECT paid_cents, promo_cents FROM credit_holds WHERE id = ?");
     $hold->execute([(int) $p['hold_id']]);
@@ -489,7 +489,7 @@ function sdPushDecline(int $pushId, int $brokerId): array
 {
     $p = sdPushFind($pushId);
     if (!$p || (int) $p['broker_user_id'] !== $brokerId || $p['status'] !== 'pending') {
-        return [false, 'That push isn’t waiting for you.'];
+        return [false, 'That paid listing isn’t waiting for you.'];
     }
     sdPushClose($p, 'declined', 'Declined by the broker', $brokerId);
     return [true, 'Declined. The dealer’s credit has been returned.'];
@@ -532,13 +532,13 @@ function sdPushSetRenew(int $pushId, string $side, bool $renew, int $actorId, ?i
 {
     $p = sdPushFind($pushId);
     if (!$p || $p['status'] !== 'active') {
-        return [false, 'That push isn’t running.'];
+        return [false, 'That paid listing isn’t running.'];
     }
     if ($side === 'broker' && (int) $p['broker_user_id'] !== $actorId) {
-        return [false, 'That push isn’t on your desk.'];
+        return [false, 'That paid listing isn’t on your desk.'];
     }
     if ($side === 'dealer' && (int) $p['dealer_id'] !== (int) $dealerId) {
-        return [false, 'That push isn’t one of your dealership’s.'];
+        return [false, 'That paid listing isn’t one of your dealership’s.'];
     }
     if ($renew && $p['renew_stopped_by'] !== null && $p['renew_stopped_by'] !== $side) {
         return [false, $side === 'dealer' ? 'The broker stopped this one renewing; only they can turn it back on.' : 'The dealer stopped this one renewing; only they can turn it back on.'];
@@ -626,7 +626,7 @@ function sdPushLockLead(int $leadId): void
 function sdPushesRun(): array
 {
     if (!sdPushReady()) {
-        return ['Pushes: database update 0041 not run yet; nothing to do.'];
+        return ['Paid listings: database update 0041 not run yet; nothing to do.'];
     }
     $pdo = Database::getInstance();
     $n = ['lapsed' => 0, 'gone' => 0, 'renewed' => 0, 'ended' => 0];
@@ -650,11 +650,11 @@ function sdPushesRun(): array
         if (!(int) $p['renew']) {
             $why = $p['renew_stopped_by'] === 'broker' ? 'Renewal stopped by the broker' : 'Renewal stopped by the dealer';
         } elseif (!sdPushBrokerReceives((int) $p['broker_user_id'])) {
-            $why = 'The broker’s plan no longer takes pushes';
+            $why = 'The broker’s plan no longer takes paid listings';
         } else {
             $org = sdDealerOrgId((int) $p['dealer_id']);
             if (!sdCreditOrgCanPush($org)) {
-                $why = 'The dealership’s plan no longer includes pushing';
+                $why = 'The dealership’s plan no longer includes paid listings';
             }
         }
         if ($why === null) {
@@ -673,7 +673,7 @@ function sdPushesRun(): array
         sdPushClose($p, 'ended', $why);
         $n['ended']++;
     }
-    return ["Pushes: {$n['renewed']} renewed, {$n['ended']} ended at the end of their 30 days, {$n['gone']} ended (car no longer for sale), {$n['lapsed']} lapsed (no answer)."];
+    return ["Paid listings: {$n['renewed']} renewed, {$n['ended']} ended at the end of their 30 days, {$n['gone']} ended (car no longer for sale), {$n['lapsed']} lapsed (no answer)."];
 }
 
 // ── The Push cars page (dealer and exec) ─────────────────────
@@ -700,7 +700,7 @@ function sdPushPage(?array $ctx, bool $canAct, string $self, string $creditPath)
         validateCSRF();
         $action = (string) ($_POST['action'] ?? '');
         if (!$canAct) {
-            $_SESSION['flash_error'] = 'Only people who can make changes in this dealership’s workspace can push.';
+            $_SESSION['flash_error'] = 'Only people who can make changes in this dealership’s workspace can place paid listings.';
             redirect($self);
         }
         if ($action === 'review') {

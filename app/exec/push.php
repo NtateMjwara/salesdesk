@@ -18,7 +18,7 @@ requireExecVerified();
 $ctx = sdPushContext('exec', (int) $_SESSION['user_id']);
 $pp  = sdPushPage($ctx, $ctx !== null, '/app/exec/push', '/app/exec/credit');
 
-$pageTitle   = 'Push cars';
+$pageTitle   = 'Paid listings';
 $pageStyles  = ['/assets/css/push.css'];
 $pageScripts = ['/assets/js/push.js'];
 ob_start();

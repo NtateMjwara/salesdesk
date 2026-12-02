@@ -97,16 +97,16 @@ $faqs[] = ['Is SalesDesk free to use?',
         : 'Yes. Brokers and dealerships can join SalesDesk free of charge, with no card and no contract.'];
 $faqs[] = ['How does SalesDesk make money?',
     $push['live']
-        ? 'SalesDesk takes a platform fee from what brokers earn: ' . $fee . '% of commission when a sale pays out, and ' . $push['fee'] . '% of push fees when a placement is paid. Dealerships pay no fee on top. Optional paid plans add more cars, networks and network tools.'
+        ? 'SalesDesk takes a platform fee from what brokers earn: ' . $fee . '% of commission when a sale pays out, and ' . $push['fee'] . '% of listing fees when a placement is paid. Dealerships pay no fee on top. Optional paid plans add more cars, networks and network tools.'
         : 'A platform fee of ' . $fee . '% is deducted from the broker’s commission when a sale pays out. Dealerships are not charged the fee. Optional paid plans add more cars, networks and network tools.'];
 if ($push['live']) {
-    $faqs[] = ['What are push fees?',
+    $faqs[] = ['What are listing fees?',
         'Dealerships on ' . $push['push_plans'] . ', and their sales executives, can pay to put cars on the desks of ' . $push['receive_plans'] . ' brokers. '
-        . 'On a Pro desk a push costs ' . $push['price'] . ' a car per 30 days and the car goes straight on. ' . $push['elite'] . ' brokers set their own price and choose which pushes to accept. '
-        . 'The broker earns the push fee less SalesDesk’s ' . $push['fee'] . '% (' . $push['net'] . ' of a ' . $push['price'] . ' push), paid monthly once ' . $push['payout_min'] . ' or more is due. '
-        . 'A pushed car earns no commission on the desk it was pushed to.'];
-    $faqs[] = ['How do dealerships pay for pushes?',
-        'From prepaid push credit. Top up from R100 and pay online or by EFT; each push draws on your credit, and a placement renews every 30 days until you stop it. '
+        . 'On a Pro desk a paid listing costs ' . $push['price'] . ' a car per 30 days and the car goes straight on. ' . $push['elite'] . ' brokers set their own price and choose which paid listings to accept. '
+        . 'The broker earns the listing fee less SalesDesk’s ' . $push['fee'] . '% (' . $push['net'] . ' of a ' . $push['price'] . ' listing), paid monthly once ' . $push['payout_min'] . ' or more is due. '
+        . 'A paid listing earns no commission on the desk it’s listed on.'];
+    $faqs[] = ['How do dealerships pay for paid listings?',
+        'From prepaid listing credit. Top up from R100 and pay online or by EFT; each paid listing draws on your credit, and a placement renews every 30 days until you stop it. '
         . 'A business can let each sales executive spend its credit up to a monthly limit, and executives can also top up their own. Credit doesn’t expire and isn’t refunded.'];
 }
 $faqs[] = ['Do prices include VAT?', 'No. All prices are shown excluding VAT.'];
@@ -134,7 +134,7 @@ if ($hasVip) {
 $pageTitle      = 'Pricing | SalesDesk';
 $ogTitle        = 'SalesDesk pricing — free to start for brokers and dealerships';
 $ogDescription  = $push['live']
-    ? 'Start free on SalesDesk. Brokers earn commission on every sale, and on ' . $push['receive_plans'] . ' push fees from dealerships. Dealerships pay commission only on a sale, or push cars to the desks they choose.'
+    ? 'Start free on SalesDesk. Brokers earn commission on every sale, and on ' . $push['receive_plans'] . ' listing fees from dealerships. Dealerships pay commission only on a sale, or place paid listings on the desks they choose.'
     : 'Start free on SalesDesk. Brokers earn commission on every sale; dealerships pay commission only when a car sells. Paid plans add more cars, networks and VIP network tools.';
 $canonicalUrl   = (defined('SITE_URL') ? SITE_URL : '') . '/pricing';
 $shareUrl       = $canonicalUrl;
@@ -205,7 +205,7 @@ ob_start();
         <?php if ($push['live']): ?>
         <?= $isBroker
             ? 'Add cars from verified dealerships to your desk and earn commission when they sell. On ' . htmlspecialchars($push['receive_plans']) . ', dealerships also pay to put cars on your desk.'
-            : 'List your cars once. Brokers across the country bring you buyers: pay commission only on a sale, or push cars to the desks you choose.' ?>
+            : 'List your cars once. Brokers across the country bring you buyers: pay commission only on a sale, or place paid listings on the desks you choose.' ?>
         <?php else: ?>
         <?= $isBroker
             ? 'Add cars from verified dealerships to your desk, share them and earn commission when they sell.'
@@ -325,7 +325,7 @@ ob_start();
               <?php foreach ($plans as $p): ?>
               <td<?= $p['featured'] ? ' class="is-featured"' : '' ?>><?= !$isBroker ? 'None'
                   : (empty($p['cells']['max_pushed_cars']['on']) ? $fee . '% of commission'
-                  : ($fee === $push['fee'] ? $fee . '% of commission and push fees' : $fee . '% of commission, ' . $push['fee'] . '% of push fees')) ?></td>
+                  : ($fee === $push['fee'] ? $fee . '% of commission and listing fees' : $fee . '% of commission, ' . $push['fee'] . '% of listing fees')) ?></td>
               <?php endforeach; ?>
             </tr>
             <tr>

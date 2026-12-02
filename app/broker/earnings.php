@@ -154,7 +154,7 @@ if ($pushOn) {
             'amount' => (int) $pp['net_cents'] / 100, 'status' => $pp['status'], 'reference_number' => $pp['reference_number'],
             'processed_at' => $pp['processed_at'], 'scheduled_at' => $pp['created_at'], 'created_at' => $pp['created_at'],
             'bank_name' => $pp['bank_name'], 'account_number' => $pp['account_number'],
-            'for' => 'Push fees · ' . sdPushMonthLabel((string) $pp['period_month']),
+            'for' => 'Listing fees · ' . sdPushMonthLabel((string) $pp['period_month']),
         ];
     }
     usort($payouts, static fn($a, $b) => strcmp((string) $b['created_at'], (string) $a['created_at']));
@@ -247,14 +247,14 @@ ob_start();
         : ($shortBy <= 0 ? 'In the payout prepared on ' . $nextRun
                          : sdPushMoney($shortBy) . ' more to reach the ' . sdPushMoney(SD_PUSH_PAYOUT_MIN_CENTS) . ' minimum. It carries over until then.'); ?>
 <section class="be-section" id="push" aria-labelledby="bePush">
-  <h2 class="ui-section-title" id="bePush">Push fees</h2>
+  <h2 class="ui-section-title" id="bePush">Listing fees</h2>
   <?php if ($pushSum['failed'] > 0): ?>
   <div class="alert alert-error be-alert" role="alert">
     <i class="fa-solid fa-circle-exclamation alert-icon" aria-hidden="true"></i>
-    <div><strong>A push fee payout of <?= $e(sdPushMoney($pushSum['failed'])) ?> didn’t go through.</strong> Check your bank account below; SalesDesk pays it again once it’s right. <a href="#bank">Check it now</a></div>
+    <div><strong>A listing fee payout of <?= $e(sdPushMoney($pushSum['failed'])) ?> didn’t go through.</strong> Check your bank account below; SalesDesk pays it again once it’s right. <a href="#bank">Check it now</a></div>
   </div>
   <?php endif; ?>
-  <section class="be-summary" aria-label="Push fees summary">
+  <section class="be-summary" aria-label="Listing fees summary">
     <div class="be-summary__main">
       <span class="be-summary__label">Earned, not paid yet</span>
       <span class="be-summary__amount"><?= $e(sdPushMoney($pushSum['unpaid'])) ?></span>
@@ -264,7 +264,7 @@ ob_start();
       <?php endif; ?>
     </div>
     <div class="be-summary__side">
-      <span class="be-summary__label">Push fees paid to you</span>
+      <span class="be-summary__label">Listing fees paid to you</span>
       <span class="be-summary__paid"><?= $e(sdPushMoney($pushSum['paid'])) ?></span>
       <span class="be-summary__sub"><?= (int) $pushSum['paid_n'] ?> payout<?= (int) $pushSum['paid_n'] === 1 ? '' : 's' ?> all time</span>
     </div>
@@ -274,8 +274,8 @@ ob_start();
     pays what you earned up to the end of the previous month into your bank account, when it’s
     <?= $e(sdPushMoney(SD_PUSH_PAYOUT_MIN_CENTS)) ?> or more; less carries over to the next month.</p>
   <?php if (empty($pushMonths)): ?>
-  <?= sdUiEmpty('No push fees yet', 'When a dealership pushes a car to your desk, what you earn shows here.',
-      [['See pushed cars', '/app/broker/pushes', 'secondary']], 'fa-solid fa-coins') ?>
+  <?= sdUiEmpty('No listing fees yet', 'When a dealership places a paid listing on your desk, what you earn shows here.',
+      [['See paid listings', '/app/broker/pushes', 'secondary']], 'fa-solid fa-coins') ?>
   <?php else: ?>
   <div class="ui-table-wrap">
     <table class="ui-table">
@@ -357,7 +357,7 @@ ob_start();
           <?= sdUiField('Account number', '<input class="ui-input" type="text" id="account_number" name="account_number" required maxlength="20" inputmode="numeric" autocomplete="off" placeholder="Digits only" value="' . $e($val('account_number')) . '">', 'account_number', $bankAccount ? 'Enter the full number again to change it.' : '') ?>
           <?= sdUiField('Branch code', '<input class="ui-input" type="text" id="branch_code" name="branch_code" required maxlength="6" inputmode="numeric" placeholder="e.g. 250655" value="' . $e($val('branch_code')) . '">', 'branch_code') ?>
         </div>
-        <p class="ui-field__help"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Used only to pay your commission<?= $pushOn ? ' and push fees' : '' ?>. Never shared.</p>
+        <p class="ui-field__help"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Used only to pay your commission<?= $pushOn ? ' and listing fees' : '' ?>. Never shared.</p>
         <div class="ui-card__actions"><button class="ui-btn ui-btn--primary" type="submit"><i class="fa-solid fa-check" aria-hidden="true"></i><span>Save bank account</span></button></div>
       </form>
     </details>

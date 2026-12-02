@@ -51,7 +51,7 @@ $payments   = sdStitchRecentPayments(30);
 $events     = sdStitchRecentEvents(30);
 $pfLeft     = sdBillingReady() ? (int) Database::getInstance()->query("SELECT COUNT(*) FROM subscriptions WHERE provider = 'payfast' AND current_period_end > NOW()")->fetchColumn() : 0;
 $e          = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES);
-$purposeLbl = ['topup' => 'Push credit', 'invoice' => 'Enterprise invoice', 'commission' => 'Commission invoice'];
+$purposeLbl = ['topup' => 'Listing credit', 'invoice' => 'Enterprise invoice', 'commission' => 'Commission invoice'];
 
 ob_start();
 ?>
@@ -116,7 +116,7 @@ ob_start();
 
 <h2 class="ui-section-title">Online payments</h2>
 <?php if (!$payments): ?>
-<?= sdUiEmpty('None yet', 'Push credit top-ups, Enterprise invoices and commission invoices paid through Stitch show here.', [], 'fa-solid fa-money-bill-transfer') ?>
+<?= sdUiEmpty('None yet', 'Listing credit top-ups, Enterprise invoices and commission invoices paid through Stitch show here.', [], 'fa-solid fa-money-bill-transfer') ?>
 <?php else: ?>
 <div class="ui-table-wrap adm-gap">
   <table class="ui-table">

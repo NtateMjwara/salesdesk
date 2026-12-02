@@ -118,8 +118,8 @@ c/                    legacy /c/ redirect shims only
   menus, flush panels; `$navMode` is ignored), vehicle lists and labels only from `includes/vehicle_taxonomy.php`,
   car-search controls only from `views/partials/filter-fields.php`, section "see all" links as the ghost pill,
   thousands separated by a space, WCAG AA contrast. Every font size, colour and radius is a token (Admin → Public
-  UI kit shows them all); FAQs through `views/partials/faq.php`; the how-it-works pages share `hiw.css` (the dark
-  theme); code one page uses lives in that page's file, not `public.js` / `public.css`; `browse.css` is opt-in
+  UI kit shows them all); FAQs through `views/partials/faq.php`; the dealer and sales exec how-it-works pages share `hiw.css` (the dark
+  theme), the broker page has its own light layout (`how-it-works-brokers.css`); code one page uses lives in that page's file, not `public.js` / `public.css`; `browse.css` is opt-in
   (`$includeBrowseCss`).
 - **What buyers see** (Sfiso, 2 Dec 2026): no commission on any public page or public API response (trade accounts
   only in `api/cars/search.php`); no broker phone or WhatsApp on desks (buyers enquire on a car, which makes the lead);
@@ -179,7 +179,8 @@ names, self-hosted icons), phase 2 (buyer search in `includes/buyer_search.php`,
 phase 3 (price context, WhatsApp-first enquiry, 0035) and phase 4 (Compare up to 3 cars, emailed comparisons, car requests
 with a daily digest, 0036) are built, plus **buyer demand** for dealers and brokers (`includes/buyer_demand.php`, 0037:
 Free sees the top 3 groups, paid plans the full report, groups under 3 buyers never shown).
-**Paid distribution** (`docs/decisions/paid-distribution.md`): decided; step 1 built (0038: Elite plan, not offered until
+**Paid distribution** (`docs/decisions/paid-distribution.md`): decided; **people see "paid listings", never "pushes"**
+(listing fees, listing credit, listing price; code and URLs keep `push`); step 1 built (0038: Elite plan, not offered until
 launch; push plan settings; Enterprise R4 500) and step 2 (0039: reach badges, `includes/reach.php`, Admin → Reach
 checks, nightly job) and step 3 (0040: push credit, `includes/credit.php`, EFT top-up invoices, exec limits,
 Admin → Push credit) and step 4 (0041: pushing, `includes/pushes.php`, Push cars / Pushed cars pages, hourly renewals,

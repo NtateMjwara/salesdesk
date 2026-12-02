@@ -184,14 +184,14 @@ function sdPricingFeature(string $key, ?int $value): array
                                   : ($value === 0 ? 'No broker network' : 'Up to ' . $n . ' broker' . ($value === 1 ? '' : 's') . ' in your network'), 'fa-people-group'],
         'can_invite_brokers'  => [$on ? 'Invite brokers to your network' : 'Brokers apply to join your network', 'fa-envelope-open-text'],
         'vip_perks'           => [$on ? 'VIP network perks' : 'No VIP network perks', 'fa-crown'],
-        'max_pushed_cars'     => [$value === null ? 'Dealers pay to push unlimited cars to your desk'
+        'max_pushed_cars'     => [$value === null ? 'Dealers pay to list unlimited cars on your desk'
                                   : ($value === 0 ? 'Commission-based: earn when a car on your desk sells'
-                                  : 'Dealers pay to push up to ' . $n . ' cars to your desk (50c a car per 30 days)'), 'fa-bullhorn'],
-        'max_push_dealers'    => [$value === null ? 'Any number of dealerships can push to you'
-                                  : 'Up to ' . $n . ' dealership' . ($value === 1 ? '' : 's') . ' can push to you', 'fa-store'],
-        'push_control'        => [$on ? 'Set your own push price, choose what you accept, listed first'
-                                  : 'Fixed push price, pushed cars go straight on your desk', 'fa-sliders'],
-        'can_push'            => [$on ? 'Push cars to brokers’ desks (paid per car)' : 'No paid pushing', 'fa-paper-plane'],
+                                  : 'Dealers pay to list up to ' . $n . ' cars on your desk (50c a car per 30 days)'), 'fa-bullhorn'],
+        'max_push_dealers'    => [$value === null ? 'Any number of dealerships can list on your desk'
+                                  : 'Up to ' . $n . ' dealership' . ($value === 1 ? '' : 's') . ' can list on your desk', 'fa-store'],
+        'push_control'        => [$on ? 'Set your own listing price, choose what you accept, listed first'
+                                  : 'Fixed listing price, paid listings go straight on your desk', 'fa-sliders'],
+        'can_push'            => [$on ? 'Place paid listings on brokers’ desks (paid per car)' : 'No paid listings', 'fa-paper-plane'],
         'demand_detail', 'biz_demand_detail'
                               => [$on ? 'Full buyer demand: by province, make and budget' : 'Buyer demand: the top 3 searches', 'fa-chart-line'],
         default               => [(SD_LIMIT_KEYS[$key]['label'] ?? $key) . ': ' . sdLimitText($value, $key), 'fa-check'],

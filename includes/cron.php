@@ -114,8 +114,8 @@ const SD_CRON_JOBS = [
         'log'    => 'reach.log',
     ],
     'pushes_hourly' => [
-        'label'  => 'Pushes (hourly)',
-        'what'   => 'Renews pushed cars whose 30 days are up (from the same credit), ends them when renewal is off, credit runs out or the car is no longer for sale, and lapses Elite pushes not answered within 3 days (credit returned).',
+        'label'  => 'Paid listings (hourly)',
+        'what'   => 'Renews paid listings whose 30 days are up (from the same credit), ends them when renewal is off, credit runs out or the car is no longer for sale, and lapses Elite paid listings not answered within 3 days (credit returned).',
         'script' => 'cron/pushes-hourly.php',
         'cron'   => '7 * * * *',
         'when'   => 'Every hour at :07',
@@ -124,8 +124,8 @@ const SD_CRON_JOBS = [
         'log'    => 'pushes.log',
     ],
     'push_payouts_monthly' => [
-        'label'  => 'Push fee payouts (monthly)',
-        'what'   => 'On the 1st, schedules a payout for every broker with R500 or more in push fees earned by the end of last month (after the 10% fee). Smaller balances carry over; brokers without a bank account are reminded. Superadmins then pay them in Admin → Payouts.',
+        'label'  => 'Listing fee payouts (monthly)',
+        'what'   => 'On the 1st, schedules a payout for every broker with R500 or more in listing fees earned by the end of last month (after the 10% fee). Smaller balances carry over; brokers without a bank account are reminded. Superadmins then pay them in Admin → Payouts.',
         'script' => 'cron/push-payouts-monthly.php',
         'cron'   => '40 5 1 * *',
         'when'   => 'Monthly, 1st at 05:40',

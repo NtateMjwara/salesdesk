@@ -71,7 +71,11 @@ condition, price, make, body type tiles, year, mileage, fuel, transmission, driv
 - Fonts: Sora (headings, `--font-d`), DM Sans (text, `--sans`), DM Mono (labels, `--mono`) on every public page.
 
 ## 4b. How-it-works pages: the dark theme (phase 4, 2 Dec 2026)
-- One stylesheet for all three, `assets/css/hiw.css` (`.hiw-*`), inside `<div class="hiw-page">`. It replaced
+- **Brokers is the exception since 2 Dec 2026** (branch `claude/broker-hiw`): Sfiso's mockup, a light layout (soft
+  grey and white sections, two ink bands, cards with three ticks) in `assets/css/how-it-works-brokers.css` (`.hwb-*`,
+  inside `<div class="hwb-page">`), on the site's own orange and fonts, with green for earnings. Calculator in
+  `assets/js/how-it-works-brokers.js`.
+- One stylesheet for the other two, `assets/css/hiw.css` (`.hiw-*`), inside `<div class="hiw-page">`. It replaced
   `how-it-works-brokers.css` / `how-it-works-dealers.css` (near twins, `.bpv2-` / `.dpv2-`) and the sales exec
   page's ~185 inline styles.
 - **The dark look is a theme of the shared system** (Sfiso, 2 Dec 2026): ink hero and bands, amber highlights, white

@@ -52,12 +52,12 @@ $fmt      = static fn(int $c): string => sdCreditMoney($c);
 
 ob_start();
 ?>
-<?= sdUiPageHeader('Pushed *cars*', 'Cars dealerships pay to put on your desk. You earn the push fee (less SalesDesk’s 10%); there’s no commission on these cars.') ?>
+<?= sdUiPageHeader('Paid *listings*', 'Cars dealerships pay to put on your desk. You earn the listing fee (less SalesDesk’s 10%); there’s no commission on these cars.') ?>
 
 <?php if (!$ready || !$launched): ?>
-<?= sdUiEmpty('Pushing isn’t live yet', 'When it is, dealerships can pay to put their cars on your desk.', [], 'fa-solid fa-paper-plane') ?>
+<?= sdUiEmpty('Paid listings aren’t live yet', 'When it is, dealerships can pay to put their cars on your desk.', [], 'fa-solid fa-paper-plane') ?>
 <?php elseif (!$receives && !$counts['active'] && !$counts['ended']): ?>
-<?= sdUiEmpty('Pushed cars come with Pro and Elite', 'On Pro, dealerships pay 50c per car per 30 days to put cars on your desk. On Elite you set your own price and choose what to accept.', [['See plans', '/app/broker/plan']], 'fa-solid fa-paper-plane') ?>
+<?= sdUiEmpty('Paid listings come with Pro and Elite', 'On Pro, dealerships pay 50c per car per 30 days to put cars on your desk. On Elite you set your own price and choose what to accept.', [['See plans', '/app/broker/plan']], 'fa-solid fa-paper-plane') ?>
 <?php else: ?>
 
 <div class="ui-stats">
@@ -68,10 +68,10 @@ ob_start();
 </div>
 
 <?php if ($chooses): ?>
-<?= sdUiCard('Your *push price*',
+<?= sdUiCard('Your *listing price*',
     '<form method="post" action="' . $self . '"><input type="hidden" name="csrf_token" value="' . htmlspecialchars($csrf) . '"><input type="hidden" name="action" value="price">'
     . sdUiField('Rand per car per 30 days', '<input class="ui-input" id="ppPrice" name="price" inputmode="decimal" required maxlength="6" value="' . htmlspecialchars(rtrim(rtrim(number_format($price / 100, 2, '.', ''), '0'), '.')) . '">', 'ppPrice',
-        'Between ' . $fmt(SD_PUSH_MIN_PRICE) . ' and ' . $fmt(SD_PUSH_MAX_PRICE) . '. New pushes use it; cars already on your desk keep their price.')
+        'Between ' . $fmt(SD_PUSH_MIN_PRICE) . ' and ' . $fmt(SD_PUSH_MAX_PRICE) . '. New paid listings use it; cars already on your desk keep their price.')
     . sdUiButton('Save price', null, 'secondary', 'fa-solid fa-check', ['type' => 'submit']) . '</form>', '', 'push-price push-card') ?>
 <?php endif; ?>
 
@@ -79,11 +79,11 @@ ob_start();
     'pending' => $chooses || $counts['pending'] ? ['label' => 'Waiting', 'href' => $self . '?view=pending', 'count' => $counts['pending'], 'alert' => $counts['pending'] > 0] : null,
     'active'  => ['label' => 'On your desk', 'href' => $self . '?view=active', 'count' => $counts['active']],
     'ended'   => ['label' => 'Ended', 'href' => $self . '?view=ended'],
-]), $view, 'Pushed cars') ?>
+]), $view, 'Paid listings') ?>
 
 <?php if (!$list): ?>
-<?= sdUiEmpty(['pending' => 'Nothing waiting', 'active' => 'No pushed cars on your desk', 'ended' => 'Nothing ended yet'][$view],
-    ['pending' => 'When a dealership pushes cars to your desk, accept or decline them here.', 'active' => 'Cars dealerships push to your desk show here with the date they renew.', 'ended' => 'Declined, lapsed and ended pushes show here.'][$view],
+<?= sdUiEmpty(['pending' => 'Nothing waiting', 'active' => 'No paid listings on your desk', 'ended' => 'Nothing ended yet'][$view],
+    ['pending' => 'When a dealership places paid listings on your desk, accept or decline them here.', 'active' => 'Paid listings on your desk show here with the date they renew.', 'ended' => 'Declined, lapsed and ended paid listings show here.'][$view],
     [], 'fa-solid fa-paper-plane') ?>
 <?php else: ?>
 
@@ -137,6 +137,6 @@ ob_start();
 <?php endif; ?>
 <?php
 $pageContent = ob_get_clean();
-$pageTitle   = 'Pushed cars';
+$pageTitle   = 'Paid listings';
 $pageStyles  = ['/assets/css/push.css'];
 require_once '../../views/layout-app.php';

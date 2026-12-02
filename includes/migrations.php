@@ -43,11 +43,11 @@ const SD_MIGRATIONS = [
     '0035_enquiry_channel.sql'              => 'Buyer enquiries: record WhatsApp enquiries, and fast similar-car lookups for price context',
     '0036_car_requests.sql'                 => 'Car requests: buyers get an email when a matching car is listed (confirmed by email)',
     '0037_buyer_demand.sql'                 => 'Buyer demand: plan setting for the full report (paid plans) vs the top 3 (Free)',
-    '0038_paid_distribution_plans.sql'      => 'Paid distribution step 1: the Elite plan (not offered yet), push settings per plan, Enterprise R4 500',
+    '0038_paid_distribution_plans.sql'      => 'Paid distribution step 1: the Elite plan (not offered yet), paid listing settings per plan, Enterprise R4 500',
     '0039_reach_badges.sql'                 => 'Paid distribution step 2: brokers\' social accounts and Silver / Gold / Platinum reach badges',
-    '0040_push_credit.sql'                  => 'Paid distribution step 3: push credit for businesses and execs (EFT top-ups, statements, exec limits)',
-    '0041_pushes.sql'                       => 'Paid distribution step 4: pushing cars to brokers\' desks (placements, renewals, no commission on pushed cars)',
-    '0042_push_payouts.sql'                 => 'Paid distribution step 5: brokers\' push earnings (after the 10% fee) and monthly payouts from R500',
+    '0040_push_credit.sql'                  => 'Paid distribution step 3: listing credit for businesses and execs (EFT top-ups, statements, exec limits)',
+    '0041_pushes.sql'                       => 'Paid distribution step 4: placing paid listings on brokers\' desks (placements, renewals, no commission on paid listings)',
+    '0042_push_payouts.sql'                 => 'Paid distribution step 5: brokers\' listing fee earnings (after the 10% fee) and monthly payouts from R500',
     '0043_stitch.sql'                       => 'Payments move to Stitch: pay invoices and top-ups online, monthly card subscriptions (PayFast kept for existing subscribers)',
 ];
 

@@ -24,6 +24,7 @@ migration numbers) and what's still open.
 | `decisions/desk-org-seo.md` | Attribution, desk/org titles, directory and hubs, canonical and noindex rules |
 | `decisions/public-ux-system.md` | Public site CSS layers, components, partials, JS hooks |
 | `decisions/brand-importers.md` | Brand importers per dealership: Motus, Westvaal (how each source works, the rules they share) |
+| `decisions/broker-stock-emails.md` | The Monday email of new cars for brokers' desks, opt-out, and how sold cars leave desks |
 
 **Keeping them current:** when a feature ships, update its decision doc (status, migration, open items) in the same
 branch. Note that `desk-org-seo.md` and the older parts of `superadmin.md` predate the November business-org model.

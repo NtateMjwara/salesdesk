@@ -49,6 +49,9 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
       the privacy policy wording.
 
 ## Cleanup
+- [ ] `sendEmail()` in `includes/mailer.php` uses `PHPMailer::ENCRYPTION_SMIME`, which doesn't exist: with
+      `SMTP_SECURE = 'ssl'` every email would fail. Fine while the server uses `'tls'`. Should be `ENCRYPTION_SMTPS`
+      (the weekly stock email already uses that).
 
 - [x] Duplicate copies removed (UX phase 1): `app/exec/*(001).php`, `settings002.php`, `dashboard1.php`,
       `api/leads/submit1.php`. Delete them on the server too.

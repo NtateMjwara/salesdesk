@@ -82,6 +82,17 @@ const SD_CRON_JOBS = [
         'log'    => 'westvaal-nightly.log',
         'long'   => true,
     ],
+    'broker_stock_weekly' => [
+        'label'  => 'Broker stock email (weekly)',
+        'what'   => 'Emails each broker the new cars of the past week at the dealerships they work with, and how many desk cars sold. Hourly on Mondays from 07:00: waits while an import is still running, sends up to 150 per run, and never emails a broker twice in a week.',
+        'script' => 'cron/broker-stock-weekly.php',
+        'cron'   => '0 7-17 * * 1',
+        'when'   => 'Mondays, hourly 07:00–17:00',
+        'every'  => 10080,
+        'lock'   => 'sd_cron_broker_stock_weekly',
+        'log'    => 'broker-stock-weekly.log',
+        'long'   => true,
+    ],
 ];
 const SD_CRON_KEEP_DAYS = 90;
 const SD_CRON_OUTPUT_MAX = 60000;   // characters kept per run
@@ -130,6 +141,9 @@ function sdCronJobWork(string $job, string $operator): array
         case 'westvaal_nightly':
             require_once $inc . '/westvaal.php';
             return sdWestvaalNightlyRun($operator);
+        case 'broker_stock_weekly':
+            require_once $inc . '/stock_digest.php';
+            return sdStockDigestRun($operator);
     }
     throw new InvalidArgumentException("Unknown job: {$job}");
 }

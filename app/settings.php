@@ -16,6 +16,7 @@ require_once '../includes/database.php';
 require_once '../includes/functions.php';
 require_once '../includes/csrf.php';
 require_once '../includes/ui.php';   // UX phase 3: shared components
+require_once '../includes/stock_digest.php';   // 0031: weekly stock email on/off
 
 applyCachePolicy('auth');
 requireLogin();
@@ -57,7 +58,9 @@ $deskId = (int) $data['desk_id'];
 
 // UX phase 3: messages show as the app's toast (saved) or inline banner (problem), from layout-app.php.
 $explicitSection = isset($_GET['section']);
-$section = in_array($_GET['section'] ?? '', ['profile', 'desk'], true) ? $_GET['section'] : 'profile';
+$emailPrefs = sdStockDigestPrefs($userId);   // null before 0031: the Emails section stays hidden
+$sections   = $emailPrefs !== null ? ['profile', 'desk', 'emails'] : ['profile', 'desk'];
+$section = in_array($_GET['section'] ?? '', $sections, true) ? $_GET['section'] : 'profile';
 
 // ── POST handler ──────────────────────────────────────────────
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -158,6 +161,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect('/app/settings?section=desk');
     }
 
+    // ── 0031: weekly new-stock email on / off ─────────────────
+    if ($action === 'stock_email') {
+        [$ok, $msg] = sdStockDigestSetOptOut($userId, ($_POST['choice'] ?? '') !== 'on', 'settings');
+        $_SESSION[$ok ? 'flash_ok' : 'flash_error'] = $msg;
+        redirect('/app/settings?section=emails');
+    }
+
     // ── Rename slug (D-02) ────────────────────────────────────
     if ($action === 'rename_slug') {
         $newSlug = strtolower(trim($_POST['new_slug'] ?? ''));
@@ -207,6 +217,12 @@ $navItems = [
     'desk'     => ['label' => 'Your desk', 'icon' => 'fa-solid fa-id-card', 'sub' => (string) $data['display_name'], 'href' => '/app/settings?section=desk'],
     'password' => ['label' => 'Password', 'icon' => 'fa-solid fa-key', 'sub' => 'We email you a link to set a new one', 'href' => '/auth/reset_password'],
 ];
+
+if ($emailPrefs !== null) {   // 0031: shown once the migration has run
+    $navItems = array_slice($navItems, 0, 2, true)
+        + ['emails' => ['label' => 'Emails', 'icon' => 'fa-solid fa-envelope', 'sub' => 'Weekly new-stock email: ' . ($emailPrefs['opted_out'] ? 'off' : 'on'), 'href' => '/app/settings?section=emails']]
+        + $navItems;
+}
 
 ob_start();
 if ($section === 'profile'):
@@ -263,11 +279,23 @@ elseif ($section === 'desk'):
       </form>
     <?php
     echo sdUiCard('Your desk *link*', ob_get_clean());
+elseif ($section === 'emails'):
+    $stockOn = !$emailPrefs['opted_out'];
+    $lastSent = $emailPrefs['last_sent_at'] ? date('j M Y', strtotime((string) $emailPrefs['last_sent_at'])) : '';
+    echo sdUiCard('Weekly *new stock*',
+        '<p class="ui-card__sub">Every Monday morning we email you the cars that came in that week at the dealerships you work with '
+        . '(the ones you have cars from, and your networks’ dealerships), and how many of your desk cars sold. Until you have any, it lists what’s new on the whole Marketplace. Sold cars leave your public desk by themselves.</p>'
+        . '<div class="ui-card__actions">' . sdUiPill($stockOn ? 'active' : 'paused', $stockOn ? 'On' : 'Off')
+        . sdUiPostButton($stockOn ? 'Turn off' : 'Turn on', ['csrf_token' => $csrf, 'action' => 'stock_email', 'choice' => $stockOn ? 'off' : 'on'],
+            $stockOn ? 'secondary' : 'primary', $stockOn ? 'fa-solid fa-bell-slash' : 'fa-solid fa-bell')
+        . '</div>'
+        . '<p class="ui-field__help">' . ($lastSent !== '' ? 'Last sent ' . $e($lastSent) . '. ' : '')
+        . 'Lead, sale and payout emails always arrive; this is the only one you can switch off.</p>');
 endif;
 $sectionHtml = ob_get_clean();
 
 ob_start();
-echo sdUiPageHeader('Your *settings*', 'Your profile and your desk, as buyers see them.');
+echo sdUiPageHeader('Your *settings*', 'Your profile, your desk and your emails.');
 echo sdUiSettings($navItems, $section, $explicitSection, $sectionHtml, '/app/settings');
 $pageContent = ob_get_clean();
 require_once '../views/layout-app.php';

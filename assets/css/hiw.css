@@ -1,7 +1,8 @@
 /**
- * SalesDesk — How it works (dealers, sales execs): one shared stylesheet, Dec 2026 (phase 4).
- * The broker page moved to its own light layout (how-it-works-brokers.css, branch claude/broker-hiw); its rules
- * here (calculator, storefront mock, paid listing plans, who-it's-for) were removed.
+ * SalesDesk — How it works for sales executives: the dark theme, Dec 2026 (phase 4).
+ * Brokers and dealerships moved to the shared light components (assets/css/hw.css + includes/hiw_ui.php,
+ * branches claude/broker-hiw and claude/dealer-hiw) and their rules here were removed. When the sales exec page
+ * moves too, this file can be deleted.
  *
  * Replaces how-it-works-brokers.css and how-it-works-dealers.css (near twins with .bpv2- / .dpv2- prefixes)
  * and the sales exec page's ~185 inline styles. Page wrapper: <div class="hiw-page">.
@@ -62,17 +63,6 @@
 .hiw-hero-sub { font-size: var(--fs-md); color: var(--hiw-on-ink); line-height: 1.7; margin-bottom: 1.8rem; max-width: 520px; }
 .hiw-hero-actions, .hiw-cta-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 .hiw-hero-visual { width: 100%; }
-.hiw-stage svg { width: 100%; height: auto; display: block; max-width: 500px; margin: 0 auto; }
-
-/* The strip under the hero text: "No stock · No premises …" (brokers), "List → Share → Sell" (dealers) */
-.hiw-strip {
-  display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2) 20px; margin-bottom: 1.8rem;
-  font-family: var(--mono); font-size: var(--fs-xs); color: var(--hiw-on-ink-2);
-}
-.hiw-strip b { color: var(--hiw-amber); font-weight: 600; }
-.hiw-strip--flow { gap: var(--sp-2) 0; }
-.hiw-strip--flow b { color: #fff; }
-.hiw-arrow { color: var(--hiw-amber); margin: 0 10px; font-weight: 600; }
 
 /* Ticks under the hero buttons (sales execs) */
 .hiw-ticks { display: flex; flex-wrap: wrap; gap: var(--sp-2) 18px; margin-top: 1.4rem; font-size: var(--fs-xs); color: var(--hiw-on-ink); }
@@ -91,24 +81,15 @@
 .hiw-band-card i { color: var(--hiw-amber); font-size: var(--fs-lg); display: block; margin-bottom: 10px; }
 .hiw-band-card strong { display: block; color: #fff; font-family: var(--font-d); font-size: var(--fs-md); font-weight: 600; margin-bottom: 4px; }
 .hiw-band-card span { font-size: var(--fs-sm); color: var(--hiw-on-ink-2); line-height: 1.6; }
-.hiw-channels { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: 1.4rem; }
-.hiw-channels span { font-size: var(--fs-xs); font-family: var(--mono); color: var(--hiw-on-ink-2); border: 1px solid var(--hiw-ink-line); border-radius: var(--r-full); padding: 5px 12px; }
-.hiw-strike { text-decoration: line-through; text-decoration-color: rgba(255, 255, 255, .3); }
 
 /* ───────── Content sections ───────── */
 .hiw-section { padding: 3.4rem 0; }
 .hiw-section-tight { padding: 2.6rem 0; }
 .hiw-kicker-light { font-family: var(--mono); font-size: var(--fs-2xs); letter-spacing: .14em; text-transform: uppercase; color: var(--faint); margin-bottom: .9rem; }
 .hiw-title { font-size: var(--fs-2xl); font-weight: 600; color: var(--hiw-ink); max-width: 620px; margin-bottom: .9rem; }
-.hiw-title.hiw-title-sm { font-size: var(--fs-xl); }
+
 .hiw-lead { font-size: var(--fs-md); color: var(--muted); max-width: 640px; line-height: 1.75; margin-bottom: 1.6rem; display: block; }
 .hiw-divider { border: none; border-top: 1px solid var(--border); max-width: 1080px; margin: 0 auto; }
-
-/* ───────── Chips ───────── */
-.hiw-chip-field { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 1.6rem; }
-.hiw-chip { display: inline-flex; align-items: center; gap: 7px; font-size: var(--fs-sm); font-weight: 500; color: var(--hiw-ink); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-full); padding: 9px 15px; }
-.hiw-chip-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--hiw-amber-deep); flex-shrink: 0; }
-.hiw-chip.hiw-ghost { color: var(--faint); border-style: dashed; background: transparent; }
 
 /* ───────── Numbered steps ───────── */
 .hiw-flow-list { display: flex; flex-direction: column; margin-top: 1.6rem; }
@@ -140,24 +121,7 @@
 .hiw-sd .hiw-compare-list li { color: rgba(255, 255, 255, .8); }
 .hiw-compare-list li::before { content: "—"; margin-right: var(--sp-2); opacity: .5; }
 .hiw-compare-list--check li::before { content: "✓"; opacity: 1; color: var(--hiw-amber); font-weight: 700; }
-.hiw-single-dot, .hiw-many-dots { margin-top: 1.1rem; height: 26px; }
-.hiw-single-dot span { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--faint); }
-.hiw-many-dots span { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--hiw-amber); margin-right: 6px; }
 
-/* ───────── Layer diagram (dealers) ───────── */
-.hiw-layer-stack { margin-top: 1.8rem; display: flex; flex-direction: column-reverse; gap: 6px; }
-.hiw-layer { border-radius: var(--r-md); padding: 1rem 1.3rem; display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); }
-.hiw-l-left { display: flex; align-items: center; gap: var(--sp-3); }
-.hiw-l-tag { font-family: var(--mono); font-size: var(--fs-2xs); letter-spacing: .08em; padding: 3px var(--sp-2); border-radius: var(--r-xs); flex-shrink: 0; }
-.hiw-l-name { font-size: var(--fs-md); font-weight: 600; }
-.hiw-l-desc { font-size: var(--fs-sm); opacity: .8; }
-.hiw-l1 { background: var(--hiw-ink); color: #fff; width: 100%; }
-.hiw-l1 .hiw-l-tag { background: rgba(255, 255, 255, .12); color: #fff; }
-.hiw-l2 { background: var(--hiw-ink-soft); color: #fff; width: 86%; align-self: center; }
-.hiw-l2 .hiw-l-tag { background: rgba(255, 255, 255, .14); color: #fff; }
-.hiw-l3 { background: var(--hiw-amber); color: var(--hiw-ink); width: 60%; align-self: center; }
-.hiw-l3 .hiw-l-tag { background: rgba(11, 18, 32, .15); color: var(--hiw-ink); }
-.hiw-layer-caption { font-size: var(--fs-sm); color: var(--faint); margin-top: 1rem; max-width: 480px; }
 .hiw-title + .hiw-mock { margin-top: 1.6rem; }
 
 /* ───────── Mock screens (an illustration of a desk or a dashboard) ───────── */
@@ -206,31 +170,10 @@
 .hiw-track-step strong { font-size: var(--fs-md); font-weight: 600; color: var(--hiw-ink); }
 .hiw-track-step span { font-size: var(--fs-sm); color: var(--muted); line-height: 1.6; }
 
-/* ───────── Cost table ───────── */
-.hiw-cost-table { width: 100%; border: 1px solid var(--border); border-radius: var(--r-md); overflow: hidden; margin-top: 1.6rem; border-collapse: separate; border-spacing: 0; }
-.hiw-cost-table td { padding: 13px 18px; font-size: var(--fs-sm); border-bottom: 1px solid var(--border); }
-.hiw-cost-table tr:last-child td { border-bottom: none; }
-.hiw-cost-table tr:nth-child(odd) td { background: var(--white); }
-.hiw-cost-table tr:nth-child(even) td { background: var(--bg); }
-.hiw-cost-label { color: var(--muted); width: 46%; }
-.hiw-cost-val { color: var(--hiw-ink); font-weight: 600; }
-.hiw-cost-val.hiw-green { color: var(--green); }
-
-/* ───────── Trust pills and notes ───────── */
-.hiw-trust-strip { display: flex; gap: var(--sp-2); flex-wrap: wrap; margin-top: 1.5rem; margin-bottom: 1rem; }
-.hiw-trust-pill { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-xs); font-weight: 600; color: var(--green); background: var(--gr-bg); border: 1px solid var(--gr-b); border-radius: var(--r-full); padding: 6px 12px; }
-.hiw-trust-pill svg { width: 12px; height: 12px; stroke: var(--green); fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
 .hiw-attr-note { font-size: var(--fs-sm); color: var(--muted); line-height: 1.75; margin-top: 1rem; background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-md); padding: 1.1rem 1.3rem; }
 .hiw-attr-note--icon { display: flex; gap: 10px; align-items: flex-start; }
 .hiw-attr-note--icon > i { color: var(--hiw-amber-deep); margin-top: 4px; flex-shrink: 0; }
 .hiw-attr-note a { color: var(--p); font-weight: 600; }
-/* ───────── Paid listings (dealers page) ───────── */
-.hiw-push-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--sp-3); margin-top: 1.4rem; }
-.hiw-push-card { background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-md); padding: .9rem 1rem; }
-.hiw-push-card { padding: 1.1rem 1.2rem; display: flex; flex-direction: column; gap: 4px; }
-.hiw-push-tag { font-family: var(--mono); font-size: var(--fs-2xs); color: var(--hiw-amber-text); text-transform: uppercase; letter-spacing: .08em; }
-.hiw-push-card strong { font-family: var(--font-d); font-size: var(--fs-lg); font-weight: 600; color: var(--hiw-ink); }
-.hiw-push-card span:last-child { font-size: var(--fs-sm); color: var(--muted); line-height: 1.6; }
 
 /* ───────── FAQ: the shared .pub-faq (views/partials/faq.php) ───────── */
 .hiw-page .pub-faq { margin-top: 1.6rem; max-width: none; }
@@ -259,14 +202,13 @@
 @media (max-width: 960px) {
   .hiw-hero-grid { grid-template-columns: 1fr; gap: 32px; }
   .hiw-hero-visual { order: 2; }
-  .hiw-stage svg { max-width: 440px; }
+  
   .hiw-band-grid--4, .hiw-track { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 680px) {
   .hiw-wrap { padding: 0 1.25rem; }
-  .hiw-band-grid, .hiw-compare-grid,
-  .hiw-cross-grid, .hiw-push-grid { grid-template-columns: 1fr; }
-  .hiw-l2, .hiw-l3 { width: 100%; }
+  .hiw-band-grid, .hiw-compare-grid, .hiw-cross-grid { grid-template-columns: 1fr; }
+  
   .hiw-cta-inner { padding: 1.8rem; }
   .hiw-dash-stats { grid-template-columns: 1fr 1fr; }
   .hiw-dash-stat:nth-child(3) { border-left: none; }

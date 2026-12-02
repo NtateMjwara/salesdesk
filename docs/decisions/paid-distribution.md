@@ -177,6 +177,23 @@ Prices, fee, R500 minimum and plan names come from the code and the live plan ca
 - Look: the mockup's light layout on the site's tokens (orange, Sora / DM Sans, green for earnings), in its own
   `assets/css/how-it-works-brokers.css`; dealers and sales exec keep the dark theme in `hiw.css`.
 
+## Dealership how-it-works rebuilt (2 Dec 2026, branch `claude/dealer-hiw`, no migration)
+- `/how-it-works/dealers` follows Sfiso's mockup: "Your inventory. More reach. More opportunities."; two distribution
+  models (commission-based, paid inventory distribution); list once, be seen everywhere; distribution partners; a
+  distribution calculator (vehicles × broker marketplaces × the Pro price, for 30 days); how it works (three steps,
+  two branches, "your dealership closes the sale"); dealership workspace; comparison with classifieds; commercial
+  partnerships; membership; nine FAQs answered with the decided rules; closing band.
+- Decided with Sfiso, 2 Dec 2026: **three plan cards** (Free = list unlimited cars · pay commission only when a car
+  sells · up to 5 brokers in your network. Business Pro = place paid listings on brokers' desks · up to 100 network
+  brokers, and invite them · VIP perks: network-only stock and a bonus. Enterprise = several dealerships in one
+  business · unlimited network brokers · everything in Business Pro, invoiced monthly); the workspace section shows an
+  **enquiries list** (the hero already shows the dashboard); the partnerships panel carries a **"Business Pro and
+  Enterprise" tag**.
+- The old page's unverified "5,000+ / 50,000+ storefronts" figures and the "verified promoter" FAQ (which promised
+  public desk stats) are gone with it.
+- Both pages now share one set of components (`includes/hiw_ui.php`, `assets/css/hw.css`, `assets/js/how-it-works.js`);
+  the broker page moved onto them with the same content.
+
 ## Step 1 as built (1 Dec 2026, 0038)
 - **The Elite plan** (`broker_elite`, R199/month) exists but is **not offered**. Elite and the push settings stay off
   /pricing and the broker and dealer Plan pages until paid distribution launches: **launching = ticking "Offered" on

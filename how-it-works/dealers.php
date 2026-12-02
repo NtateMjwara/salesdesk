@@ -1,17 +1,19 @@
 <?php
 /**
- * SalesDesk — How It Works: Dealers
+ * SalesDesk — How It Works: Dealerships
  * Route: /how-it-works/dealers
  *
- * Repositioned pitch (v2): SalesDesk as distribution infrastructure —
- * one dealership, distributed across a network of independent promoter
- * storefronts — rather than a plain "referral platform" explainer.
+ * Dec 2026 (branch claude/dealer-hiw): rebuilt from Sfiso's mockup on the shared how-it-works components
+ * (includes/hiw_ui.php, assets/css/hw.css, assets/js/how-it-works.js). Two ways to distribute stock:
+ * commission-based (brokers pick cars, the dealership pays commission on a sale) and paid listings (the
+ * dealership places cars on the desks it chooses, per car per desk per 30 days).
  *
- * Paid distribution (pushing cars to brokers' desks): the "Push your cars" section, the cost row and the push
- * FAQs show once Elite is ticked "Offered" in Admin → Plans (sdPricingPushFacts()['live']).
+ * Decided with Sfiso, 2 Dec 2026: three plan cards (three lines each, live from Admin → Plans); the workspace
+ * section shows a leads list (the hero already shows the dashboard); the partnerships panel carries a
+ * "Business Pro and Enterprise" tag (those features are VIP perks).
  *
- * Styles: assets/css/how-it-works-dealers.css
- * No auth required. Wired into layout-public.php (nav + real site footer).
+ * Live values: plans, prices and limits (Admin → Plans), the paid listing price (SD_PUSH_FEE_CENTS), the smallest
+ * credit top-up and how long an Elite broker has to answer. No auth required.
  */
 
 declare(strict_types=1);
@@ -21,497 +23,287 @@ require_once '../includes/visitor.php';
 require_once '../includes/functions.php';
 require_once '../includes/session.php';
 require_once '../includes/assets.php';   // sdAsset()
+require_once '../includes/hiw_ui.php';
 
 applyCachePolicy('public');
 $visitor = initVisitorSession();
 
-$pageTitle     = 'How It Works for Dealers | SalesDesk';
-$ogTitle       = 'Turn One Dealership Into Thousands of Vehicle Marketplaces | SalesDesk';
-$ogDescription = 'SalesDesk turns your inventory into a network-distributed marketplace. Approved promoters market your vehicles through their own audiences — you only pay commission when a vehicle sells.';
+$pageTitle     = 'How It Works for Dealerships | SalesDesk';
+$ogTitle       = 'Your inventory. More reach. More opportunities. | SalesDesk';
+$ogDescription = 'Connect your dealership to a network of independent automotive marketplaces. Reach new audiences, generate leads and sell more vehicles through commission-based partnerships and affordable paid listings.';
 $canonicalUrl  = (defined('SITE_URL') ? SITE_URL : 'https://salesdesk.co.za') . '/how-it-works/dealers';
 $layoutVariant  = 'wide';
 $showBreadcrumb = true;
 $breadcrumbs    = [
-    ['How It Works', null],
-    ['For Dealers',  null],
+    ['How It Works',    null],
+    ['For Dealerships', null],
 ];
 
-$defaultFee = 10;
-$pricingLine = 'Free';            // Pricing page: "Free plan, or Business Pro from R3 000/month (optional)"
-$freeCars    = null;              // Free plan's desk-car limit (brokers)
-$push        = ['live' => false]; // paid distribution launch copy (sdPricingPushFacts())
+$role = !empty($_SESSION['user_id']) ? (string) ($_SESSION['user_role'] ?? '') : '';
+
+// ── Live numbers, with safe fallbacks ─────────────────────────────────────────────────────────────
+$priceCents = 50;       // paid listing on a Pro desk, per car per 30 days
+$topupMin   = 'R100';
+$answerDays = 3;
+$plans      = [];
+$names      = [];       // "Pro" is also a broker plan: the business one reads "Business Pro" (Free stays "Free")
+$myCode     = '';
+$cat        = null;
 try {
     require_once '../includes/database.php';
-    require_once '../includes/functions.php';
-    $defaultFee = getPlatformConfigInt('platform_fee_percent', 10);
-    // Live plan catalogue (Admin → Plans) — see includes/pricing.php.
     require_once '../includes/pricing.php';
-    $pricingCat  = sdPricingCatalogue();
-    $defaultFee  = $pricingCat['fee_percent'];
-    $pricingLine = sdPricingSummaryLine($pricingCat, 'organization');
-    $freeCars    = sdPricingFreeLimit($pricingCat, 'broker', 'max_desk_cars');
-    $paidPlan    = $pricingCat['audiences']['organization']['from_paid'] ?? null;
-    $push        = sdPricingPushFacts($pricingCat);
-    // "Pro" is also a broker plan: call the business one "Business Pro" on this page.
-    if ($paidPlan && in_array($paidPlan['name'], array_map(static fn ($p) => $p['name'], $pricingCat['audiences']['broker']['plans'] ?? []), true)) {
-        $paidPlan['name'] = 'Business ' . $paidPlan['name'];
+    require_once '../includes/credit.php';
+    require_once '../includes/pushes.php';
+    $cat        = sdPricingCatalogue();
+    $priceCents = SD_PUSH_FEE_CENTS;
+    $topupMin   = sdPriceText(SD_CREDIT_MIN_TOPUP_CENTS);
+    $answerDays = SD_PUSH_ANSWER_DAYS;
+    $plans      = $cat['audiences']['organization']['plans'] ?? [];
+    $brokerNames = array_map(static fn ($p) => $p['name'], $cat['audiences']['broker']['plans'] ?? []);
+    foreach ($plans as $p) {
+        $names[$p['code']] = (!$p['is_free'] && in_array($p['name'], $brokerNames, true)) ? 'Business ' . $p['name'] : $p['name'];
+    }
+    if ($role === 'dealer') {
+        $st = Database::getInstance()->prepare('SELECT organization_id FROM dealers WHERE user_id = ? LIMIT 1');
+        $st->execute([(int) $_SESSION['user_id']]);
+        $orgId = (int) $st->fetchColumn();
+        if ($orgId > 0) {
+            $myCode = (string) (sdAccountPlan('organization', $orgId)['code'] ?? '');
+        }
     }
 } catch (Throwable) {}
-$paidPlan = $paidPlan ?? null;
+
+$money    = static fn (int $cents): string => 'R' . number_format($cents / 100, 2, '.', "\u{00A0}");
+$priceTxt = $money($priceCents);   // "R0.50"
+$num      = static fn (?int $n): string => number_format((int) $n, 0, '.', "\u{00A0}");
+$pro      = $names['business_pro'] ?? 'Business Pro';
+$ent      = $names['business_enterprise'] ?? 'Enterprise';
+
+/** The membership cards: three lines each (Sfiso, 2 Dec 2026), numbers from the plan's limits. */
+$planLines = static function (array $p) use ($num, $pro): array {
+    $brokers    = sdPlanLimit($p, 'max_network_brokers');
+    $brokersTxt = $brokers === null ? 'Unlimited network brokers' : 'Up to ' . $num($brokers) . ' broker' . ($brokers === 1 ? '' : 's') . ' in your network';
+    switch ($p['code']) {
+        case 'business_free':
+            return ['List unlimited cars', 'Pay commission only when a car sells', $brokersTxt];
+        case 'business_pro':
+            return [
+                'Place paid listings on brokers’ desks',
+                ($brokers === null ? 'Unlimited network brokers' : 'Up to ' . $num($brokers) . ' network brokers') . (sdPlanLimit($p, 'can_invite_brokers') ? ', and invite them' : ''),
+                'VIP perks: network-only stock and a bonus',
+            ];
+        case 'business_enterprise':
+            $d = sdPlanLimit($p, 'max_dealerships');
+            return [
+                $d === null ? 'Several dealerships in one business' : 'Up to ' . $num($d) . ' dealerships in one business',
+                $brokersTxt,
+                'Everything in ' . $pro . ', invoiced monthly',
+            ];
+        default:
+            return array_slice(array_map(static fn ($f) => $f['text'], $p['features'] ?? []), 0, 3);
+    }
+};
+
+// ── Calculator defaults (also what shows without JavaScript) ──────────────────────────────────────
+$calcVehicles   = 100;
+$calcDesks      = 20;
+$calcPlacements = $calcVehicles * $calcDesks;
+
+// ── FAQ (the mockup's questions, answered with the decided rules) ─────────────────────────────────
+$faqs = [
+    ['How much does distribution cost?',
+     'Commission-based distribution is free to list: you set the commission on each car and pay it only when a car sells. A paid listing on a Pro broker’s desk is ' . $priceTxt . ' a car per 30 days; Elite brokers set their own price. Each desk is a separate listing, and it renews every 30 days from your credit until you stop it, the broker stops it renewing, or the car sells. Prices exclude VAT.'],
+    ['Do I have to pay upfront?',
+     'No. Commission-based distribution has no upfront cost. Paid listings are prepaid: you top up listing credit from ' . sdHwE($topupMin) . ' (online or by EFT), and each listing draws on it. Credit doesn’t expire and isn’t refunded.'],
+    ['Can I use both models?',
+     'Yes. Brokers can add any of your cars to their desks for commission, and you can place paid listings on the desks you choose. A car can’t get a paid listing on a desk it’s already on, and a paid listing earns that broker no commission: the listing fee is what it costs you.'],
+    ['Can I choose which brokers advertise my vehicles?',
+     'For paid listings, yes: you choose desks from a directory showing each broker’s reach badge, leads and province. On a Pro desk the car goes straight on; an Elite broker accepts each one within ' . (int) $answerDays . ' days, and you’re only charged if they do. For commission, the marketplace is open: any broker can list your cars. On ' . sdHwE($pro) . ' and ' . sdHwE($ent) . ' you can keep chosen cars network-only, so only brokers in your network can sell them.'],
+    ['Who handles the actual sale?',
+     'Your dealership remains responsible for test drives, finance, trade-ins, documentation and delivery. Buyer enquiries come to your dealership, or to the sales executive working the lead, never to the broker.'],
+    ['Can my sales executives use SalesDesk?',
+     'Yes. Your sales executives get their own logins: they upload or import cars, and work their leads in the CRM. On ' . sdHwE($pro) . ' and ' . sdHwE($ent) . ' they can also place paid listings, from their own credit or from the business’s credit up to a monthly limit you set for each of them.'],
+    ['What happens when a vehicle is sold?',
+     'Mark it sold and it comes off the public site and every broker’s desk straight away; no new enquiries can be made on it. A paid listing for it ends at once (the current 30 days aren’t refunded). Leads it already brought in stay attributed to the desk they came through.'],
+    ['Does SalesDesk guarantee enquiries or sales?',
+     'No. A paid listing buys a placement on a desk, not guaranteed traffic, enquiries or sales. Commission is only ever paid on a completed sale.'],
+    ['Can I continue using Cars.co.za and AutoTrader?',
+     'Yes. SalesDesk is designed to complement existing advertising channels.'],
+];
+
+// ── Illustrations ─────────────────────────────────────────────────────────────────────────────────
+$dashboard = sdHwBrowser('salesdesk.co.za · Dealer portal',
+    sdHwMockHead('Dealership overview', 'Last 30 days', true)
+    . sdHwMetrics([['Active inventory', '148'], ['Broker partners', '36'], ['Listing placements', $num(4280)], ['Enquiries received', '216']])
+    . sdHwMockHead('Enquiry performance', 'Commission · paid listings')
+    . sdHwChart([[25, 18], [45, 30], [65, 48], [85, 65]], 'Illustrative: enquiries rising month by month')
+    . sdHwMockHead('Distribution partners')
+    . sdHwTable(['Marketplace', 'Cars', 'Leads'], [['Auto Select', '148', '42'], ['Motor Hub', '120', '31'], ['The Car Network', '95', '28']], true)
+    . sdHwNote('Illustrative dashboard · fictional data'),
+    'Illustrative dealer dashboard');
+
+$badge = static fn (string $text, string $kind): array => ['html' => '<span class="pub-badge pub-badge-' . $kind . '">' . sdHwE($text) . '</span>'];
+$leads = sdHwBrowser('salesdesk.co.za · Dealer portal',
+    sdHwMockHead('Enquiries', 'This week', true)
+    . sdHwTable(['Buyer', 'Car', 'Came through', 'Stage'], [
+        ['Thabo',    '2023 VW Polo',      'Auto Select',     $badge('New', 'desk')],
+        ['Kgomotso', '2022 Toyota RAV4',  'Motor Hub',       $badge('Contacted', 'pending')],
+        ['Nosipho',  '2021 Ford Ranger',  'The Car Network', $badge('Test drive', 'accent')],
+        ['Lerato',   '2022 Suzuki Swift', 'Auto Select',     $badge('Negotiating', 'verified')],
+    ], true)
+    . sdHwNote('Illustrative CRM · fictional data'),
+    'Illustrative enquiries list');
 
 ob_start();
 ?>
+<div class="hw-page">
 
-<div class="hiw-page">
+<?= sdHwHero([
+    'eyebrow'    => 'For dealerships',
+    'title'      => "Your inventory.\nMore reach.\n*More opportunities.*",
+    'sub'        => 'Connect your dealership to a network of independent automotive marketplaces. Reach new audiences, generate leads and sell more vehicles through commission-based partnerships and affordable paid listings.',
+    'actions'    => [['Register your dealership', '/auth/register', 'accent', true], ['See how it works', '#models', 'ghost']],
+    'checks'     => ['Expand your reach', 'Generate leads', 'Control advertising spend'],
+    'visualHtml' => $dashboard . sdHwToast('chart-line', 'green', 'One inventory. Multiple marketplaces.', 'Centralised distribution', 'Connected'),
+]) ?>
 
-<!-- ═══════════════════════════════════════════════════════
-     HERO — row on desktop (text left / network right),
-     stacks to a column on tablet and mobile.
-     ═══════════════════════════════════════════════════════ -->
-<section class="hiw-hero">
-  <div class="hiw-wrap">
-    <div class="hiw-hero-grid">
+<?= sdHwStrip([['store', 'Central inventory'], ['share-nodes', 'Independent distribution'], ['coins', 'Flexible payment models'], ['handshake', 'Dealer-controlled sales']]) ?>
 
-      <div class="hiw-hero-copy">
-        <div class="hiw-eyebrow"><span class="hiw-dot"></span>For dealerships</div>
-        <h1>Turn one dealership into <em>thousands</em> of vehicle marketplaces.</h1>
-        <p class="hiw-hero-sub">
-          Your inventory shouldn't live on one website. SalesDesk lets every approved promoter — brokers, agents, creators, and everyday people with real networks — turn your stock into their own digital showroom. You stay in control of every sale. <?= $push['live'] ? 'You pay commission only when one closes — or place paid listings on the desks you choose.' : 'You pay only when one closes.' ?>
-        </p>
+<?= sdHwSection(
+    sdHwHead('Distribution models', 'Two ways to distribute your inventory.', 'Pay for results or pay for exposure. Choose the approach that suits your stock.')
+    . sdHwGrid([
+        sdHwCard(['tag' => 'Pay for results', 'icon' => 'chart-line', 'title' => 'Commission-based distribution',
+            'text'  => 'Make inventory available to independent brokers who promote vehicles and generate buyer enquiries. Pay commission on successful sales.',
+            'ticks' => ['No upfront broker listing fees', 'Set vehicle commissions', 'Pay on qualifying completed sales']]),
+        sdHwCard(['tag' => 'Pay for exposure', 'icon' => 'coins', 'tone' => 'green', 'title' => 'Paid inventory distribution',
+            'text'  => 'Place paid listings directly on participating SalesDesks and reach the audiences those brokers have built.',
+            'ticks' => ['Affordable per-vehicle pricing', 'Choose distribution partners', 'Listing payment does not depend on a sale']]),
+    ]),
+    '', 'models') ?>
 
-        <div class="hiw-strip hiw-strip--flow">
-          <span><b>1</b> dealership</span>
-          <span class="hiw-arrow">→</span>
-          <span><b>5,000+</b> promoter storefronts</span>
-          <span class="hiw-arrow">→</span>
-          <span><b>50,000+</b> social storefronts</span>
-        </div>
+<?= sdHwSection(sdHwSplit(
+    sdHwIntro('Distributed marketplaces', 'List once. Be seen everywhere.', [
+        'Your next customer may be following a content creator, browsing a Facebook page or engaging with someone in their community.',
+        'SalesDesk helps bring your inventory to the places where your potential customers already are.',
+    ], sdHwFeatures([
+        ['store', 'One central inventory', 'Manage your stock in one place.'],
+        ['share-nodes', 'Multiple marketplaces', 'Extend your advertising footprint.'],
+        ['users', 'New audiences', 'Reach potential buyers through independent channels.'],
+    ])),
+    sdHwNetwork(['store', 'Your dealership', 'Central vehicle inventory'],
+        [['shop', 'Broker A', 'Automotive page'], ['shop', 'Broker B', 'Content creator'], ['shop', 'Broker C', 'Local community']],
+        ['More potential buyers'], 'Your dealership’s stock reaching three brokers’ desks')
+), 'soft') ?>
 
-        <div class="hiw-hero-actions">
-          <a href="/auth/register" class="pub-btn pub-btn-accent">
-            <i class="fa-solid fa-store"></i> List your inventory
-          </a>
-          <a href="/pricing#dealerships" class="pub-btn pub-btn-on-ink">
-            See pricing
-          </a>
-        </div>
-      </div>
+<?= sdHwSection(
+    sdHwHead('Distribution partners', 'Find the right audience for your inventory.', 'Connect with brokers and marketplaces that complement your stock and target market.')
+    . sdHwProfiles([
+        ['bullhorn', 'Content creators', 'Reach engaged social media audiences.'],
+        ['car-side', 'Automotive communities', 'Connect with specific automotive interests.'],
+        ['chart-line', 'Independent brokers', 'Access established customer networks.'],
+        ['globe', 'Digital marketplaces', 'Extend your online advertising footprint.'],
+    ])) ?>
 
-      <div class="hiw-hero-visual">
-        <div class="hiw-stage">
-          <svg viewBox="0 0 620 620" xmlns="http://www.w3.org/2000/svg">
-            <!-- faint scatter suggesting scale beyond the labeled nodes -->
-            <g fill="#F2A93B" opacity="0.18">
-              <circle cx="420" cy="140" r="2.5"/><circle cx="470" cy="90" r="2"/><circle cx="540" cy="150" r="2.5"/>
-              <circle cx="565" cy="230" r="2"/><circle cx="580" cy="320" r="2.5"/><circle cx="560" cy="450" r="2"/>
-              <circle cx="500" cy="500" r="2.5"/><circle cx="430" cy="470" r="2"/><circle cx="360" cy="430" r="2.5"/>
-              <circle cx="330" cy="380" r="2"/><circle cx="470" cy="300" r="2"/><circle cx="500" cy="380" r="2.5"/>
-              <circle cx="400" cy="200" r="2"/><circle cx="330" cy="220" r="2.5"/>
-            </g>
-
-            <!-- connecting lines from hub -->
-            <g stroke="#F2A93B" stroke-width="1.3" opacity="0.4">
-              <line x1="130" y1="310" x2="330" y2="70"/>
-              <line x1="130" y1="310" x2="460" y2="40"/>
-              <line x1="130" y1="310" x2="580" y2="110"/>
-              <line x1="130" y1="310" x2="600" y2="260"/>
-              <line x1="130" y1="310" x2="595" y2="400"/>
-              <line x1="130" y1="310" x2="520" y2="530"/>
-              <line x1="130" y1="310" x2="380" y2="580"/>
-              <line x1="130" y1="310" x2="280" y2="520"/>
-              <line x1="130" y1="310" x2="260" y2="340"/>
-            </g>
-
-            <!-- labeled promoter nodes -->
-            <g font-family="DM Mono, monospace" font-size="12.5" fill="#EDEFF3">
-              <circle cx="330" cy="70" r="5" fill="#F2A93B"/>
-              <text x="342" y="66">Finance broker</text>
-
-              <circle cx="460" cy="40" r="5" fill="#F2A93B"/>
-              <text x="472" y="36">Property agent</text>
-
-              <circle cx="580" cy="110" r="5" fill="#F2A93B"/>
-              <text x="480" y="106">Fleet consultant</text>
-
-              <circle cx="600" cy="260" r="5" fill="#F2A93B"/>
-              <text x="480" y="264">TikTok creator</text>
-
-              <circle cx="595" cy="400" r="5" fill="#F2A93B"/>
-              <text x="460" y="416">WhatsApp community</text>
-
-              <circle cx="520" cy="530" r="5" fill="#F2A93B"/>
-              <text x="360" y="550">Facebook automotive page</text>
-
-              <circle cx="380" cy="580" r="5" fill="#F2A93B"/>
-              <text x="260" y="602">Insurance advisor</text>
-
-              <circle cx="280" cy="520" r="5" fill="#F2A93B"/>
-              <text x="150" y="540">Local influencer</text>
-
-              <circle cx="260" cy="340" r="5" fill="#F2A93B"/>
-              <text x="150" y="332">Everyday referrer</text>
-            </g>
-
-            <!-- hub -->
-            <circle cx="130" cy="310" r="48" fill="#0B1220" stroke="#F2A93B" stroke-width="2"/>
-            <circle cx="130" cy="310" r="48" fill="none" stroke="#F2A93B" stroke-width="1" opacity="0.35">
-              <animate attributeName="r" values="48;66;48" dur="3.2s" repeatCount="indefinite"/>
-              <animate attributeName="opacity" values="0.35;0;0.35" dur="3.2s" repeatCount="indefinite"/>
-            </circle>
-            <text x="130" y="304" text-anchor="middle" font-family="DM Mono, monospace" font-size="10.5" fill="#F2A93B" letter-spacing="0.5">YOUR</text>
-            <text x="130" y="320" text-anchor="middle" font-family="DM Mono, monospace" font-size="10.5" fill="#F2A93B" letter-spacing="0.5">INVENTORY</text>
-          </svg>
-        </div>
-      </div>
-
+<?php ob_start(); ?>
+<div class="hw-calc" data-hw-calc="distribution" data-price="<?= (int) $priceCents ?>">
+  <div>
+    <div class="hw-control">
+      <label for="hwVehicles">Number of vehicles <output data-hw-out="vehicles" for="hwVehicles"><?= $num($calcVehicles) ?></output></label>
+      <input id="hwVehicles" data-hw-in="vehicles" type="range" min="10" max="1000" step="10" value="<?= $calcVehicles ?>">
     </div>
-  </div>
-</section>
-
-<!-- ═══════════════════════════════════════════════════════
-     THE LIMITATION
-     ═══════════════════════════════════════════════════════ -->
-<section class="hiw-band">
-  <div class="hiw-wrap">
-    <div class="hiw-kicker">The limitation every dealer already knows</div>
-    <h2>You wait for buyers to come to you.</h2>
-    <p>
-      Every dealership has a website. Many advertise on paid platforms. Some spend thousands every month on Facebook and Google. All of it shares the same weakness — it's a single destination, competing against every other dealer on the same platform. When the budget stops, so does the visibility.
-    </p>
-    <div class="hiw-channels">
-      <span class="hiw-strike">Your website</span>
-      <span class="hiw-strike">Paid Platform</span>
-      <span class="hiw-strike">Other Paid Platforms</span>
-      <span class="hiw-strike">Facebook ads</span>
-      <span class="hiw-strike">Google ads</span>
+    <div class="hw-control">
+      <label for="hwDesks">Number of broker marketplaces <output data-hw-out="desks" for="hwDesks"><?= $calcDesks ?></output></label>
+      <input id="hwDesks" data-hw-in="desks" type="range" min="1" max="200" step="1" value="<?= $calcDesks ?>">
     </div>
+    <div class="hw-price"><strong><?= $priceTxt ?></strong><p>Price per vehicle, per Pro marketplace, for 30 days.</p></div>
+    <?= sdHwNote('Each paid listing runs for 30 days and renews from your credit until you stop it. Elite brokers set their own price. Paid listings come with ' . sdHwE($pro) . ' and ' . sdHwE($ent) . '; prices exclude VAT. No guarantee of traffic, enquiries or sales.') ?>
   </div>
-</section>
-
-<!-- ═══════════════════════════════════════════════════════
-     COMPARISON
-     ═══════════════════════════════════════════════════════ -->
-<section class="hiw-section">
-  <div class="hiw-wrap">
-    <div class="hiw-kicker-light">The difference</div>
-    <h2 class="hiw-title">One marketplace vs. thousands, running on the same stock.</h2>
-    <div class="hiw-compare-grid">
-      <div class="hiw-compare-card hiw-trad">
-        <span class="hiw-compare-label">Traditional advertising</span>
-        <h3>One marketplace</h3>
-        <ul class="hiw-compare-list">
-          <li>You pay to place vehicles where buyers might be looking</li>
-          <li>You compete with every other dealer on the platform</li>
-          <li>Visibility stops the moment budget stops</li>
-        </ul>
-        <div class="hiw-single-dot"><span></span></div>
-      </div>
-      <div class="hiw-compare-card hiw-sd">
-        <span class="hiw-compare-label">SalesDesk</span>
-        <h3>Thousands of marketplaces</h3>
-        <ul class="hiw-compare-list">
-          <li>Upload your inventory once, to your own dealership account</li>
-          <li>Every approved promoter builds their own showroom from it</li>
-          <li><?= $push['live'] ? 'Pay commission only when a vehicle sells, or pay to place cars on the desks you choose' : 'You pay a commission only when a vehicle actually sells' ?></li>
-        </ul>
-        <div class="hiw-many-dots">
-          <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
-        </div>
-      </div>
-    </div>
+  <div class="hw-result" aria-live="polite">
+    <p>Estimated distribution cost for 30 days</p>
+    <div class="hw-amount" data-hw-out="cost"><?= sdRand($calcPlacements * $priceCents / 100) ?></div>
+    <div class="hw-result__row"><span>Total listing placements</span><strong data-hw-out="placements"><?= $num($calcPlacements) ?></strong></div>
+    <div class="hw-result__row"><span>Per vehicle per marketplace</span><strong><?= $priceTxt ?></strong></div>
+    <div class="hw-result__row"><span>Per vehicle across selected marketplaces</span><strong data-hw-out="pervehicle"><?= sdRand($calcDesks * $priceCents / 100) ?></strong></div>
   </div>
-</section>
+</div>
+<?php $calcHtml = ob_get_clean(); ?>
+<?= sdHwSection(sdHwHead('Distribution calculator', 'More exposure. Less expenditure.', 'Estimate the cost of distributing your vehicles across multiple SalesDesks.') . $calcHtml, 'soft', 'calculator') ?>
 
-<hr class="hiw-divider">
+<?= sdHwSection(
+    sdHwHead('How it works', 'From your showroom to new audiences.', 'Register, upload your inventory and choose how to distribute.')
+    . sdHwStepBox('Register your dealership', 'Set up your account and complete verification.')
+    . sdHwStepBox('Upload your inventory', 'Manage your vehicles centrally.')
+    . sdHwStepBox('Choose your distribution model')
+    . sdHwConnector()
+    . sdHwGrid([
+        sdHwSteps('Commission-based', [
+            ['Set your commission', 'Choose a reward for a qualifying sale.'],
+            ['Brokers select vehicles', 'Partners promote your stock.'],
+            ['Receive enquiries', 'Follow buyer opportunities.'],
+            ['Pay on completed sales', 'Pay qualifying commissions.'],
+        ]),
+        sdHwSteps('Paid distribution', [
+            ['Select marketplaces', 'Choose participating distribution partners.'],
+            ['Place paid listings and pay upfront', 'Submit paid vehicle placements.'],
+            ['Expand visibility', 'Make stock available across selected channels.'],
+            ['Receive potential enquiries', 'Follow buyer opportunities.'],
+        ], 'green'),
+    ])
+    . sdHwStepBox('Your dealership closes the sale', 'You retain control over the sales process.', true)) ?>
 
-<!-- ═══════════════════════════════════════════════════════
-     IMAGINE THIS
-     ═══════════════════════════════════════════════════════ -->
-<section class="hiw-section">
-  <div class="hiw-wrap">
-    <div class="hiw-kicker-light">Imagine this</div>
-    <h2 class="hiw-title">One vehicle, appearing everywhere your next buyer already is.</h2>
-    <p class="hiw-lead">Every promoter markets under their own name, to people who already trust them. Every one of them is another opportunity to sell the exact same vehicle.</p>
-    <div class="hiw-chip-field">
-      <span class="hiw-chip"><span class="hiw-chip-dot"></span>Finance broker's client network</span>
-      <span class="hiw-chip"><span class="hiw-chip-dot"></span>Property agent's buyers</span>
-      <span class="hiw-chip"><span class="hiw-chip-dot"></span>Fleet consultant's contacts</span>
-      <span class="hiw-chip"><span class="hiw-chip-dot"></span>Insurance advisor's customers</span>
-      <span class="hiw-chip"><span class="hiw-chip-dot"></span>TikTok creator's audience</span>
-      <span class="hiw-chip"><span class="hiw-chip-dot"></span>Facebook automotive page</span>
-      <span class="hiw-chip"><span class="hiw-chip-dot"></span>WhatsApp community</span>
-      <span class="hiw-chip"><span class="hiw-chip-dot"></span>Local influencer's followers</span>
-      <span class="hiw-chip hiw-ghost">+ hundreds of everyday referrers</span>
-    </div>
-  </div>
-</section>
+<?= sdHwSection(sdHwSplit(
+    sdHwIntro('Dealership workspace', 'Your dealership. One central dashboard.',
+        ['Manage your inventory, distribution partners and buyer opportunities from one workspace.'],
+        sdHwFeatures([
+            ['store', 'Inventory management', 'Manage vehicle listings centrally.'],
+            ['users', 'Broker networks', 'Manage distribution partnerships.'],
+            ['inbox', 'Integrated CRM', 'Track enquiries and sales opportunities.'],
+            ['user-tie', 'Sales team management', 'Manage sales executives and permissions.'],
+            ['chart-column', 'Performance analytics', 'Understand channel performance.'],
+            ['wallet', 'Billing and commissions', 'Monitor advertising spend and commissions.', 'green'],
+        ])),
+    $leads
+), 'soft') ?>
 
-<hr class="hiw-divider">
+<?= sdHwSection(
+    sdHwHead('A different approach', 'Extend your existing advertising.', 'SalesDesk can complement your conventional automotive advertising channels.')
+    . sdHwCard(['bodyHtml' => sdHwTable(['Feature', 'Conventional classifieds', 'SalesDesk'], [
+        ['Distribution', 'Central marketplace', '*Independent marketplace network*'],
+        ['Branding', 'Platform-centric', '*Independently branded channels*'],
+        ['Payment model', 'Typically advertising fees', '*Paid listings or commissions*'],
+        ['Audience', 'Platform visitors', '*Multiple independent audiences*'],
+        ['Broker partnerships', 'Not generally central', '*Core functionality*'],
+        ['Sales transaction', 'Dealership', '*Dealership*'],
+    ])])
+    . sdHwNote('General comparison; individual classified platforms vary.')) ?>
 
-<!-- ═══════════════════════════════════════════════════════
-     HOW IT WORKS
-     ═══════════════════════════════════════════════════════ -->
-<section class="hiw-section">
-  <div class="hiw-wrap">
-    <div class="hiw-kicker-light">How it works</div>
-    <h2 class="hiw-title">Six steps. No extra work on your side.</h2>
-    <div class="hiw-flow-list">
-      <div class="hiw-flow-step">
-        <div class="hiw-step-num">1</div>
-        <div class="hiw-step-body"><strong>Upload your inventory</strong><span>List your vehicles exactly as you already do. No new process, no extra data entry.</span></div>
-      </div>
-      <div class="hiw-flow-step">
-        <div class="hiw-step-num">2</div>
-        <div class="hiw-step-body"><strong>Set your commission</strong><span>A fixed rand amount or a percentage of the sale price — you decide what a successful sale is worth.</span></div>
-      </div>
-      <div class="hiw-flow-step">
-        <div class="hiw-step-num">3</div>
-        <div class="hiw-step-body"><strong>SalesDesk activates the network</strong><span>Approved promoters browse participating dealership inventory and choose which vehicles to market.</span></div>
-      </div>
-      <div class="hiw-flow-step">
-        <div class="hiw-step-num">4</div>
-        <div class="hiw-step-body"><strong>Promoters create real demand</strong><span>Shared through trusted networks — not random advertising. Real relationships, real communities, real audiences.</span></div>
-      </div>
-      <div class="hiw-flow-step">
-        <div class="hiw-step-num">5</div>
-        <div class="hiw-step-body"><strong>You close the sale</strong><span>The customer buys directly from your dealership. Business continues exactly as it does today.</span></div>
-      </div>
-      <div class="hiw-flow-step">
-        <div class="hiw-step-num">6</div>
-        <div class="hiw-step-body"><strong>Pay only when you sell</strong><span>Free to list, no advertising invoices, no monthly commitment — only a commission on a completed sale.</span></div>
-      </div>
-    </div>
-  </div>
-</section>
+<?= sdHwSection(sdHwSplit(
+    sdHwIntro('Commercial partnerships', 'Build a distribution network around your dealership.',
+        ['Establish long-term partnerships with brokers, creators and automotive marketplaces that align with your brand.'],
+        sdHwButton('Register your dealership', '/auth/register', 'accent', true)),
+    sdHwCard(['tag' => $pro . ' and ' . $ent, 'class' => 'hw-card--tagged', 'bodyHtml' => sdHwFeatures([
+        ['user-plus', 'Recruit your own brokers', 'Invite distribution partners.'],
+        ['lock', 'Exclusive inventory', 'Share selected stock with your network.'],
+        ['coins', 'Partner incentives', 'Reward qualifying performance.', 'green'],
+        ['chart-line', 'Network performance', 'Understand enquiries and sales.'],
+        ['bullhorn', 'Direct communication', 'Share stock updates and specials.'],
+    ])])
+), 'dark') ?>
 
-<hr class="hiw-divider">
+<?= sdHwSection(
+    sdHwHead('Membership', 'A plan for your dealership.', 'Explore dealership membership options and distribution privileges.')
+    . sdHwPlans($plans, $planLines, ['role' => $role, 'cat' => $cat, 'myCode' => $myCode, 'names' => $names])
+    . sdHwNote('Prices exclude VAT. <a href="/pricing#dealerships">Compare every plan on the pricing page</a>.', true),
+    'soft', 'plans') ?>
 
-<?php if ($push['live']): ?>
-<!-- ═══════════════════════════════════════════════════════
-     PUSH YOUR CARS (paid distribution)
-     ═══════════════════════════════════════════════════════ -->
-<section class="hiw-section" id="push">
-  <div class="hiw-wrap">
-    <div class="hiw-kicker-light">Paid distribution</div>
-    <h2 class="hiw-title">Don't wait to be picked. Place paid listings.</h2>
-    <p class="hiw-lead">On <?= htmlspecialchars($push['push_plans']) ?>, you and your sales executives can pay to place cars on the desks of <?= htmlspecialchars($push['receive_plans']) ?> brokers. Choose desks by reach badge, verified followers, leads and province, then list one car or your whole stock.</p>
-    <div class="hiw-push-grid">
-      <div class="hiw-push-card"><span class="hiw-push-tag">Pro desks</span><strong><?= htmlspecialchars($push['price']) ?> a car per 30 days</strong><span>Paid listings go straight onto the desk.</span></div>
-      <div class="hiw-push-card"><span class="hiw-push-tag"><?= htmlspecialchars($push['elite']) ?> desks</span><strong>The broker's own price</strong><span>The broker accepts each paid listing. You're only charged when they do.</span></div>
-      <div class="hiw-push-card"><span class="hiw-push-tag">Prepaid credit</span><strong>Top up from R100</strong><span>Pay online or by EFT. Let each sales executive spend it up to a monthly limit.</span></div>
-      <div class="hiw-push-card"><span class="hiw-push-tag">No commission</span><strong>On the desk it’s listed on</strong><span>A paid listing pays the listing fee, not commission, on that desk. Placements renew every 30 days until you stop them.</span></div>
-    </div>
-  </div>
-</section>
+<?= sdHwSection(sdHwHead('Questions & answers', 'Frequently asked questions') . sdHwFaq($faqs), '', 'faq') ?>
 
-<hr class="hiw-divider">
+<?= sdHwCta('Your inventory deserves a bigger audience.', 'Expand your reach, generate new sales opportunities and take control of how your inventory is distributed.', 'Register your dealership', '/auth/register') ?>
 
-<?php endif; ?>
-<!-- ═══════════════════════════════════════════════════════
-     THREE PRODUCTS / LAYERS
-     ═══════════════════════════════════════════════════════ -->
-<section class="hiw-section">
-  <div class="hiw-wrap">
-    <div class="hiw-kicker-light">Why this changes everything</div>
-    <h2 class="hiw-title">It isn't a referral platform. Referrals are the thinnest layer.</h2>
-    <div class="hiw-layer-stack">
-      <div class="hiw-layer hiw-l1">
-        <div class="hiw-l-left">
-          <span class="hiw-l-tag hiw-mono">LAYER 1</span>
-          <span class="hiw-l-name">Marketplace Infrastructure</span>
-        </div>
-        <span class="hiw-l-desc">Publish your inventory once</span>
-      </div>
-      <div class="hiw-layer hiw-l2">
-        <div class="hiw-l-left">
-          <span class="hiw-l-tag hiw-mono">LAYER 2</span>
-          <span class="hiw-l-name">Distribution Network</span>
-        </div>
-        <span class="hiw-l-desc">Thousands of independent people distributing it</span>
-      </div>
-      <div class="hiw-layer hiw-l3">
-        <div class="hiw-l-left">
-          <span class="hiw-l-tag hiw-mono">LAYER 3</span>
-          <span class="hiw-l-name">Performance Commerce</span>
-        </div>
-        <span class="hiw-l-desc"><?= $push['live'] ? 'Pay when it sells, or pay to place it' : 'Pay only when it sells' ?></span>
-      </div>
-    </div>
-    <p class="hiw-layer-caption">Notice where the commission sits — it's the incentive layer that powers the network, not the product itself. The infrastructure and the distribution are the real value.</p>
-  </div>
-</section>
-
-<hr class="hiw-divider">
-
-<!-- ═══════════════════════════════════════════════════════
-     TRUST / PERFORMANCE
-     ═══════════════════════════════════════════════════════ -->
-<section class="hiw-section-tight">
-  <div class="hiw-wrap">
-    <div class="hiw-kicker-light">Built for performance</div>
-    <h2 class="hiw-title hiw-title-sm">Every enquiry attributed. Every sale accounted for.</h2>
-    <div class="hiw-trust-strip">
-      <span class="hiw-trust-pill"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Attribution locked at point of enquiry</span>
-      <span class="hiw-trust-pill"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>POPIA compliant</span>
-      <span class="hiw-trust-pill"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>Full audit trail per lead</span>
-      <span class="hiw-trust-pill"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9 12l2 2 4-4"/></svg>CIPC-verified dealer badge</span>
-    </div>
-    <div class="hiw-attr-note">
-      Every enquiry is recorded against the desk the buyer enquired through, timestamped and locked at that moment. After that it cannot be displaced — not by a walk-in, not by your own sales team, not by another promoter sharing the same vehicle — creating a clear, auditable record for every transaction and eliminating commission disputes before they start.
-    </div>
-  </div>
-</section>
-
-<hr class="hiw-divider">
-
-<!-- ═══════════════════════════════════════════════════════
-     COST
-     ═══════════════════════════════════════════════════════ -->
-<section class="hiw-section-tight">
-  <div class="hiw-wrap">
-    <div class="hiw-kicker-light">What it will cost you</div>
-    <table class="hiw-cost-table">
-      <tr><td class="hiw-cost-label">Commission per vehicle</td><td class="hiw-cost-val">You set this — typically R2,500–R8,000 fixed, or 1%–3% of sale price</td></tr>
-      <tr><td class="hiw-cost-label">Platform fee</td><td class="hiw-cost-val"><?= $defaultFee ?>% deducted from the promoter's commission at payout — not charged to your dealership</td></tr>
-      <?php if ($push['live']): ?>
-      <tr><td class="hiw-cost-label">Upfront advertising spend</td><td class="hiw-cost-val hiw-green">R0 — commission is paid only on a sale</td></tr>
-      <tr><td class="hiw-cost-label">Paid listings (optional)</td><td class="hiw-cost-val"><?= htmlspecialchars($push['push_plans']) ?>: <?= htmlspecialchars($push['price']) ?> a car per 30 days on Pro desks, <?= htmlspecialchars($push['elite']) ?> brokers set their own price · prepaid credit from R100</td></tr>
-      <?php else: ?>
-      <tr><td class="hiw-cost-label">Upfront advertising spend</td><td class="hiw-cost-val hiw-green">R0 — nothing until a vehicle sells</td></tr>
-      <?php endif; ?>
-      <tr><td class="hiw-cost-label">Setup and onboarding</td><td class="hiw-cost-val hiw-green">Free — less than 30 minutes to go live</td></tr>
-      <tr><td class="hiw-cost-label">Monthly plan</td><td class="hiw-cost-val hiw-green"><?= htmlspecialchars($pricingLine) ?> — <a href="/pricing#dealerships">see pricing</a></td></tr>
-    </table>
-  </div>
-</section>
-
-<hr class="hiw-divider">
-
-<!-- ═══════════════════════════════════════════════════════
-     FAQ
-     ═══════════════════════════════════════════════════════ -->
-<section class="hiw-section">
-  <div class="hiw-wrap">
-    <div class="hiw-kicker-light">Common questions</div>
-    <h2 class="hiw-title">Dealer FAQ</h2>
-
-    <?php
-      $faqs = [
-        [
-          'Can I control which promoters market my vehicles?',
-          'By default any approved, verified promoter can add any active listing to their own storefront. This open model is deliberate: it\'s what turns one dealership into thousands of independent marketplaces. On plans with VIP network perks you can also keep chosen cars network-only, so only brokers in your network can sell them (<a href="/pricing#vip-perks">see pricing</a>). If you have a concern about a specific promoter\'s conduct, our admin team can investigate and restrict their access.'
-        ],
-        [
-          'Is there a monthly fee?',
-          'Listing your stock is free on the Free plan, and you only pay the commission you set when a car sells.'
-          . ($paidPlan ? ' ' . htmlspecialchars($paidPlan['name']) . ' (from ' . htmlspecialchars(sdPriceText((int) $paidPlan['price_cents'])) . '/month, optional) adds a bigger broker network, broker invitations and VIP network perks' . ($push['live'] ? ', and lets you place paid listings on brokers’ desks' : '') . ' — <a href="/pricing#dealerships">see pricing</a>.' : '')
-        ],
-        [
-          'What stops two promoters fighting over the same buyer?',
-          'The lead goes to the desk the buyer enquires through, and it locks the moment the enquiry is submitted. If a buyer looks at a car on one desk and then enquires through another, the desk they enquired through gets the lead. Once submitted, no one can move it — not another promoter, and not your team.'
-        ],
-        [
-          'What if the buyer already knew about my dealership before a promoter shared it?',
-          'Attribution is based on the desk used to submit the enquiry, not prior awareness of your brand. If the enquiry came through a promoter\'s desk, that referral belongs to them — regardless of whether the buyer had heard of your dealership before.'
-        ],
-        [
-          'Does this replace my existing advertising on Cars.co.za, AutoTrader, or my own website?',
-          'No — SalesDesk runs alongside whatever you already do. It adds a distribution layer on top of your existing channels rather than competing with them. Most dealers keep their other listings running and treat the promoter network as additional, commission-only reach.'
-        ],
-        [
-          'What does "verified promoter" mean?',
-          'Every promoter completes a profile verification step before they can add vehicles to a storefront. This confirms their identity and contact details and gives them a track record visible on their public page — enquiries, listings, and closed deals — which buyers and dealers can both see.'
-        ],
-        [
-          'Who handles the test drive, financing, and paperwork?',
-          'You do, exactly as you do today. Promoters generate and market the enquiry; your dealership handles the actual transaction — test drives, finance applications, trade-ins, delivery, and documentation. SalesDesk never inserts itself into the sale itself.'
-        ],
-        [
-          'What happens if a deal falls through after I\'ve marked it closed?',
-          'Contact our admin team as soon as possible. Commission records can be reversed before payment is processed. Once EFT is sent to the promoter, the transaction is treated as final — the commission is a cost of the sale.'
-        ],
-        [
-          'Can my existing sales executives work alongside the promoter network?',
-          'Yes. Your sales executives keep their own logins, upload inventory, and manage their own lead pipeline exactly as before. Promoter-driven leads and exec-driven leads sit in the same dashboard, each attributed to whoever actually sourced the enquiry.'
-        ],
-      ];
-      if ($push['live']) {
-          $faqs[] = [
-            'What does a paid listing cost?',
-            'On a Pro broker\'s desk, ' . htmlspecialchars($push['price']) . ' a car per 30 days, and the car goes straight on. ' . htmlspecialchars($push['elite']) . ' brokers set their own price and accept each paid listing; your credit is set aside when you place it and only charged if they accept within 3 days. Each desk is a separate paid listing. Paid listings are for ' . htmlspecialchars($push['push_plans']) . ' — <a href="/pricing#dealerships">see pricing</a>.'
-          ];
-          $faqs[] = [
-            'Do we pay commission on a paid listing?',
-            'Not to the broker whose desk it’s on: the listing fee is what that placement costs. The car stays on their desk for the 30 days you paid for and renews from your credit until you stop it, the broker stops it renewing, or the car sells. You can\'t place a paid listing for a car that\'s already on that desk, and brokers who list your cars themselves still earn your commission as before.'
-          ];
-          $faqs[] = [
-            'How do we pay for paid listings?',
-            'From prepaid listing credit: one balance for your business, shared by its dealerships. Top up from R100 and pay online or by EFT. You can let each sales executive spend your credit up to a monthly limit, and executives can also top up their own. Credit doesn\'t expire and isn\'t refunded.'
-          ];
-      }
-      $faqItems = $faqs; $faqAnswerHtml = true;   // answers are written here, with links
-      require __DIR__ . '/../views/partials/faq.php';
-    ?>
-  </div>
-</section>
-
-<hr class="hiw-divider">
-
-<!-- ═══════════════════════════════════════════════════════
-     CROSS-LINKS
-     ═══════════════════════════════════════════════════════ -->
-<section class="hiw-section-tight">
-  <div class="hiw-wrap">
-    <div class="hiw-cross-grid">
-      <a href="/how-it-works/brokers" class="hiw-cross-card">
-        <div class="hiw-cross-icon"><i class="fa-solid fa-id-card"></i></div>
-        <div>
-          <div class="hiw-cross-title">How it works for brokers</div>
-          <div class="hiw-cross-desc">Understand the promoter network that drives your leads.</div>
-        </div>
-      </a>
-      <a href="/how-it-works/sales-exec" class="hiw-cross-card">
-        <div class="hiw-cross-icon"><i class="fa-solid fa-user-tie"></i></div>
-        <div>
-          <div class="hiw-cross-title">How it works for sales execs</div>
-          <div class="hiw-cross-desc">See how your floor staff use their SalesDesk login.</div>
-        </div>
-      </a>
-    </div>
-  </div>
-</section>
-
-<!-- ═══════════════════════════════════════════════════════
-     FINAL CTA
-     (Real site footer from layout-public.php follows this —
-     no standalone pitch-doc footer needed on this page.)
-     ═══════════════════════════════════════════════════════ -->
-<section class="hiw-cta-band">
-  <div class="hiw-wrap">
-    <div class="hiw-cta-inner">
-      <div class="hiw-kicker-light hiw-mono">Ready when you are</div>
-      <div class="hiw-cta-title">Turn your inventory into a national sales network.</div>
-      <div class="hiw-cta-body">
-        Upload your inventory once. Activate thousands of potential promoters. It's free to list: no advertising spend and no risk — only a commission when a vehicle sells through SalesDesk. <?= $push['live'] ? 'Paid plans for broker networks and paid listings are optional.' : 'Paid plans for broker networks are optional.' ?>
-      </div>
-      <div class="hiw-cta-actions">
-        <a href="/auth/register" class="pub-btn pub-btn-accent">
-          <i class="fa-solid fa-store"></i> List your inventory
-        </a>
-        <a href="/auth/login" class="pub-btn pub-btn-on-ink">
-          Sign in to your dealer portal
-        </a>
-      </div>
-    </div>
-  </div>
-</section>
-
-</div><!-- /hiw-page -->
-
-
+</div><!-- /hw-page -->
 <?php
-$extraCss = ''   // site fonts come from layout-public.php (Dec 2026: no extra Google Fonts)
-          . '<link rel="stylesheet" href="' . htmlspecialchars(sdAsset('/assets/css/hiw.css')) . '">';
+$extraCss = sdHwCss();
+$extraJs  = ['/assets/js/how-it-works.js'];
 
 $pageContent = ob_get_clean();
 require_once '../views/layout-public.php';

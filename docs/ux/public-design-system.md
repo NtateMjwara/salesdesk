@@ -70,21 +70,23 @@ condition, price, make, body type tiles, year, mileage, fuel, transmission, driv
 
 - Fonts: Sora (headings, `--font-d`), DM Sans (text, `--sans`), DM Mono (labels, `--mono`) on every public page.
 
-## 4b. How-it-works pages: the dark theme (phase 4, 2 Dec 2026)
-- **Brokers is the exception since 2 Dec 2026** (branch `claude/broker-hiw`): Sfiso's mockup, a light layout (soft
-  grey and white sections, two ink bands, cards with three ticks) in `assets/css/how-it-works-brokers.css` (`.hwb-*`,
-  inside `<div class="hwb-page">`), on the site's own orange and fonts, with green for earnings. Calculator in
-  `assets/js/how-it-works-brokers.js`.
-- One stylesheet for the other two, `assets/css/hiw.css` (`.hiw-*`), inside `<div class="hiw-page">`. It replaced
-  `how-it-works-brokers.css` / `how-it-works-dealers.css` (near twins, `.bpv2-` / `.dpv2-`) and the sales exec
-  page's ~185 inline styles.
-- **The dark look is a theme of the shared system** (Sfiso, 2 Dec 2026): ink hero and bands, amber highlights, white
-  content sections. `.hiw-page` points the site's `--accent` / `--accent-dark` / `--on-accent` at the theme's amber,
-  so the shared `.pub-btn-accent`, `.pub-btn-on-ink`, `.pub-faq` and `.pub-badge` follow it without copies. Sizes,
-  radii and text colours are the global tokens.
-- Page parts to reuse on a new how-it-works page: hero (`hiw-hero-grid`, `hiw-eyebrow`, `hiw-strip`), ink band
-  (`hiw-band`, `hiw-band-grid`), numbered steps (`hiw-flow-list`), comparison (`hiw-compare-grid`), chips, cost
-  table, trust pills, notes (`hiw-attr-note`), cross-links and the closing band (`hiw-cta-band`).
+## 4b. How-it-works pages: shared components (Dec 2026)
+- **Brokers and dealerships are built from Sfiso's mockups on one set of components** (branches `claude/broker-hiw`,
+  `claude/dealer-hiw`): a light layout (soft grey and white sections, ink bands, cards with three ticks) on the site's
+  orange and fonts, green for money and for the second branch of a two-way choice.
+  - **Markup:** `includes/hiw_ui.php`, `sdHw*` helpers that return HTML. Pages are a list of helper calls; they
+    never write `.hw-*` classes by hand except inside one-off illustrations (the broker storefront's cars).
+    `sdHwHero`, `sdHwStrip`, `sdHwSection` (tone '' / soft / dark), `sdHwHead`, `sdHwIntro`, `sdHwSplit`,
+    `sdHwGrid`, `sdHwCard` (tag, icon, title, text, ticks), `sdHwFeatures`, `sdHwProfiles`, `sdHwStepBox`,
+    `sdHwConnector`, `sdHwSteps`, `sdHwNetwork`, `sdHwBrowser` + `sdHwMockHead`, `sdHwMetrics`, `sdHwChart`,
+    `sdHwTable`, `sdHwToast`, `sdHwPlans` (live plan cards, buttons follow the visitor), `sdHwFaq`, `sdHwCta`,
+    `sdHwNote`, `sdHwButton`. Titles take `*word*` for the orange highlight and `\n` for a line break.
+  - **Styles:** `assets/css/hw.css` (`.hw-*`, inside `<div class="hw-page">`), tokens only.
+  - **Calculators:** markup in the page, behaviour in `assets/js/how-it-works.js` (`data-hw-calc="earnings"` for
+    brokers, `"distribution"` for dealerships; inputs `data-hw-in`, outputs `data-hw-out`).
+  - The membership cards show three lines per plan, chosen with Sfiso; numbers come from the plan's limits.
+- **Sales execs still use the dark theme**, `assets/css/hiw.css` (`.hiw-*`, inside `<div class="hiw-page">`), now cut
+  down to that page's rules. When the sales exec page moves to the shared components, delete `hiw.css`.
 
 ## 5. Words and numbers
 - Thousands are separated with a space, South African style: "1 412 cars", "R 349 900", "25 000"

@@ -118,8 +118,8 @@ c/                    legacy /c/ redirect shims only
   menus, flush panels; `$navMode` is ignored), vehicle lists and labels only from `includes/vehicle_taxonomy.php`,
   car-search controls only from `views/partials/filter-fields.php`, section "see all" links as the ghost pill,
   thousands separated by a space, WCAG AA contrast. Every font size, colour and radius is a token (Admin → Public
-  UI kit shows them all); FAQs through `views/partials/faq.php`; the dealer and sales exec how-it-works pages share `hiw.css` (the dark
-  theme), the broker page has its own light layout (`how-it-works-brokers.css`); code one page uses lives in that page's file, not `public.js` / `public.css`; `browse.css` is opt-in
+  UI kit shows them all); FAQs through `views/partials/faq.php`; how-it-works pages are built from the shared `sdHw*` components
+  (`includes/hiw_ui.php`, `hw.css`, `how-it-works.js`; the sales exec page still uses the dark `hiw.css`); code one page uses lives in that page's file, not `public.js` / `public.css`; `browse.css` is opt-in
   (`$includeBrowseCss`).
 - **What buyers see** (Sfiso, 2 Dec 2026): no commission on any public page or public API response (trade accounts
   only in `api/cars/search.php`); no broker phone or WhatsApp on desks (buyers enquire on a car, which makes the lead);

@@ -12,7 +12,8 @@
  * (SD_PUSH_FEE_CENTS), its fee (SD_PUSH_FEE_PCT) and the R500 minimum payout. Paid listings are the
  * "pushes" of docs/decisions/paid-distribution.md; they switch on when Elite is ticked "Offered".
  *
- * Styles: assets/css/how-it-works-brokers.css · Script: assets/js/how-it-works-brokers.js (calculator).
+ * Built on the shared how-it-works components (branch claude/dealer-hiw): includes/hiw_ui.php,
+ * assets/css/hw.css and assets/js/how-it-works.js (calculator).
  * No auth required.
  */
 
@@ -23,6 +24,7 @@ require_once '../includes/visitor.php';
 require_once '../includes/functions.php';
 require_once '../includes/session.php';
 require_once '../includes/assets.php';   // sdAsset()
+require_once '../includes/hiw_ui.php';
 
 applyCachePolicy('public');
 $visitor = initVisitorSession();
@@ -54,6 +56,7 @@ $freeNetworks = 3;
 $planNames    = ['pro' => 'Pro', 'elite' => 'Elite'];
 $planPrices   = ['pro' => 'R99', 'elite' => 'R199'];
 $cat          = null;
+$myCode       = '';          // the signed-in broker's plan ("Your plan")
 try {
     require_once '../includes/database.php';
     require_once '../includes/pricing.php';
@@ -79,6 +82,9 @@ try {
             $planNames['elite']  = $p['name'];
             $planPrices['elite'] = $p['price_text'];
         }
+    }
+    if ($role === 'broker') {
+        $myCode = (string) (sdAccountPlan('broker', (int) $_SESSION['user_id'])['code'] ?? '');
     }
 } catch (Throwable) {}
 
@@ -152,342 +158,166 @@ $faqs = [
      . '. Joining a network never limits what else you can list.'],
 ];
 
+// ── Illustrations ─────────────────────────────────────────────────────────────────────────────────
+$car = static fn (string $svg, string $meta, string $name, int $price): string =>
+    '<div class="hw-car"><div class="hw-car__art"><svg viewBox="0 0 210 100">' . $svg . '</svg></div>'
+    . '<div class="hw-car__detail"><small>' . sdHwE($meta) . '</small><strong>' . sdHwE($name) . '</strong>' . sdRand($price) . '</div></div>';
+$storefront = sdHwBrowser('salesdesk.co.za/urban-auto',
+    '<div class="hw-mock__head hw-mock__head--lg"><strong>Urban Auto</strong><span>Browse cars <i class="fa-solid fa-bars" aria-hidden="true"></i></span></div>'
+    . '<div class="hw-store__banner"><strong>Find your next car.</strong><p>Discover quality vehicles from dealerships.</p></div>'
+    . '<div class="hw-store__cars">'
+    . $car('<ellipse class="hw-svg-shadow" cx="105" cy="83" rx="91" ry="7"/><path class="hw-svg-body" d="M18 66L23 49L54 44L77 23Q112 15 144 24L169 46L190 52L196 73L17 73Z"/><path class="hw-svg-glass" d="M61 43L82 27L113 25L114 43ZM120 25L141 29L157 43H120Z"/><path class="hw-svg-light" d="M26 51L44 51L42 58H24M178 52L191 56L192 61H177"/><circle class="hw-svg-tyre" cx="54" cy="73" r="17"/><circle class="hw-svg-rim" cx="54" cy="73" r="9"/><circle class="hw-svg-tyre" cx="160" cy="73" r="17"/><circle class="hw-svg-rim" cx="160" cy="73" r="9"/>', '2022 · Hatchback', 'Volkswagen Polo', 219900)
+    . $car('<ellipse class="hw-svg-shadow" cx="105" cy="83" rx="91" ry="7"/><path class="hw-svg-body hw-svg-body--dark" d="M15 70L20 46L48 41L66 20H147L170 43L191 49L197 74H15Z"/><path class="hw-svg-glass hw-svg-glass--light" d="M53 40L70 24H109V40ZM115 24H143L159 40H115Z"/><path class="hw-svg-light" d="M23 48H40V55H22M180 49L193 53V59H180"/><circle class="hw-svg-tyre" cx="50" cy="73" r="17"/><circle class="hw-svg-rim" cx="50" cy="73" r="9"/><circle class="hw-svg-tyre" cx="160" cy="73" r="17"/><circle class="hw-svg-rim" cx="160" cy="73" r="9"/>', '2023 · SUV', 'Toyota Corolla Cross', 329900)
+    . '</div>');
+
+$workspace = sdHwCard(['bodyHtml' =>
+    '<div class="hw-eyebrow">Your broker workspace · Preview</div><h3>Good morning, Urban Auto</h3>'
+    . sdHwMetrics([['Active listings', '248'], ['Buyer enquiries', '36']])
+    . sdHwToast('coins', 'green', 'Listing earnings', 'Illustrative activity', sdRand(124))
+    . sdHwToast('chart-line', '', 'Sales commissions', 'Illustrative activity', sdRand(6300))]);
+
 ob_start();
 ?>
+<div class="hw-page">
 
-<div class="hwb-page">
+<?= sdHwHero([
+    'eyebrow'    => 'For brokers',
+    'title'      => "Your marketplace.\nYour audience.\n*Your business.*",
+    'sub'        => 'Build your own automotive marketplace using inventory from participating dealerships across South Africa. Earn through paid vehicle listings, sales commissions, or both — without owning a single vehicle.',
+    'actions'    => [['Create your SalesDesk', '/auth/register', 'accent', true], ['Explore plans', '#plans', 'ghost']],
+    'checks'     => ['No stock', 'No premises', 'No employees'],
+    'visualHtml' => $storefront . sdHwToast('chart-line', 'green', 'Paid listing received', 'Illustrative broker activity', '+ ' . $listingNetTxt),
+]) ?>
 
-<!-- ═══ HERO ═══ -->
-<div class="hwb-hero">
-  <div class="hwb-wrap hwb-hero__grid">
-    <div>
-      <div class="hwb-eyebrow">For brokers</div>
-      <h1>Your marketplace.<br>Your audience.<br><span class="hwb-hl">Your business.</span></h1>
-      <p class="hwb-hero__sub">Build your own automotive marketplace using inventory from participating dealerships across South Africa. Earn through paid vehicle listings, sales commissions, or both — without owning a single vehicle.</p>
-      <div class="hwb-actions">
-        <a class="pub-btn pub-btn-accent" href="/auth/register">Create your SalesDesk <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
-        <a class="pub-btn pub-btn-ghost" href="#plans">Explore plans</a>
-      </div>
-      <div class="hwb-checks">
-        <span><i class="fa-solid fa-check" aria-hidden="true"></i> No stock</span>
-        <span><i class="fa-solid fa-check" aria-hidden="true"></i> No premises</span>
-        <span><i class="fa-solid fa-check" aria-hidden="true"></i> No employees</span>
-      </div>
-    </div>
+<?= sdHwStrip([['store', 'Your own branded storefront'], ['building', 'Multiple dealerships'], ['coins', 'Two earning models'], ['location-dot', 'Built for South Africa']]) ?>
 
-    <div class="hwb-hero__visual" aria-hidden="true">
-      <div class="hwb-browser">
-        <div class="hwb-browser__bar"><span class="hwb-browser__dot"></span><span class="hwb-browser__dot"></span><span class="hwb-browser__dot"></span><span class="hwb-browser__url">salesdesk.co.za/urban-auto</span></div>
-        <div class="hwb-store">
-          <div class="hwb-store__head"><strong>Urban Auto</strong><span>Browse cars <i class="fa-solid fa-bars"></i></span></div>
-          <div class="hwb-store__banner"><strong>Find your next car.</strong><p>Discover quality vehicles from dealerships.</p></div>
-          <div class="hwb-store__cars">
-            <div class="hwb-car">
-              <div class="hwb-car__art"><svg viewBox="0 0 210 100"><ellipse class="hwb-svg-shadow" cx="105" cy="83" rx="91" ry="7"/><path class="hwb-svg-body" d="M18 66L23 49L54 44L77 23Q112 15 144 24L169 46L190 52L196 73L17 73Z"/><path class="hwb-svg-glass" d="M61 43L82 27L113 25L114 43ZM120 25L141 29L157 43H120Z"/><path class="hwb-svg-light" d="M26 51L44 51L42 58H24M178 52L191 56L192 61H177"/><circle class="hwb-svg-tyre" cx="54" cy="73" r="17"/><circle class="hwb-svg-rim" cx="54" cy="73" r="9"/><circle class="hwb-svg-tyre" cx="160" cy="73" r="17"/><circle class="hwb-svg-rim" cx="160" cy="73" r="9"/></svg></div>
-              <div class="hwb-car__detail"><small>2022 · Hatchback</small><strong>Volkswagen Polo</strong><?= sdRand(219900) ?></div>
-            </div>
-            <div class="hwb-car">
-              <div class="hwb-car__art"><svg viewBox="0 0 210 100"><ellipse class="hwb-svg-shadow" cx="105" cy="83" rx="91" ry="7"/><path class="hwb-svg-body hwb-svg-body--dark" d="M15 70L20 46L48 41L66 20H147L170 43L191 49L197 74H15Z"/><path class="hwb-svg-glass hwb-svg-glass--light" d="M53 40L70 24H109V40ZM115 24H143L159 40H115Z"/><path class="hwb-svg-light" d="M23 48H40V55H22M180 49L193 53V59H180"/><circle class="hwb-svg-tyre" cx="50" cy="73" r="17"/><circle class="hwb-svg-rim" cx="50" cy="73" r="9"/><circle class="hwb-svg-tyre" cx="160" cy="73" r="17"/><circle class="hwb-svg-rim" cx="160" cy="73" r="9"/></svg></div>
-              <div class="hwb-car__detail"><small>2023 · SUV</small><strong>Toyota Corolla Cross</strong><?= sdRand(329900) ?></div>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="hwb-toast">
-        <span class="hwb-icon hwb-icon--green"><i class="fa-solid fa-chart-line"></i></span>
-        <div><strong>Paid listing received</strong><p>Illustrative broker activity</p></div>
-        <b>+ <?= $listingNetTxt ?></b>
-      </div>
-    </div>
-  </div>
-</div>
+<?= sdHwSection(
+    sdHwHead('The earning models', 'Two ways to earn. One marketplace.', 'Choose how you monetise your SalesDesk, based on your membership plan.')
+    . sdHwGrid([
+        sdHwCard(['tag' => 'Performance-based', 'icon' => 'chart-line', 'title' => 'Sales commissions',
+            'text'  => 'Select vehicles from participating dealerships, promote them to your audience and earn commission when a sale is successfully completed.',
+            'ticks' => ['No subscription required on the free plan', 'Choose your own inventory', 'Earn on completed sales']]),
+        sdHwCard(['tag' => 'Upfront revenue', 'icon' => 'coins', 'tone' => 'green', 'title' => 'Paid listings',
+            'text'  => 'Monetise your marketplace by allowing dealerships and sales executives to pay to feature their vehicles on your SalesDesk.',
+            'ticks' => ['Upfront listing earnings', 'Receive inventory directly', 'No completed sale required']]),
+    ]),
+    '', 'models') ?>
 
-<div class="hwb-strip">
-  <div class="hwb-wrap">
-    <span><i class="fa-solid fa-store" aria-hidden="true"></i> Your own branded storefront</span>
-    <span><i class="fa-solid fa-building" aria-hidden="true"></i> Multiple dealerships</span>
-    <span><i class="fa-solid fa-coins" aria-hidden="true"></i> Two earning models</span>
-    <span><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Built for South Africa</span>
-  </div>
-</div>
+<?= sdHwSection(sdHwSplit(
+    sdHwIntro('Your marketplace, your brand', 'Build something that’s yours.',
+        ['Your SalesDesk is your own automotive storefront. Bring together vehicles from participating dealerships and give your audience one place to browse, enquire and discover their next car.'],
+        sdHwFeatures([
+            ['id-card', 'Your own identity', 'Build a recognisable automotive presence.'],
+            ['car-side', 'Inventory without ownership', 'Access and showcase participating dealer stock.'],
+            ['gauge', 'One central workspace', 'Manage listings, leads and earnings.'],
+        ])),
+    $workspace
+), 'soft') ?>
 
-<!-- ═══ THE EARNING MODELS ═══ -->
-<section class="hwb-section" id="models">
-  <div class="hwb-wrap">
-    <div class="hwb-center">
-      <div class="hwb-eyebrow">The earning models</div>
-      <h2>Two ways to earn. One marketplace.</h2>
-      <p>Choose how you monetise your SalesDesk, based on your membership plan.</p>
-    </div>
-    <div class="hwb-grid2">
-      <article class="hwb-panel">
-        <span class="hwb-tag">Performance-based</span>
-        <span class="hwb-icon"><i class="fa-solid fa-chart-line" aria-hidden="true"></i></span>
-        <h3>Sales commissions</h3>
-        <p>Select vehicles from participating dealerships, promote them to your audience and earn commission when a sale is successfully completed.</p>
-        <ul class="hwb-ticks">
-          <li>No subscription required on the free plan</li>
-          <li>Choose your own inventory</li>
-          <li>Earn on completed sales</li>
-        </ul>
-      </article>
-      <article class="hwb-panel">
-        <span class="hwb-tag">Upfront revenue</span>
-        <span class="hwb-icon hwb-icon--green"><i class="fa-solid fa-coins" aria-hidden="true"></i></span>
-        <h3>Paid listings</h3>
-        <p>Monetise your marketplace by allowing dealerships and sales executives to pay to feature their vehicles on your SalesDesk.</p>
-        <ul class="hwb-ticks">
-          <li>Upfront listing earnings</li>
-          <li>Receive inventory directly</li>
-          <li>No completed sale required</li>
-        </ul>
-      </article>
-    </div>
-  </div>
-</section>
-
-<!-- ═══ YOUR MARKETPLACE, YOUR BRAND ═══ -->
-<section class="hwb-section hwb-soft">
-  <div class="hwb-wrap hwb-split">
-    <div>
-      <div class="hwb-eyebrow">Your marketplace, your brand</div>
-      <h2>Build something that’s yours.</h2>
-      <p class="hwb-split__lead">Your SalesDesk is your own automotive storefront. Bring together vehicles from participating dealerships and give your audience one place to browse, enquire and discover their next car.</p>
-      <div class="hwb-features">
-        <div class="hwb-feature"><span class="hwb-icon"><i class="fa-solid fa-id-card" aria-hidden="true"></i></span><div><strong>Your own identity</strong><p>Build a recognisable automotive presence.</p></div></div>
-        <div class="hwb-feature"><span class="hwb-icon"><i class="fa-solid fa-car-side" aria-hidden="true"></i></span><div><strong>Inventory without ownership</strong><p>Access and showcase participating dealer stock.</p></div></div>
-        <div class="hwb-feature"><span class="hwb-icon"><i class="fa-solid fa-gauge" aria-hidden="true"></i></span><div><strong>One central workspace</strong><p>Manage listings, leads and earnings.</p></div></div>
-      </div>
-    </div>
-    <div class="hwb-panel hwb-workspace" aria-label="Broker workspace preview (illustrative)">
-      <div class="hwb-eyebrow">Your broker workspace · Preview</div>
-      <h3>Good morning, Urban Auto</h3>
-      <div class="hwb-workspace__stats">
-        <div class="hwb-workspace__stat"><p>Active listings</p><strong>248</strong></div>
-        <div class="hwb-workspace__stat"><p>Buyer enquiries</p><strong>36</strong></div>
-      </div>
-      <div class="hwb-toast">
-        <span class="hwb-icon hwb-icon--green"><i class="fa-solid fa-coins" aria-hidden="true"></i></span>
-        <div><strong>Listing earnings</strong><p>Illustrative activity</p></div>
-        <b><?= sdRand(124) ?></b>
-      </div>
-      <div class="hwb-toast">
-        <span class="hwb-icon"><i class="fa-solid fa-chart-line" aria-hidden="true"></i></span>
-        <div><strong>Sales commissions</strong><p>Illustrative activity</p></div>
-        <b><?= sdRand(6300) ?></b>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ═══ HOW IT WORKS ═══ -->
-<section class="hwb-section" id="process">
-  <div class="hwb-wrap">
-    <div class="hwb-center">
-      <div class="hwb-eyebrow">How it works</div>
-      <h2>Start with a marketplace.<br>Choose how you earn.</h2>
-    </div>
-    <div class="hwb-stephead"><strong>Create your SalesDesk</strong><p>Set up your branded marketplace and select a plan.</p></div>
-    <div class="hwb-connector" aria-hidden="true"></div>
-    <div class="hwb-grid2">
-      <div class="hwb-steps">
-        <div class="hwb-branch">01 / Sales commissions</div>
-        <?php foreach ([
+<?= sdHwSection(
+    sdHwHead('How it works', "Start with a marketplace.\nChoose how you earn.")
+    . sdHwStepBox('Create your SalesDesk', 'Set up your branded marketplace and select a plan.')
+    . sdHwConnector()
+    . sdHwGrid([
+        sdHwSteps('01 / Sales commissions', [
             ['Select vehicles', 'Choose from available dealership stock.'],
             ['Promote vehicles', 'Advertise your desk and its cars to generate buyer enquiries.'],
             ['Completed sale', 'The dealership completes the transaction.'],
             ['Earn commission', 'Receive commission on qualifying completed sales.'],
-        ] as $i => [$t, $d]): ?>
-        <div class="hwb-step"><span class="hwb-num"><?= $i + 1 ?></span><div><strong><?= $t ?></strong><p><?= $d ?></p></div></div>
-        <?php endforeach; ?>
-      </div>
-      <div class="hwb-steps hwb-steps--green">
-        <div class="hwb-branch">02 / Paid listings</div>
-        <?php foreach ([
+        ]),
+        sdHwSteps('02 / Paid listings', [
             ['Receive listings', 'Dealerships and sales executives submit vehicles.'],
             ['Publish vehicles', 'Feature inventory on your marketplace.'],
             ['Earn upfront', 'Earn from qualifying paid listings without waiting for a sale.'],
             ['Grow your reach', 'Build an audience and attract more paid listings.'],
-        ] as $i => [$t, $d]): ?>
-        <div class="hwb-step"><span class="hwb-num"><?= $i + 1 ?></span><div><strong><?= $t ?></strong><p><?= $d ?></p></div></div>
-        <?php endforeach; ?>
+        ], 'green'),
+    ]),
+    '', 'process') ?>
+
+<?php ob_start(); ?>
+<div class="hw-calc" data-hw-calc="earnings" data-fee="<?= (int) $fee ?>" data-listing-net="<?= (int) $listingNet ?>">
+  <div>
+    <div class="hw-tabs" role="group" aria-label="Earning model">
+      <button type="button" data-mode="listing" aria-pressed="false">Paid listings</button>
+      <button type="button" data-mode="commission" aria-pressed="false">Commission</button>
+      <button type="button" data-mode="both" aria-pressed="true" class="is-active">Both</button>
+    </div>
+    <div data-hw-group="listing">
+      <div class="hw-control">
+        <label for="hwCars">Paid listings per month <output data-hw-out="cars" for="hwCars"><?= $num($calc['cars']) ?></output></label>
+        <input id="hwCars" data-hw-in="cars" type="range" min="0" max="<?= (int) $proMaxCars ?>" step="100" value="<?= $calc['cars'] ?>">
+      </div>
+      <div class="hw-control">
+        <label for="hwPlan">Monthly membership cost (R) <input id="hwPlan" data-hw-in="plan" type="number" min="0" step="1" inputmode="numeric" value="<?= $calc['plan'] ?>"></label>
       </div>
     </div>
-  </div>
-</section>
-
-<!-- ═══ EARNING POTENTIAL (calculator: assets/js/how-it-works-brokers.js) ═══ -->
-<section class="hwb-section hwb-soft" id="calculator">
-  <div class="hwb-wrap">
-    <div class="hwb-center">
-      <div class="hwb-eyebrow">Earning potential</div>
-      <h2>What could your SalesDesk earn?</h2>
-      <p>Explore illustrative monthly earnings from listings and commissions.</p>
-    </div>
-    <div class="hwb-calc" data-hwb-calc
-         data-fee="<?= (int) $fee ?>" data-listing-net="<?= (int) $listingNet ?>">
-      <div>
-        <div class="hwb-tabs" role="group" aria-label="Earning model">
-          <button type="button" data-mode="listing" aria-pressed="false">Paid listings</button>
-          <button type="button" data-mode="commission" aria-pressed="false">Commission</button>
-          <button type="button" data-mode="both" aria-pressed="true" class="is-active">Both</button>
-        </div>
-        <div data-hwb-group="listing">
-          <div class="hwb-control">
-            <label for="hwbCars">Paid listings per month <output id="hwbCarsOut" for="hwbCars"><?= $num($calc['cars']) ?></output></label>
-            <input id="hwbCars" type="range" min="0" max="<?= (int) $proMaxCars ?>" step="100" value="<?= $calc['cars'] ?>">
-          </div>
-          <div class="hwb-control">
-            <label for="hwbPlan">Monthly membership cost (R) <input id="hwbPlan" type="number" min="0" step="1" inputmode="numeric" value="<?= $calc['plan'] ?>"></label>
-          </div>
-        </div>
-        <div data-hwb-group="commission">
-          <div class="hwb-control">
-            <label for="hwbDeals">Completed sales per month <output id="hwbDealsOut" for="hwbDeals"><?= $calc['deals'] ?></output></label>
-            <input id="hwbDeals" type="range" min="0" max="20" step="1" value="<?= $calc['deals'] ?>">
-          </div>
-          <div class="hwb-control">
-            <label for="hwbComm">Average commission per sale <output id="hwbCommOut" for="hwbComm"><?= sdRand($calc['commission']) ?></output></label>
-            <input id="hwbComm" type="range" min="500" max="15000" step="500" value="<?= $calc['commission'] ?>">
-          </div>
-        </div>
-        <p class="hwb-note">Illustrative: paid listings at the <?= htmlspecialchars($pro) ?> price of <?= $listingTxt ?> a car per 30 days (<?= htmlspecialchars($elite) ?> brokers set their own), less SalesDesk’s <?= (int) $listingFee ?>% fee; commission less the <?= (int) $fee ?>% platform fee. Dealers choose which desks get paid listings, and set the commission on each car.</p>
+    <div data-hw-group="commission">
+      <div class="hw-control">
+        <label for="hwDeals">Completed sales per month <output data-hw-out="deals" for="hwDeals"><?= $calc['deals'] ?></output></label>
+        <input id="hwDeals" data-hw-in="deals" type="range" min="0" max="20" step="1" value="<?= $calc['deals'] ?>">
       </div>
-      <div class="hwb-result" aria-live="polite">
-        <p>Estimated monthly earnings</p>
-        <div class="hwb-amount" id="hwbTotal"><?= sdRand($calcTotal) ?></div>
-        <div class="hwb-result__row" data-hwb-group="listing"><span>Paid listing revenue</span><strong id="hwbListingTotal"><?= sdRand($calcListing) ?></strong></div>
-        <div class="hwb-result__row" data-hwb-group="commission"><span>Net sales commission</span><strong id="hwbSalesTotal"><?= sdRand($calcSales) ?></strong></div>
-        <div class="hwb-result__row" data-hwb-group="listing"><span>Membership cost</span><strong id="hwbPlanTotal">− <?= sdRand($calc['plan']) ?></strong></div>
-        <div class="hwb-bar" aria-hidden="true"><span class="hwb-bar__listing" id="hwbListingBar"></span><span class="hwb-bar__sales" id="hwbSalesBar"></span></div>
-        <p class="hwb-legend"><span class="hwb-legend__listing">Listings</span><span class="hwb-legend__sales">Commissions</span> · Earnings not guaranteed.</p>
+      <div class="hw-control">
+        <label for="hwComm">Average commission per sale <output data-hw-out="comm" for="hwComm"><?= sdRand($calc['commission']) ?></output></label>
+        <input id="hwComm" data-hw-in="comm" type="range" min="500" max="15000" step="500" value="<?= $calc['commission'] ?>">
       </div>
     </div>
+    <?= sdHwNote('Illustrative: paid listings at the ' . sdHwE($pro) . ' price of ' . $listingTxt . ' a car per 30 days (' . sdHwE($elite) . ' brokers set their own), less SalesDesk’s ' . (int) $listingFee . '% fee; commission less the ' . (int) $fee . '% platform fee. Dealers choose which desks get paid listings, and set the commission on each car.') ?>
   </div>
-</section>
-
-<!-- ═══ COMMERCIAL PARTNERSHIPS ═══ -->
-<section class="hwb-section hwb-dark">
-  <div class="hwb-wrap hwb-split">
-    <div>
-      <div class="hwb-eyebrow">Commercial partnerships</div>
-      <h2>Turn your influence into a business.</h2>
-      <p class="hwb-split__lead">Your audience is valuable. SalesDesk gives you the infrastructure to turn that value into commercial opportunities.</p>
-      <p class="hwb-split__lead">Connect with dealerships and automotive sales professionals looking to reach new customers. Attract paid vehicle listings, generate leads, earn commissions and unlock potential automotive brand partnership opportunities.</p>
-      <a class="pub-btn pub-btn-accent" href="/auth/register">Build your marketplace <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
-    </div>
-    <div class="hwb-panel">
-      <h3>You build the audience.<br>We provide the infrastructure.</h3>
-      <div class="hwb-features hwb-features--spaced">
-        <div class="hwb-feature"><span class="hwb-icon"><i class="fa-solid fa-users" aria-hidden="true"></i></span><div><strong>Audience</strong><p>Build trust and grow your reach.</p></div></div>
-        <div class="hwb-feature"><span class="hwb-icon"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i></span><div><strong>Distribution</strong><p>Connect inventory with potential buyers.</p></div></div>
-        <div class="hwb-feature"><span class="hwb-icon hwb-icon--green"><i class="fa-solid fa-coins" aria-hidden="true"></i></span><div><strong>Monetisation</strong><p>Turn qualifying activity into earnings.</p></div></div>
-      </div>
-    </div>
+  <div class="hw-result" aria-live="polite">
+    <p>Estimated monthly earnings</p>
+    <div class="hw-amount" data-hw-out="total"><?= sdRand($calcTotal) ?></div>
+    <div class="hw-result__row" data-hw-group="listing"><span>Paid listing revenue</span><strong data-hw-out="listing"><?= sdRand($calcListing) ?></strong></div>
+    <div class="hw-result__row" data-hw-group="commission"><span>Net sales commission</span><strong data-hw-out="sales"><?= sdRand($calcSales) ?></strong></div>
+    <div class="hw-result__row" data-hw-group="listing"><span>Membership cost</span><strong data-hw-out="plan">− <?= sdRand($calc['plan']) ?></strong></div>
+    <div class="hw-bar" aria-hidden="true"><span class="hw-bar__a" data-hw-bar="a"></span><span class="hw-bar__b" data-hw-bar="b"></span></div>
+    <p class="hw-legend"><span class="hw-legend__a">Listings</span><span class="hw-legend__b">Commissions</span> · Earnings not guaranteed.</p>
   </div>
-</section>
+</div>
+<?php $calcHtml = ob_get_clean(); ?>
+<?= sdHwSection(sdHwHead('Earning potential', 'What could your SalesDesk earn?', 'Explore illustrative monthly earnings from listings and commissions.') . $calcHtml, 'soft', 'calculator') ?>
 
-<!-- ═══ WHO IT'S FOR ═══ -->
-<section class="hwb-section">
-  <div class="hwb-wrap">
-    <div class="hwb-center">
-      <div class="hwb-eyebrow">Who it’s for</div>
-      <h2>Built for people who connect people.</h2>
-    </div>
-    <div class="hwb-profiles">
-      <?php foreach ([
-          ['fa-bullhorn',   'Content creators',       'Monetise your community and automotive content.'],
-          ['fa-chart-line', 'Independent brokers',    'Build a business around leads and listings.'],
-          ['fa-car-side',   'Car enthusiasts',        'Turn your passion for cars into opportunity.'],
-          ['fa-building',   'Established businesses', 'Add automotive distribution to your existing reach.'],
-      ] as [$icon, $t, $d]): ?>
-      <div class="hwb-panel hwb-profile"><span class="hwb-icon"><i class="fa-solid <?= $icon ?>" aria-hidden="true"></i></span><h3><?= $t ?></h3><p><?= $d ?></p></div>
-      <?php endforeach; ?>
-    </div>
-  </div>
-</section>
+<?= sdHwSection(sdHwSplit(
+    sdHwIntro('Commercial partnerships', 'Turn your influence into a business.', [
+        'Your audience is valuable. SalesDesk gives you the infrastructure to turn that value into commercial opportunities.',
+        'Connect with dealerships and automotive sales professionals looking to reach new customers. Attract paid vehicle listings, generate leads, earn commissions and unlock potential automotive brand partnership opportunities.',
+    ], sdHwButton('Build your marketplace', '/auth/register', 'accent', true)),
+    sdHwCard(['title' => "You build the audience.\nWe provide the infrastructure.", 'bodyHtml' => sdHwFeatures([
+        ['users', 'Audience', 'Build trust and grow your reach.'],
+        ['share-nodes', 'Distribution', 'Connect inventory with potential buyers.'],
+        ['coins', 'Monetisation', 'Turn qualifying activity into earnings.', 'green'],
+    ], true)])
+), 'dark') ?>
 
-<!-- ═══ MEMBERSHIP (live from Admin → Plans) ═══ -->
-<section class="hwb-section hwb-soft" id="plans">
-  <div class="hwb-wrap">
-    <div class="hwb-center">
-      <div class="hwb-eyebrow">Membership</div>
-      <h2>A plan for every stage.</h2>
-      <p>Start with commissions or unlock paid listing opportunities with eligible membership tiers.</p>
-    </div>
-    <?php if ($plans): ?>
-    <div class="hwb-plans hwb-plans--<?= count($plans) ?>">
-      <?php foreach ($plans as $p):
-          $cta = sdPricingCta($p, $role, $cat);
-          $label = $role === ''
-              ? ($p['is_free'] ? 'Get started' : 'Get ' . $p['name'])
-              : $cta['label'];
-      ?>
-      <div class="hwb-panel hwb-plan<?= $p['featured'] ? ' hwb-plan--featured' : '' ?>">
-        <?php if ($role === 'broker' && (sdAccountPlan('broker', (int) $_SESSION['user_id'])['code'] ?? '') === $p['code']): ?>
-        <span class="hwb-tag hwb-tag--mine">Your plan</span>
-        <?php elseif ($p['featured']): ?>
-        <span class="hwb-tag hwb-tag--accent">Most popular</span>
-        <?php endif; ?>
-        <h3><?= htmlspecialchars($p['name']) ?></h3>
-        <div class="hwb-plan__price"><strong><?= htmlspecialchars($p['price_text']) ?></strong><?= $p['is_free'] ? '' : '<span>' . htmlspecialchars($p['per_text']) . '</span>' ?></div>
-        <p><?= htmlspecialchars($cardTaglines[$p['code']] ?? (string) ($p['tagline'] ?? '')) ?></p>
-        <ul class="hwb-ticks">
-          <?php foreach ($cardLines($p) as $line): ?>
-          <li><?= htmlspecialchars($line) ?></li>
-          <?php endforeach; ?>
-        </ul>
-        <a class="pub-btn pub-btn-full <?= $p['featured'] ? 'pub-btn-accent' : 'pub-btn-ghost' ?>" href="<?= htmlspecialchars($cta['href']) ?>"><?= htmlspecialchars($label) ?></a>
-      </div>
-      <?php endforeach; ?>
-    </div>
-    <?php endif; ?>
-    <p class="hwb-note hwb-note--center">Prices exclude VAT. <a href="/pricing#brokers">Compare every plan on the pricing page</a>.</p>
-  </div>
-</section>
+<?= sdHwSection(
+    sdHwHead('Who it’s for', 'Built for people who connect people.')
+    . sdHwProfiles([
+        ['bullhorn', 'Content creators', 'Monetise your community and automotive content.'],
+        ['chart-line', 'Independent brokers', 'Build a business around leads and listings.'],
+        ['car-side', 'Car enthusiasts', 'Turn your passion for cars into opportunity.'],
+        ['building', 'Established businesses', 'Add automotive distribution to your existing reach.'],
+    ])) ?>
 
-<!-- ═══ TRANSPARENCY ═══ -->
-<section class="hwb-section">
-  <div class="hwb-wrap">
-    <div class="hwb-center">
-      <div class="hwb-eyebrow">Transparency</div>
-      <h2>Know where your earnings come from.</h2>
-      <p>Keep track of listing activity, buyer enquiries and qualifying sales from your broker workspace.</p>
-    </div>
-    <div class="hwb-grid2">
-      <div class="hwb-panel"><span class="hwb-icon"><i class="fa-solid fa-list-check" aria-hidden="true"></i></span><h3>Listing payment tracking</h3><p>View paid listing activity and the earnings associated with qualifying placements.</p></div>
-      <div class="hwb-panel"><span class="hwb-icon hwb-icon--green"><i class="fa-solid fa-circle-check" aria-hidden="true"></i></span><h3>Lead and commission tracking</h3><p>Follow buyer enquiries and qualifying sales attributed to your marketplace.</p></div>
-    </div>
-  </div>
-</section>
+<?= sdHwSection(
+    sdHwHead('Membership', 'A plan for every stage.', 'Start with commissions or unlock paid listing opportunities with eligible membership tiers.')
+    . sdHwPlans($plans, $cardLines, ['role' => $role, 'cat' => $cat, 'myCode' => $myCode, 'taglines' => $cardTaglines])
+    . sdHwNote('Prices exclude VAT. <a href="/pricing#brokers">Compare every plan on the pricing page</a>.', true),
+    'soft', 'plans') ?>
 
-<!-- ═══ FAQ ═══ -->
-<section class="hwb-section hwb-soft" id="faq">
-  <div class="hwb-wrap">
-    <div class="hwb-center">
-      <div class="hwb-eyebrow">Questions &amp; answers</div>
-      <h2>Frequently asked questions</h2>
-    </div>
-    <div class="hwb-faq">
-      <?php $faqItems = $faqs; $faqAnswerHtml = true; require __DIR__ . '/../views/partials/faq.php'; ?>
-    </div>
-  </div>
-</section>
+<?= sdHwSection(
+    sdHwHead('Transparency', 'Know where your earnings come from.', 'Keep track of listing activity, buyer enquiries and qualifying sales from your broker workspace.')
+    . sdHwGrid([
+        sdHwCard(['icon' => 'list-check', 'title' => 'Listing payment tracking', 'text' => 'View paid listing activity and the earnings associated with qualifying placements.']),
+        sdHwCard(['icon' => 'circle-check', 'tone' => 'green', 'title' => 'Lead and commission tracking', 'text' => 'Follow buyer enquiries and qualifying sales attributed to your marketplace.']),
+    ])) ?>
 
-<!-- ═══ CTA ═══ -->
-<section class="hwb-section hwb-dark hwb-cta">
-  <div class="hwb-wrap">
-    <h2>Build your marketplace.<br>Grow your audience. Monetise your reach.</h2>
-    <p>Your automotive business starts with a SalesDesk.</p>
-    <a class="pub-btn pub-btn-accent pub-btn-lg" href="/auth/register">Create your SalesDesk <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
-  </div>
-</section>
+<?= sdHwSection(sdHwHead('Questions & answers', 'Frequently asked questions') . sdHwFaq($faqs), 'soft', 'faq') ?>
 
-</div><!-- /hwb-page -->
+<?= sdHwCta("Build your marketplace.\nGrow your audience. Monetise your reach.", 'Your automotive business starts with a SalesDesk.', 'Create your SalesDesk', '/auth/register') ?>
 
+</div><!-- /hw-page -->
 <?php
-$extraCss = '<link rel="stylesheet" href="' . htmlspecialchars(sdAsset('/assets/css/how-it-works-brokers.css')) . '">';
-$extraJs  = ['/assets/js/how-it-works-brokers.js'];
+$extraCss = sdHwCss();
+$extraJs  = ['/assets/js/how-it-works.js'];
 
 $pageContent = ob_get_clean();
 require_once '../views/layout-public.php';

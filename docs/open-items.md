@@ -123,6 +123,14 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
       any to keep apart, and Merge. Then add any branches still listed (they join their town). Next morning, check the
       Westvaal job's log in Scheduled jobs: each town's dealership should show all its departments' cars, none
       wrongly marked sold. Open question for Sfiso: merged departments' cars keep the commission they had.
+- [ ] **Hatfield import go-live (0046, 4 Dec 2026):** upload the files, run **0046** in Admin → Database updates, add
+      the `hatfield-nightly.php` cron line from Admin → Scheduled jobs (daily 00:50), then press Run now on "Hatfield
+      stock" (about 4 minutes). Then Admin → Dealerships → Hatfield dealerships: check the names, type both commissions
+      for each (no default), leave them offline, Add. Add the 5 addresses Hatfield's contact pages don't show (OMODA
+      JAECOO N1 City and Amanzimtoti; Jetour Menlyn, Cape Gate and Silver Lakes). Bring them online once there's an
+      agreement with Hatfield. The server must be able to reach `engineapi.e5.ix.co.za` (the job's log says so if not).
+- [ ] **Hatfield: ask for a stock feed** (or iX's permission) once they're a customer. Today it reads the stock service
+      their website uses (Sfiso, 4 Dec 2026). See `decisions/brand-importers.md`.
 - [ ] **Westvaal: ask for a stock feed** once they're a customer (Keyloop already feeds cars.co.za / AutoTrader). Today
       it reads their public pages (Sfiso, 29 Nov 2026). See `decisions/brand-importers.md`.
 

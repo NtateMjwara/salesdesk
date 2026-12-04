@@ -113,6 +113,7 @@ widening the page.
 | `importers/` | Stock importers (each `insertCar` calls `sdAssertDealerCanList()`) |
 | `imports.php` | Which importers exist and who may use them: `SD_IMPORTERS`, brand importers per dealership (0029), exec access |
 | `westvaal.php` | Westvaal Motor Group: the nightly stock copy (0030), the branch list, the nightly refresh job |
+| `hatfield.php` | Hatfield Motor Group: the nightly stock copy from iX's stock service (0046), the dealership list, the nightly refresh job; `hatfield_dealerships.php` adds them as dealerships |
 
 ## Core tables (not exhaustive)
 
@@ -159,7 +160,7 @@ audited `cron.run_now`). Each job takes a MySQL `GET_LOCK` so runs never overlap
 skipped), and every run is recorded in `cron_runs` (0028; pruned after 90 days). The page shows the crontab lines for
 this server and warns when a job hasn't been started by cron within 2.5× its schedule.
 
-**Long jobs run in the background** (`'long' => true`: Motus weekly, Westvaal nightly; 30 Nov 2026). The host cuts web
+**Long jobs run in the background** (`'long' => true`: Motus weekly, Westvaal and Hatfield nightly; 30 Nov 2026). The host cuts web
 requests off after about a minute, so "Run now" for these doesn't run them inside the request. `sdCronStartBackground()`
 first starts the job's own `cron/` script as a separate command-line process (`exec`, `--run-now=<user id>`, recorded as
 that superadmin's Run now). If `exec` or a command-line PHP isn't available, `sdCronRunDetached()` answers the browser
@@ -197,6 +198,13 @@ copy, with all its branches (`westvaal_dealer_branches`, 0045: one dealership pe
 0045, its last import's branch) and its commission for new cars (`dealer_importers.default_commission_value`, else
 the one on its newest Westvaal car). Each crawl is logged in `westvaal_crawls`. The run is reported failed when the Westvaal site
 couldn't be read at all. See `docs/decisions/brand-importers.md`.
+
+`cron/hatfield-nightly.php` (daily 00:50): `sdHatfieldNightlyRun()` in `includes/hatfield.php`. It reads Hatfield Motor
+Group's new, used and demo stock from the stock service their website uses (about 25 requests of 200 cars) into
+`hatfield_stock` (0046; logged in `hatfield_crawls`), then re-imports every dealership with Hatfield switched on from
+its Hatfield dealership (`hatfield_dealer_branches`) and its two commissions (`dealer_importers.new_commission_*` for
+new cars, `default_commission_*` for used and demo). A car counts as gone after two complete reads without it. The run
+is reported failed when the stock couldn't be read at all.
 
 `cron/car-thumbs.php` (daily 03:50, job `photo_thumbs`, Dec 2026): `sdCarThumbsBackfill()` in `includes/car_thumbs.php`
 makes the 640 px WebP card copy (`/uploads/cars/thumbs/<name>.webp`) of every hand-uploaded photo that hasn't one yet.

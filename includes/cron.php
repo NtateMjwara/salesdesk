@@ -84,6 +84,17 @@ const SD_CRON_JOBS = [
         'log'    => 'westvaal-nightly.log',
         'long'   => true,
     ],
+    'hatfield_nightly' => [
+        'label'  => 'Hatfield stock (nightly)',
+        'what'   => 'Reads Hatfield Motor Group\'s new, used and demo stock (about 25 requests to the stock service their website uses), then refreshes every dealership with Hatfield import switched on: new cars added, prices updated, cars gone from the site marked sold.',
+        'script' => 'cron/hatfield-nightly.php',
+        'cron'   => '50 0 * * *',
+        'when'   => 'Daily at 00:50',
+        'every'  => 1440,
+        'lock'   => 'sd_cron_hatfield_nightly',
+        'log'    => 'hatfield-nightly.log',
+        'long'   => true,
+    ],
     'broker_stock_weekly' => [
         'label'  => 'Broker stock email (weekly)',
         'what'   => 'Emails each broker the new cars of the past week at the dealerships they work with, and how many desk cars sold. Hourly on Mondays from 07:00: waits while an import is still running, sends up to 150 per run, and never emails a broker twice in a week.',
@@ -192,6 +203,9 @@ function sdCronJobWork(string $job, string $operator): array
         case 'westvaal_nightly':
             require_once $inc . '/westvaal.php';
             return sdWestvaalNightlyRun($operator);
+        case 'hatfield_nightly':
+            require_once $inc . '/hatfield.php';
+            return sdHatfieldNightlyRun($operator);
         case 'broker_stock_weekly':
             require_once $inc . '/stock_digest.php';
             return sdStockDigestRun($operator);

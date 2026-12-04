@@ -1,4 +1,4 @@
-# Brand importers (Motus, Westvaal)
+# Brand importers (Motus, Westvaal, Hatfield)
 
 Decided with Sfiso, 29 Nov 2026. Code: `includes/imports.php` (the list and the switches), one importer class each in
 `includes/importers/`, one page each in `app/dealer/import-<key>.php` and `app/exec/import-<key>.php`.
@@ -132,3 +132,65 @@ made each one its own SalesDesk dealership. Confirmed against Westvaal's contact
   switch the nightly job to it.
 - Features go into the description as text. They could map onto the `car_features` catalogue for search filters later.
 - The Westvaal site has no VIN on its pages, so cars are matched on Westvaal's stock id only.
+
+## Hatfield Motor Group (0046, 4 Dec 2026)
+
+Sfiso: "integrate hatfield motor group (https://www.hatfieldgroup.co.za/), their dealerships, and all cars."
+
+How the site works (checked 4 Dec 2026): Hatfield's website is built by iX (ix.co.za). Its stock page
+(`/all-cars-for-sale`) loads the group's cars from iX's stock service (`engineapi.e5.ix.co.za`,
+`/api/v1.0/vehiclestocksearch/filter`), which answers with every car's dealership, VIN, stock number, specs, extras and
+photos (on `image.blob.ix.co.za`). 4 570 cars (2 571 new, 1 024 used, 975 demo) at 67 dealerships in Gauteng, KZN and
+the Western Cape. Each dealership has its own contact page with its address. Hatfield's robots.txt allows everything.
+The service also returns Hatfield's cost price, trade-in ("stand-in") value, registration and engine numbers.
+
+**Decided with Sfiso (4 Dec 2026):**
+
+- **Source: the stock service their website uses**, read once a night (about 25 requests, one at a time with a pause),
+  asking for exactly what Hatfield's own stock page shows (the same dealerships, makes and "with photos only"). It isn't
+  a published API, so iX can change it without warning; the job then reports failed and listings stay as they were.
+  Ask Hatfield for an official feed once they're a customer.
+- **Stock: new, used and demo** (all of it; unlike Westvaal).
+- **One SalesDesk dealership per Hatfield dealership, each with its own business account** ("Separate the dealerships
+  then, each dealership should have its own account"). Hatfield's are separate franchise showrooms (VW, Audi, BYD and
+  MG in Rivonia are four dealerships), so Westvaal's "one per town" doesn't apply.
+- **Commission set per dealership, two amounts:** one for new cars, one for used and demo cars
+  (`dealer_importers.new_commission_*` and `default_commission_*`). **No default is filled in**: the admin types both
+  for each dealership (an optional "same amounts for several" fills the rows left empty). Set once on each car's first
+  import, as always.
+- **Offline until there's an agreement** with Hatfield (closing a deal sends a commission invoice).
+- **Never stored:** cost price, stand-in value, registration number, engine number.
+
+**How it's built:**
+
+- `cron/hatfield-nightly.php` (job `hatfield_nightly`, daily 00:50, `includes/hatfield.php`) keeps one copy of the
+  stock in `hatfield_stock` (logged in `hatfield_crawls`), then refreshes every dealership with Hatfield switched on.
+  A full read takes about 4 minutes. A car is marked gone only after **two complete reads in a row** without it (a car
+  can slip between pages when stock changes during a read), so a sold car leaves SalesDesk a day or two after it
+  leaves Hatfield's site. A read that fails partway, or finds under 90% of what the service reports, marks nothing.
+- **Admin → Dealerships → Hatfield dealerships** (`app/admin/hatfield-dealerships.php`,
+  `includes/hatfield_dealerships.php`; superadmin + step-up) lists every Hatfield dealership as **new** (ticked),
+  **same name** as a dealership already on SalesDesk (not ticked; ticking links it), or **linked**. Each added one is
+  platform-run, verified, with its own business account, Hatfield import on, its address from Hatfield's contact page
+  (`includes/data/hatfield-locations.php`, read 4 Dec 2026) and its map position from the stock. Five dealerships had
+  no address on their contact page (OMODA JAECOO N1 City and Amanzimtoti; Jetour Menlyn, Cape Gate and Silver Lakes):
+  add those by hand. Also "Bring online" (one or all) and "Fill in missing addresses".
+- **Link:** `hatfield_dealer_branches` (iX dealership id ↔ SalesDesk dealership, one each way). The Import page for
+  dealers and verified execs (`/app/dealer/import-hatfield`, `/app/exec/import-hatfield`) picks the Hatfield
+  dealership and both commissions; picking another one lets the first go (its cars are marked sold).
+- **A car is keyed by its iX stock id and its Hatfield dealership** (`cars.source_external_id = '<stock id>:<dealership
+  id>'`). A car Hatfield moves to another of its dealerships leaves the first one's listings (marked sold) and is
+  listed afresh at the second, with the second's commission. VIN and stock number fill `cars.vin` /
+  `dealer_stock_no` (left empty when another car at the dealership already has them).
+- **Descriptions:** Hatfield's comments, then its extras (as a list) unless the comments already list them. Sentences
+  with a phone number, email, web address, "contact", "call us", "WhatsApp" are dropped, so enquiries come through the
+  broker's desk.
+- Hatfield sometimes lists one vehicle twice under the same VIN (as new and as demo, at different prices). Both are
+  listed, as on Hatfield's site.
+
+**Open:**
+
+- Ask Hatfield for a stock feed (or iX's permission) once they're a customer, and switch the nightly job to it.
+- Whether Hatfield's dealerships should later be grouped under one Hatfield Motor Group business account (decided
+  against for now: one account each).
+- The contact-page address list is a snapshot (4 Dec 2026): refresh it if Hatfield opens or moves dealerships.

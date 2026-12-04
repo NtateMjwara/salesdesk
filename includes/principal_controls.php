@@ -32,6 +32,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/schema.php';   // sdSchemaHas(): remembered readiness checks (Dec 2026 audit)
+
 require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/functions.php';
 require_once __DIR__ . '/business.php';   // 0020: handover moves org ownership too
@@ -43,16 +45,7 @@ function sdPhase3Ready(): bool
     static $ready = null;
     if ($ready === null) {
         $pdo   = Database::getInstance();
-        $ready = (bool) $pdo->query("
-            SELECT COUNT(*) FROM information_schema.TABLES
-            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'dealer_delegations'
-        ")->fetchColumn() && (bool) $pdo->query("
-            SELECT COUNT(*) FROM information_schema.COLUMNS
-            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'cars' AND COLUMN_NAME = 'hold_reason'
-        ")->fetchColumn() && (bool) $pdo->query("
-            SELECT COUNT(*) FROM information_schema.COLUMNS
-            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'commissions' AND COLUMN_NAME = 'dealer_confirmation'
-        ")->fetchColumn();
+        $ready = sdSchemaHas('dealer_delegations') && sdSchemaHas('cars', 'hold_reason') && sdSchemaHas('commissions', 'dealer_confirmation');
         if (!$ready) {
             error_log('[SalesDesk] Delegation / deal confirmation / listing holds are off: run db/0017_principal_dealerships.sql');
         }

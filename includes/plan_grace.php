@@ -35,6 +35,8 @@
  *                              enforce windows that ended
  */
 
+require_once __DIR__ . '/schema.php';   // sdSchemaHas(): remembered readiness checks (Dec 2026 audit)
+
 require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/functions.php';
 require_once __DIR__ . '/entitlements.php';
@@ -51,10 +53,7 @@ function sdGraceReady(): bool
     static $ready = null;
     if ($ready === null) {
         try {
-            $ready = (bool) Database::getInstance()->query("
-                SELECT COUNT(*) FROM information_schema.TABLES
-                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'broker_inventory_parked'
-            ")->fetchColumn();
+            $ready = sdSchemaHas('broker_inventory_parked');
         } catch (Throwable) {
             $ready = false;
         }
@@ -427,8 +426,7 @@ function sdDealerListingsPaused(int $dealerId): bool
     static $col = null;
     $pdo = Database::getInstance();
     if ($col === null) {
-        $col = (bool) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()
-                                   AND TABLE_NAME = 'dealers' AND COLUMN_NAME = 'listings_paused_at'")->fetchColumn();
+        $col = sdSchemaHas('dealers', 'listings_paused_at');
     }
     if (!$col) {
         return false;

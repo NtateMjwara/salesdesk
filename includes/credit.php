@@ -21,6 +21,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/schema.php';   // sdSchemaHas(): remembered readiness checks (Dec 2026 audit)
+
 require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/functions.php';
 require_once __DIR__ . '/entitlements.php';
@@ -36,10 +38,7 @@ function sdCreditReady(): bool
     static $ready = null;
     if ($ready === null) {
         try {
-            $ready = (int) Database::getInstance()->query(
-                "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()
-                 AND TABLE_NAME IN ('credit_accounts','credit_holds','credit_topups','credit_ledger','credit_exec_access')"
-            )->fetchColumn() === 5;
+            $ready = sdSchemaHasTables('credit_accounts', 'credit_holds', 'credit_topups', 'credit_ledger', 'credit_exec_access');
         } catch (Throwable) {
             $ready = false;
         }

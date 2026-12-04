@@ -2,7 +2,9 @@
 /**
  * UX phase 2: the car cards on the dealer and exec Cars screens.
  * Pause, Resume and Mark as sold live in each card's "⋯" menu (Mark as sold asks first), so the
- * card's loudest thing is the car, not an action.
+ * card's loudest thing is the car, not an action. The menu items are buttons of one form for the whole grid
+ * (car_action = "pause:123", read by sdInventoryPostAction() in includes/inventory_list.php; Dec 2026 speed audit:
+ * a form per item made 200 forms on a page).
  * Needs: $cars, $csrf, $carActions (subset of ['edit', 'pause', 'resume', 'sold'] this user may do),
  *        $carShowExec (bool: show who listed it), $carHoldWho (who to contact about a SalesDesk hold),
  *        $carEditPath (edit-car: '/app/dealer/car-edit' or '/app/exec/car-edit', when 'edit' is allowed).
@@ -10,6 +12,9 @@
 $e = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 require_once __DIR__ . '/../../../includes/car_thumbs.php';
 ?>
+<form method="POST" id="carActionsForm" hidden>
+  <input type="hidden" name="csrf_token" value="<?= $e($csrf) ?>">
+</form>
 <div class="car-grid">
   <?php foreach (array_values($cars) as $cardIdx => $car):
     $images = json_decode($car['image_urls'] ?? '[]', true) ?: [];
@@ -60,12 +65,7 @@ require_once __DIR__ . '/../../../includes/car_thumbs.php';
             <a class="ui-menu__item" href="<?= $e($editHref) ?>"><i class="fa-solid fa-pen" aria-hidden="true"></i>Edit car</a>
             <?php endif; ?>
             <?php foreach ($menu as [$action, $icon, $label, $confirm]): ?>
-            <form method="POST" <?= $confirm ?>>
-              <input type="hidden" name="csrf_token" value="<?= $e($csrf) ?>">
-              <input type="hidden" name="action" value="<?= $e($action) ?>">
-              <input type="hidden" name="car_id" value="<?= (int) $car['id'] ?>">
-              <button class="ui-menu__item" type="submit"><i class="<?= $e($icon) ?>" aria-hidden="true"></i><?= $e($label) ?></button>
-            </form>
+            <button class="ui-menu__item" type="submit" form="carActionsForm" name="car_action" value="<?= $e($action) ?>:<?= (int) $car['id'] ?>" <?= $confirm ?>><i class="<?= $e($icon) ?>" aria-hidden="true"></i><?= $e($label) ?></button>
             <?php endforeach; ?>
           </div>
         </details>

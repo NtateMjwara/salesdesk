@@ -63,6 +63,10 @@ $error  = '';
 
 try {
     $pdo = getDB();
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action !== 'ajax_save_cell') {
+        require_once __DIR__ . '/../../includes/schema.php';
+        sdSchemaForget();   // tables or columns may change: readiness checks look again (Dec 2026 audit)
+    }
 
     // ── AJAX: inline cell save ──────────────────────────────────────────────
     if ($action === 'ajax_save_cell' && $_SERVER['REQUEST_METHOD'] === 'POST') {

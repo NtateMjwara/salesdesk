@@ -44,6 +44,8 @@
  * (signature field order, ITN checks, API signing).
  */
 
+require_once __DIR__ . '/schema.php';   // sdSchemaHas(): remembered readiness checks (Dec 2026 audit)
+
 require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/functions.php';
 require_once __DIR__ . '/entitlements.php';
@@ -118,10 +120,7 @@ function sdBillingReady(): bool
     static $ready = null;
     if ($ready === null) {
         try {
-            $ready = sdPlansReady() && (bool) Database::getInstance()->query("
-                SELECT COUNT(*) FROM information_schema.TABLES
-                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'billing_events'
-            ")->fetchColumn();
+            $ready = sdPlansReady() && sdSchemaHas('billing_events');
         } catch (Throwable) {
             $ready = false;
         }

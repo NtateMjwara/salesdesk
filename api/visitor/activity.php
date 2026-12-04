@@ -71,7 +71,7 @@ $carColumns = "
 
 try {
     $pdo       = Database::getInstance();
-    $visitor   = initVisitorSession();
+    $visitor   = sdVisitorPeek();   // read only: no row or cookie for a first visit (Dec 2026 audit)
     $visitorId = (int) $visitor['id'];
 
     // ── Recently viewed (8 distinct cars, newest view first) ────

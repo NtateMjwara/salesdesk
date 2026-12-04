@@ -20,6 +20,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/schema.php';   // sdSchemaHas(): remembered readiness checks (Dec 2026 audit)
+
 require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/functions.php';
 require_once __DIR__ . '/crm.php';
@@ -40,10 +42,7 @@ function sdPopiaReady(): bool
     static $ready = null;
     if ($ready === null) {
         try {
-            $ready = (bool) Database::getInstance()->query("
-                SELECT COUNT(*) FROM information_schema.TABLES
-                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'popia_audit'
-            ")->fetchColumn();
+            $ready = sdSchemaHas('popia_audit');
         } catch (Throwable) {
             $ready = false;
         }

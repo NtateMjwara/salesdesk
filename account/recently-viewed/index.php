@@ -40,7 +40,7 @@ applyCachePolicy('auth');
 header('X-Robots-Tag: noindex, nofollow', true);
 
 $pdo       = Database::getInstance();
-$visitor   = initVisitorSession();
+$visitor   = sdVisitorPeek();   // read only: no row or cookie for a first visit (Dec 2026 audit)
 $visitorId = (int) $visitor['id'];
 $cutoff    = recentlyViewedCutoff();
 $maxCars   = 120;

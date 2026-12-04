@@ -24,6 +24,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/schema.php';   // sdSchemaHas(): remembered readiness checks (Dec 2026 audit)
+
 require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/functions.php';
 
@@ -97,10 +99,7 @@ function sdStitchReady(): bool
     static $ready = null;
     if ($ready === null) {
         try {
-            $ready = (int) Database::getInstance()->query(
-                "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()
-                 AND TABLE_NAME IN ('stitch_tokens','stitch_payments','stitch_events','stitch_plans','stitch_webhooks')"
-            )->fetchColumn() === 5;
+            $ready = sdSchemaHasTables('stitch_tokens', 'stitch_payments', 'stitch_events', 'stitch_plans', 'stitch_webhooks');
         } catch (Throwable) {
             $ready = false;
         }

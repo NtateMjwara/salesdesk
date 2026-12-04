@@ -26,7 +26,7 @@ require_once '../includes/assets.php';   // sdAsset()
 require_once '../includes/hiw_ui.php';
 
 applyCachePolicy('public');
-$visitor = initVisitorSession();
+$visitor = sdVisitorPeek();   // read only: no row or cookie for a first visit (Dec 2026 audit)
 
 $pageTitle     = 'How It Works for Dealerships | SalesDesk';
 $ogTitle       = 'Your inventory. More reach. More opportunities. | SalesDesk';

@@ -127,8 +127,22 @@ cards (38px drawn, 44px to tap), the desk storefront's network tags. The show-pa
 - Phase 1 (2 Dec 2026): `browse.css` is **opt-in** (`$includeBrowseCss = true` on Cars for sale and the desk
   storefront only; it loaded unused on six pages). `how-it-works.css` (47 KB, no users), `browse-additions.css` and
   `public-fonts.css` were deleted, with the lean-up leftovers (see `docs/open-items.md`).
-- Fonts: the render-blocking Google Fonts `@import` in `global.css` was removed. Public pages load their fonts
-  asynchronously (`layout-public.php`); the portal and auth layouts link theirs in `<head>`.
+- Fonts: self-hosted since the Dec 2026 speed audit, no Google Fonts anywhere a buyer goes: `assets/css/fonts.css`
+  (public and auth: DM Sans with optical size, Sora, Fraunces, DM Mono) and `assets/css/fonts-app.css` (portal: DM
+  Sans weight-only, Fraunces, DM Mono), files in `assets/fonts/site/` (OFL). `layout-public.php` preloads the latin
+  DM Sans and Sora files (`SD_FONT_DM_SANS` / `SD_FONT_SORA` in `includes/assets.php`).
+- **One CSS file per layout** (Dec 2026 audit): each layout's shared stylesheets go out as one bundle,
+  `sdCssBundle()` (`includes/assets.php`), written to `assets/css/_bundle-*.css` on first use (build output: never
+  edit or upload). Public: fonts, icons, global, public-shell, public, cookie-consent (+ browse). The homepage,
+  /desks/ and the car page bundle their own stylesheets too; in the portal, a page with several `$pageStyles` gets
+  one bundle for them. To add a shared stylesheet to a layout, add it to that layout's list, in cascade order.
+- **Feature scripts** (Dec 2026 audit): `share.js`, `finance.js` and `car-request.js` left `public.js`
+  (42 KB → 33 KB); `layout-public.php` loads each only when the page's HTML has its marker (`data-share-open`,
+  `data-finance`, `data-car-request-form`), and renders the share sheet only where something opens it.
+- **Visitors** (Dec 2026 audit): pages that only read the visitor (everything but the car page) call
+  `sdVisitorPeek()`: a first visit (and every bot) makes no `visitor_sessions` row and gets no cookie. A row is
+  made when the visitor opens a car, saves one or makes a cookie choice. `<body data-visitor>` tells `public.js` to
+  check saved cars; without it, no request.
 - Every local CSS/JS URL through `sdAsset()`; public HTML `private, no-cache`; `.htaccess` compresses and caches
   assets for a year.
 - Photos are the dealers' own (SalesDesk doesn't host them), so they can't be resized; cards set width/height,

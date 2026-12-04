@@ -93,7 +93,7 @@ require_once 'includes/cache.php';             // SPEED: inventory counts cached
 applyCachePolicy('public');
 
 $pdo     = Database::getInstance();
-$visitor = initVisitorSession();
+$visitor = sdVisitorPeek();   // read only: no row or cookie for a first visit (Dec 2026 audit)
 
 // ── Live: total active listings count ─────────────────────────
 // MIGRATION 0012 SYNC FIX (this pass): this previously required a
@@ -353,9 +353,8 @@ $includeHowItWorksCss = false;
 
 $assetVersion = $assetVersion ?? date('Ymd');
 require_once __DIR__ . '/includes/assets.php';   // CACHE-2: content-hash URLs, never a date
-$extraCss     = '<link rel="stylesheet" href="' . sdAsset('/assets/css/hero-search.css') . '">' . "\n"
-              . '<link rel="stylesheet" href="' . sdAsset('/assets/css/finance-estimator.css') . '">' . "\n"   // phase 6: out of public.css
-              . '<link rel="stylesheet" href="' . sdAsset('/assets/css/home.css') . '">' . "\n";
+// The homepage's own stylesheets as one file (sdCssBundle(), Dec 2026 audit); finance-estimator.css: phase 6, out of public.css
+$extraCss     = sdCssBundle('home', ['/assets/css/hero-search.css', '/assets/css/finance-estimator.css', '/assets/css/home.css']) . "\n";
 $extraJs      = ['/assets/js/home.js'];
 
 ob_start();

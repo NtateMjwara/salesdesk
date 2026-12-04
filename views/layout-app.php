@@ -169,37 +169,34 @@ $bodyClass   = 'ui-app' . ($showNav ? ' has-nav' : '') . ($inStaffWs ? ' sd-ws s
   <meta name="theme-color" content="#ffffff">
   <title><?= htmlspecialchars($pageTitle) ?> | SalesDesk</title>
 
-  <!-- Fonts (moved out of global.css's render-blocking @import, Dec 2026) -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,500;1,9..144,300&family=DM+Sans:wght@300;400;500;600&display=swap">
-
-  <!-- Global assets, then the logged-in design system -->
-  <link rel="stylesheet" href="<?= sdAsset('/assets/css/global.css') ?>">
-  <link rel="stylesheet" href="<?= sdAsset('/assets/css/components.css') ?>">
-  <link rel="stylesheet" href="<?= sdAsset('/assets/css/tokens.css') ?>">
-  <link rel="stylesheet" href="<?= sdAsset('/assets/css/app-shell.css') ?>">
-  <link rel="stylesheet" href="<?= sdAsset('/assets/css/ui.css') ?>">
-
-  <!-- Icons: self-hosted Font Awesome, only the icons in use (includes/build/build-icons.py) -->
-  <link rel="stylesheet" href="<?= sdAsset('/assets/css/icons.css') ?>">
+  <!-- Shared CSS as one file (sdCssBundle(), Dec 2026 audit): self-hosted fonts, global assets, the logged-in design
+       system, icons, then the role's stylesheets (dealer.css for dealers and execs, to be folded into ui.css as each
+       role's pages are redone; workspace.css in a staff workspace). Page-specific CSS follows. -->
+<?php
+$appCss = ['/assets/css/fonts-app.css', '/assets/css/global.css', '/assets/css/components.css', '/assets/css/tokens.css',
+           '/assets/css/app-shell.css', '/assets/css/ui.css', '/assets/css/icons.css'];
+$appBundle = 'app';
+if (in_array($navRole, ['dealer', 'sales_exec'], true)) {
+    $appCss[] = '/assets/css/dealer.css';
+    $appBundle .= '-dealer';
+}
+if ($inStaffWs) {
+    $appCss[] = '/assets/css/workspace.css';
+    $appBundle .= '-ws';
+}
+?>
+  <?= sdCssBundle($appBundle, $appCss) ?>
 
   <!-- Favicons, app icons, manifest (BRAND-1) -->
 <?php require __DIR__ . '/partials/brand-head.php'; ?>
 
-  <!-- Role-specific CSS (to be folded into ui.css as each role's pages are redone) -->
-  <?php if (in_array($navRole, ['dealer', 'sales_exec'], true)): ?>
-  <link rel="stylesheet" href="<?= sdAsset('/assets/css/dealer.css') ?>">
-  <?php endif; ?>
-
-  <?php if ($inStaffWs): ?>
-  <link rel="stylesheet" href="<?= sdAsset('/assets/css/workspace.css') ?>">
-  <?php endif; ?>
-
-  <!-- Page-specific CSS -->
-  <?php foreach (($pageStyles ?? []) as $pageStyleHref): ?>
-  <link rel="stylesheet" href="<?= sdAsset($pageStyleHref) ?>">
-  <?php endforeach; ?>
+  <!-- Page-specific CSS (several files go out as one, named after the list so each page keeps its own bundle) -->
+<?php $pageStyles = array_values($pageStyles ?? []);
+if (count($pageStyles) > 1): ?>
+  <?= sdCssBundle('page-' . substr(md5(implode('|', $pageStyles)), 0, 6), $pageStyles) ?>
+<?php elseif ($pageStyles): ?>
+  <link rel="stylesheet" href="<?= sdAsset($pageStyles[0]) ?>">
+<?php endif; ?>
 </head>
 <body class="<?= htmlspecialchars($bodyClass) ?>">
 <a class="ui-skip" href="#main-content">Skip to content</a>

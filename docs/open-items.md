@@ -187,10 +187,31 @@ Full report: the "SalesDesk front-end and performance audit" doc (Claude Docs, 2
 - N+1 queries: plan and limit lookups cached per request and loaded in one go for lists (`sdPrimeAccounts()`); network
   perks (`sdNetworkPerkSummaries()`) and Admin → Dealerships access (`sdResolveAdminDealerAccessMany()`) batched.
 
-**Priority 2, branch `claude/perf-p2` (to do):** one CSS bundle per layout (and no duplicate preloads); self-host the
-Google fonts; split `public.js`; no `visitor_sessions` write for visits without the cookie, and the wishlist call
-only when the cookie is there; dealer Inventory paged (24–48 cars) with one shared menu form; cache the
-`information_schema` readiness checks.
+**Priority 2, branch `claude/perf-p2` (done).**
+
+| What | Before | After |
+|---|---|---|
+| Stylesheets that hold up the first paint | public 7–9, portal 8–11, auth 7 | 1–2 everywhere |
+| Connections to Google before text shows | 2 (fonts.googleapis.com, fonts.gstatic.com) | none |
+| Login / broker dashboard, first paint (Lighthouse, real throttling) | 2.1 s | 1.6 s |
+| `public.js` | 42 KB | 33 KB (share, finance, car request load only where used) |
+| A first visit or bot hit on any page but a car | a `visitor_sessions` row + a cookie + a saved-cars request | nothing |
+| A returning visitor's page view | a `visitor_sessions` UPDATE every time | at most every 15 minutes |
+| Dealer Cars page | 100 cars, 264 KB, 201 forms | 48 a page, 112 KB, 2 forms |
+| `information_schema` queries per page | 2–7 | 0 (one query every 10 minutes) |
+
+Caveat on the numbers: the test machine can't reach Google, so the "before" pages ran without web fonts at all; on
+the live site they also downloaded the same fonts, from Google, after two extra connections. The homepage's
+Lighthouse score there (≈90) includes the fonts; it was 96 only because the fonts never arrived.
+
+- `sdCssBundle()` (`includes/assets.php`) writes `assets/css/_bundle-*.css` on first use; if `assets/css/` isn't
+  writable it falls back to the separate links. Fonts: `assets/css/fonts.css`, `fonts-app.css`, `assets/fonts/site/`.
+- Dealer and exec Cars lists: `includes/inventory_list.php` (pages of 48; counts by subquery instead of a
+  broker_inventory × leads join).
+- Readiness checks: `includes/schema.php`; every `sdXReady()` now asks it. Admin → Database updates and the Database
+  tool clear it, so a feature switches on as soon as its migration runs.
+- Still using Google Fonts: Admin → Database (`app/admin/database.php`, IBM Plex); it goes with its inline CSS in P3,
+  and then the CSP can drop `fonts.googleapis.com` and `fonts.gstatic.com`.
 
 **Priority 3, branch `claude/perf-p3` (to do):** move the remaining inline JS/CSS out (auth pages, admin database,
 dealer website import, reset password, notifications, analytics bars, exec guard, verify email, login,
@@ -198,4 +219,5 @@ layout-public), then drop `'unsafe-inline'` and cdnjs from the CSP; delete unuse
 year-long cache for images with `?v=`; accessibility nits (pagination "next" link name, heading order, register text
 under 12 px); a migration for car columns the code uses but no migration creates (`fuel_consumption_l100km`,
 `co2_emissions_gkm`); check HSTS. Also: `og:image` on Cars for sale is a relative URL (`/uploads/...`); share
-previews need the full address.
+previews need the full address; `app/visitor/visitor.php` is an old copy of `includes/visitor.php` that nothing loads
+(delete); Admin → Database's Google Fonts (then drop Google from the CSP).

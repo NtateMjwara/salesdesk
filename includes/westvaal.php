@@ -26,6 +26,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/schema.php';   // sdSchemaHas(): remembered readiness checks (Dec 2026 audit)
+
 require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/functions.php';
 require_once __DIR__ . '/importers/WestvaalPageParser.php';
@@ -45,10 +47,7 @@ function sdWestvaalHasAddresses(): bool
     static $has = null;
     if ($has === null) {
         try {
-            $has = (bool) Database::getInstance()->query("
-                SELECT COUNT(*) FROM information_schema.COLUMNS
-                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'westvaal_stock' AND COLUMN_NAME = 'branch_address'
-            ")->fetchColumn();
+            $has = sdSchemaHas('westvaal_stock', 'branch_address');
         } catch (Throwable) {
             $has = false;
         }
@@ -61,10 +60,7 @@ function sdWestvaalReady(): bool
     static $ready = null;
     if ($ready === null) {
         try {
-            $ready = (int) Database::getInstance()->query("
-                SELECT COUNT(*) FROM information_schema.TABLES
-                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('westvaal_stock', 'westvaal_crawls')
-            ")->fetchColumn() === 2;
+            $ready = sdSchemaHasTables('westvaal_stock', 'westvaal_crawls');
         } catch (Throwable) {
             $ready = false;
         }

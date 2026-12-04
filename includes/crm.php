@@ -51,12 +51,7 @@ function sdCrmReady(): bool
     static $ready = null;
     if ($ready === null) {
         try {
-            $ready = (bool) Database::getInstance()->query("
-                SELECT (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()
-                        AND TABLE_NAME IN ('lead_activities', 'lead_tasks', 'lead_alerts')) = 3
-                   AND (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()
-                        AND TABLE_NAME = 'leads' AND COLUMN_NAME = 'last_activity_at') = 1
-            ")->fetchColumn();
+            $ready = sdSchemaHasTables('lead_activities', 'lead_tasks', 'lead_alerts') && sdSchemaHas('leads', 'last_activity_at');
         } catch (Throwable) {
             $ready = false;
         }

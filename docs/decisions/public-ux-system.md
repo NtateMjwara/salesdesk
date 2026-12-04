@@ -34,10 +34,12 @@ style/script; Google Fonts @import removed from global.css; contrast fixes (--fa
 greys and greens); thousands separated by a space.
 
 ## JS (data-attribute driven, public.js)
-[data-wishlist], [data-share-open|copy|close], [data-clamp], [data-finance="repay|afford"], [data-tabs],
-[data-rail-prev|next], compare, car requests, .pub-reveal, window.sdToast(), and the shared GET-form module:
+[data-wishlist], [data-clamp], [data-tabs], compare, .pub-reveal, window.sdToast(), and the shared GET-form module:
 window.sdSubmitClean(form) + [data-autosubmit] / [data-clean-submit] / .sort-form.
 public-nav.js initialises every input[data-typeahead-box].
+Split out in the Dec 2026 speed audit, loaded by layout-public.php only when the page has the marker: share.js
+([data-share-open|copy|close] + the share sheet), finance.js ([data-finance="repay|afford"]), car-request.js
+([data-car-request-form]). [data-rail-prev|next] was removed (no page used it).
 car-detail.js (car page only, Dec 2026): [data-lightbox-images]+[data-lightbox-open], [data-carousel], #enquiryForm,
 [data-sticky-cta], [data-scrollspy].
 browse.js: filter sheet (≤1024px) + grid/list toggle; while the sheet is open it sets

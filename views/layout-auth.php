@@ -39,11 +39,10 @@ $cardWidthClass   = (int) $cardMaxWidth <= 460 ? 'auth-card--narrow' : 'auth-car
 // The site header (signed-in state, saved cars, the professional pages' links).
 require __DIR__ . '/partials/public-nav-state.php';
 
-// Fonts: the public site's (Sora, DM Sans, DM Mono) plus Fraunces for the auth headings.
-$authFontsUrl = 'https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500'
-              . '&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700'
-              . '&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,500;1,9..144,300'
-              . '&family=Sora:wght@500;600;700;800&display=swap';
+// Shared CSS as one file (sdCssBundle(), Dec 2026 audit). fonts.css: the public site's fonts (Sora, DM Sans, DM Mono)
+// plus Fraunces for the auth headings, self-hosted.
+$authCss = ['/assets/css/fonts.css', '/assets/css/global.css', '/assets/css/components.css', '/assets/css/public-shell.css',
+            '/assets/css/public.css', '/assets/css/icons.css', '/assets/css/auth.css'];
 ?>
 <!DOCTYPE html>
 <html lang="en-ZA">
@@ -54,16 +53,7 @@ $authFontsUrl = 'https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500'
   <meta name="theme-color" content="#ffffff">
   <title><?= htmlspecialchars($pageTitle) ?> | SalesDesk</title>
 
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="<?= htmlspecialchars($authFontsUrl) ?>">
-
-  <link rel="stylesheet" href="<?= sdAsset('/assets/css/global.css') ?>">
-  <link rel="stylesheet" href="<?= sdAsset('/assets/css/components.css') ?>">
-  <link rel="stylesheet" href="<?= sdAsset('/assets/css/public-shell.css') ?>">
-  <link rel="stylesheet" href="<?= sdAsset('/assets/css/public.css') ?>">
-  <link rel="stylesheet" href="<?= sdAsset('/assets/css/icons.css') ?>">
-  <link rel="stylesheet" href="<?= sdAsset('/assets/css/auth.css') ?>">
+  <?= sdCssBundle('auth', $authCss) ?>
 
   <!-- Favicons, app icons, manifest (BRAND-1) -->
 <?php require __DIR__ . '/partials/brand-head.php'; ?>

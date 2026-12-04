@@ -18,6 +18,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/schema.php';   // sdSchemaHas(): remembered readiness checks (Dec 2026 audit)
+
 require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/functions.php';
 require_once __DIR__ . '/entitlements.php';
@@ -37,10 +39,7 @@ function sdPushReady(): bool
     static $ready = null;
     if ($ready === null) {
         try {
-            $ready = (int) Database::getInstance()->query(
-                "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()
-                 AND TABLE_NAME IN ('car_pushes','push_periods','broker_push_prices')"
-            )->fetchColumn() === 3 && sdBiPushReady() && sdCreditReady();
+            $ready = sdSchemaHasTables('car_pushes', 'push_periods', 'broker_push_prices') && sdBiPushReady() && sdCreditReady();
         } catch (Throwable) {
             $ready = false;
         }
@@ -611,7 +610,7 @@ function sdPushLockLead(int $leadId): void
     if (!$pushId) {
         return;
     }
-    $bonus = (bool) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'leads' AND COLUMN_NAME = 'network_bonus_value'")->fetchColumn();
+    $bonus = sdSchemaHas('leads', 'network_bonus_value');
     $pdo->prepare("UPDATE leads SET push_id = ?, locked_commission_type = 'fixed', locked_commission_value = 0" . ($bonus ? ', network_bonus_value = NULL, network_bonus_type = NULL' : '') . " WHERE id = ?")
         ->execute([(int) $pushId, $leadId]);
 }

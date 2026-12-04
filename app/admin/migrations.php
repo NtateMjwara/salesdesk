@@ -32,6 +32,7 @@ unset($_SESSION['migration_log'], $_SESSION['reinstall_log'], $_SESSION['test_sa
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     validateCSRF();
+    sdSchemaForget();   // a migration changes tables: readiness checks look again (includes/schema.php, Dec 2026 audit)
     $action = $_POST['action'] ?? '';
 
     // 0020: the desk-org reset and test save would undo or bypass the

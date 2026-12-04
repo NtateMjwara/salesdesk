@@ -35,6 +35,8 @@
  *                              reinstated or removed (org_membership.php)
  */
 
+require_once __DIR__ . '/schema.php';   // sdSchemaHas(): remembered readiness checks (Dec 2026 audit)
+
 require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/functions.php';
 require_once __DIR__ . '/entitlements.php';
@@ -54,10 +56,7 @@ function sdVipReady(): bool
     static $ready = null;
     if ($ready === null) {
         try {
-            $ready = (bool) Database::getInstance()->query(
-                "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()
-                 AND TABLE_NAME = 'cars' AND COLUMN_NAME = 'network_exclusive'"
-            )->fetchColumn();
+            $ready = sdSchemaHas('cars', 'network_exclusive');
         } catch (Throwable) {
             $ready = false;
         }

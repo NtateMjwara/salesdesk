@@ -104,6 +104,9 @@ decisions win. Undecided items are marked **(undecided)**: ask before building o
   numbers in `open-items.md`.
 - Small card photos **only for photos uploaded by hand**. Imported and linked photos stay as they are. The copies are
   640 px wide WebP (the audit suggested 480; 640 stays sharp on phone screens at about 25–40 KB).
+- Priority 2 (4 Dec 2026): fonts self-hosted with the same families and axes each layout asked Google for (public and
+  auth: DM Sans with optical size; portal: DM Sans weight-only), so the site looks the same. Dealer and exec Cars:
+  48 cars a page (the audit said 24–48).
 
 ## Content admin
 - Whether content pages stay open to all admins: **(undecided)**. Most content features were removed in October,

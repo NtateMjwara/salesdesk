@@ -37,6 +37,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/schema.php';   // sdSchemaHas(): remembered readiness checks (Dec 2026 audit)
+
 require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/functions.php';
 require_once __DIR__ . '/superadmin.php';
@@ -49,10 +51,7 @@ function sdWorkspaceSchemaReady(): bool
 {
     static $ready = null;
     if ($ready === null) {
-        $ready = (bool) Database::getInstance()->query("
-            SELECT COUNT(*) FROM information_schema.COLUMNS
-            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'dealer_managers' AND COLUMN_NAME = 'access'
-        ")->fetchColumn();
+        $ready = sdSchemaHas('dealer_managers', 'access');
         if (!$ready) {
             error_log('[SalesDesk] Dealer workspaces are read-only for admins: run db/0015_dealer_workspace.sql');
         }

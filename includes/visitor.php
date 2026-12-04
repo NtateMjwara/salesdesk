@@ -99,33 +99,9 @@ function initVisitorSession(): array
     // Try to read existing cookie.
     $token = $_COOKIE[VISITOR_COOKIE_NAME] ?? '';
 
-    if ($token && preg_match('/^[a-f0-9]{64}$/', $token)) {
-        // Look up existing session.
-        $stmt = $pdo->prepare("
-            SELECT id, token, last_tracking_code, user_id, first_seen_at, last_seen_at
-            FROM visitor_sessions
-            WHERE token = ?
-            LIMIT 1
-        ");
-        $stmt->execute([$token]);
-        $row = $stmt->fetch();
-
-        if ($row) {
-            // Refresh last_seen_at and optionally link to logged-in user.
-            $userId = isset($_SESSION['user_id']) ? (int) $_SESSION['user_id'] : null;
-            $pdo->prepare("
-                UPDATE visitor_sessions
-                SET last_seen_at    = NOW(),
-                    ip_address      = ?,
-                    user_agent_hash = ?,
-                    user_id         = COALESCE(user_id, ?)
-                WHERE id = ?
-            ")->execute([$ip, $uaHash, $userId, $row['id']]);
-
-            // Re-set cookie to keep it fresh (rolling expiry).
-            _setVisitorCookie($token);
-            return $row;
-        }
+    $row = _visitorLookup($token);
+    if ($row) {
+        return $row;
     }
 
     // No valid session — create one.
@@ -149,6 +125,73 @@ function initVisitorSession(): array
         'first_seen_at'      => date('Y-m-d H:i:s'),
         'last_seen_at'       => date('Y-m-d H:i:s'),
     ];
+}
+
+/**
+ * The visitor for a page that only READS visitor data (Dec 2026 speed audit, finding 9): the homepage, Cars for sale,
+ * desks, a desk's storefront, the saved and recently viewed pages, the header. A browser that already has the sd_vid
+ * cookie gets its row, exactly as initVisitorSession() would. A browser without one (a first visit, every search
+ * engine and bot hit) gets an empty visitor (id 0: nothing saved, nothing viewed) and NO database row or cookie.
+ * Rows are created where the visitor does something worth keeping: opening a car (initVisitorSession() on the car
+ * page records the view), saving a car, a cookie choice.
+ *
+ * @return array same keys as initVisitorSession(); id 0 when the browser has no visitor session yet
+ */
+function sdVisitorPeek(): array
+{
+    static $peek = null;
+    if ($peek !== null) {
+        return $peek;
+    }
+    $row = _visitorLookup($_COOKIE[VISITOR_COOKIE_NAME] ?? '');
+    return $peek = $row ?: [
+        'id' => 0, 'token' => '', 'last_tracking_code' => null,
+        'user_id' => isset($_SESSION['user_id']) ? (int) $_SESSION['user_id'] : null,
+        'first_seen_at' => null, 'last_seen_at' => null,
+    ];
+}
+
+/**
+ * The visitor_sessions row for a cookie token, or null. Its "last seen" (with IP, browser hash and the signed-in user)
+ * is written at most once every 15 minutes, not on every page view, and the cookie's 90 days are rolled forward.
+ */
+function _visitorLookup(string $token): ?array
+{
+    if (!$token || !preg_match('/^[a-f0-9]{64}$/', $token)) {
+        return null;
+    }
+    $pdo  = Database::getInstance();
+    $stmt = $pdo->prepare("
+        SELECT id, token, last_tracking_code, user_id, first_seen_at, last_seen_at,
+               (last_seen_at < NOW() - INTERVAL 15 MINUTE) AS seen_stale
+        FROM visitor_sessions
+        WHERE token = ?
+        LIMIT 1
+    ");
+    $stmt->execute([$token]);
+    $row = $stmt->fetch();
+    if (!$row) {
+        return null;
+    }
+    $stale = (bool) $row['seen_stale'];   // compared in SQL: the database's clock, whatever PHP's time zone
+    unset($row['seen_stale']);
+
+    $userId    = isset($_SESSION['user_id']) ? (int) $_SESSION['user_id'] : null;
+    $linkUser  = $userId && empty($row['user_id']);
+    if ($stale || $linkUser) {
+        $pdo->prepare("
+            UPDATE visitor_sessions
+            SET last_seen_at    = NOW(),
+                ip_address      = ?,
+                user_agent_hash = ?,
+                user_id         = COALESCE(user_id, ?)
+            WHERE id = ?
+        ")->execute([_visitorIp(), hash('sha256', $_SERVER['HTTP_USER_AGENT'] ?? ''), $userId, $row['id']]);
+    }
+
+    // Re-set cookie to keep it fresh (rolling expiry).
+    _setVisitorCookie($token);
+    return $row;
 }
 
 /**
@@ -306,6 +349,9 @@ function toggleWishlist(int $visitorSessionId, int $carId, ?string $trackingCode
  */
 function getWishlistCarIds(int $visitorSessionId): array
 {
+    if ($visitorSessionId <= 0) {
+        return [];   // no visitor session yet (sdVisitorPeek()): nothing saved
+    }
     try {
         $pdo  = Database::getInstance();
         $stmt = $pdo->prepare("

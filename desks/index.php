@@ -44,7 +44,7 @@ require_once '../views/partials/desk-card.php';
 applyCachePolicy('public');
 
 $pdo     = Database::getInstance();
-$visitor = initVisitorSession();
+$visitor = sdVisitorPeek();   // read only: no row or cookie for a first visit (Dec 2026 audit)
 
 // ============================================================
 // INPUT
@@ -160,8 +160,7 @@ $breadcrumbs    = [['Find a SalesDesk', null]];
 
 $assetVersion         = $assetVersion ?? date('Ymd');
 require_once __DIR__ . '/../includes/assets.php';   // content-hash asset URLs (a CSS change reaches phones at once)
-$extraCss             = '<link rel="stylesheet" href="' . sdAsset('/assets/css/desks.css') . '">' . "\n"
-                      . '<link rel="stylesheet" href="' . sdAsset('/assets/css/desk-card.css') . '">' . "\n";
+$extraCss             = sdCssBundle('desks', ['/assets/css/desks.css', '/assets/css/desk-card.css']) . "\n";   // one file (Dec 2026 audit)
 $includeBrowseCss     = false;
 
 $e = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');

@@ -28,6 +28,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/schema.php';   // sdSchemaHas(): remembered readiness checks (Dec 2026 audit)
+
 require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/functions.php';
 
@@ -37,10 +39,7 @@ function sdExecPlacementReady(): bool
 {
     static $ready = null;
     if ($ready === null) {
-        $ready = (bool) Database::getInstance()->query("
-            SELECT COUNT(*) FROM information_schema.TABLES
-            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'exec_invitations'
-        ")->fetchColumn();
+        $ready = sdSchemaHas('exec_invitations');
         if (!$ready) {
             error_log('[SalesDesk] Exec invitations are off: run db/0018_exec_invitations.sql');
         }

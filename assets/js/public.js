@@ -5,6 +5,9 @@
  * Shared behaviour for every public page. Everything is opt-in through
  * data attributes, so a module does nothing on pages without its markup.
  *
+ * Car requests ([data-car-request-form]) → assets/js/car-request.js. layout-public.php loads share.js, finance.js
+ * and car-request.js only when the page's HTML has their markup (Dec 2026 speed audit, finding 8).
+ *
  * Modules:
  *   1.  Toasts            window.sdToast(msg, {icon, href, linkText, action})
  *   1b. Click guard       window.sdBusy — no double clicks / double submits (ONCE-1)
@@ -12,12 +15,12 @@
  *                         (Dec 2026: the one number format for page scripts; non-breaking spaces)
  *   2.  Wishlist          [data-wishlist="carId"] (+ legacy window.toggleWishlist)
  *                         v2: state hydration, exact counts, saved-page undo
- *   3.  Share             [data-share-open] / [data-share-copy] / [data-share-close]
+ *   3.  Share             → assets/js/share.js (Dec 2026 audit: loaded only on pages with [data-share-open])
  *   4–6. Lightbox, carousel counter, enquiry form → assets/js/car-detail.js (Dec 2026, phase 6)
  *   7.  Read-more clamp   [data-clamp] + [data-clamp-toggle]
- *   8.  Finance           [data-finance] (mode: "repay" | "afford")
+ *   8.  Finance           → assets/js/finance.js (only on pages with [data-finance])
  *   9.  Tabs              [data-tabs] > [role=tab] + [role=tabpanel]
- *  10.  Rails             [data-rail-prev="id"] / [data-rail-next="id"]
+ *  10.  Rails             removed Dec 2026 (no page used [data-rail-prev] / [data-rail-next])
  *  11–12. Sticky CTA, section nav → assets/js/car-detail.js (only the car page uses them)
  *  13.  Scroll reveal     .pub-reveal
  *  13b. GET forms        [data-autosubmit], [data-clean-submit], .sort-form
@@ -268,10 +271,12 @@
      Saved page:  [data-wishlist-grid] [data-wish-item] [data-wishlist-total]
                   [data-wishlist-empty]  [data-wishlist-fresh]
 
-     Public pages are browser-cached for 5 min, so the heart states and
-     the count PHP printed can be stale. hydrateWishlist() asks
-     /api/visitor/wishlist.php (never cached) and repaints on load and
-     when a page is restored from the back/forward cache.
+     A page restored from the back/forward cache (or held by a cache in front
+     of the site) can show stale hearts and counts. hydrateWishlist() asks
+     /api/visitor/wishlist.php (never cached) and repaints on load and on
+     such a restore, but only when <body data-visitor> says this browser has
+     a visitor session (Dec 2026 audit): a first visit has nothing saved, so
+     it makes no request. Saving a car sets data-visitor.
      ═══════════════════════════════════════════ */
   var WISH_TOGGLE_URL = '/api/visitor/wishlist-toggle.php';
   var WISH_STATE_URL  = '/api/visitor/wishlist.php';
@@ -408,6 +413,7 @@
 
     postToggle(carId)
       .then(function (data) {
+        document.body.setAttribute('data-visitor', '');   // the toggle made (or used) a visitor session
         setWishState(carId, data.wishlisted);
         setNavCount(typeof data.count === 'number'
           ? data.count
@@ -466,77 +472,12 @@
 
   // Fresh (no-store) pages like the Saved cars page already render the
   // true state; everything else re-syncs once on load.
-  if (!document.querySelector('[data-wishlist-fresh]')) hydrateWishlist();
-  window.addEventListener('pageshow', function (e) { if (e.persisted) hydrateWishlist(); });
+  function hasVisitor() { return document.body.hasAttribute('data-visitor'); }
+  if (hasVisitor() && !document.querySelector('[data-wishlist-fresh]')) hydrateWishlist();
+  window.addEventListener('pageshow', function (e) { if (e.persisted && hasVisitor()) hydrateWishlist(); });
 
   // Legacy API (broker storefront markup still calls this)
   window.toggleWishlist = function (btn, carId) { if (btn) toggleWish(btn, String(carId)); };
-
-
-  /* ═══════════════════════════════════════════
-     3. SHARE
-     ═══════════════════════════════════════════ */
-  var shareOverlay = document.getElementById('shareOverlay');
-  var shareOpener  = null;
-
-  window.openShareSheet = function (opener) {
-    if (!shareOverlay) return;
-    shareOpener = opener || document.activeElement;
-    shareOverlay.classList.add('open');
-    root.classList.add('pub-scroll-lock');
-    var first = shareOverlay.querySelector('a, button');
-    if (first) setTimeout(function () { first.focus(); }, 60);
-  };
-
-  window.closeShareSheet = function () {
-    if (!shareOverlay || !shareOverlay.classList.contains('open')) return;
-    shareOverlay.classList.remove('open');
-    root.classList.remove('pub-scroll-lock');
-    if (shareOpener && shareOpener.focus) shareOpener.focus();
-  };
-
-  window.copyShareUrl = function (triggerEl) {
-    var input = document.getElementById('shareUrlInput');
-    if (!input) return;
-    function done() {
-      var t = triggerEl || document.querySelector('[data-share-copy]');
-      if (t) {
-        t.classList.add('is-copied');
-        setTimeout(function () { t.classList.remove('is-copied'); }, 1800);
-      }
-      window.sdToast('Link copied', { icon: 'fa-link' });
-    }
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(input.value).then(done).catch(function () { input.select(); document.execCommand('copy'); done(); });
-    } else {
-      input.select(); document.execCommand('copy'); done();
-    }
-  };
-
-  document.addEventListener('click', function (e) {
-    var el = e.target.closest('[data-share-open], [data-share-copy], [data-share-close]');
-    if (!el) return;
-    e.preventDefault();
-
-    if (el.hasAttribute('data-share-open')) {
-      // Native share sheet on devices that have one (mostly mobile)
-      var input = document.getElementById('shareUrlInput');
-      var title = document.getElementById('shareSheetTitle');
-      var coarse = window.matchMedia('(pointer: coarse)').matches;
-      if (coarse && navigator.share && input) {
-        navigator.share({ title: document.title, text: title ? title.nextElementSibling.textContent : '', url: input.value })
-          .catch(function () { /* user cancelled */ });
-      } else {
-        window.openShareSheet(el);
-      }
-    }
-    if (el.hasAttribute('data-share-copy'))  window.copyShareUrl(el);
-    if (el.hasAttribute('data-share-close')) window.closeShareSheet();
-  });
-
-  if (shareOverlay) {
-    shareOverlay.addEventListener('click', function (e) { if (e.target === shareOverlay) window.closeShareSheet(); });
-  }
 
 
   /* ═══════════════════════════════════════════
@@ -626,45 +567,6 @@
 
 
   /* ═══════════════════════════════════════════
-     CAR REQUESTS (buyer experience phase 4)
-     [data-car-request-form] → /api/car-requests/create.php; the buyer confirms by email.
-     ═══════════════════════════════════════════ */
-  function initCarRequests() {
-    document.querySelectorAll('[data-car-request-form]').forEach(function (form) {
-      var msg = form.querySelector('[data-car-request-msg]');
-      var btn = form.querySelector('button[type="submit"]');
-      function say(text, ok) {
-        if (!msg) return;
-        msg.textContent = text;
-        msg.hidden = false;
-        msg.className = 'creq-form__msg ' + (ok ? 'is-ok' : 'is-error');
-      }
-      form.addEventListener('submit', function (e) {
-        e.preventDefault();
-        var email = form.querySelector('[name="email"]');
-        var budget = form.querySelector('[name="price_max"]');
-        var consent = form.querySelector('[name="consent"]');
-        var body = form.querySelector('[name="body_type"]');
-        var make = form.querySelector('[name="make"]');
-        if (budget && !budget.value) { say('Please choose your budget.', false); budget.focus(); return; }
-        if (body && make && !body.value && !make.value) { say('Please choose a body type or a make.', false); body.focus(); return; }
-        if (email && !/^\S+@\S+\.\S+$/.test(email.value.trim())) { say('Please enter a valid email address.', false); email.focus(); return; }
-        if (consent && !consent.checked) { say('Please tick the box so we may email you.', false); consent.focus(); return; }
-        if (btn) btn.disabled = true;
-        fetch('/api/car-requests/create.php', { method: 'POST', body: new FormData(form), credentials: 'same-origin' })
-          .then(function (r) { return r.json(); })
-          .then(function (res) {
-            say(res.message || (res.ok ? 'Check your email to confirm.' : 'Something went wrong.'), !!res.ok);
-            if (res.ok) { var box = form.closest('.creq-form'); if (box) box.classList.add('is-done'); }
-            else if (btn) btn.disabled = false;
-          })
-          .catch(function () { say('Connection error. Please try again.', false); if (btn) btn.disabled = false; });
-      });
-    });
-  }
-
-
-  /* ═══════════════════════════════════════════
      7. READ-MORE CLAMP
      ═══════════════════════════════════════════ */
   function initClamp() {
@@ -678,92 +580,6 @@
         toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
         toggle.querySelector('span').textContent = expanded ? 'Show less' : 'Read more';
       });
-    });
-  }
-
-
-  /* ═══════════════════════════════════════════
-     8. FINANCE
-     mode "repay":  price fixed → monthly instalment
-     mode "afford": monthly budget → max car price (+ browse link)
-     ═══════════════════════════════════════════ */
-  function pmt(principal, ratePct, months, balloon) {
-    var r = ratePct / 100 / 12;
-    balloon = balloon || 0;
-    if (r <= 0) return (principal - balloon) / months;
-    var f = Math.pow(1 + r, months);
-    return (principal - balloon / f) * r / (1 - 1 / f);
-  }
-
-  function presentValue(monthly, ratePct, months, balloonPctOfPrice, depositPct) {
-    // Solve price P: pmt(P*(1-d), rate, n, P*b) = monthly  → linear in P
-    var unit = pmt(1 - depositPct / 100, ratePct, months, balloonPctOfPrice / 100);
-    return unit > 0 ? monthly / unit : 0;
-  }
-
-  function paintRange(el) {
-    var min = parseFloat(el.min) || 0, max = parseFloat(el.max) || 100;
-    el.style.setProperty('--fill', ((parseFloat(el.value) - min) / (max - min) * 100) + '%');
-  }
-
-  function initFinance() {
-    document.querySelectorAll('[data-finance]').forEach(function (w) {
-      var mode    = w.getAttribute('data-finance') || 'repay';
-      var price   = parseFloat(w.getAttribute('data-price') || '0');
-      var q       = function (s) { return w.querySelector(s); };
-      var dep     = q('[data-fin-deposit]');
-      var bal     = q('[data-fin-balloon]');
-      var rate    = q('[data-fin-rate]');
-      var budget  = q('[data-fin-budget]');
-      var link    = q('[data-fin-link]');
-
-      function term() {
-        var t = w.querySelector('[data-fin-term]:checked');
-        return t ? parseInt(t.value, 10) : 60;
-      }
-
-      function set(sel, text) { var el = q(sel); if (el) el.textContent = text; }
-
-      function compute() {
-        var d = dep ? parseFloat(dep.value) : 10;
-        var b = bal ? parseFloat(bal.value) : 0;
-        var r = rate ? parseFloat(rate.value) : 13.25;
-        var n = term();
-        w.querySelectorAll('input[type=range]').forEach(paintRange);
-
-        set('[data-fin-rate-out]', r.toFixed(2).replace(/\.?0+$/, '') + '%');
-
-        if (mode === 'afford') {
-          var m = budget ? parseFloat(budget.value) : 6000;
-          var maxPrice = presentValue(m, r, n, b, d);
-          maxPrice = Math.floor(maxPrice / 5000) * 5000;
-          set('[data-fin-budget-out]', rand(m) + ' p/m');
-          set('[data-fin-deposit-out]', d + '%');
-          set('[data-fin-balloon-out]', b + '%');
-          set('[data-fin-result]', rand(maxPrice));
-          if (link) {
-            link.href = '/cars-for-sale/?price_max=' + maxPrice + '&sort=price_desc';
-            var lbl = link.querySelector('span');
-            if (lbl) lbl.textContent = 'Show cars under ' + rand(maxPrice);
-          }
-          return;
-        }
-
-        var deposit = price * d / 100;
-        var balloon = price * b / 100;
-        var loan    = price - deposit;
-        var monthly = pmt(loan, r, n, balloon);
-        set('[data-fin-deposit-out]', d + '% · ' + rand(deposit));
-        set('[data-fin-balloon-out]', b ? b + '% · ' + rand(balloon) : 'None');
-        set('[data-fin-result]', rand(monthly));
-        set('[data-fin-loan]', rand(loan));
-        set('[data-fin-total]', rand(monthly * n + deposit + balloon));
-        document.querySelectorAll('[data-fin-mirror]').forEach(function (el) { el.textContent = rand(monthly); });
-      }
-
-      w.addEventListener('input', compute);
-      w.addEventListener('change', compute);
-      compute();
     });
   }
 
@@ -795,20 +611,6 @@
       });
     });
   }
-
-
-  /* ═══════════════════════════════════════════
-     10. RAIL BUTTONS
-     ═══════════════════════════════════════════ */
-  document.addEventListener('click', function (e) {
-    var b = e.target.closest('[data-rail-prev], [data-rail-next]');
-    if (!b) return;
-    var id = b.getAttribute('data-rail-prev') || b.getAttribute('data-rail-next');
-    var rail = document.getElementById(id);
-    if (!rail) return;
-    var dir = b.hasAttribute('data-rail-prev') ? -1 : 1;
-    rail.scrollBy({ left: dir * rail.clientWidth * .85, behavior: 'smooth' });
-  });
 
 
   /* ═══════════════════════════════════════════
@@ -881,7 +683,6 @@
      GLOBAL KEYS
      ═══════════════════════════════════════════ */
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && shareOverlay && shareOverlay.classList.contains('open')) window.closeShareSheet();
     if (e.key === '/' && !isTypingTarget(e.target)) {
       var s = document.getElementById('navSearch') || document.getElementById('hq');
       if (s && s.offsetParent !== null) { e.preventDefault(); s.focus(); }
@@ -909,9 +710,7 @@
 
   /* BOOT (deferred — DOM is parsed) */
   initCompare();
-  initCarRequests();
   initClamp();
-  initFinance();
   initTabs();
   initGetForms();
   initScrollReveal();

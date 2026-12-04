@@ -20,6 +20,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/schema.php';   // sdSchemaHas(): remembered readiness checks (Dec 2026 audit)
+
 require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/functions.php';
 require_once __DIR__ . '/importers/MotusApiImporter.php';
@@ -30,10 +32,7 @@ const SD_MOTUS_WEEKLY_PAUSE_S = 5;   // between dealerships, to stay gentle on t
 function sdMotusWeeklySwitchTableReady(PDO $pdo): bool
 {
     try {
-        return (bool) $pdo->query("
-            SELECT COUNT(*) FROM information_schema.TABLES
-            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'dealer_importers'
-        ")->fetchColumn();
+        return sdSchemaHas('dealer_importers');
     } catch (Throwable) {
         return false;
     }

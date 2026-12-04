@@ -13,3 +13,6 @@ app/dealer/fetch-test-results.txt
 # Uploaded photos and runtime logs live on the server only
 /uploads/
 /logs/
+
+# CSS bundles: build output of sdCssBundle() (includes/assets.php), written on the server on first use
+/assets/css/_bundle-*

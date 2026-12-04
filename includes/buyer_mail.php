@@ -9,6 +9,8 @@
  * used to send spam. No email address is kept for that.
  */
 
+require_once __DIR__ . '/schema.php';   // sdSchemaHas(): remembered readiness checks (Dec 2026 audit)
+
 require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/mailer.php';
 
@@ -21,9 +23,7 @@ function sdBuyerMailReady(): bool
     static $ready = null;
     if ($ready === null) {
         try {
-            $ready = (bool) Database::getInstance()->query(
-                "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'buyer_email_log'"
-            )->fetchColumn();
+            $ready = sdSchemaHas('buyer_email_log');
         } catch (Throwable) {
             $ready = false;
         }

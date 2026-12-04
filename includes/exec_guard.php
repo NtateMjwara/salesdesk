@@ -177,7 +177,7 @@ function _renderStatusPage(
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title><?= htmlspecialchars($config['title']) ?> | SalesDesk</title>
   <?php require_once __DIR__ . '/assets.php'; ?>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,500;1,9..144,300&family=DM+Sans:wght@300;400;500;600&display=swap">
+  <link rel="stylesheet" href="<?= sdAsset('/assets/css/fonts-app.css') ?>">
   <link rel="stylesheet" href="<?= sdAsset('/assets/css/global.css') ?>">
   <link rel="stylesheet" href="<?= sdAsset('/assets/css/components.css') ?>">
   <link rel="stylesheet" href="<?= sdAsset('/assets/css/icons.css') ?>">

@@ -18,6 +18,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/schema.php';   // sdSchemaHas(): remembered readiness checks (Dec 2026 audit)
+
 require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/functions.php';
 
@@ -30,8 +32,8 @@ function sdPushEarningsReady(): bool
     if ($ready === null) {
         try {
             $pdo   = Database::getInstance();
-            $ready = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'push_payouts'")->fetchColumn() === 1
-                  && (int) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'push_periods' AND COLUMN_NAME = 'payout_id'")->fetchColumn() === 1;
+            $ready = sdSchemaHas('push_payouts')
+                  && sdSchemaHas('push_periods', 'payout_id');
         } catch (Throwable) {
             $ready = false;
         }
@@ -425,7 +427,7 @@ function sdPushPayoutStitchCols(): bool
 {
     static $has = null;
     if ($has === null) {
-        $has = (int) Database::getInstance()->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'push_payouts' AND COLUMN_NAME = 'provider'")->fetchColumn() === 1;
+        $has = sdSchemaHas('push_payouts', 'provider');
     }
     return $has;
 }

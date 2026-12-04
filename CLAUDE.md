@@ -77,7 +77,9 @@ c/                    legacy /c/ redirect shims only
 - Mutating functions return `[bool $ok, string $message]`. The page puts the message in
   `$_SESSION['flash_ok' | 'flash_error']` and redirects (POST/redirect/GET).
 - **Schema-readiness guards:** code must work before its migration has run on the server. Each module has an
-  `sdXReady()` check (e.g. `sdBillingReady()`, `sdVipReady()`) that falls back gracefully.
+  `sdXReady()` check (e.g. `sdBillingReady()`, `sdVipReady()`) that falls back gracefully. Write the check with
+  `sdSchemaHas('table', 'column')` / `sdSchemaHasTables()` (`includes/schema.php`): never query `information_schema`
+  per request (Dec 2026 audit). The schema map is remembered 10 minutes and cleared when a migration runs.
 - **Audit everything that changes state:** `writeAuditLog(action, entity_type, entity_id, before, after, actorId)`.
   Actions are dotted (`plan.changed`, `org.broker_invited`). Admin actions inside a dealer workspace are stamped with
   `_workspace`.
@@ -118,6 +120,13 @@ c/                    legacy /c/ redirect shims only
   lazily. A page listing many businesses or accounts calls `sdPrimeAccounts()` (`includes/entitlements.php`) first, so
   plan and limit checks don't run 2 queries per row; batch helpers: `sdNetworkPerkSummaries()`,
   `sdResolveAdminDealerAccessMany()`.
+- **Speed, part 3** (Dec 2026 audit, P2): each layout's shared CSS goes out as one file through `sdCssBundle()`
+  (`includes/assets.php`; bundles are build output in `assets/css/_bundle-*`, gitignored, never uploaded); add a shared
+  stylesheet to the layout's list, not as another `<link>`. Fonts are self-hosted (`fonts.css` public/auth,
+  `fonts-app.css` portal): never link Google Fonts. Pages that only read the visitor use `sdVisitorPeek()`;
+  `initVisitorSession()` (which makes a row and a cookie) only where the visitor does something (car page, saving a
+  car, cookie choice). Long portal lists are paged (dealer/exec Cars: `includes/inventory_list.php`, 48 a page) and a
+  card menu's actions are buttons of one shared form, not a form each.
 - **Buyer search** (`q`) goes through `includes/buyer_search.php`: browse pages redirect with `sdSearchRedirectUrl()`,
   APIs use `sdSearchParse()` / `sdSearchWhere()`. A page with a car search must also honour `model`, `gearbox`, `drive`,
   `cab` (`sdSearchExtraParams()` / `sdSearchExtraWhere()`).

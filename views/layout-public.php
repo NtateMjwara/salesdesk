@@ -126,10 +126,15 @@ require __DIR__ . '/partials/public-nav-state.php';   // visitor, signed-in stat
 // WhatsApp share link helper.
 $waShareLink = 'https://wa.me/?text=' . urlencode($shareTitle . ' — ' . $shareUrl);
 
-// Google Fonts (single merged request, used by both <link> and <noscript>).
-$googleFontsUrl = 'https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500'
-                . '&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700'
-                . '&family=Sora:wght@500;600;700;800&display=swap';
+// PERF (Dec 2026 audit, findings 6 and 7): the shared stylesheets go out as one bundle (sdCssBundle(), includes/assets.php),
+// fonts included: self-hosted in assets/css/fonts.css instead of Google Fonts. Cascade order:
+//   fonts.css (@font-face only) → icons.css → global.css (tokens, reset) → public-shell.css (nav, drawer, footer)
+//   → public.css (shared components) → cookie-consent.css → browse.css (opt-in) ; then the page's $extraCss.
+$publicCss = ['/assets/css/fonts.css', '/assets/css/icons.css', '/assets/css/global.css', '/assets/css/public-shell.css',
+              '/assets/css/public.css', '/assets/css/cookie-consent.css'];
+if ($includeBrowseCss) {
+    $publicCss[] = '/assets/css/browse.css';
+}
 ?>
 <!DOCTYPE html>
 <html lang="en-ZA">
@@ -194,9 +199,7 @@ $googleFontsUrl = 'https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500
   ]);
   ?>
 
-  <!-- PERF-1: open connections early -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <!-- PERF-1: open connections early (photo hosts only; fonts are self-hosted since Dec 2026) -->
 <?php
 // The hosts of the photos shown first (set by sdPreconnectFor()), at most three, not our own.
 $ownHost = parse_url((string) ($canonicalUrl ?? ''), PHP_URL_HOST) ?: ($_SERVER['HTTP_HOST'] ?? '');
@@ -205,40 +208,15 @@ foreach (array_slice(array_keys($GLOBALS['sdPreconnectOrigins'] ?? []), 0, 3) as
   <link rel="preconnect" href="<?= htmlspecialchars($origin) ?>">
 <?php endforeach; ?>
 
-  <!-- First-party shell CSS: preloaded, synchronous (nav must paint styled) -->
-  <link rel="preload" as="style" href="<?= sdAsset('/assets/css/global.css') ?>">
-  <link rel="preload" as="style" href="<?= sdAsset('/assets/css/public-shell.css') ?>">
+  <!-- The two fonts every public page paints first (body text and headings), fetched with the CSS -->
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="/assets/fonts/site/<?= SD_FONT_DM_SANS ?>">
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="/assets/fonts/site/<?= SD_FONT_SORA ?>">
 
-  <!-- PERF-3: web fonts load async and never block render -->
-  <link rel="stylesheet" href="<?= htmlspecialchars($googleFontsUrl) ?>"
-        media="print" onload="this.media='all'">
-  <noscript>
-    <link rel="stylesheet" href="<?= htmlspecialchars($googleFontsUrl) ?>">
-  </noscript>
-
-  <!-- Icons: self-hosted, only the icons SalesDesk uses (includes/build/build-icons.py). ~6 KB
-       compressed instead of Font Awesome's whole kit from cdnjs, so they paint with the page. -->
-  <link rel="stylesheet" href="<?= sdAsset('/assets/css/icons.css') ?>">
-
-  <!--
-    CSS load order (cascade follows source order):
-      1. global.css        tokens, reset, .sr-only, .sd-container
-      2. public-shell.css  nav, drawer, search sheet, breadcrumb, footer (sole owner)
-      3. public.css        shared public components (buttons, vehicle card,
-                           chips, sections, share sheet, toasts, lightbox)
-      4. browse.css        the car search sidebar and results (opt-in: $includeBrowseCss = true)
-      5. $extraCss         page-specific stylesheet(s)
-  -->
-  <link rel="stylesheet" href="<?= sdAsset('/assets/css/global.css') ?>">
-  <link rel="stylesheet" href="<?= sdAsset('/assets/css/public-shell.css') ?>">
-  <link rel="stylesheet" href="<?= sdAsset('/assets/css/public.css') ?>">
-  <link rel="stylesheet" href="<?= sdAsset('/assets/css/cookie-consent.css') ?>">
-  <?php if ($includeBrowseCss): ?>
-  <link rel="stylesheet" href="<?= sdAsset('/assets/css/browse.css') ?>">
-  <?php endif; ?>
+  <!-- Shared CSS, one file (order above); then the page's own stylesheet(s) -->
+  <?= sdCssBundle('public' . ($includeBrowseCss ? '-browse' : ''), $publicCss) ?>
   <?= $extraCss ?>
 </head>
-<body class="<?= htmlspecialchars($bodyClass) ?>">
+<body class="<?= htmlspecialchars($bodyClass) ?>"<?= !empty($visitor['id']) ? ' data-visitor' : '' ?>><?php /* data-visitor: this browser has a visitor session, so public.js checks its saved cars */ ?>
 
 <?php require __DIR__ . '/partials/public-header.php';   // header, search sheet, phone menu (shared with layout-auth.php) ?>
 
@@ -359,8 +337,19 @@ foreach (array_slice(array_keys($GLOBALS['sdPreconnectOrigins'] ?? []), 0, 3) as
   <button class="cmp-tray__clear" type="button" data-compare-clear aria-label="Clear the comparison"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
 </div>
 
+<?php
+// Feature scripts split out of public.js (Dec 2026 speed audit, finding 8): each loads only when the page's HTML has
+// its markup. The share sheet itself is only rendered where something opens it.
+$featureJs = [];
+foreach (['data-share-open' => '/assets/js/share.js', 'data-finance' => '/assets/js/finance.js',
+          'data-car-request-form' => '/assets/js/car-request.js'] as $marker => $featureSrc) {
+    if (str_contains($pageContent, $marker)) {
+        $featureJs[] = $featureSrc;
+    }
+}
+if (in_array('/assets/js/share.js', $featureJs, true)): ?>
 <!-- ══════════════════════════════════════════════════════
-     SHARE SHEET OVERLAY   (public.css · public.js)
+     SHARE SHEET OVERLAY   (public.css · share.js)
      ══════════════════════════════════════════════════════ -->
 <div class="pub-share-overlay" id="shareOverlay" role="dialog"
      aria-modal="true" aria-labelledby="shareSheetTitle">
@@ -396,6 +385,7 @@ foreach (array_slice(array_keys($GLOBALS['sdPreconnectOrigins'] ?? []), 0, 3) as
     <button class="pub-btn pub-btn-ghost pub-btn-full" type="button" data-share-close>Close</button>
   </div>
 </div>
+<?php endif; ?>
 
 <!-- Toasts (public.js §toast) -->
 <div class="pub-toasts" id="pubToasts" role="status" aria-live="polite"></div>
@@ -404,14 +394,18 @@ foreach (array_slice(array_keys($GLOBALS['sdPreconnectOrigins'] ?? []), 0, 3) as
      SCRIPTS — all deferred; execution order = source order
        1. global.js             CSRF fetch interceptor + helpers
        2. search-typeahead.js   shared typeahead (nav, sheet, browse)
-       3. public.js             cards, wishlist, share, gallery, enquiry, finance
+       3. public.js             toasts, click guard, wishlist, compare, clamp, tabs, GET forms, reveal
        4. public-nav.js         mega panels, drawer, search sheet
-       5. $extraJs              page scripts
+       5. $featureJs            share.js / finance.js / car-request.js, only where the page has their markup
+       6. $extraJs              page scripts
      ══════════════════════════════════════════════════════ -->
 <script src="<?= sdAsset('/assets/js/global.js') ?>" defer></script>
 <script src="<?= sdAsset('/assets/js/search-typeahead.js') ?>" defer></script>
 <script src="<?= sdAsset('/assets/js/public.js') ?>" defer></script>
 <script src="<?= sdAsset('/assets/js/public-nav.js') ?>" defer></script>
+<?php foreach ($featureJs as $jsPath): ?>
+<script src="<?= sdAsset($jsPath) ?>" defer></script>
+<?php endforeach; ?>
 <?php foreach ((array) $extraJs as $jsPath):
     if (!is_string($jsPath) || !str_starts_with($jsPath, '/assets/js/')) continue;
     if ($jsPath === '/assets/js/search-typeahead.js') continue;   // already loaded above ?>

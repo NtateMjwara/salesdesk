@@ -121,7 +121,7 @@ require_once '../includes/car_requests.php';      // phase 4: the car request fo
 applyCachePolicy('public');
 
 $pdo     = Database::getInstance();
-$visitor = initVisitorSession();
+$visitor = sdVisitorPeek();   // read only: no row or cookie for a first visit (Dec 2026 audit)
 
 // ── Tracking code — carried forward from an external share link ──
 $ref = trim($_GET['ref'] ?? $visitor['last_tracking_code'] ?? '');

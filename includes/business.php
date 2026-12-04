@@ -43,11 +43,7 @@ function sdBusinessReady(): bool
     static $ready = null;
     if ($ready === null) {
         try {
-            $s = Database::getInstance()->query("
-                SELECT COUNT(*) FROM information_schema.COLUMNS
-                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'dealers' AND COLUMN_NAME = 'organization_id'
-            ");
-            $ready = (int) $s->fetchColumn() > 0;
+            $ready = sdSchemaHas('dealers', 'organization_id');
         } catch (Throwable) {
             $ready = false;
         }

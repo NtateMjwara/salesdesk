@@ -24,6 +24,8 @@
  * dealer workspace can read the dashboard.
  */
 
+require_once __DIR__ . '/schema.php';   // sdSchemaHas(): remembered readiness checks (Dec 2026 audit)
+
 require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/functions.php';
 require_once __DIR__ . '/entitlements.php';
@@ -43,9 +45,7 @@ function sdNetDashReady(): bool
     static $ready = null;
     if ($ready === null) {
         try {
-            $ready = (bool) Database::getInstance()->query(
-                "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'network_announcements'"
-            )->fetchColumn();
+            $ready = sdSchemaHas('network_announcements');
         } catch (Throwable) {
             $ready = false;
         }
@@ -269,7 +269,7 @@ function sdNetworkPerformance(int $orgId, int $days = 30): array
     // Views: car_views carrying the broker's tracking codes (live or paused rows).
     $codes = "SELECT salesdesk_id, tracking_code, car_id FROM broker_inventory";
     try {
-        if ($pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'broker_inventory_parked'")->fetchColumn()) {
+        if (sdSchemaHas('broker_inventory_parked')) {
             $codes .= " UNION ALL SELECT salesdesk_id, tracking_code, car_id FROM broker_inventory_parked";
         }
     } catch (Throwable) {

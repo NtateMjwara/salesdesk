@@ -26,6 +26,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/schema.php';   // sdSchemaHas(): remembered readiness checks (Dec 2026 audit)
+
 require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/functions.php';
 
@@ -40,10 +42,7 @@ function sdStockDigestReady(): bool
     static $ready = null;
     if ($ready === null) {
         try {
-            $ready = (bool) Database::getInstance()->query("
-                SELECT COUNT(*) FROM information_schema.TABLES
-                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'broker_stock_emails'
-            ")->fetchColumn();
+            $ready = sdSchemaHas('broker_stock_emails');
         } catch (Throwable) {
             $ready = false;
         }
@@ -57,9 +56,7 @@ function sdStockDigestHasTable(string $table): bool
     static $seen = [];
     if (!isset($seen[$table])) {
         try {
-            $s = Database::getInstance()->prepare("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?");
-            $s->execute([$table]);
-            $seen[$table] = (bool) $s->fetchColumn();
+            $seen[$table] = sdSchemaHas($table);
         } catch (Throwable) {
             $seen[$table] = false;
         }

@@ -14,6 +14,8 @@
  * Attribution: a request made on a broker's desk remembers the desk; matching cars that desk lists link through it.
  */
 
+require_once __DIR__ . '/schema.php';   // sdSchemaHas(): remembered readiness checks (Dec 2026 audit)
+
 require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/vip_network.php';
 require_once __DIR__ . '/listing-helpers.php';
@@ -34,9 +36,7 @@ function sdCarRequestsReady(): bool
     static $ready = null;
     if ($ready === null) {
         try {
-            $ready = (bool) Database::getInstance()->query(
-                "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'car_requests'"
-            )->fetchColumn();
+            $ready = sdSchemaHas('car_requests');
         } catch (Throwable) {
             $ready = false;
         }

@@ -11,6 +11,8 @@
  * The number is never in the page: api/leads/submit.php returns the WhatsApp link only after the lead is saved.
  */
 
+require_once __DIR__ . '/schema.php';   // sdSchemaHas(): remembered readiness checks (Dec 2026 audit)
+
 require_once __DIR__ . '/database.php';
 
 /** True once 0035 has added leads.enquiry_channel. */
@@ -19,10 +21,7 @@ function sdEnquiryChannelReady(): bool
     static $ready = null;
     if ($ready === null) {
         try {
-            $ready = (bool) Database::getInstance()->query(
-                "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()
-                 AND TABLE_NAME = 'leads' AND COLUMN_NAME = 'enquiry_channel'"
-            )->fetchColumn();
+            $ready = sdSchemaHas('leads', 'enquiry_channel');
         } catch (Throwable) {
             $ready = false;
         }

@@ -45,7 +45,7 @@ applyCachePolicy('auth');
 header('X-Robots-Tag: noindex, nofollow', true);
 
 $pdo     = Database::getInstance();
-$visitor = initVisitorSession();
+$visitor = sdVisitorPeek();   // read only: no row or cookie for a first visit (Dec 2026 audit)
 
 $e = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 

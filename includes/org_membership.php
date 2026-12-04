@@ -391,11 +391,7 @@ function sdNetworkInvitesReady(): bool
 {
     static $ready = null;
     if ($ready === null) {
-        $ready = (bool) Database::getInstance()->query("
-            SELECT COUNT(*) FROM information_schema.COLUMNS
-            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'organization_members'
-              AND COLUMN_NAME = 'status' AND COLUMN_TYPE LIKE '%''invited''%'
-        ")->fetchColumn();
+        $ready = str_contains((string) sdSchemaColumnType('organization_members', 'status'), "'invited'");
     }
     return $ready;
 }

@@ -11,6 +11,7 @@ require_once '../../includes/functions.php';
 require_once '../../includes/csrf.php';
 require_once '../../includes/exec_guard.php';
 require_once '../../includes/ui.php';   // UX phase 2: shared components
+require_once '../../includes/inventory_list.php';   // pages of 48 cars, one menu form (Dec 2026 audit)
 
 applyCachePolicy('auth');
 
@@ -23,6 +24,7 @@ $csrf     = generateCSRFToken();
 // ── Handle status actions ─────────────────────────────────────
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     validateCSRF();
+    sdInventoryPostAction();   // the card menu's car_action = "pause:123"
     $action = $_POST['action'] ?? '';
     $carId  = (int) ($_POST['car_id'] ?? 0);
 
@@ -81,25 +83,9 @@ if ($search) {
 }
 $wc = implode(' AND ', $where);
 
-$carsStmt = $pdo->prepare("
-    SELECT
-        c.id, c.make, c.model, c.year, c.price, c.mileage,
-        c.condition_type, c.colour, c.transmission, c.fuel_type,
-        c.commission_type, c.commission_value,
-        c.image_urls, c.status, c.created_at, c.sold_at,
-        " . (sdPhase3Ready() ? "c.hold_reason," : "NULL AS hold_reason,") . "   -- 0017: SalesDesk hold
-        COUNT(DISTINCT bi.id)  AS broker_count,
-        COUNT(DISTINCT l.id)   AS lead_count
-    FROM cars c
-    LEFT JOIN broker_inventory bi ON bi.car_id = c.id
-    LEFT JOIN leads l ON l.car_id = c.id
-    WHERE {$wc}
-    GROUP BY c.id
-    ORDER BY c.created_at DESC
-    LIMIT 100
-");
-$carsStmt->execute($params);
-$cars = $carsStmt->fetchAll();
+// One page of 48 (sdInventoryPage(), Dec 2026 audit)
+$list = sdInventoryPage($pdo, $wc, $params, sdPhase3Ready() ? 'c.hold_reason,' : 'NULL AS hold_reason,', false, (int) ($_GET['page'] ?? 1));   // 0017: SalesDesk hold
+$cars = $list['cars'];
 
 $totalCars = array_sum($statusCounts);
 $viewUrl   = static fn(string $st): string => '/app/exec/inventory' . (($q = array_filter(['status' => $st, 'q' => $search], fn($v) => $v !== '')) ? '?' . http_build_query($q) : '');
@@ -132,7 +118,7 @@ ob_start();
     'params' => ['status' => $filterStatus, 'q' => $search],
     'search' => ['name' => 'q', 'placeholder' => 'Search make, model or colour'],
     'keep'   => ['status'],
-    'count'  => count($cars),
+    'count'  => $list['total'],
     'noun'   => ['car', 'cars'],
 ]) ?>
 
@@ -145,6 +131,7 @@ ob_start();
   $carHoldWho  = 'Ask your dealer principal to contact SalesDesk.';
   require __DIR__ . '/../../views/partials/cars/car-grid.php';
 endif; ?>
+<?= sdUiPager($list['page'], $list['pages'], static fn (int $p): string => sdInventoryUrl('/app/exec/inventory', ['status' => $filterStatus, 'q' => $search], $p)) ?>
 
 <?= sdUiFab('List a car', '/app/exec/car-upload') ?>
 

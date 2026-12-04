@@ -153,7 +153,7 @@ $salesdeskId = (int) $desk['id'];
 $deskPath    = '/' . $desk['slug'] . '/';
 
 // ── Visitor session ───────────────────────────────────────────
-$visitor = initVisitorSession();
+$visitor = sdVisitorPeek();   // read only: no row or cookie for a first visit (Dec 2026 audit)
 
 
 // ══════════════════════════════════════════════════════════════

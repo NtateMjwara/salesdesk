@@ -19,7 +19,7 @@ require_once '../includes/functions.php';
 
 http_response_code(404);
 applyCachePolicy('public');
-$visitor = initVisitorSession();
+$visitor = sdVisitorPeek();   // read only: no row or cookie for a first visit (Dec 2026 audit)
 
 // The slug the visitor tried — useful as a search term ("thabo-drves").
 $requested = trim(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '', '/');

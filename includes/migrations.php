@@ -164,6 +164,7 @@ function sdRunMigration(string $file, int $adminId): array
             }
             $count++;
         } catch (Throwable $e) {
+            sdSchemaForget();   // part of it may have run
             error_log("[SalesDesk migration {$file}] " . $e->getMessage() . ' — ' . mb_substr($stmt, 0, 300));
             writeAuditLog('db.migration_failed', 'database', 0, null,
                 ['file' => $file, 'error' => $e->getMessage(), 'statement' => mb_substr($stmt, 0, 500)], $adminId);
@@ -190,6 +191,7 @@ function sdRunMigration(string $file, int $adminId): array
         }
     }
 
+    sdSchemaForget();   // the tables changed: feature readiness checks look again (includes/schema.php)
     writeAuditLog('db.migration_run', 'database', 0, null, ['file' => $file, 'statements' => $count], $adminId);
     return ['ok' => true, 'statements' => $count, 'notes' => $notes, 'error' => '', 'failed_sql' => ''];
 }

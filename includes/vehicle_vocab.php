@@ -20,6 +20,8 @@
  *   - A car's web address (slug) never changes.
  */
 
+require_once __DIR__ . '/schema.php';   // sdSchemaHas(): remembered readiness checks (Dec 2026 audit)
+
 require_once __DIR__ . '/database.php';
 
 const SD_VOCAB_FILE = __DIR__ . '/data/vehicle-vocabulary.php';
@@ -55,9 +57,7 @@ function sdVocabReady(): bool
     static $ready = null;
     if ($ready === null) {
         try {
-            $ready = (bool) Database::getInstance()->query(
-                "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'vehicle_name_aliases'"
-            )->fetchColumn();
+            $ready = sdSchemaHas('vehicle_name_aliases');
         } catch (Throwable) {
             $ready = false;
         }
@@ -399,7 +399,7 @@ function sdVocabCleanOrgBrands(): int
 {
     $pdo = Database::getInstance();
     try {
-        $has = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'organizations' AND COLUMN_NAME = 'brands'")->fetchColumn();
+        $has = sdSchemaHas('organizations', 'brands');
     } catch (Throwable) {
         $has = 0;
     }

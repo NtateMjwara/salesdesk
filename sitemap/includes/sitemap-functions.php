@@ -45,24 +45,10 @@ function smW3cDate(?string $dateTime): string
     return date('c', $ts);
 }
 
-// ── Column introspection (cached per-request) ───────────────────
+// ── Column introspection (sdSchemaHas(): remembered, Dec 2026 audit) ──
 function smColumnExists(PDO $pdo, string $table, string $column): bool
 {
-    static $cache = [];
-    $key = $table . '.' . $column;
-    if (isset($cache[$key])) return $cache[$key];
-
-    try {
-        $stmt = $pdo->prepare("
-            SELECT COUNT(*) FROM information_schema.columns
-            WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?
-        ");
-        $stmt->execute([$table, $column]);
-        $cache[$key] = ((int) $stmt->fetchColumn()) > 0;
-    } catch (Throwable) {
-        $cache[$key] = false;
-    }
-    return $cache[$key];
+    return sdSchemaHas($table, $column);
 }
 
 /**

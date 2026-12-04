@@ -95,6 +95,10 @@ widening the page.
 | `plan_grace.php` | 7-day downgrade windows, parked cars, paused dealership listings |
 | `vip_network.php` | Network-only stock, network bonus (`sdNetworkPerkSummaries()` for lists) |
 | `car_thumbs.php` | 640 px WebP card copies of hand-uploaded car photos (`sdCarThumbUrl()`, Dec 2026) |
+| `schema.php` | Which tables/columns exist, remembered 10 min (`sdSchemaHas()`, `sdSchemaHasTables()`); every `sdXReady()` uses it |
+| `inventory_list.php` | Dealer and exec Cars lists: pages of 48 (`sdInventoryPage()`), the shared card-menu form |
+| `assets.php` | `sdAsset()` content-hash URLs, `sdCssBundle()` one CSS file per layout |
+| `visitor.php` | Anonymous visitor (`sd_vid`): `sdVisitorPeek()` to read, `initVisitorSession()` to create; wishlist, views |
 | `network_dashboard.php` | Business dashboard, announcements, badges |
 | `pricing.php` | /pricing data |
 | `desk-seo.php`, `desk-directory.php`, `structured-data.php` | Titles, canonicals, JSON-LD, directory |

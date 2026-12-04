@@ -20,6 +20,8 @@
  *   - The car's web address (slug) never changes on edit: brokers have shared it.
  */
 
+require_once __DIR__ . '/schema.php';   // sdSchemaHas(): remembered readiness checks (Dec 2026 audit)
+
 require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/functions.php';
 require_once __DIR__ . '/vehicle_vocab.php';
@@ -295,10 +297,7 @@ function sdLeadCommissionReady(): bool
     static $ready = null;
     if ($ready === null) {
         try {
-            $ready = (bool) Database::getInstance()->query(
-                "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()
-                 AND TABLE_NAME = 'leads' AND COLUMN_NAME = 'locked_price'"
-            )->fetchColumn();
+            $ready = sdSchemaHas('leads', 'locked_price');
         } catch (Throwable) {
             $ready = false;
         }

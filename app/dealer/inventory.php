@@ -14,6 +14,7 @@ require_once '../../includes/functions.php';
 require_once '../../includes/vip_network.php';   // 4a: network-only badge
 require_once '../../includes/csrf.php';
 require_once '../../includes/ui.php';   // UX phase 2: shared components
+require_once '../../includes/inventory_list.php';   // pages of 48 cars, one menu form (Dec 2026 audit)
 
 applyCachePolicy('auth');
 require_once __DIR__ . '/../../includes/dealer_context.php';
@@ -33,6 +34,7 @@ $csrf       = generateCSRFToken();
 
 // ── Handle status change actions ──────────────────────────────
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    sdInventoryPostAction();   // the card menu's car_action = "pause:123"
     validateCSRF();
     $action = $_POST['action'] ?? '';
     $carId  = (int) ($_POST['car_id'] ?? 0);
@@ -128,34 +130,12 @@ foreach ($countStmt->fetchAll() as $row) {
 }
 $totalCars = array_sum($statusCounts);
 
-// ── Load cars ─────────────────────────────────────────────────
-$carsStmt = $pdo->prepare("
-    SELECT
-        c.id, c.uuid, c.make, c.model, c.year, c.price, c.mileage,
-        c.condition_type, c.body_type, c.colour, c.transmission, c.fuel_type,
-        c.commission_type, c.commission_value,
-        c.image_urls, c.status, c.created_at, c.sold_at,
-        c.uploaded_by_exec_id,
-        " . (sdPhase3Ready() ? "c.hold_reason," : "NULL AS hold_reason,") . "   -- 0017
-        " . (sdVipReady() ? "c.network_only, c.network_exclusive," : "0 AS network_only, 0 AS network_exclusive,") . "   -- 4a
-        COUNT(DISTINCT bi.id) AS broker_count,
-        COUNT(DISTINCT l.id)  AS lead_count,
-        COUNT(DISTINCT CASE WHEN l.status = 'closed' THEN l.id END) AS deals_count,
-        -- exec info
-        CONCAT(p.first_name, ' ', p.last_name) AS exec_name
-    FROM cars c
-    LEFT JOIN broker_inventory bi ON bi.car_id = c.id
-    LEFT JOIN leads l ON l.car_id = c.id
-    LEFT JOIN sales_executives se ON se.id = c.uploaded_by_exec_id
-    LEFT JOIN profiles p ON p.user_id = se.user_id
-    WHERE {$whereClause}
-    GROUP BY c.id
-    ORDER BY c.created_at DESC
-    LIMIT 100
-");
-array_push($params);
-$carsStmt->execute($params);
-$cars = $carsStmt->fetchAll();
+// ── Load cars: one page of 48 (sdInventoryPage(), Dec 2026 audit) ──
+$list = sdInventoryPage($pdo, $whereClause, $params,
+    (sdPhase3Ready() ? 'c.hold_reason,' : 'NULL AS hold_reason,')   // 0017
+    . (sdVipReady() ? ' c.network_only, c.network_exclusive,' : ' 0 AS network_only, 0 AS network_exclusive,'),   // 4a
+    true, (int) ($_GET['page'] ?? 1));
+$cars = $list['cars'];
 
 $execOptions = ['' => 'Anyone', 'mine' => 'The dealership (not an exec)'];
 foreach ($execs as $ex) {
@@ -198,7 +178,7 @@ ob_start();
     'search' => ['name' => 'q', 'placeholder' => 'Search make, model or colour'],
     'fields' => $execs ? [['name' => 'exec', 'label' => 'Listed by', 'options' => $execOptions]] : [],
     'keep'   => ['status'],
-    'count'  => count($cars),
+    'count'  => $list['total'],
     'noun'   => ['car', 'cars'],
 ]) ?>
 
@@ -211,6 +191,7 @@ ob_start();
   $carHoldWho  = 'Contact SalesDesk to release it.';
   require __DIR__ . '/../../views/partials/cars/car-grid.php';
 endif; ?>
+<?= sdUiPager($list['page'], $list['pages'], static fn (int $p): string => sdInventoryUrl('/app/dealer/inventory', $filters, $p)) ?>
 
 <?= sdUiFab('List a car', '/app/dealer/car-upload') ?>
 

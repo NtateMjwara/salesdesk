@@ -21,12 +21,12 @@ $proLinks = [
 ];
 $navPath = $navPath ?? parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 
-// ── Visitor session (init if caller hasn't done it) ───────────
+// ── Visitor session (read only if the caller hasn't loaded it: the header never creates one; Dec 2026 audit) ──
 if (!isset($visitor) || empty($visitor['id'])) {
-    if (!function_exists('initVisitorSession')) {
+    if (!function_exists('sdVisitorPeek')) {
         require_once __DIR__ . '/../../includes/visitor.php';
     }
-    $visitor = initVisitorSession();
+    $visitor = sdVisitorPeek();
 }
 
 // ── Auth-aware nav state ──────────────────────────────────────

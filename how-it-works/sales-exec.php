@@ -22,7 +22,7 @@ require_once '../includes/session.php';
 require_once '../includes/assets.php';   // sdAsset()
 
 applyCachePolicy('public');
-$visitor = initVisitorSession();
+$visitor = sdVisitorPeek();   // read only: no row or cookie for a first visit (Dec 2026 audit)
 
 $push = ['live' => false];   // paid distribution launch copy (sdPricingPushFacts())
 try {

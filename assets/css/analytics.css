@@ -994,3 +994,10 @@
 @media (hover: hover) and (pointer: fine) {
   .d-roster tr.d-roster__row:hover td { background: var(--bg); }
 }
+
+/* Strict CSP (Dec 2026 audit, P3): the KPI colours that were style="color:…" */
+.kpi-card__value--p     { color: var(--p); }
+.kpi-card__value--green { color: var(--green); }
+.kpi-card__value--amber { color: var(--amber); }
+.kpi-card__value--teal  { color: var(--teal); }
+.kpi-card__value--muted { color: var(--muted); }

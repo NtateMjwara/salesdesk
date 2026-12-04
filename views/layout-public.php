@@ -96,6 +96,10 @@ $pageContent    = $pageContent    ?? '';
 $ogTitle        = $ogTitle        ?? $pageTitle;
 $ogDescription  = $ogDescription  ?? 'New & Used Cars for Sale Across South Africa | SalesDesk';
 $ogImage        = $ogImage        ?? '';
+// Share previews need a full address (Dec 2026 audit): a site path like /uploads/cars/x.jpg becomes https://….
+if (is_string($ogImage) && str_starts_with($ogImage, '/') && !str_starts_with($ogImage, '//')) {
+    $ogImage = (defined('SITE_URL') ? rtrim(SITE_URL, '/') : '') . $ogImage;
+}
 $canonicalUrl   = $canonicalUrl   ?? ((!empty($_SERVER['HTTPS']) ? 'https' : 'http')
                   . '://' . ($_SERVER['HTTP_HOST'] ?? '')
                   . ($_SERVER['REQUEST_URI'] ?? ''));

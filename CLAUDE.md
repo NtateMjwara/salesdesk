@@ -90,9 +90,13 @@ c/                    legacy /c/ redirect shims only
 - Constants are `SD_*`.
 
 **Front end**
-- **No inline CSS/JS:** no `<style>`, `<script>` blocks, `style=""` or `on*=""` in pages. Put CSS/JS in external files
-  and reuse the shared ones (`global.css`, `public.css`, `public.js`). Many older portal pages (e.g. `app/*/leads.php`) still
-  have inline styles. When you rework one of them, move its styles out.
+- **No inline CSS/JS, enforced:** the Content-Security-Policy (`includes/security.php`) has no `'unsafe-inline'` since
+  Dec 2026, so a `<style>` or `<script>` block, a `style=""`, an `on*=""` or HTML built in JS with `style=""` simply
+  doesn't work. Put CSS/JS in files (`$pageStyles` / `$pageScripts`, `$extraCss` / `$extraJs`); wire behaviour with
+  data attributes; show/hide with the `hidden` attribute or a class; a size known only at run time goes in
+  `data-sd-h` / `data-sd-w` / `data-sd-bottom` (set by `app.js`) or is set with `element.style` from a script. JSON-LD
+  (`<script type="application/ld+json">`) is fine. Emails keep inline styles (the CSP is for pages). Anything blocked
+  is logged by `/api/csp-report.php` as `[SalesDesk CSP]` in the PHP error log.
 - **Logged-in pages use the design system** (`docs/ux/brief.md`, live at `/app/admin/ui-kit`): `includes/ui.php`
   (`sdUiPageHeader`, `sdUiButton`, `sdUiPill`, `sdUiSegmented`, `sdUiFilterBar`, `sdUiRow`, `sdUiStat`, `sdUiEmpty`,
   `sdUiField`, `sdUiActionBar`, `sdUiConfirmAttrs`) with `assets/css/tokens.css` + `ui.css`. Don't add new tab, badge,
@@ -148,8 +152,8 @@ c/                    legacy /c/ redirect shims only
 
 **Database**
 - New migration = `db/00NN_name.sql`, idempotent (safe to re-run). Register it in `SD_MIGRATIONS` in
-  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0043** (Stitch). The
-  next new one is 0044.
+  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0044** (vehicle
+  detail columns that 0010–0011 added on the server but never committed). The next new one is 0045.
 - Never drop tables holding real data without Sfiso's say-so. The October 2026 lean-up removed features but kept their tables.
 - Never run anything against production. Use a local copy.
 

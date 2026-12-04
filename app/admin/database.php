@@ -19,6 +19,7 @@ require_once '../../includes/session.php';
 require_once '../../includes/database.php';
 require_once '../../includes/functions.php';
 require_once '../../includes/superadmin.php';
+require_once '../../includes/assets.php';   // sdAsset(): the tool's CSS/JS are files since the strict CSP (Dec 2026)
 
 applyCachePolicy('auth');
 requireSuperadmin();
@@ -247,22 +248,9 @@ function renderLogin(?string $error): void { ?>
 <!DOCTYPE html><html lang="en"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DB Manager — Login</title>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;600&display=swap" rel="stylesheet">
-<style>
-:root{--bg:#0d0f14;--surface:#161b24;--border:#252c3a;--accent:#00e5a0;--accent2:#0066ff;--text:#e2e8f0;--muted:#6b7a99;--danger:#ff4466;}
-*{box-sizing:border-box;margin:0;padding:0;}
-body{background:var(--bg);color:var(--text);font-family:'IBM Plex Sans',sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;}
-.card{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:2.5rem;width:380px;box-shadow:0 20px 60px rgba(0,0,0,.5);}
-.logo{font-family:'IBM Plex Mono',monospace;font-size:1rem;color:var(--accent);letter-spacing:.1em;margin-bottom:.25rem;}
-h1{font-size:1.4rem;font-weight:600;margin-bottom:.25rem;}
-p{color:var(--muted);font-size:.85rem;margin-bottom:2rem;}
-label{display:block;font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:.4rem;}
-input[type=password]{width:100%;background:#0d0f14;border:1px solid var(--border);color:var(--text);padding:.7rem 1rem;border-radius:5px;font-family:'IBM Plex Mono',monospace;font-size:.9rem;outline:none;transition:border .2s;}
-input[type=password]:focus{border-color:var(--accent);}
-.btn{width:100%;margin-top:1.2rem;padding:.75rem;background:var(--accent);color:#0d0f14;border:none;border-radius:5px;font-weight:600;font-size:.9rem;cursor:pointer;letter-spacing:.05em;transition:opacity .2s;}
-.btn:hover{opacity:.85;}
-.err{color:var(--danger);font-size:.8rem;margin-top:.75rem;text-align:center;}
-</style></head><body>
+<link rel="stylesheet" href="<?= sdAsset('/assets/css/fonts-app.css') ?>">
+<link rel="stylesheet" href="<?= sdAsset('/assets/css/admin-database-login.css') ?>">
+</head><body class="dbm-login">
 <div class="card">
   <div class="logo">// DB_MANAGER</div>
   <h1><?= h(DB_NAME) ?></h1>
@@ -285,134 +273,9 @@ $totalPages = $limit > 0 && $totalRows > 0 ? ceil($totalRows / $limit) : 1;
 <!DOCTYPE html><html lang="en"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DB Manager — <?= h(DB_NAME) ?></title>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
-<style>
-:root{
-  --bg:#0d0f14;--surface:#131720;--surface2:#181e2a;--border:#1f2736;--border2:#252d3f;
-  --accent:#00e5a0;--accent-dim:#00c48a;--accent2:#3b82f6;--accent3:#f59e0b;
-  --text:#dde4f0;--text2:#8a96b0;--text3:#566070;
-  --danger:#f43f5e;--warning:#f59e0b;--success:#10b981;
-  --font-mono:'IBM Plex Mono',monospace;--font-sans:'IBM Plex Sans',sans-serif;
-}
-*{box-sizing:border-box;margin:0;padding:0;}
-body{background:var(--bg);color:var(--text);font-family:var(--font-sans);font-size:.875rem;display:flex;height:100vh;overflow:hidden;}
-
-/* ── Sidebar ── */
-#sidebar{width:240px;min-width:240px;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;}
-.sidebar-header{padding:1rem 1.25rem .75rem;border-bottom:1px solid var(--border);}
-.sidebar-logo{font-family:var(--font-mono);font-size:.7rem;color:var(--accent);letter-spacing:.12em;text-transform:uppercase;margin-bottom:.2rem;}
-.sidebar-db{font-size:.95rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.sidebar-meta{font-size:.7rem;color:var(--text3);margin-top:.15rem;}
-.sidebar-actions{padding:.6rem .75rem;border-bottom:1px solid var(--border);display:flex;gap:.4rem;}
-.sidebar-actions a{font-size:.7rem;padding:.3rem .6rem;border-radius:4px;text-decoration:none;color:var(--text2);border:1px solid var(--border2);transition:all .15s;}
-.sidebar-actions a:hover{background:var(--border2);color:var(--text);}
-.sidebar-search{padding:.6rem .75rem;border-bottom:1px solid var(--border);}
-.sidebar-search input{width:100%;background:var(--bg);border:1px solid var(--border2);color:var(--text);padding:.4rem .6rem;border-radius:4px;font-size:.75rem;font-family:var(--font-mono);outline:none;}
-.sidebar-search input:focus{border-color:var(--accent);}
-#table-list{overflow-y:auto;flex:1;}
-.table-item{display:block;padding:.5rem 1.25rem;text-decoration:none;color:var(--text2);font-family:var(--font-mono);font-size:.75rem;border-left:2px solid transparent;transition:all .12s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.table-item:hover{background:var(--surface2);color:var(--text);border-left-color:var(--border2);}
-.table-item.active{background:var(--surface2);color:var(--accent);border-left-color:var(--accent);}
-.sidebar-footer{padding:.75rem 1rem;border-top:1px solid var(--border);font-size:.7rem;color:var(--text3);display:flex;justify-content:space-between;}
-.sidebar-footer a{color:var(--text3);text-decoration:none;}
-.sidebar-footer a:hover{color:var(--danger);}
-
-/* ── Main ── */
-#main{flex:1;display:flex;flex-direction:column;overflow:hidden;}
-.topbar{padding:.7rem 1.5rem;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:1rem;background:var(--surface);flex-shrink:0;}
-.topbar-path{font-family:var(--font-mono);font-size:.75rem;color:var(--text3);}
-.topbar-path span{color:var(--accent);}
-.tab-nav{display:flex;gap:.1rem;margin-left:auto;}
-.tab-nav a{font-size:.75rem;padding:.4rem .85rem;border-radius:4px;text-decoration:none;color:var(--text2);transition:all .12s;border:1px solid transparent;}
-.tab-nav a:hover{background:var(--surface2);color:var(--text);}
-.tab-nav a.active{background:var(--accent);color:#0d0f14;font-weight:600;}
-.content{flex:1;overflow-y:auto;padding:1.5rem;}
-
-/* ── Alerts ── */
-.alert{padding:.6rem 1rem;border-radius:5px;font-size:.8rem;margin-bottom:1.25rem;font-family:var(--font-mono);}
-.alert-success{background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.3);color:var(--success);}
-.alert-error{background:rgba(244,63,94,.12);border:1px solid rgba(244,63,94,.3);color:var(--danger);}
-
-/* ── Section titles ── */
-.section-title{font-size:.7rem;text-transform:uppercase;letter-spacing:.1em;color:var(--text3);margin-bottom:.75rem;font-family:var(--font-mono);}
-
-/* ── Table UI ── */
-.tbl-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:6px;}
-table.data{width:100%;border-collapse:collapse;font-family:var(--font-mono);font-size:.78rem;}
-table.data thead tr{background:var(--surface2);}
-table.data th{padding:.55rem .75rem;text-align:left;color:var(--text3);font-weight:500;letter-spacing:.06em;font-size:.7rem;text-transform:uppercase;border-bottom:1px solid var(--border);white-space:nowrap;}
-table.data td{padding:.5rem .75rem;border-bottom:1px solid var(--border);max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;}
-table.data tr:last-child td{border-bottom:none;}
-table.data tr:hover td{background:var(--surface2);}
-.null-val{color:var(--text3);font-style:italic;}
-.actions-col{display:flex;gap:.4rem;align-items:center;}
-
-/* ── Buttons ── */
-.btn{display:inline-flex;align-items:center;gap:.3rem;padding:.45rem .9rem;border-radius:4px;border:none;cursor:pointer;font-family:var(--font-sans);font-size:.78rem;font-weight:500;text-decoration:none;transition:all .12s;letter-spacing:.02em;}
-.btn-primary{background:var(--accent);color:#0d0f14;}
-.btn-primary:hover{background:var(--accent-dim);}
-.btn-secondary{background:transparent;color:var(--text2);border:1px solid var(--border2);}
-.btn-secondary:hover{background:var(--surface2);color:var(--text);}
-.btn-danger{background:transparent;color:var(--danger);border:1px solid rgba(244,63,94,.3);}
-.btn-danger:hover{background:rgba(244,63,94,.1);}
-.btn-sm{padding:.28rem .6rem;font-size:.72rem;}
-.btn-icon{padding:.3rem .5rem;font-size:.8rem;}
-
-/* ── Editable cells ── */
-td[contenteditable=true]{cursor:text;outline:1px dashed var(--border2);}
-td[contenteditable=true]:focus{outline:1px solid var(--accent);background:rgba(0,229,160,.05);}
-.save-row-btn{font-size:.65rem;padding:.2rem .5rem;background:var(--accent);color:#0d0f14;border:none;border-radius:3px;cursor:pointer;display:none;}
-
-/* ── Pagination ── */
-.pagination{display:flex;gap:.4rem;align-items:center;margin-top:1rem;flex-wrap:wrap;}
-.pagination a,.pagination span{padding:.35rem .65rem;border-radius:4px;font-size:.75rem;text-decoration:none;font-family:var(--font-mono);}
-.pagination a{color:var(--text2);border:1px solid var(--border2);}
-.pagination a:hover{background:var(--surface2);color:var(--text);}
-.pagination .current{background:var(--accent);color:#0d0f14;font-weight:600;}
-.pagination .info{color:var(--text3);font-size:.72rem;margin-left:.5rem;}
-
-/* ── Forms ── */
-.form-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:.75rem;margin-bottom:1rem;}
-.form-group{display:flex;flex-direction:column;gap:.3rem;}
-.form-group label{font-size:.7rem;color:var(--text2);text-transform:uppercase;letter-spacing:.07em;}
-.form-group input,.form-group select,.form-group textarea{background:var(--surface2);border:1px solid var(--border2);color:var(--text);padding:.55rem .75rem;border-radius:4px;font-family:var(--font-mono);font-size:.8rem;outline:none;transition:border .15s;}
-.form-group input:focus,.form-group select:focus,.form-group textarea:focus{border-color:var(--accent);}
-.form-group select option{background:var(--surface);}
-textarea.sql-editor{width:100%;min-height:120px;resize:vertical;}
-.checkbox-row{display:flex;align-items:center;gap:.5rem;font-size:.8rem;}
-.checkbox-row input{width:auto;}
-
-/* ── Key badges ── */
-.badge{display:inline-block;padding:.15rem .4rem;border-radius:3px;font-size:.65rem;font-family:var(--font-mono);font-weight:600;letter-spacing:.05em;}
-.badge-pk{background:rgba(245,158,11,.15);color:var(--accent3);border:1px solid rgba(245,158,11,.3);}
-.badge-idx{background:rgba(59,130,246,.12);color:var(--accent2);border:1px solid rgba(59,130,246,.25);}
-.badge-uni{background:rgba(0,229,160,.1);color:var(--accent);border:1px solid rgba(0,229,160,.25);}
-.badge-null{background:rgba(255,255,255,.05);color:var(--text3);border:1px solid var(--border2);}
-
-/* ── Stats cards ── */
-.stats-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:.75rem;margin-bottom:1.5rem;}
-.stat-card{background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:1rem;}
-.stat-label{font-size:.65rem;text-transform:uppercase;letter-spacing:.1em;color:var(--text3);margin-bottom:.3rem;}
-.stat-value{font-family:var(--font-mono);font-size:1.25rem;font-weight:600;color:var(--accent);}
-
-/* ── SQL block ── */
-.sql-block{background:var(--surface2);border:1px solid var(--border);border-radius:5px;padding:.75rem 1rem;font-family:var(--font-mono);font-size:.75rem;color:var(--text2);overflow-x:auto;white-space:pre;}
-
-/* ── Column edit row ── */
-.col-edit-row{display:grid;grid-template-columns:1.5fr 1.5fr 1fr 0.8fr auto;gap:.5rem;align-items:end;margin-bottom:.5rem;}
-
-/* ── Modal ── */
-.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:100;align-items:center;justify-content:center;}
-.modal-bg.open{display:flex;}
-.modal{background:var(--surface);border:1px solid var(--border2);border-radius:8px;padding:1.75rem;min-width:380px;max-width:540px;width:90%;}
-.modal h3{margin-bottom:1rem;font-size:1rem;}
-.modal-actions{display:flex;gap:.6rem;justify-content:flex-end;margin-top:1.25rem;}
-
-/* ── Scrollbar ── */
-::-webkit-scrollbar{width:5px;height:5px;}
-::-webkit-scrollbar-track{background:var(--bg);}
-::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px;}
-</style>
+<link rel="stylesheet" href="<?= sdAsset('/assets/css/fonts-app.css') ?>">
+<link rel="stylesheet" href="<?= sdAsset('/assets/css/admin-database.css') ?>">
+<script src="<?= sdAsset('/assets/js/admin-database.js') ?>" defer></script>
 </head>
 <body>
 
@@ -429,7 +292,7 @@ textarea.sql-editor{width:100%;min-height:120px;resize:vertical;}
     <a href="<?= u(['action'=>'create_table','table'=>'']) ?>">+ Table</a>
   </div>
   <div class="sidebar-search">
-    <input type="text" id="tbl-search" placeholder="Search tables…" oninput="filterTables(this.value)">
+    <input type="text" id="tbl-search" placeholder="Search tables…">
   </div>
   <div id="table-list">
     <?php foreach ($tables as $t): ?>
@@ -467,13 +330,13 @@ textarea.sql-editor{width:100%;min-height:120px;resize:vertical;}
 
     <?php
     // ── Dispatch views
-    if ($action === 'tables') renderOverview($tables, $dbStats, $pdo);
+    if ($action === 'tables') renderOverview($tables, $dbStats, getDB());   // fix Dec 2026: $pdo isn't in this function's scope (the overview crashed)
     elseif ($action === 'browse' && $table) renderBrowse($table, $columns, $rows, $primaryKey, $totalRows, $page, $totalPages, $limit);
     elseif ($action === 'structure' && $table) renderStructure($table, $columns, $indexes);
     elseif ($action === 'insert' && $table) renderInsert($table, $columns);
     elseif ($action === 'run_sql') renderSQL($sqlResult, $sqlError, $table);
     elseif ($action === 'create_table') renderCreateTable();
-    else renderOverview($tables, $dbStats, $pdo);
+    else renderOverview($tables, $dbStats, getDB());   // fix Dec 2026: $pdo isn't in this function's scope (the overview crashed)
     ?>
   </div>
 </div>
@@ -482,9 +345,9 @@ textarea.sql-editor{width:100%;min-height:120px;resize:vertical;}
 <div class="modal-bg" id="modal-confirm">
   <div class="modal">
     <h3 id="modal-title">Confirm Action</h3>
-    <p id="modal-body" style="color:var(--text2);font-size:.85rem;"></p>
+    <p id="modal-body" class="dbm-modal-body"></p>
     <div class="modal-actions">
-      <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-secondary" type="button" data-close-modal="modal-confirm">Cancel</button>
       <a id="modal-confirm-btn" class="btn btn-danger">Confirm</a>
     </div>
   </div>
@@ -504,79 +367,12 @@ textarea.sql-editor{width:100%;min-height:120px;resize:vertical;}
       </div>
       <div class="checkbox-row"><input type="checkbox" name="col_null" id="mod_col_null"><label for="mod_col_null">Allow NULL</label></div>
       <div class="modal-actions">
-        <button type="button" class="btn btn-secondary" onclick="closeModal('modal-modify')">Cancel</button>
+        <button type="button" class="btn btn-secondary" data-close-modal="modal-modify">Cancel</button>
         <button type="submit" class="btn btn-primary">Save Changes</button>
       </div>
     </form>
   </div>
 </div>
-
-<script>
-function filterTables(q) {
-  document.querySelectorAll('.table-item').forEach(a => {
-    a.style.display = a.textContent.toLowerCase().includes(q.toLowerCase()) ? '' : 'none';
-  });
-}
-
-function confirmAction(title, body, url) {
-  document.getElementById('modal-title').textContent = title;
-  document.getElementById('modal-body').textContent  = body;
-  document.getElementById('modal-confirm-btn').href  = url;
-  document.getElementById('modal-confirm').classList.add('open');
-}
-function closeModal(id='modal-confirm') {
-  document.getElementById(id).classList.remove('open');
-}
-document.getElementById('modal-confirm').addEventListener('click', function(e){
-  if(e.target===this) closeModal();
-});
-document.getElementById('modal-modify').addEventListener('click', function(e){
-  if(e.target===this) closeModal('modal-modify');
-});
-
-function openModify(col, type, def, nullable) {
-  document.getElementById('mod_old_col').value    = col;
-  document.getElementById('mod_new_col').value    = col;
-  document.getElementById('mod_col_default').value= def;
-  document.getElementById('mod_col_null').checked = nullable==='YES';
-  // Try to match type
-  const sel = document.getElementById('mod_col_type');
-  for(let i=0;i<sel.options.length;i++){
-    if(type.toUpperCase().startsWith(sel.options[i].value.toUpperCase())){
-      sel.selectedIndex=i; break;
-    }
-  }
-  document.getElementById('modal-modify').classList.add('open');
-}
-
-// Inline cell editing
-document.addEventListener('DOMContentLoaded', function(){
-  document.querySelectorAll('td[contenteditable]').forEach(td => {
-    td.addEventListener('focus', () => {
-      const btn = td.closest('tr').querySelector('.save-row-btn');
-      if(btn) btn.style.display='inline-block';
-    });
-  });
-});
-
-function saveRow(btn, table, pkCol, pkVal) {
-  const row = btn.closest('tr');
-  const cells = row.querySelectorAll('td[data-col]');
-  const saves = [];
-  cells.forEach(td => {
-    saves.push(fetch('?action=ajax_save_cell', {
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({table, col:td.dataset.col, pk_col:pkCol, pk_val:pkVal, value:td.textContent})
-    }));
-  });
-  Promise.all(saves).then(() => {
-    btn.textContent='✓ Saved';
-    btn.style.background='var(--success)';
-    setTimeout(()=>{ btn.style.display='none'; btn.textContent='Save'; btn.style.background=''; }, 1800);
-  });
-}
-</script>
 
 </body></html>
 <?php }
@@ -592,7 +388,7 @@ function renderOverview(array $tables, array $dbStats, PDO $pdo): void {
       <div class="stat-card"><div class="stat-label">Tables</div><div class="stat-value"><?= count($tables) ?></div></div>
       <div class="stat-card"><div class="stat-label">Total Rows (est.)</div><div class="stat-value"><?= number_format((int)($dbStats['total_rows']??0)) ?></div></div>
       <div class="stat-card"><div class="stat-label">Database Size</div><div class="stat-value"><?= fmtBytes((int)($dbStats['total_size']??0)) ?></div></div>
-      <div class="stat-card"><div class="stat-label">DB Name</div><div class="stat-value" style="font-size:.85rem"><?= h(DB_NAME) ?></div></div>
+      <div class="stat-card"><div class="stat-label">DB Name</div><div class="stat-value dbm-stat-sm"><?= h(DB_NAME) ?></div></div>
     </div>
     <div class="tbl-wrap">
     <table class="data">
@@ -600,7 +396,7 @@ function renderOverview(array $tables, array $dbStats, PDO $pdo): void {
       <tbody>
       <?php foreach ($tableStats as $ts): ?>
       <tr>
-        <td><a href="<?= u(['table'=>$ts['TABLE_NAME'],'action'=>'browse','page'=>1]) ?>" style="color:var(--accent);text-decoration:none"><?= h($ts['TABLE_NAME']) ?></a></td>
+        <td><a href="<?= u(['table'=>$ts['TABLE_NAME'],'action'=>'browse','page'=>1]) ?>" class="dbm-link"><?= h($ts['TABLE_NAME']) ?></a></td>
         <td><?= number_format((int)$ts['TABLE_ROWS']) ?></td>
         <td><?= fmtBytes((int)$ts['size']) ?></td>
         <td><?= h($ts['ENGINE']) ?></td>
@@ -609,8 +405,8 @@ function renderOverview(array $tables, array $dbStats, PDO $pdo): void {
           <div class="actions-col">
             <a class="btn btn-sm btn-secondary" href="<?= u(['table'=>$ts['TABLE_NAME'],'action'=>'structure']) ?>">Structure</a>
             <a class="btn btn-sm btn-secondary" href="<?= u(['table'=>$ts['TABLE_NAME'],'action'=>'insert']) ?>">Insert</a>
-            <button class="btn btn-sm btn-danger" onclick="confirmAction('Truncate Table','Delete all rows from <?= h($ts['TABLE_NAME']) ?>? This cannot be undone.','<?= u(['action'=>'do_truncate','table'=>$ts['TABLE_NAME']]) ?>')">Truncate</button>
-            <button class="btn btn-sm btn-danger" onclick="confirmAction('Drop Table','Permanently drop table <?= h($ts['TABLE_NAME']) ?>?','<?= u(['action'=>'do_drop_table','table'=>$ts['TABLE_NAME']]) ?>')">Drop</button>
+            <button class="btn btn-sm btn-danger" type="button" data-confirm-title="Truncate Table" data-confirm-body="Delete all rows from <?= h($ts['TABLE_NAME']) ?>? This cannot be undone." data-confirm-url="<?= u(['action'=>'do_truncate','table'=>$ts['TABLE_NAME']]) ?>">Truncate</button>
+            <button class="btn btn-sm btn-danger" type="button" data-confirm-title="Drop Table" data-confirm-body="Permanently drop table <?= h($ts['TABLE_NAME']) ?>?" data-confirm-url="<?= u(['action'=>'do_drop_table','table'=>$ts['TABLE_NAME']]) ?>">Drop</button>
           </div>
         </td>
       </tr>
@@ -623,9 +419,9 @@ function renderOverview(array $tables, array $dbStats, PDO $pdo): void {
 // ─────────────────────────────────────────────────────────────────────────────
 
 function renderBrowse(string $table, array $columns, array $rows, $primaryKey, int $totalRows, int $page, int $totalPages, int $limit): void { ?>
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.85rem;">
-      <div class="section-title" style="margin:0">
-        <?= h($table) ?> — <span style="color:var(--text2)"><?= number_format($totalRows) ?> rows</span>
+    <div class="dbm-head">
+      <div class="section-title dbm-m0">
+        <?= h($table) ?> — <span class="dbm-text2"><?= number_format($totalRows) ?> rows</span>
       </div>
       <a class="btn btn-primary btn-sm" href="<?= u(['action'=>'insert']) ?>">+ Insert Row</a>
     </div>
@@ -642,7 +438,7 @@ function renderBrowse(string $table, array $columns, array $rows, $primaryKey, i
       ?>
       <tr>
         <?php if ($primaryKey): ?>
-        <td><button class="save-row-btn btn btn-sm" onclick="saveRow(this,'<?= h($table) ?>','<?= h($primaryKey) ?>','<?= h($pkVal) ?>')">Save</button></td>
+        <td><button class="save-row-btn btn btn-sm" type="button" data-save-row data-table="<?= h($table) ?>" data-pk-col="<?= h($primaryKey) ?>" data-pk-val="<?= h($pkVal) ?>">Save</button></td>
         <?php endif; ?>
         <?php foreach ($columns as $col):
           $val = $row[$col['Field']];
@@ -656,7 +452,7 @@ function renderBrowse(string $table, array $columns, array $rows, $primaryKey, i
         <td>
           <?php if ($primaryKey && $pkVal !== null): ?>
           <div class="actions-col">
-            <button class="btn btn-sm btn-danger" onclick="confirmAction('Delete Row','Delete row where <?= h($primaryKey) ?>=<?= h($pkVal) ?>?','<?= u(['action'=>'delete_row','pk_col'=>$primaryKey,'pk_val'=>$pkVal]) ?>')">Delete</button>
+            <button class="btn btn-sm btn-danger" type="button" data-confirm-title="Delete Row" data-confirm-body="Delete row where <?= h($primaryKey) ?>=<?= h($pkVal) ?>?" data-confirm-url="<?= u(['action'=>'delete_row','pk_col'=>$primaryKey,'pk_val'=>$pkVal]) ?>">Delete</button>
           </div>
           <?php endif; ?>
         </td>
@@ -684,32 +480,32 @@ function renderBrowse(string $table, array $columns, array $rows, $primaryKey, i
 // ─────────────────────────────────────────────────────────────────────────────
 
 function renderStructure(string $table, array $columns, array $indexes): void { ?>
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.85rem;">
-      <div class="section-title" style="margin:0">Structure: <?= h($table) ?></div>
+    <div class="dbm-head">
+      <div class="section-title dbm-m0">Structure: <?= h($table) ?></div>
     </div>
 
-    <div class="tbl-wrap" style="margin-bottom:1.5rem">
+    <div class="tbl-wrap dbm-mb-lg">
     <table class="data">
       <thead><tr><th>#</th><th>Field</th><th>Type</th><th>Null</th><th>Key</th><th>Default</th><th>Extra</th><th>Actions</th></tr></thead>
       <tbody>
       <?php foreach ($columns as $i => $col): ?>
       <tr>
-        <td style="color:var(--text3)"><?= $i+1 ?></td>
+        <td class="dbm-text3"><?= $i+1 ?></td>
         <td><?= h($col['Field']) ?></td>
         <td><?= h($col['Type']) ?></td>
-        <td><?php if($col['Null']==='YES'):?><span class="badge badge-null">YES</span><?php else:?><span style="color:var(--text3)">NO</span><?php endif;?></td>
+        <td><?php if($col['Null']==='YES'):?><span class="badge badge-null">YES</span><?php else:?><span class="dbm-text3">NO</span><?php endif;?></td>
         <td>
           <?php if($col['Key']==='PRI') echo '<span class="badge badge-pk">PRI</span>';
           elseif($col['Key']==='UNI') echo '<span class="badge badge-uni">UNI</span>';
           elseif($col['Key']==='MUL') echo '<span class="badge badge-idx">IDX</span>'; ?>
         </td>
         <td><?= h($col['Default'] ?? '') ?></td>
-        <td style="color:var(--text3);font-size:.72rem"><?= h($col['Extra']) ?></td>
+        <td class="dbm-text3 dbm-small"><?= h($col['Extra']) ?></td>
         <td>
           <div class="actions-col">
-            <button class="btn btn-sm btn-secondary" onclick="openModify('<?= h($col['Field']) ?>','<?= h($col['Type']) ?>','<?= h($col['Default']??'') ?>','<?= h($col['Null']) ?>')">Edit</button>
+            <button class="btn btn-sm btn-secondary" type="button" data-modify-col="<?= h($col['Field']) ?>" data-modify-type="<?= h($col['Type']) ?>" data-modify-default="<?= h($col['Default']??'') ?>" data-modify-null="<?= h($col['Null']) ?>">Edit</button>
             <?php if($col['Key']!=='PRI'):?>
-            <button class="btn btn-sm btn-danger" onclick="confirmAction('Drop Column','Drop column &quot;<?= h($col['Field']) ?>&quot; from <?= h($table) ?>?','<?= u(['action'=>'do_drop_column','col'=>$col['Field']]) ?>')">Drop</button>
+            <button class="btn btn-sm btn-danger" type="button" data-confirm-title="Drop Column" data-confirm-body="Drop column &quot;<?= h($col['Field']) ?>&quot; from <?= h($table) ?>?" data-confirm-url="<?= u(['action'=>'do_drop_column','col'=>$col['Field']]) ?>">Drop</button>
             <?php endif;?>
           </div>
         </td>
@@ -727,12 +523,12 @@ function renderStructure(string $table, array $columns, array $indexes): void { 
         <div class="form-group"><label>Type</label><select name="col_type"><?= columnTypeOptions() ?></select></div>
         <div class="form-group"><label>Default Value</label><input name="col_default" value=""></div>
       </div>
-      <div class="checkbox-row" style="margin-bottom:.85rem"><input type="checkbox" name="col_null" id="add_null"><label for="add_null">Allow NULL</label></div>
+      <div class="checkbox-row dbm-mb"><input type="checkbox" name="col_null" id="add_null"><label for="add_null">Allow NULL</label></div>
       <button type="submit" class="btn btn-primary">Add Column</button>
     </form>
 
     <?php if ($indexes): ?>
-    <div class="section-title" style="margin-top:1.5rem">Indexes</div>
+    <div class="section-title dbm-mt-lg">Indexes</div>
     <div class="tbl-wrap">
     <table class="data">
       <thead><tr><th>Key Name</th><th>Column</th><th>Non-Unique</th><th>Index Type</th></tr></thead>
@@ -741,7 +537,7 @@ function renderStructure(string $table, array $columns, array $indexes): void { 
       <tr>
         <td><?= h($idx['Key_name']) ?></td>
         <td><?= h($idx['Column_name']) ?></td>
-        <td><?= $idx['Non_unique'] ? 'Yes' : '<span style="color:var(--accent)">No (Unique)</span>' ?></td>
+        <td><?= $idx['Non_unique'] ? 'Yes' : '<span class="dbm-accent">No (Unique)</span>' ?></td>
         <td><?= h($idx['Index_type']) ?></td>
       </tr>
       <?php endforeach; ?>
@@ -761,7 +557,7 @@ function renderInsert(string $table, array $columns): void { ?>
         if ($col['Extra'] === 'auto_increment') continue;
       ?>
         <div class="form-group">
-          <label><?= h($col['Field']) ?> <span style="color:var(--text3)"><?= h($col['Type']) ?></span></label>
+          <label><?= h($col['Field']) ?> <span class="dbm-text3"><?= h($col['Type']) ?></span></label>
           <input name="cols[<?= h($col['Field']) ?>]" placeholder="<?= h($col['Null']==='YES'?'NULL':'') ?>">
         </div>
       <?php endforeach; ?>
@@ -777,16 +573,16 @@ function renderSQL($result, $sqlError, string $table): void {
 ?>
     <div class="section-title">SQL Query</div>
     <form method="POST" action="<?= u(['action'=>'run_sql']) ?>">
-      <div class="form-group" style="margin-bottom:.75rem">
+      <div class="form-group dbm-mb-sm">
         <textarea name="sql" class="sql-editor form-group"><?= h($_POST['sql'] ?? $prefill) ?></textarea>
       </div>
       <button type="submit" class="btn btn-primary">Run Query ▶</button>
     </form>
 
     <?php if ($sqlError): ?>
-      <div class="alert alert-error" style="margin-top:1rem">✗ <?= h($sqlError) ?></div>
+      <div class="alert alert-error dbm-mt">✗ <?= h($sqlError) ?></div>
     <?php elseif (is_array($result) && count($result)): ?>
-      <div style="margin-top:1rem;color:var(--text2);font-size:.75rem;margin-bottom:.5rem"><?= count($result) ?> row(s) returned</div>
+      <div class="dbm-count"><?= count($result) ?> row(s) returned</div>
       <div class="tbl-wrap">
       <table class="data">
         <thead><tr><?php foreach (array_keys($result[0]) as $k): ?><th><?= h($k) ?></th><?php endforeach; ?></tr></thead>
@@ -800,7 +596,7 @@ function renderSQL($result, $sqlError, string $table): void {
       </table>
       </div>
     <?php elseif (is_array($result) && count($result) === 0): ?>
-      <div class="alert alert-success" style="margin-top:1rem">Query returned 0 rows.</div>
+      <div class="alert alert-success dbm-mt">Query returned 0 rows.</div>
     <?php endif; ?>
 <?php }
 
@@ -809,7 +605,7 @@ function renderSQL($result, $sqlError, string $table): void {
 function renderCreateTable(): void { ?>
     <div class="section-title">Create New Table</div>
     <form method="POST" action="<?= u(['action'=>'do_create_table']) ?>">
-      <div class="form-group" style="max-width:280px;margin-bottom:1rem">
+      <div class="form-group dbm-narrow">
         <label>Table Name</label>
         <input name="table_name" required>
       </div>
@@ -819,32 +615,29 @@ function renderCreateTable(): void { ?>
           <div class="form-group"><label><?= $i===0?'Column Name':'' ?></label><input name="col_name[]" placeholder="column_name" <?= $i===0?'value="id"':'' ?>></div>
           <div class="form-group"><label><?= $i===0?'Type':'' ?></label><select name="col_type[]"><?= columnTypeOptions($i===0?'INT':'VARCHAR(255)') ?></select></div>
           <div class="form-group"><label><?= $i===0?'Nullable':'' ?></label>
-            <div class="checkbox-row" style="margin-top:.55rem"><input type="checkbox" name="col_null[<?= $i ?>]" <?= $i!==0?'checked':'' ?>><label>NULL</label></div>
+            <div class="checkbox-row dbm-mt-check"><input type="checkbox" name="col_null[<?= $i ?>]" <?= $i!==0?'checked':'' ?>><label>NULL</label></div>
           </div>
           <div class="form-group"><label><?= $i===0?'Primary Key':'' ?></label>
-            <div class="checkbox-row" style="margin-top:.55rem"><input type="checkbox" name="col_pk[<?= $i ?>]" <?= $i===0?'checked':'' ?>><label>PK / AI</label></div>
+            <div class="checkbox-row dbm-mt-check"><input type="checkbox" name="col_pk[<?= $i ?>]" <?= $i===0?'checked':'' ?>><label>PK / AI</label></div>
           </div>
           <div class="form-group"><label><?= $i===0?'&nbsp;':'' ?></label>
-            <button type="button" class="btn btn-sm btn-danger" onclick="this.closest('.col-edit-row').remove()" style="margin-top:0">✕</button>
+            <button type="button" class="btn btn-sm btn-danger dbm-mt0" data-remove-col-row>✕</button>
           </div>
         </div>
         <?php endfor; ?>
       </div>
-      <button type="button" class="btn btn-secondary btn-sm" style="margin-bottom:1rem" onclick="addColRow()">+ Add Column</button><br>
+      <button type="button" class="btn btn-secondary btn-sm dbm-mb-md" data-add-col-row>+ Add Column</button><br>
       <button type="submit" class="btn btn-primary">Create Table</button>
     </form>
-<script>
-function addColRow(){
-  const tpl=`<div class="col-edit-row">
+<template id="col-row-tpl">
+  <div class="col-edit-row">
     <div class="form-group"><input name="col_name[]" placeholder="column_name"></div>
-    <div class="form-group"><select name="col_type[]"><?= addslashes(columnTypeOptions()) ?></select></div>
-    <div class="form-group"><div class="checkbox-row" style="margin-top:.55rem"><input type="checkbox" name="col_null[]" checked><label>NULL</label></div></div>
-    <div class="form-group"><div class="checkbox-row" style="margin-top:.55rem"><input type="checkbox" name="col_pk[]"><label>PK/AI</label></div></div>
-    <div class="form-group"><button type="button" class="btn btn-sm btn-danger" onclick="this.closest('.col-edit-row').remove()">✕</button></div>
-  </div>`;
-  document.getElementById('col-rows').insertAdjacentHTML('beforeend',tpl);
-}
-</script>
+    <div class="form-group"><select name="col_type[]"><?= columnTypeOptions() ?></select></div>
+    <div class="form-group"><div class="checkbox-row dbm-mt-check"><input type="checkbox" name="col_null[]" checked><label>NULL</label></div></div>
+    <div class="form-group"><div class="checkbox-row dbm-mt-check"><input type="checkbox" name="col_pk[]"><label>PK/AI</label></div></div>
+    <div class="form-group"><button type="button" class="btn btn-sm btn-danger" data-remove-col-row>✕</button></div>
+  </div>
+</template>
 <?php }
 
 // ─────────────────────────────────────────────────────────────────────────────

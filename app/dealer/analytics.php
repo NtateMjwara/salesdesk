@@ -9,7 +9,7 @@
  * Problems fixed:
  *   — inline grid-template-columns on KPI strip, analytics grid,
  *     per-exec table → replaced with .kpi-strip / .an-grid / .d-roster-wrap
- *   — bar chart bars sized with inline style="height:Xpx;width:Xpx" only —
+ *   — bar chart bars sized with data-sd-h / data-sd-w / data-sd-bottom (set by app.js; strict CSP, Dec 2026) —
  *     now use CSS custom properties (--bar-h, --bar-w) set inline, which
  *     are safe: they do not constitute layout themselves, the CSS reads them
  *   — bar chart label positions use inline style for bottom/left offsets
@@ -188,7 +188,7 @@ ob_start();
     <div class="kpi-card__bg-icon kpi-card__bg-icon--blue" aria-hidden="true">
       <i class="fa-solid fa-user-plus"></i>
     </div>
-    <div class="kpi-card__value" style="color:var(--p);"><?= $summary['leads_period'] ?></div>
+    <div class="kpi-card__value kpi-card__value--p"><?= $summary['leads_period'] ?></div>
     <div class="kpi-card__label">Leads</div>
     <div class="kpi-card__sub"><?= $summary['leads_all_time'] ?> all time</div>
   </div>
@@ -197,7 +197,7 @@ ob_start();
     <div class="kpi-card__bg-icon kpi-card__bg-icon--green" aria-hidden="true">
       <i class="fa-solid fa-handshake"></i>
     </div>
-    <div class="kpi-card__value" style="color:var(--green);"><?= $summary['deals_period'] ?></div>
+    <div class="kpi-card__value kpi-card__value--green"><?= $summary['deals_period'] ?></div>
     <div class="kpi-card__label">Deals closed</div>
     <div class="kpi-card__sub"><?= $summary['deals_all_time'] ?> all time</div>
   </div>
@@ -206,8 +206,7 @@ ob_start();
     <div class="kpi-card__bg-icon kpi-card__bg-icon--amber" aria-hidden="true">
       <i class="fa-solid fa-chart-line"></i>
     </div>
-    <div class="kpi-card__value"
-         style="color:<?= $convRate >= 10 ? 'var(--green)' : 'var(--amber)' ?>;">
+    <div class="kpi-card__value kpi-card__value--<?= $convRate >= 10 ? 'green' : 'amber' ?>">
       <?= $convRate ?>%
     </div>
     <div class="kpi-card__label">Conversion rate</div>
@@ -218,7 +217,7 @@ ob_start();
     <div class="kpi-card__bg-icon kpi-card__bg-icon--teal" aria-hidden="true">
       <i class="fa-solid fa-money-bill-wave"></i>
     </div>
-    <div class="kpi-card__value" style="color:var(--teal);">
+    <div class="kpi-card__value kpi-card__value--teal">
       R <?= number_format($summary['revenue_period'] / 1000, 0) ?>K
     </div>
     <div class="kpi-card__label">Revenue attributed</div>
@@ -253,14 +252,13 @@ ob_start();
       <div class="an-bar-col"
            title="<?= htmlspecialchars($m['month_label']) ?>: <?= $m['lead_count'] ?> leads, <?= $m['deal_count'] ?> closed">
         <div class="an-bar-track">
-          <div class="an-bar <?= $isNow ? 'an-bar--current' : 'an-bar--past' ?>"
-               style="height:<?= $barH ?>px;">
+          <div class="an-bar <?= $isNow ? 'an-bar--current' : 'an-bar--past' ?>" data-sd-h="<?= (int) $barH ?>">
             <?php if ($dealH > 0): ?>
-            <div class="an-bar-fill" style="height:<?= $dealH ?>px;"></div>
+            <div class="an-bar-fill" data-sd-h="<?= (int) $dealH ?>"></div>
             <?php endif; ?>
           </div>
           <?php if ($m['lead_count'] > 0): ?>
-          <div class="an-bar-count" style="bottom:<?= $countBottom ?>px;">
+          <div class="an-bar-count" data-sd-bottom="<?= (int) $countBottom ?>">
             <?= $m['lead_count'] ?>
           </div>
           <?php endif; ?>
@@ -306,8 +304,7 @@ ob_start();
         </div>
       </div>
       <div class="an-minibar-track">
-        <div class="an-minibar-fill <?= $tc['deals_closed'] > 0 ? 'an-minibar-fill--green' : 'an-minibar-fill--blue' ?>"
-             style="width:<?= $barW ?>%;"></div>
+        <div class="an-minibar-fill <?= $tc['deals_closed'] > 0 ? 'an-minibar-fill--green' : 'an-minibar-fill--blue' ?>" data-sd-w="<?= (float) $barW ?>"></div>
       </div>
       <div class="an-minibar-row__sub">
         <?= $tc['deals_closed'] ?> closed
@@ -367,7 +364,7 @@ ob_start();
         <td class="an-col-conv">
           <div class="an-conv-bar">
             <div class="an-conv-track">
-              <div class="an-conv-fill <?= $convColour ?>" style="width:<?= $convW ?>%;"></div>
+              <div class="an-conv-fill <?= $convColour ?>" data-sd-w="<?= (float) $convW ?>"></div>
             </div>
             <span class="an-conv-value"><?= $bConv ?>%</span>
           </div>

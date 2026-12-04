@@ -128,42 +128,42 @@ function _renderStatusPage(
     $config = match ($status) {
         'pending' => [
             'icon'    => 'fa-clock',
-            'iconBg'  => 'background:var(--amb-bg);color:var(--amber)',
+            'iconBg'  => 'is-amber',
             'title'   => 'Awaiting approval',
             'message' => "Your request to join <strong>{$dealer}</strong> is pending. "
                        . "The dealership will review your request and you'll receive an email once approved.",
-            'actions' => '<a href="/app/exec/dashboard.php" class="btn btn-ghost" style="text-decoration:none">Refresh status</a>',
+            'actions' => '<a href="/app/exec/dashboard.php" class="btn btn-ghost guard-btn">Refresh status</a>',
         ],
         'rejected' => [
             'icon'    => 'fa-xmark-circle',
-            'iconBg'  => 'background:var(--red-bg);color:var(--red)',
+            'iconBg'  => 'is-red',
             'title'   => 'Request declined',
             'message' => "Your request to join <strong>{$dealer}</strong> was declined."
                        . ($rejectionReason
                             ? " Reason: <em>" . htmlspecialchars($rejectionReason) . "</em>"
                             : ''),
-            'actions' => '<a href="/auth/register.php?reapply=1" class="btn btn-primary" style="text-decoration:none">'
+            'actions' => '<a href="/auth/register.php?reapply=1" class="btn btn-primary guard-btn">'
                        . '<i class="fa-solid fa-rotate-right"></i> Apply to a different dealership</a>'
-                       . '<a href="/auth/login.php?action=logout" class="btn btn-ghost" style="text-decoration:none;margin-left:8px">Sign out</a>',
+                       . '<a href="/auth/login.php?action=logout" class="btn btn-ghost guard-btn guard-btn--gap">Sign out</a>',
         ],
         'suspended' => [
             'icon'    => 'fa-pause-circle',
-            'iconBg'  => 'background:var(--bg);color:var(--faint)',
+            'iconBg'  => 'is-grey',
             'title'   => 'Access suspended',
             'message' => "Your access to <strong>{$dealer}</strong> has been temporarily suspended. "
                        . ($rejectionReason
                             ? "Reason: <em>" . htmlspecialchars($rejectionReason) . "</em>. "
                             : '')
                        . "Please contact your dealer principal for details.",
-            'actions' => '<a href="/auth/login.php?action=logout" class="btn btn-ghost" style="text-decoration:none">Sign out</a>',
+            'actions' => '<a href="/auth/login.php?action=logout" class="btn btn-ghost guard-btn">Sign out</a>',
         ],
         default => [ // no_record
             'icon'    => 'fa-building-circle-xmark',
-            'iconBg'  => 'background:var(--bg);color:var(--faint)',
+            'iconBg'  => 'is-grey',
             'title'   => 'No dealership linked',
             'message' => "Your account isn't linked to a dealership yet. "
                        . "Complete your onboarding to connect with a dealer.",
-            'actions' => '<a href="/auth/register.php" class="btn btn-primary" style="text-decoration:none">'
+            'actions' => '<a href="/auth/register.php" class="btn btn-primary guard-btn">'
                        . '<i class="fa-solid fa-arrow-right"></i> Complete setup</a>',
         ],
     };
@@ -181,34 +181,7 @@ function _renderStatusPage(
   <link rel="stylesheet" href="<?= sdAsset('/assets/css/global.css') ?>">
   <link rel="stylesheet" href="<?= sdAsset('/assets/css/components.css') ?>">
   <link rel="stylesheet" href="<?= sdAsset('/assets/css/icons.css') ?>">
-  <style>
-    body {
-      min-height: 100vh; display: flex;
-      align-items: center; justify-content: center; padding: 24px 16px;
-    }
-    .status-card {
-      background: var(--white); border: 1px solid var(--border);
-      border-radius: var(--r-xl); padding: 2.5rem 2rem;
-      width: 100%; max-width: 460px;
-      box-shadow: var(--shadow-lg); text-align: center;
-    }
-    .status-icon {
-      width: 64px; height: 64px; border-radius: 50%;
-      margin: 0 auto 1.5rem;
-      display: flex; align-items: center; justify-content: center;
-      font-size: 26px;
-    }
-    .status-title { font-family: var(--serif); font-size: 1.5rem; font-weight: 300; margin-bottom: 10px; }
-    .status-title em { font-style: italic; }
-    .status-message { font-size: 14px; color: var(--muted); line-height: 1.7; margin-bottom: 1.75rem; }
-    .brand { display: flex; align-items: center; gap: 8px; justify-content: center; margin-bottom: 2rem; }
-    .brand-logo {
-      width: 30px; height: 30px; background: var(--p); border-radius: 7px;
-      display: flex; align-items: center; justify-content: center; color: #fff; font-size: 12px;
-    }
-    .brand-name { font-family: var(--serif); font-size: 1.05rem; font-weight: 500; color: var(--text); }
-    .brand-name em { font-style: italic; color: var(--p); }
-  </style>
+  <link rel="stylesheet" href="<?= sdAsset('/assets/css/exec-guard.css') ?>">
 </head>
 <body>
 <div class="status-card">
@@ -216,14 +189,14 @@ function _renderStatusPage(
     <div class="brand-logo"><i class="fa-solid fa-car-side"></i></div>
     <div class="brand-name">Sales<em>Desk</em></div>
   </div>
-  <div class="status-icon" style="<?= $config['iconBg'] ?>">
+  <div class="status-icon <?= $config['iconBg'] ?>">
     <i class="fa-solid <?= $config['icon'] ?>"></i>
   </div>
   <div class="status-title">Hi, <em><?= $greeting ?></em></div>
   <p class="status-message"><?= $config['message'] ?></p>
   <?php if ($inviteCount > 0): ?>
   <p class="status-message"><strong><?= $inviteCount ?> dealership<?= $inviteCount === 1 ? ' has' : 's have' ?> invited you to join.</strong></p>
-  <div style="margin-bottom:12px"><a href="/app/exec/invitations.php" class="btn btn-primary" style="text-decoration:none">
+  <div class="guard-invite"><a href="/app/exec/invitations.php" class="btn btn-primary guard-btn">
     <i class="fa-regular fa-envelope-open"></i> View invitation<?= $inviteCount === 1 ? '' : 's' ?></a></div>
   <?php endif; ?>
   <div><?= $config['actions'] ?></div>

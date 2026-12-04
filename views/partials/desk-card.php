@@ -103,7 +103,7 @@ function sdDirectoryPagination(int $page, int $totalPages, callable $urlFor): st
     ob_start(); ?>
   <nav class="pagination" aria-label="Pages">
     <?php if ($page > 1): ?>
-    <a class="pagination__page pagination__page--nav" rel="prev" href="<?= $e($urlFor($page - 1)) ?>">
+    <a class="pagination__page pagination__page--nav" rel="prev" aria-label="Previous page" href="<?= $e($urlFor($page - 1)) ?>">
       <i class="fa-solid fa-chevron-left" aria-hidden="true"></i><span class="pagination__label">Previous</span>
     </a>
     <?php endif; ?>
@@ -118,7 +118,7 @@ function sdDirectoryPagination(int $page, int $totalPages, callable $urlFor): st
        href="<?= $e($urlFor($i)) ?>" aria-label="Page <?= $i ?>"><?= $i ?></a>
     <?php $prev = $i; endfor; ?>
     <?php if ($page < $totalPages): ?>
-    <a class="pagination__page pagination__page--nav" rel="next" href="<?= $e($urlFor($page + 1)) ?>">
+    <a class="pagination__page pagination__page--nav" rel="next" aria-label="Next page" href="<?= $e($urlFor($page + 1)) ?>">
       <span class="pagination__label">Next</span><i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
     </a>
     <?php endif; ?>

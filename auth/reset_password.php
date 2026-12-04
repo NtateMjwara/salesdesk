@@ -216,9 +216,9 @@ ob_start();
   </button>
 </form>
 
-<p style="text-align:center;margin-top:1.25rem;font-size:13px;color:var(--muted);">
-  <a href="/auth/login.php" style="color:var(--muted);text-decoration:none;">
-    <i class="fa-solid fa-arrow-left" style="font-size:11px"></i> Back to sign in
+<p class="auth-links auth-links--wide">
+  <a href="/auth/login.php">
+    <i class="fa-solid fa-arrow-left auth-ico-sm"></i> Back to sign in
   </a>
 </p>
 
@@ -231,7 +231,7 @@ ob_start();
 
 <div class="reset-email-chip"><?= htmlspecialchars($emailParam ?: 'your email') ?></div>
 
-<form method="POST" id="otpForm" novalidate>
+<form method="POST" id="otpForm" data-otp-hidden="otpHidden" novalidate>
   <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
   <input type="hidden" name="action"     value="verify">
   <input type="hidden" name="uid"        value="<?= $uid ?>">
@@ -248,35 +248,33 @@ ob_start();
   </button>
 </form>
 
-<form method="POST" style="margin-top:0">
+<form method="POST" class="auth-form-flush">
   <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
   <input type="hidden" name="action"     value="resend">
   <input type="hidden" name="uid"        value="<?= $uid ?>">
   <input type="hidden" name="email"      value="<?= htmlspecialchars($emailParam) ?>">
   <button class="btn-auth-ghost" type="submit">
-    <i class="fa-solid fa-rotate-right" style="font-size:11px"></i> Resend code
+    <i class="fa-solid fa-rotate-right auth-ico-sm"></i> Resend code
   </button>
 </form>
 
-<p style="text-align:center;margin-top:1rem;font-size:12px;color:var(--muted);">
-  <a href="/auth/reset_password.php" style="color:var(--muted);text-decoration:none;">
-    <i class="fa-solid fa-arrow-left" style="font-size:11px"></i> Use a different email
+<p class="auth-links">
+  <a href="/auth/reset_password.php">
+    <i class="fa-solid fa-arrow-left auth-ico-sm"></i> Use a different email
   </a>
 </p>
 
-<script>initOTPWidget('otpForm', 'otpHidden');</script>
-
 
 <?php elseif ($mode === 'reset' && !$tokenOk): ?>
-<div style="text-align:center;">
-  <div style="font-size:40px;margin-bottom:1rem;color:var(--faint);">⏱</div>
-  <h1 style="font-family:var(--serif);font-size:1.4rem;font-weight:300;margin-bottom:.5rem;">
-    Link <em style="font-style:italic;">expired</em>
+<div class="auth-notice auth-notice--block">
+  <div class="auth-notice__glyph" aria-hidden="true">⏱</div>
+  <h1>
+    Link <em>expired</em>
   </h1>
-  <p style="font-size:13px;color:var(--muted);margin-bottom:1.5rem;">
+  <p>
     This reset link is no longer valid. Please request a new one.
   </p>
-  <a href="/auth/reset_password.php" class="btn-auth" style="text-decoration:none;">
+  <a href="/auth/reset_password.php" class="btn-auth">
     <i class="fa-solid fa-rotate-right"></i> Request new link
   </a>
 </div>
@@ -299,7 +297,7 @@ ob_start();
     <div class="pw-wrap">
       <input class="finput" type="password" id="password" name="password"
              required minlength="8" autocomplete="new-password" autofocus>
-      <button type="button" class="pw-toggle" onclick="togglePw('password',this)"
+      <button type="button" class="pw-toggle" data-pw-toggle="password"
               aria-label="Show password">
         <i class="fa-regular fa-eye"></i>
       </button>
@@ -318,13 +316,13 @@ ob_start();
     <div class="pw-wrap">
       <input class="finput" type="password" id="confirm_password"
              name="confirm_password" required autocomplete="new-password">
-      <button type="button" class="pw-toggle" onclick="togglePw('confirm_password',this)"
+      <button type="button" class="pw-toggle" data-pw-toggle="confirm_password"
               aria-label="Show confirm password">
         <i class="fa-regular fa-eye"></i>
       </button>
     </div>
     <p class="match-hint" id="matchHint">
-      <i class="fa-regular fa-circle" style="font-size:10px"></i> Passwords must match
+      <i class="fa-regular fa-circle auth-ico-xs"></i> Passwords must match
     </p>
   </div>
 
@@ -333,55 +331,7 @@ ob_start();
   </button>
 </form>
 
-<script>
-(function () {
-  var pw      = document.getElementById('password');
-  var confirm = document.getElementById('confirm_password');
-  var hint    = document.getElementById('matchHint');
-  var checks  = {
-    'r-len': function (v) { return v.length >= 8; },
-    'r-up':  function (v) { return /[A-Z]/.test(v); },
-    'r-low': function (v) { return /[a-z]/.test(v); },
-    'r-num': function (v) { return /[0-9]/.test(v); },
-    'r-spc': function (v) { return /[^A-Za-z0-9]/.test(v); },
-  };
-  function evalPw() {
-    var v = pw.value, ok = true;
-    Object.keys(checks).forEach(function (id) {
-      var el = document.getElementById(id), met = checks[id](v);
-      el.classList.toggle('met', met);
-      el.querySelector('.r-icon').innerHTML = met
-        ? '<i class="fa-solid fa-circle-check"></i>'
-        : '<i class="fa-regular fa-circle"></i>';
-      if (!met) ok = false;
-    });
-    evalMatch(); return ok;
-  }
-  function evalMatch() {
-    var ok = pw.value && pw.value === confirm.value;
-    hint.classList.toggle('ok', ok);
-    hint.innerHTML = ok
-      ? '<i class="fa-solid fa-circle-check" style="font-size:10px"></i> Passwords match'
-      : '<i class="fa-regular fa-circle" style="font-size:10px"></i> Passwords must match';
-  }
-  pw.addEventListener('input', evalPw);
-  confirm.addEventListener('input', evalMatch);
-  document.getElementById('pwForm').addEventListener('submit', function (e) {
-    if (!evalPw()) { e.preventDefault(); pw.focus(); return; }
-    if (pw.value !== confirm.value) { e.preventDefault(); confirm.focus(); }
-  });
-  pw.focus();
-})();
-
-function togglePw(id, btn) {
-  var input   = document.getElementById(id);
-  var showing = input.type === 'text';
-  input.type  = showing ? 'password' : 'text';
-  btn.innerHTML = showing
-    ? '<i class="fa-regular fa-eye"></i>'
-    : '<i class="fa-regular fa-eye-slash"></i>';
-}
-</script>
+<?php /* Password rules and show/hide: assets/js/auth-pages.js (strict CSP, Dec 2026) */ ?>
 
 <?php endif; ?>
 

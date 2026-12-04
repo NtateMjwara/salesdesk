@@ -601,7 +601,7 @@ if (!empty($cars)) {
     $firstImgs = json_decode($cars[0]['image_urls'] ?? '[]', true) ?: [];
     $ogImage   = $firstImgs[0] ?? null;
 }
-$ogImage = $ogImage ?: $siteBaseUrl . '/assets/img/og-default.jpg';
+$ogImage = $ogImage ?: $siteBaseUrl . '/assets/img/hero.jpg';   // og-default.jpg never existed (Dec 2026 audit); the homepage's share image
 
 
 // ── v3: canonical param set + URL builder ─────────────────────
@@ -964,7 +964,7 @@ $crPrices  = $pricePresets;
         };
         ?>
         <?php if ($page > 1): ?>
-        <a href="<?= htmlspecialchars($pageUrl($page - 1)) ?>" class="pagination__page pagination__page--nav" rel="prev">
+        <a href="<?= htmlspecialchars($pageUrl($page - 1)) ?>" class="pagination__page pagination__page--nav" rel="prev" aria-label="Previous page">
           <i class="fa-solid fa-chevron-left" aria-hidden="true"></i><span class="pagination__label">Previous</span>
         </a>
         <?php endif; ?>
@@ -981,7 +981,7 @@ $crPrices  = $pricePresets;
         <?php $prev = $p; endfor; ?>
 
         <?php if ($page < $totalPages): ?>
-        <a href="<?= htmlspecialchars($pageUrl($page + 1)) ?>" class="pagination__page pagination__page--nav" rel="next">
+        <a href="<?= htmlspecialchars($pageUrl($page + 1)) ?>" class="pagination__page pagination__page--nav" rel="next" aria-label="Next page">
           <span class="pagination__label">Next</span><i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
         </a>
         <?php endif; ?>

@@ -65,7 +65,10 @@ DirectoryIndex index.php index.html
 #   CSS/JS without ?v=  → no-cache: the browser keeps a copy but must ask
 #                          the server first (a 304 when unchanged), so it
 #                          can never be served stale
-#   Images              → 1 day, then revalidated in the background
+#   Images with ?v=     → 1 year, immutable (the version changes with the file; Dec 2026 audit)
+#   Car photos and their card copies under /uploads/cars/ → 1 year, immutable: every upload gets a new
+#                          random name and is never rewritten in place
+#   Other images        → 1 day, then revalidated in the background
 #   Fonts               → 1 year (font files never change in place)
 #
 # Previously ALL CSS/JS was immutable for a year, so any file served
@@ -81,7 +84,12 @@ DirectoryIndex index.php index.html
   </FilesMatch>
 
   <FilesMatch "\.(png|jpe?g|webp|avif|svg|ico|gif)$">
-    Header set Cache-Control "public, max-age=86400, stale-while-revalidate=604800"
+    <If "%{QUERY_STRING} =~ /(^|&)v=[^&]+/ || %{REQUEST_URI} =~ m#^/uploads/cars/#">
+      Header set Cache-Control "public, max-age=31536000, immutable"
+    </If>
+    <Else>
+      Header set Cache-Control "public, max-age=86400, stale-while-revalidate=604800"
+    </Else>
   </FilesMatch>
 
   <FilesMatch "\.(woff2?|ttf|otf)$">

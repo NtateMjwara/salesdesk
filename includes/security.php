@@ -60,13 +60,23 @@ header('X-Content-Type-Options: nosniff');
 // Legacy XSS filter (belt-and-suspenders for older browsers).
 header('X-XSS-Protection: 1; mode=block');
 
+// HTTPS only from now on (Dec 2026 audit): once a browser has seen the site over HTTPS it won't try plain HTTP for a
+// year, so nobody on the same Wi-Fi can downgrade a visit. Sent only on HTTPS responses; subdomains are left out on
+// purpose (mail and cPanel hosts may not all have certificates).
+if ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https') {
+    header('Strict-Transport-Security: max-age=31536000');
+}
+
 // Limit referrer information sent to third parties.
 header('Referrer-Policy: strict-origin-when-cross-origin');
 
-// Content Security Policy.
-// script-src: allow self + Google Fonts (for @import in CSS) + CDN + inline
-//   (inline is required for the small page-specific JS snippets in auth pages).
-// style-src:  allow self + Google Fonts + CDN + inline (same reason).
+// Content Security Policy (strict since the Dec 2026 speed audit, P3).
+// script-src: only our own files. No inline <script> blocks and no onclick="" anywhere a page renders;
+//   page code lives in assets/js (JSON-LD <script type="application/ld+json"> is data, not code, so it's fine).
+// style-src:  only our own files. No <style> blocks and no style="" attributes in pages or in HTML built by JS;
+//   a value only known at run time (a bar's width) goes in a data- attribute that a script sets with
+//   element.style (allowed). Emails keep their inline styles: the CSP only applies to pages.
+// font-src:   own fonts only (self-hosted since Dec 2026) + data: URIs.
 // img-src:    allow self + data URIs + blob: + ANY https image host.
 //   Previously only 'self', data: and images.unsplash.com, so the
 //   browser silently blocked every image hosted elsewhere: imported car
@@ -75,17 +85,36 @@ header('Referrer-Policy: strict-origin-when-cross-origin');
 //   URLs (adminCleanUrl() only accepts http(s) URLs). Dealer CDNs vary
 //   and change, so a host allow-list would keep breaking; images can't
 //   run code, so allowing any https source is low-risk.
-// font-src:   allow self + Google Fonts + CDN + data URIs.
+// object-src 'none' and base-uri 'self' close two classic injection routes. form-action is left open on purpose:
+//   PayFast checkout posts a form to payfast.co.za.
+// report-uri: the browser reports anything the policy blocks to /api/csp-report.php, which writes one line to the
+//   PHP error log, so a page we missed shows up there instead of failing silently.
 //
-// Review before production — tighten script-src 'unsafe-inline' once
-// all page-specific JS has been extracted to static files.
-header(
-    "Content-Security-Policy: " .
-    "default-src 'self'; " .
-    "script-src 'self' https://cdnjs.cloudflare.com 'unsafe-inline'; " .
-    "style-src 'self' https://fonts.googleapis.com https://cdnjs.cloudflare.com 'unsafe-inline'; " .
-    "font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com data:; " .
-    "img-src 'self' data: blob: https:; " .
-    "connect-src 'self'; " .
-    "frame-ancestors 'none';"
-);
+// Escape hatch: define('SD_CSP_STRICT', false) in includes/config.php puts back the old policy (inline allowed)
+// while a broken page is fixed. Leave it unset normally.
+if (defined('SD_CSP_STRICT') && SD_CSP_STRICT === false) {
+    header(
+        "Content-Security-Policy: " .
+        "default-src 'self'; " .
+        "script-src 'self' 'unsafe-inline'; " .
+        "style-src 'self' 'unsafe-inline'; " .
+        "font-src 'self' data:; " .
+        "img-src 'self' data: blob: https:; " .
+        "connect-src 'self'; " .
+        "frame-ancestors 'none';"
+    );
+} else {
+    header(
+        "Content-Security-Policy: " .
+        "default-src 'self'; " .
+        "script-src 'self'; " .
+        "style-src 'self'; " .
+        "font-src 'self' data:; " .
+        "img-src 'self' data: blob: https:; " .
+        "connect-src 'self'; " .
+        "object-src 'none'; " .
+        "base-uri 'self'; " .
+        "frame-ancestors 'none'; " .
+        "report-uri /api/csp-report.php"
+    );
+}

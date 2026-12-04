@@ -107,6 +107,10 @@ decisions win. Undecided items are marked **(undecided)**: ask before building o
 - Priority 2 (4 Dec 2026): fonts self-hosted with the same families and axes each layout asked Google for (public and
   auth: DM Sans with optical size; portal: DM Sans weight-only), so the site looks the same. Dealer and exec Cars:
   48 cars a page (the audit said 24–48).
+- Priority 3 (4 Dec 2026): strict CSP on every page (no inline scripts or styles), with violation reports to the PHP
+  error log and an `SD_CSP_STRICT` escape hatch in config. HSTS for a year without subdomains (mail / cPanel hosts may
+  lack certificates). Admin → Database uses the portal's fonts instead of IBM Plex. Unused old logos deleted; the brand
+  pack kept. Migration 0044 restores 0010–0011's columns for databases built from the repo (no-op on live).
 
 ## Content admin
 - Whether content pages stay open to all admins: **(undecided)**. Most content features were removed in October,

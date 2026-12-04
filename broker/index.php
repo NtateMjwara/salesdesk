@@ -878,7 +878,7 @@ echo renderLocalBusinessSchema(
           };
           ?>
           <?php if ($page > 1): ?>
-          <a href="<?= $e($pageUrl($page - 1)) ?>" class="pagination__page pagination__page--nav" rel="prev">
+          <a href="<?= $e($pageUrl($page - 1)) ?>" class="pagination__page pagination__page--nav" rel="prev" aria-label="Previous page">
             <i class="fa-solid fa-chevron-left" aria-hidden="true"></i><span class="pagination__label">Previous</span>
           </a>
           <?php endif; ?>
@@ -895,7 +895,7 @@ echo renderLocalBusinessSchema(
           <?php $prev = $p; endfor; ?>
 
           <?php if ($page < $totalPages): ?>
-          <a href="<?= $e($pageUrl($page + 1)) ?>" class="pagination__page pagination__page--nav" rel="next">
+          <a href="<?= $e($pageUrl($page + 1)) ?>" class="pagination__page pagination__page--nav" rel="next" aria-label="Next page">
             <span class="pagination__label">Next</span><i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
           </a>
           <?php endif; ?>

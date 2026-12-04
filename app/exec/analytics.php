@@ -145,7 +145,7 @@ ob_start();
     <div class="kpi-card__bg-icon kpi-card__bg-icon--blue" aria-hidden="true">
       <i class="fa-solid fa-car"></i>
     </div>
-    <div class="kpi-card__value" style="color:var(--p);"><?= $summary['active_cars'] ?></div>
+    <div class="kpi-card__value kpi-card__value--p"><?= $summary['active_cars'] ?></div>
     <div class="kpi-card__label">Active listings</div>
     <div class="kpi-card__sub"><?= $summary['total_cars'] ?> total uploaded</div>
   </div>
@@ -154,7 +154,7 @@ ob_start();
     <div class="kpi-card__bg-icon kpi-card__bg-icon--amber" aria-hidden="true">
       <i class="fa-solid fa-user-plus"></i>
     </div>
-    <div class="kpi-card__value" style="color:var(--amber);"><?= $summary['leads_period'] ?></div>
+    <div class="kpi-card__value kpi-card__value--amber"><?= $summary['leads_period'] ?></div>
     <div class="kpi-card__label">Leads this period</div>
     <div class="kpi-card__sub"><?= $summary['leads_all_time'] ?> all time</div>
   </div>
@@ -164,8 +164,7 @@ ob_start();
          aria-hidden="true">
       <i class="fa-solid fa-chart-line"></i>
     </div>
-    <div class="kpi-card__value"
-         style="color:<?= $convRate >= 15 ? 'var(--green)' : ($convRate >= 8 ? 'var(--amber)' : 'var(--muted)') ?>;">
+    <div class="kpi-card__value kpi-card__value--<?= $convRate >= 15 ? 'green' : ($convRate >= 8 ? 'amber' : 'muted') ?>">
       <?= $convRate ?>%
     </div>
     <div class="kpi-card__label">Conversion rate</div>
@@ -176,7 +175,7 @@ ob_start();
     <div class="kpi-card__bg-icon kpi-card__bg-icon--teal" aria-hidden="true">
       <i class="fa-solid fa-clock"></i>
     </div>
-    <div class="kpi-card__value" style="color:var(--teal);"><?= $avgContact ?></div>
+    <div class="kpi-card__value kpi-card__value--teal"><?= $avgContact ?></div>
     <div class="kpi-card__label">Avg time to contact</div>
     <div class="kpi-card__sub">after lead arrives</div>
   </div>
@@ -209,14 +208,13 @@ ob_start();
       <div class="an-bar-col"
            title="<?= htmlspecialchars($m['month_short']) ?>: <?= $m['lead_count'] ?> leads, <?= $m['deal_count'] ?> closed">
         <div class="an-bar-track">
-          <div class="an-bar <?= $isNow ? 'an-bar--current' : 'an-bar--past' ?>"
-               style="height:<?= $barH ?>px;">
+          <div class="an-bar <?= $isNow ? 'an-bar--current' : 'an-bar--past' ?>" data-sd-h="<?= (int) $barH ?>">
             <?php if ($dealH > 0): ?>
-            <div class="an-bar-fill" style="height:<?= $dealH ?>px;"></div>
+            <div class="an-bar-fill" data-sd-h="<?= (int) $dealH ?>"></div>
             <?php endif; ?>
           </div>
           <?php if ($m['lead_count'] > 0): ?>
-          <div class="an-bar-count" style="bottom:<?= $countBottom ?>px;">
+          <div class="an-bar-count" data-sd-bottom="<?= (int) $countBottom ?>">
             <?= $m['lead_count'] ?>
           </div>
           <?php endif; ?>
@@ -262,8 +260,7 @@ ob_start();
         </div>
       </div>
       <div class="an-minibar-track">
-        <div class="an-minibar-fill <?= $tc['deals_closed'] > 0 ? 'an-minibar-fill--green' : 'an-minibar-fill--blue' ?>"
-             style="width:<?= $barW ?>%;"></div>
+        <div class="an-minibar-fill <?= $tc['deals_closed'] > 0 ? 'an-minibar-fill--green' : 'an-minibar-fill--blue' ?>" data-sd-w="<?= (float) $barW ?>"></div>
       </div>
       <div class="an-minibar-row__sub">
         <?= $tc['deals_closed'] ?> closed

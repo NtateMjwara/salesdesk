@@ -116,8 +116,8 @@ ob_start();
     <div class="pw-wrap">
       <input class="finput" type="password" id="password" name="password"
              required autocomplete="current-password">
-      <button type="button" class="pw-toggle" onclick="togglePw()" aria-label="Show password">
-        <i class="fa-regular fa-eye" id="pw-eye"></i>
+      <button type="button" class="pw-toggle" data-pw-toggle="password" aria-label="Show password">
+        <i class="fa-regular fa-eye"></i>
       </button>
     </div>
   </div>
@@ -131,16 +131,6 @@ ob_start();
     <a href="/auth/register.php">Create account</a>
   </div>
 </form>
-
-<script>
-function togglePw() {
-  var input = document.getElementById('password');
-  var eye   = document.getElementById('pw-eye');
-  var show  = input.type === 'password';
-  input.type = show ? 'text' : 'password';
-  eye.className = show ? 'fa-regular fa-eye-slash' : 'fa-regular fa-eye';
-}
-</script>
 
 <?php
 $cardContent = ob_get_clean();

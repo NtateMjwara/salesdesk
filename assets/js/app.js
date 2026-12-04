@@ -266,3 +266,16 @@
     });
   });
 })();
+
+/* Sizes known only at run time (strict CSP, Dec 2026 speed audit, P3): pages can't use style="", so a bar or meter
+   carries data-sd-h="40" (height px), data-sd-w="35.5" (width %) or data-sd-bottom="43" (bottom px) and this sets
+   them through element.style, which the CSP allows. Used by the dealer and exec analytics charts. */
+(function () {
+  'use strict';
+  function num(v) { var n = parseFloat(v); return isFinite(n) ? n : 0; }
+  document.querySelectorAll('[data-sd-h],[data-sd-w],[data-sd-bottom]').forEach(function (el) {
+    if (el.hasAttribute('data-sd-h')) el.style.height = num(el.getAttribute('data-sd-h')) + 'px';
+    if (el.hasAttribute('data-sd-w')) el.style.width = Math.max(0, Math.min(100, num(el.getAttribute('data-sd-w')))) + '%';
+    if (el.hasAttribute('data-sd-bottom')) el.style.bottom = num(el.getAttribute('data-sd-bottom')) + 'px';
+  });
+})();

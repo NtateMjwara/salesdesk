@@ -98,6 +98,7 @@ widening the page.
 | `schema.php` | Which tables/columns exist, remembered 10 min (`sdSchemaHas()`, `sdSchemaHasTables()`); every `sdXReady()` uses it |
 | `inventory_list.php` | Dealer and exec Cars lists: pages of 48 (`sdInventoryPage()`), the shared card-menu form |
 | `assets.php` | `sdAsset()` content-hash URLs, `sdCssBundle()` one CSS file per layout |
+| `security.php` | Security headers on every page: the strict CSP (reports to `api/csp-report.php`), HSTS, framing, referrer |
 | `visitor.php` | Anonymous visitor (`sd_vid`): `sdVisitorPeek()` to read, `initVisitorSession()` to create; wishlist, views |
 | `network_dashboard.php` | Business dashboard, announcements, badges |
 | `pricing.php` | /pricing data |

@@ -14,7 +14,7 @@
  * Usage (PHP template):
  *   <meta name="csrf-token" content="<?= generateCSRFToken() ?>">
  *   <script src="/assets/js/global.js?v=20250501"></script>
- *   <script>initOTPWidget('otpForm', 'otpHidden');</script>
+ *   or, with no inline script: <form id="otpForm" data-otp-hidden="otpHidden"> (started at the end of this file)
  */
 
 (function () {
@@ -176,4 +176,18 @@
       sel.form.submit();
     }
   });
+})();
+
+/* ── OTP boxes start themselves (strict CSP, Dec 2026) ──
+   <form id="otpForm" data-otp-hidden="otpHidden"> replaces the inline <script>initOTPWidget(…)</script> the auth pages
+   used to carry. global.js loads in <head>, so wait for the page. */
+(function () {
+  'use strict';
+  function start() {
+    document.querySelectorAll('form[data-otp-hidden]').forEach(function (f) {
+      if (f.id) window.initOTPWidget(f.id, f.getAttribute('data-otp-hidden'));
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
 })();

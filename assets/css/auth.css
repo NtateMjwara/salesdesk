@@ -108,7 +108,7 @@
 
 .role-icon  { font-size: 18px; margin-bottom: 5px; display: block; }
 .role-title { font-size: var(--fs-xs); font-weight: 600; color: var(--text); display: block; }
-.role-sub   { font-size: var(--fs-2xs); color: var(--muted); display: block; margin-top: 2px; line-height: 1.3; }
+.role-sub   { font-size: var(--fs-xs); color: var(--muted); display: block; margin-top: 2px; line-height: 1.3; }
 .role-label input:checked + .role-card .role-title { color: var(--p); }
 
 
@@ -139,10 +139,15 @@
   transition: background .12s;
 }
 .dealer-result-item:last-child { border-bottom: none; }
+button.dealer-result-item {   /* results are buttons since Dec 2026 (keyboard reachable, no onclick) */
+  display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--border);
+  font: inherit; color: inherit;
+}
+button.dealer-result-item:focus-visible { outline: 2px solid var(--p); outline-offset: -2px; }
 .dealer-result-item:hover { background: var(--p-light); }
 
 .dealer-result-name { font-size: var(--fs-sm); font-weight: 600; color: var(--text); }
-.dealer-result-meta { font-size: var(--fs-2xs); color: var(--faint); margin-top: 1px; }
+.dealer-result-meta { font-size: var(--fs-xs); color: var(--faint); margin-top: 1px; }
 .dealer-result-empty {
   padding: 14px;
   text-align: center;
@@ -162,7 +167,7 @@
 }
 .dealer-selected-name { font-size: var(--fs-sm); font-weight: 600; color: var(--green); flex: 1; }
 .dealer-selected-clear {
-  font-size: var(--fs-2xs);
+  font-size: var(--fs-xs);
   color: var(--muted);
   cursor: pointer;
   text-decoration: underline;
@@ -256,7 +261,7 @@
   justify-content: space-between;
   margin-bottom: 1rem;
 }
-.email-change { font-size: var(--fs-2xs); color: var(--p); text-decoration: none; }
+.email-change { font-size: var(--fs-xs); color: var(--p); text-decoration: none; }
 .email-change:hover { text-decoration: underline; }
 
 /* Used in verify_email.php centred variant */
@@ -282,7 +287,7 @@
   gap: 5px;
   padding: 3px 9px;
   border-radius: var(--r-full);
-  font-size: var(--fs-2xs);
+  font-size: var(--fs-xs);
   font-family: var(--mono);
   background: var(--p-light);
   color: var(--p);
@@ -344,7 +349,7 @@
 .success-meta-row span:first-child { color: var(--faint); }
 .success-meta-row span:last-child {
   font-family: var(--mono);
-  font-size: var(--fs-2xs);
+  font-size: var(--fs-xs);
   color: var(--text);
   font-weight: 500;
 }
@@ -573,3 +578,46 @@
 .org-option-name { font-size: var(--fs-md); font-weight: 600; color: var(--text); }
 .org-option-meta { font-size: var(--fs-xs); color: var(--muted); line-height: 1.45; }
 .org-choice-note { font-size: var(--fs-xs); color: var(--faint); line-height: 1.5; margin: 4px 0 0; }
+
+/* ── Strict CSP (Dec 2026 audit, P3): what used to be style="" in the auth pages ──
+   Nothing under 12 px (the 11 px help and meta text moved up to --fs-xs). Elements shown and hidden by script use
+   the hidden attribute; this rule makes it win over the components' own display values. */
+.auth-card [hidden] { display: none !important; }
+.auth-ico-xs  { font-size: 10px; }                       /* small icons beside text (icons, not text) */
+.auth-ico-sm  { font-size: 11px; }
+.auth-ico-ok  { color: var(--green); }
+.auth-ico-info { color: var(--p); margin-right: 5px; }
+.auth-ico-top { margin-top: 2px; flex-shrink: 0; }
+.auth-amber   { color: var(--amber); }
+.auth-ok      { color: var(--green); }
+.auth-bad     { color: var(--red); }
+.auth-rule    { border: none; border-top: 1px solid var(--border); margin: 1.25rem 0; }
+.auth-note    { font-size: var(--fs-xs); color: var(--muted); margin-bottom: .9rem; }
+.auth-help    { font-size: var(--fs-xs); color: var(--faint); margin-top: 5px; line-height: 1.5; }
+.finput--file { padding: 8px 13px; cursor: pointer; }
+.btn-auth-ghost--spaced { margin-top: 8px; }
+.alert--spaced { margin-bottom: 1rem; }
+.auth-links   { text-align: center; margin-top: 1rem; font-size: var(--fs-sm); color: var(--muted); }
+.auth-links--wide { margin-top: 1.25rem; }
+.auth-links a { color: var(--muted); text-decoration: none; }
+.auth-links a:hover { color: var(--text); text-decoration: underline; }
+.auth-links a.auth-links__primary { color: var(--p); font-weight: 600; }
+.auth-form-flush { margin-top: 0; }
+a.btn-auth { text-decoration: none; }
+/* Slug availability under the desk name (register step 3) */
+.slug-hint { font-size: var(--fs-xs); margin-top: 6px; display: flex; align-items: center; gap: 5px; min-height: 18px; color: var(--faint); }
+.slug-hint.is-ok  { color: var(--green); }
+.slug-hint.is-bad { color: var(--red); }
+/* Centred notice: verify email, expired reset link */
+.auth-notice { text-align: center; margin-bottom: 1.5rem; }
+.auth-notice__icon {
+  width: 64px; height: 64px; background: var(--p-light); border-radius: 50%; margin: 0 auto 1.25rem;
+  display: flex; align-items: center; justify-content: center; font-size: 26px; color: var(--p);
+}
+.auth-notice__glyph { font-size: 40px; margin-bottom: 1rem; color: var(--faint); }
+.auth-notice h1 { font-family: var(--serif); font-size: 1.45rem; font-weight: 300; margin-bottom: 8px; }
+.auth-notice h1 em { font-style: italic; }
+.auth-notice p { font-size: var(--fs-sm); color: var(--muted); line-height: 1.65; margin-bottom: .5rem; }
+.auth-notice--block { margin-bottom: 0; }   /* expired reset link: the card's only content */
+.auth-notice--block h1 { font-size: 1.4rem; margin-bottom: .5rem; }
+.auth-notice--block p { margin-bottom: 1.5rem; line-height: normal; }

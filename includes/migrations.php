@@ -1,6 +1,6 @@
 <?php
 /**
- * SalesDesk — In-app migration runner  (0012–0043)
+ * SalesDesk — In-app migration runner  (0012–0044)
  *
  * WHY: pasting a migration into a web SQL tool (app/admin/database.php,
  * or phpMyAdmin on some hosts) sends the SQL in the request body. Hosting
@@ -49,6 +49,7 @@ const SD_MIGRATIONS = [
     '0041_pushes.sql'                       => 'Paid distribution step 4: placing paid listings on brokers\' desks (placements, renewals, no commission on paid listings)',
     '0042_push_payouts.sql'                 => 'Paid distribution step 5: brokers\' listing fee earnings (after the 10% fee) and monthly payouts from R500',
     '0043_stitch.sql'                       => 'Payments move to Stitch: pay invoices and top-ups online, monthly card subscriptions (PayFast kept for existing subscribers)',
+    '0044_vehicle_detail_columns.sql'       => 'Vehicle details and import columns that no earlier migration file creates (already on the live database: changes nothing there)',
 ];
 
 /**

@@ -100,16 +100,14 @@ $cardMaxWidth = '460px';
 ob_start();
 ?>
 
-<div style="text-align:center;margin-bottom:1.5rem;">
-  <div style="width:64px;height:64px;background:var(--p-light);border-radius:50%;
-              margin:0 auto 1.25rem;display:flex;align-items:center;
-              justify-content:center;font-size:26px;color:var(--p);">
+<div class="auth-notice">
+  <div class="auth-notice__icon">
     <i class="fa-solid fa-envelope-open-text"></i>
   </div>
-  <h1 style="font-family:var(--serif);font-size:1.45rem;font-weight:300;margin-bottom:8px;">
-    Check your <em style="font-style:italic;">email</em>
+  <h1>
+    Check your <em>email</em>
   </h1>
-  <p style="font-size:13px;color:var(--muted);line-height:1.65;margin-bottom:.5rem;">
+  <p>
     We sent a 6-digit code to
   </p>
   <span class="email-chip"><?= htmlspecialchars($email) ?></span>
@@ -129,7 +127,7 @@ ob_start();
 </div>
 <?php endif; ?>
 
-<form method="POST" id="otpForm">
+<form method="POST" id="otpForm" data-otp-hidden="otpHidden">
   <input type="hidden" name="csrf_token" value="<?= generateCSRFToken() ?>">
   <input type="hidden" name="otp" id="otpHidden">
   <div class="otp-row">
@@ -144,15 +142,13 @@ ob_start();
   </button>
 </form>
 
-<p style="text-align:center;margin-top:1rem;font-size:13px;color:var(--muted);">
+<p class="auth-links">
   Didn't receive it?
   <a href="/auth/verify_email.php?user_id=<?= $userId ?>&email=<?= urlencode($email) ?>&resend=1"
-     style="color:var(--p);font-weight:600;text-decoration:none;">Resend code</a>
+     class="auth-links__primary">Resend code</a>
   &nbsp;·&nbsp;
-  <a href="/auth/register.php" style="color:var(--muted);text-decoration:none;">Back to sign up</a>
+  <a href="/auth/register.php">Back to sign up</a>
 </p>
-
-<script>initOTPWidget('otpForm', 'otpHidden');</script>
 
 <?php
 $cardContent = ob_get_clean();

@@ -33,7 +33,6 @@ $cardMaxWidth     = $cardMaxWidth     ?? '520px';
 require_once __DIR__ . '/../includes/assets.php';
 $needsOTP         = $needsOTP         ?? false;
 $needsLocations   = $needsLocations   ?? false;
-$needsDealerSearch = $needsDealerSearch ?? false;
 $cardWidthClass   = (int) $cardMaxWidth <= 460 ? 'auth-card--narrow' : 'auth-card--wide';
 
 // The site header (signed-in state, saved cars, the professional pages' links).
@@ -59,9 +58,9 @@ $authCss = ['/assets/css/fonts.css', '/assets/css/global.css', '/assets/css/comp
 <?php require __DIR__ . '/partials/brand-head.php'; ?>
 
   <!--
-    FIX-01: global.js loaded in <head> (synchronously, no defer/async).
-    This guarantees initOTPWidget() is defined before any inline <script>
-    in $cardContent executes.
+    FIX-01: global.js loaded in <head> (synchronously, no defer/async), so initOTPWidget() exists early. Since the
+    strict CSP (Dec 2026) pages have no inline scripts: OTP forms carry data-otp-hidden and global.js starts them;
+    everything else is in assets/js/auth-pages.js.
   -->
   <script src="<?= sdAsset('/assets/js/global.js') ?>"></script>
 
@@ -69,9 +68,6 @@ $authCss = ['/assets/css/fonts.css', '/assets/css/global.css', '/assets/css/comp
   <script src="<?= sdAsset('/assets/js/sa-locations.js') ?>"></script>
   <?php endif; ?>
 
-  <?php if ($needsDealerSearch): ?>
-  <script src="<?= sdAsset('/assets/js/dealer-search.js') ?>"></script>
-  <?php endif; ?>
 </head>
 <body class="sd-public sd-auth">
 
@@ -87,6 +83,7 @@ $authCss = ['/assets/css/fonts.css', '/assets/css/global.css', '/assets/css/comp
 <script src="<?= sdAsset('/assets/js/search-typeahead.js') ?>" defer></script>
 <script src="<?= sdAsset('/assets/js/public-nav.js') ?>" defer></script>
 <script src="<?= sdAsset('/assets/js/auth-loading.js') ?>" defer></script>
+<script src="<?= sdAsset('/assets/js/auth-pages.js') ?>" defer></script>
 
 </body>
 </html>

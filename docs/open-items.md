@@ -210,14 +210,37 @@ Lighthouse score there (≈90) includes the fonts; it was 96 only because the fo
   broker_inventory × leads join).
 - Readiness checks: `includes/schema.php`; every `sdXReady()` now asks it. Admin → Database updates and the Database
   tool clear it, so a feature switches on as soon as its migration runs.
-- Still using Google Fonts: Admin → Database (`app/admin/database.php`, IBM Plex); it goes with its inline CSS in P3,
-  and then the CSP can drop `fonts.googleapis.com` and `fonts.gstatic.com`.
+- Admin → Database kept Google Fonts until P3 (now gone; see below).
 
-**Priority 3, branch `claude/perf-p3` (to do):** move the remaining inline JS/CSS out (auth pages, admin database,
-dealer website import, reset password, notifications, analytics bars, exec guard, verify email, login,
-layout-public), then drop `'unsafe-inline'` and cdnjs from the CSP; delete unused files (`home1.js`, old logos); a
-year-long cache for images with `?v=`; accessibility nits (pagination "next" link name, heading order, register text
-under 12 px); a migration for car columns the code uses but no migration creates (`fuel_consumption_l100km`,
-`co2_emissions_gkm`); check HSTS. Also: `og:image` on Cars for sale is a relative URL (`/uploads/...`); share
-previews need the full address; `app/visitor/visitor.php` is an old copy of `includes/visitor.php` that nothing loads
-(delete); Admin → Database's Google Fonts (then drop Google from the CSP).
+**Priority 3, branch `claude/perf-p3` (done, 4 Dec 2026).**
+
+- **Strict Content-Security-Policy** (`includes/security.php`): `script-src 'self'`, `style-src 'self'`, no
+  `'unsafe-inline'`, no cdnjs, no Google; plus `object-src 'none'`, `base-uri 'self'` and `report-uri
+  /api/csp-report.php` (anything a browser blocks is written to the PHP error log as `[SalesDesk CSP] …`, at most 20
+  lines a minute). Every page was swept in every role with the policy on: 0 violations. Escape hatch while fixing a
+  page: `define('SD_CSP_STRICT', false);` in `includes/config.php` puts back the old inline-allowed policy.
+- Inline code moved out: sign-in, sign-up (every step), reset password and verify email → `assets/js/auth-pages.js`
+  and classes in `auth.css` (OTP boxes start from `form[data-otp-hidden]` in `global.js`); Notifications →
+  `notifications.css` / `notifications.js` (and the design-system pager); dealer and exec analytics bars →
+  `data-sd-h` / `data-sd-w` / `data-sd-bottom`, sized by `app.js`; exec status page → `exec-guard.css`; Admin →
+  Database → `admin-database.css`, `admin-database-login.css`, `admin-database.js` (DM Sans / DM Mono instead of
+  Google's IBM Plex; also fixed: its overview crashed with "renderOverview(): Argument #3 must be of type PDO"); the
+  retired website-import page is now just its redirect.
+- Deleted: `assets/js/home1.js`, `assets/js/dealer-search.js` (the sign-up page had its own copy), old logos in
+  `assets/img/` (`favicon.png`, `icon.png`, `icon1.png`, `logo.png`, `logo1.png`, `logo-icon.png`, `logo-mark.png`)
+  and a 1-byte `assets/img/jpg`, `app/visitor/visitor.php`, and empty stray files named `app` in `api/dealers/`,
+  `api/salesdesks/`, `app/visitor/`, `cars-for-sale/car-detail/`, `desks/`. The brand pack (`assets/img/brand/`) stays:
+  most of it isn't used by the site, but it is the brand kit.
+- Caching: images with `?v=` and car photos under `/uploads/cars/` (never rewritten in place) are cached for a year.
+- HSTS: `Strict-Transport-Security: max-age=31536000` on HTTPS responses (no subdomains, no preload).
+- `og:image` is always a full address (`layout-public.php`); Cars for sale's fallback pointed at a missing
+  `og-default.jpg`, now `hero.jpg`.
+- Accessibility: Previous / Next page links named on Cars for sale, desks and /desks/ (they lost their text on phones);
+  nothing under 12 px on the sign-up pages. Heading order passed Lighthouse on every page checked.
+- Migration **0044** (`db/0044_vehicle_detail_columns.sql`): the vehicle detail and import columns (and
+  `vehicle_imports`) that migrations 0010–0011 added on the server but were never committed. A no-op on the live
+  database; a database built from the repo now matches it.
+
+Left from the audit, not done (low value, or Sfiso's call): one tokens file instead of two, `dealer.css`'s 20
+`!important`, raw colours in `invoice.css`; deleting the retired website importer
+(`includes/importers/WebsiteImporter.php`, `SchemaOrgVehicleParser.php`, `app/dealer/import-website.php`).

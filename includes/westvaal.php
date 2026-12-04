@@ -14,8 +14,12 @@
  *   2. A dealership with Westvaal import switched on picks its branch on /app/dealer/import-westvaal (or a verified
  *      exec on /app/exec/import-westvaal) and imports from that copy instantly (WestvaalImporter).
  *   3. The same nightly job then refreshes every dealership that has imported: new cars added, prices updated,
- *      cars gone from the site marked sold. Settings come from the dealership's last import (branch, and the
- *      commission on its newest Westvaal car), like the weekly Motus job.
+ *      cars gone from the site marked sold. Settings come from the dealership's branches (westvaal_dealer_branches,
+ *      0045; before it, its last import) and the commission on its newest Westvaal car, like the weekly Motus job.
+ *
+ * One dealership per town (4 Dec 2026): Westvaal's site lists each franchise department as its own branch
+ * ("Hyundai Westvaal Secunda", "Isuzu Westvaal Secunda"). On SalesDesk they're one dealership, "Westvaal Secunda",
+ * holding several branches (0045). Admin → Westvaal branches merges existing ones by town.
  *
  * Polite crawling: one request at a time, a pause between requests, an honest user agent, and only addresses
  * robots.txt allows (stock lists and car pages; never their search service or API).
@@ -38,7 +42,8 @@ const SD_WESTVAAL_MAX_LIST_PAGES = 80;         // per stock list (used had 30 pa
 const SD_WESTVAAL_RECHECK_DAYS   = 7;          // re-read a car's own page after this long
 const SD_WESTVAAL_MAX_ATTEMPTS   = 5;          // car pages that keep failing are left alone after this
 const SD_WESTVAAL_FRESH_HOURS    = 72;         // a dealership import only marks cars sold if the copy is this fresh
-const SD_WESTVAAL_REF_PREFIX     = 'westvaal:'; // vehicle_imports.source_ref = 'westvaal:<branch id>'
+const SD_WESTVAAL_REF_PREFIX     = 'westvaal:'; // vehicle_imports.source_ref = 'westvaal:<branch id>[,<branch id>…]'
+const SD_WESTVAAL_MAX_BRANCHES   = 12;         // branches one dealership can hold (Westvaal's biggest town has 4)
 
 /** The 0030 tables exist. */
 /** westvaal_stock has its branch_address column (added to 0030 on 30 Nov 2026; re-run 0030 to add it). */
@@ -359,7 +364,37 @@ function sdWestvaalStatus(): array
     return $out;
 }
 
-/** The branch a dealership imported last ('westvaal:<hash>' in vehicle_imports), or null. */
+/** 0045: westvaal_dealer_branches exists (a dealership can hold several branches). */
+function sdWestvaalLinksReady(): bool
+{
+    try {
+        return sdSchemaHasTables('westvaal_dealer_branches');
+    } catch (Throwable) {
+        return false;
+    }
+}
+
+/**
+ * Branch ids from a list or a comma-separated string: lower case, 40 hex characters each, no repeats, in order.
+ * Anything that isn't a branch id is dropped. @return list<string>
+ */
+function sdWestvaalParseBranches(string|array $refs): array
+{
+    $list = is_array($refs) ? $refs : explode(',', $refs);
+    $out  = [];
+    foreach ($list as $h) {
+        $h = strtolower(trim((string) $h));
+        if (preg_match('/^[0-9a-f]{40}$/', $h) && !in_array($h, $out, true)) {
+            $out[] = $h;
+        }
+    }
+    return $out;
+}
+
+/**
+ * Before 0045: the branch a dealership imported last ('westvaal:<hash>' in vehicle_imports), or null.
+ * From 0045 the branches are in westvaal_dealer_branches (sdWestvaalDealerBranches); this is only the fallback.
+ */
 function sdWestvaalDealerBranch(int $dealerId): ?string
 {
     $s = Database::getInstance()->prepare("
@@ -374,13 +409,69 @@ function sdWestvaalDealerBranch(int $dealerId): ?string
 }
 
 /**
- * Another dealership already importing this branch (its last Westvaal import was this branch and Westvaal
- * is still switched on for it). One branch, one dealership: otherwise the same cars would be listed twice.
+ * The Westvaal branches a dealership imports (4 Dec 2026: one dealership per town, so a town's departments are
+ * several branches of one dealership). Before 0045: its one branch from its last import. @return list<string>
+ */
+function sdWestvaalDealerBranches(int $dealerId): array
+{
+    if (!sdWestvaalLinksReady()) {
+        $one = sdWestvaalDealerBranch($dealerId);
+        return $one !== null ? [$one] : [];
+    }
+    $s = Database::getInstance()->prepare("
+        SELECT branch_hash FROM westvaal_dealer_branches WHERE dealer_id = ? ORDER BY added_at, branch_hash
+    ");
+    $s->execute([$dealerId]);
+    return array_map('strval', $s->fetchAll(PDO::FETCH_COLUMN));
+}
+
+/**
+ * Names for branch ids, from the stock copy (cars that have left the site included, so a branch with no cars right
+ * now still has its name). @return array<string,string> hash => name
+ */
+function sdWestvaalBranchNames(array $hashes): array
+{
+    $hashes = sdWestvaalParseBranches($hashes);
+    if (!$hashes || !sdWestvaalReady()) {
+        return [];
+    }
+    $ph = implode(',', array_fill(0, count($hashes), '?'));
+    $s  = Database::getInstance()->prepare("
+        SELECT branch_hash, MAX(branch_name) FROM westvaal_stock WHERE branch_hash IN ({$ph}) GROUP BY branch_hash
+    ");
+    $s->execute($hashes);
+    $out = [];
+    foreach ($s->fetchAll(PDO::FETCH_NUM) as [$h, $n]) {
+        $out[(string) $h] = (string) ($n ?: 'Branch ' . substr((string) $h, 0, 6));
+    }
+    foreach ($hashes as $h) {
+        $out[$h] ??= 'Branch ' . substr($h, 0, 6);
+    }
+    return $out;
+}
+
+/**
+ * Another dealership already importing this branch, with Westvaal still switched on for it. One branch, one
+ * dealership: otherwise the same cars would be listed twice. A dealership can hold several branches (0045).
  * @return array{id:int, company_name:string}|null
  */
 function sdWestvaalBranchClaimedBy(string $branchHash, int $exceptDealerId): ?array
 {
     $pdo = Database::getInstance();
+    require_once __DIR__ . '/imports.php';
+    if (sdWestvaalLinksReady()) {
+        $s = $pdo->prepare("
+            SELECT d.id, d.company_name FROM westvaal_dealer_branches wb
+            JOIN dealers d ON d.id = wb.dealer_id
+            JOIN dealer_importers di ON di.dealer_id = d.id AND di.importer_key = 'westvaal'
+            WHERE wb.branch_hash = ? AND wb.dealer_id <> ?
+            LIMIT 1
+        ");
+        $s->execute([$branchHash, $exceptDealerId]);
+        $r = $s->fetch();
+        return $r ? ['id' => (int) $r['id'], 'company_name' => (string) $r['company_name']] : null;
+    }
+    // Before 0045: worked out from each dealership's last import.
     $s = $pdo->prepare("
         SELECT DISTINCT vi.dealer_id FROM vehicle_imports vi
         JOIN dealers d ON d.id = vi.dealer_id
@@ -392,7 +483,6 @@ function sdWestvaalBranchClaimedBy(string $branchHash, int $exceptDealerId): ?ar
         if (sdWestvaalDealerBranch($otherId) !== $branchHash) {
             continue;                                       // it has moved to another branch since
         }
-        require_once __DIR__ . '/imports.php';
         if (sdImportersReady() && !in_array('westvaal', sdDealerBrandImporterKeys($otherId), true)) {
             continue;                                       // switched off
         }
@@ -410,8 +500,96 @@ function sdWestvaalBranchClaimedBy(string $branchHash, int $exceptDealerId): ?ar
 }
 
 /**
- * Dealerships the nightly job refreshes: Westvaal switched on, with a completed import (so the branch and
- * commission are known). @return list<array{dealer_id:int, company_name:string, branch:?string, commission_type:?string, commission_value:?float}>
+ * Record a dealership's branches (0045; does nothing before it). $replace: the list is the dealership's whole set,
+ * so branches not in it are let go (the importer then marks their cars sold). A branch held by a dealership with
+ * Westvaal switched off moves here (callers check sdWestvaalBranchClaimedBy first). Audited when the set changes.
+ */
+function sdWestvaalLinkBranches(int $dealerId, array $hashes, ?int $actorId, bool $replace = true): void
+{
+    if (!sdWestvaalLinksReady()) {
+        return;
+    }
+    $hashes = sdWestvaalParseBranches($hashes);
+    $before = sdWestvaalDealerBranches($dealerId);
+    $pdo    = Database::getInstance();
+    if ($replace) {
+        if ($hashes) {
+            $ph = implode(',', array_fill(0, count($hashes), '?'));
+            $pdo->prepare("DELETE FROM westvaal_dealer_branches WHERE dealer_id = ? AND branch_hash NOT IN ({$ph})")
+                ->execute(array_merge([$dealerId], $hashes));
+        } else {
+            $pdo->prepare("DELETE FROM westvaal_dealer_branches WHERE dealer_id = ?")->execute([$dealerId]);
+        }
+    }
+    $ins = $pdo->prepare("
+        INSERT INTO westvaal_dealer_branches (branch_hash, dealer_id, added_by, added_at) VALUES (?, ?, ?, NOW())
+        ON DUPLICATE KEY UPDATE added_by = IF(dealer_id = VALUES(dealer_id), added_by, VALUES(added_by)),
+                                added_at = IF(dealer_id = VALUES(dealer_id), added_at, VALUES(added_at)),
+                                dealer_id = VALUES(dealer_id)
+    ");
+    foreach ($hashes as $h) {
+        $ins->execute([$h, $dealerId, $actorId]);
+    }
+    $after = sdWestvaalDealerBranches($dealerId);
+    if ($after !== $before) {
+        writeAuditLog('dealer.westvaal_branches', 'dealer', $dealerId, ['branches' => $before],
+            ['branches' => $after], $actorId);
+    }
+}
+
+/** 0045: dealer_importers has the commission for a dealership's new Westvaal cars. */
+function sdWestvaalHasDefaultCommission(): bool
+{
+    try {
+        return sdSchemaHas('dealer_importers', 'default_commission_value');
+    } catch (Throwable) {
+        return false;
+    }
+}
+
+/**
+ * Commission for a dealership's new Westvaal cars: the one it set on its Import page (0045), else the one on its
+ * newest Westvaal car, else null. @return array{type:string, value:float}|null
+ */
+function sdWestvaalDealerCommission(int $dealerId): ?array
+{
+    $pdo = Database::getInstance();
+    if (sdWestvaalHasDefaultCommission()) {
+        $s = $pdo->prepare("
+            SELECT default_commission_type, default_commission_value FROM dealer_importers
+            WHERE dealer_id = ? AND importer_key = 'westvaal' AND default_commission_value > 0
+        ");
+        $s->execute([$dealerId]);
+        if ($r = $s->fetch()) {
+            return ['type' => (string) $r['default_commission_type'], 'value' => (float) $r['default_commission_value']];
+        }
+    }
+    $s = $pdo->prepare("
+        SELECT commission_type, commission_value FROM cars
+        WHERE dealer_id = ? AND source_platform = 'westvaal' AND commission_value > 0
+        ORDER BY created_at DESC, id DESC LIMIT 1
+    ");
+    $s->execute([$dealerId]);
+    $r = $s->fetch();
+    return $r ? ['type' => (string) $r['commission_type'], 'value' => (float) $r['commission_value']] : null;
+}
+
+/** Remember the commission for a dealership's new Westvaal cars (0045; does nothing before it). */
+function sdWestvaalSetDealerCommission(int $dealerId, string $type, float $value): void
+{
+    if (!sdWestvaalHasDefaultCommission() || $value <= 0) {
+        return;
+    }
+    Database::getInstance()->prepare("
+        UPDATE dealer_importers SET default_commission_type = ?, default_commission_value = ?
+        WHERE dealer_id = ? AND importer_key = 'westvaal'
+    ")->execute([$type === 'percentage' ? 'percentage' : 'fixed', round($value, 2), $dealerId]);
+}
+
+/**
+ * Dealerships the nightly job refreshes: Westvaal switched on, with their branches and the commission for their
+ * new cars (sdWestvaalDealerCommission).
+ * @return list<array{dealer_id:int, company_name:string, branches:list<string>, commission_type:?string, commission_value:?float}>
  */
 function sdWestvaalRefreshTargets(): array
 {
@@ -425,22 +603,16 @@ function sdWestvaalRefreshTargets(): array
         JOIN dealer_importers di ON di.dealer_id = d.id AND di.importer_key = 'westvaal'
         ORDER BY d.id   -- offline ones too: their stock stays current for when they go live (cars hidden until then)
     ")->fetchAll();
-    $comm = $pdo->prepare("
-        SELECT commission_type, commission_value FROM cars
-        WHERE dealer_id = ? AND source_platform = 'westvaal' AND commission_value > 0
-        ORDER BY created_at DESC, id DESC LIMIT 1
-    ");
     $out = [];
     foreach ($dealers as $d) {
         $id = (int) $d['id'];
-        $comm->execute([$id]);
-        $c = $comm->fetch() ?: null;
+        $c  = sdWestvaalDealerCommission($id);
         $out[] = [
             'dealer_id'        => $id,
             'company_name'     => (string) $d['company_name'],
-            'branch'           => sdWestvaalDealerBranch($id),
-            'commission_type'  => $c ? (string) $c['commission_type'] : null,
-            'commission_value' => $c ? (float) $c['commission_value'] : null,
+            'branches'         => sdWestvaalDealerBranches($id),
+            'commission_type'  => $c['type'] ?? null,
+            'commission_value' => $c['value'] ?? null,
         ];
     }
     return $out;
@@ -470,12 +642,12 @@ function sdWestvaalNightlyRun(string $operator = 'cron', ?int $budgetSeconds = n
     }
     foreach ($targets as $t) {
         $name = "{$t['company_name']} (#{$t['dealer_id']})";
-        if ($t['branch'] === null || $t['commission_value'] === null) {
-            $lines[] = "{$name}: skipped. It needs one Westvaal import from the Import page first (to pick its branch and commission).";
+        if (!$t['branches'] || $t['commission_value'] === null) {
+            $lines[] = "{$name}: skipped. It needs one Westvaal import from the Import page first (to pick its branches and commission).";
             continue;
         }
         try {
-            $r = (new WestvaalImporter())->sync($t['dealer_id'], $t['branch'], [
+            $r = (new WestvaalImporter())->sync($t['dealer_id'], implode(',', $t['branches']), [
                 'initiated_by'             => null,
                 'default_commission_type'  => $t['commission_type'] === 'percentage' ? 'percentage' : 'fixed',
                 'default_commission_value' => $t['commission_value'],
@@ -483,7 +655,7 @@ function sdWestvaalNightlyRun(string $operator = 'cron', ?int $budgetSeconds = n
             $lines[] = sprintf('%s: %d new, %d updated, %d marked sold, %d failed.', $name,
                 $r['imported'], $r['updated'], $r['marked_sold'], $r['failed']);
             writeAuditLog('vehicle_import.scheduled', 'dealer', $t['dealer_id'], null, [
-                'source_platform' => 'westvaal', 'branch' => $t['branch'], 'imported' => $r['imported'],
+                'source_platform' => 'westvaal', 'branches' => $t['branches'], 'imported' => $r['imported'],
                 'updated' => $r['updated'], 'marked_sold' => $r['marked_sold'], 'operator' => $operator,
             ], null);
         } catch (Throwable $e) {

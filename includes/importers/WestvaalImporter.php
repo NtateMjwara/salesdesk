@@ -2,7 +2,8 @@
 /**
  * SalesDesk — Westvaal Motor Group importer (brand importer "westvaal", 0030).
  *
- * Imports ONE Westvaal branch's used and demo cars into a SalesDesk dealership, from the shared copy of the group's
+ * Imports a dealership's Westvaal branches' used and demo cars into it (one branch, or several since 4 Dec 2026:
+ * one dealership per town, its departments being separate branches on Westvaal's site), from the shared copy of the group's
  * stock that the nightly job keeps in westvaal_stock (see includes/westvaal.php for why it works that way). No
  * network calls here, so an import takes a second or two and needs no "filling in details" step: photos, features
  * and specs were already read by the nightly job.
@@ -16,8 +17,10 @@
  *   - Description lines that send the buyer straight to the dealership (phone numbers, email, "ask for …") are
  *     dropped, so enquiries come through the broker's desk.
  *
- * $sourceRef everywhere is the branch's NetDirector location id (40 hex characters). The run is logged in
- * vehicle_imports with source_ref 'westvaal:<id>', which is how the nightly refresh knows each dealership's branch.
+ * $sourceRef everywhere is the branches' NetDirector location ids (40 hex characters each), comma-separated. The run
+ * is logged in vehicle_imports with source_ref 'westvaal:<id>[,<id>…]' (audit only from 0045). sync() records the
+ * dealership's branches in westvaal_dealer_branches (0045): the branches given are its whole set from then on, and
+ * cars at a branch it lets go are marked sold. Before 0045 a dealership can hold one branch, as before.
  */
 
 declare(strict_types=1);
@@ -46,21 +49,23 @@ class WestvaalImporter implements InventoryImporterInterface
         return 'westvaal';
     }
 
-    /** The branch's current cars in the shared copy (only cars whose own page has been read). */
+    /** The branches' current cars in the shared copy (only cars whose own page has been read). */
     public function crawlDealership(string $sourceRef): array
     {
-        if (!preg_match('/^[0-9a-f]{40}$/', $sourceRef)) {
+        $hashes = sdWestvaalParseBranches($sourceRef);
+        if (!$hashes) {
             throw new InvalidArgumentException('Pick your Westvaal branch from the list.');
         }
         if (!sdWestvaalReady()) {
             throw new RuntimeException('Westvaal stock isn’t installed yet. A superadmin needs to run 0030 in Admin → Database updates.');
         }
+        $ph = implode(',', array_fill(0, count($hashes), '?'));
         $s = $this->pdo->prepare("
             SELECT * FROM westvaal_stock
-            WHERE branch_hash = ? AND gone_at IS NULL
+            WHERE branch_hash IN ({$ph}) AND gone_at IS NULL
             ORDER BY stock_id
         ");
-        $s->execute([$sourceRef]);
+        $s->execute($hashes);
         return $s->fetchAll();
     }
 
@@ -137,14 +142,29 @@ class WestvaalImporter implements InventoryImporterInterface
         if ($commType === 'percentage' && $commValue > 30) {
             throw new InvalidArgumentException('Default percentage commission must be 30% or less.');
         }
-        $claimed = sdWestvaalBranchClaimedBy($sourceRef, $dealerId);
-        if ($claimed !== null) {
-            throw new RuntimeException("That branch is already imported by {$claimed['company_name']}. Each Westvaal branch "
-                . 'can go into one SalesDesk dealership. Ask SalesDesk if it should move.');
+        $hashes = sdWestvaalParseBranches($sourceRef);
+        if (!$hashes) {
+            throw new InvalidArgumentException('Pick your Westvaal branch from the list.');
         }
+        if (count($hashes) > 1 && !sdWestvaalLinksReady()) {
+            throw new RuntimeException('One dealership can hold several Westvaal branches once database update 0045 has run. '
+                . 'Pick one branch for now.');
+        }
+        if (count($hashes) > SD_WESTVAAL_MAX_BRANCHES) {
+            throw new InvalidArgumentException('One dealership can hold up to ' . SD_WESTVAAL_MAX_BRANCHES . ' Westvaal branches.');
+        }
+        foreach ($hashes as $h) {
+            $claimed = sdWestvaalBranchClaimedBy($h, $dealerId);
+            if ($claimed !== null) {
+                $name = sdWestvaalBranchNames([$h])[$h] ?? 'That branch';
+                throw new RuntimeException("{$name} is already imported by {$claimed['company_name']}. Each Westvaal branch "
+                    . 'can go into one SalesDesk dealership. Ask SalesDesk if it should move.');
+            }
+        }
+        $sourceRef = implode(',', $hashes);
 
         $rows     = $this->crawlDealership($sourceRef);
-        $importId = $this->createImportRun($dealerId, SD_WESTVAAL_REF_PREFIX . $sourceRef, $initiatedBy);
+        $importId = $this->createImportRun($dealerId, mb_substr(SD_WESTVAAL_REF_PREFIX . $sourceRef, 0, 255), $initiatedBy);
         $counts   = ['imported' => 0, 'updated' => 0, 'skipped' => 0, 'failed' => 0];
         $errors   = [];
 
@@ -169,10 +189,11 @@ class WestvaalImporter implements InventoryImporterInterface
             }
         }
 
-        $markedSold = sdWestvaalStatus()['fresh'] ? $this->markGoneAsSold($dealerId, $sourceRef) : 0;
+        sdWestvaalLinkBranches($dealerId, $hashes, $initiatedBy, true);
+        $markedSold = sdWestvaalStatus()['fresh'] ? $this->markGoneAsSold($dealerId, $hashes) : 0;
         $this->completeImportRun($importId, count($rows), $counts, $errors);
         writeAuditLog('vehicle_import.completed', 'vehicle_import', $importId, null,
-            ['source' => 'westvaal', 'dealer_id' => $dealerId, 'branch' => $sourceRef, 'total' => count($rows),
+            ['source' => 'westvaal', 'dealer_id' => $dealerId, 'branches' => $hashes, 'total' => count($rows),
              'marked_sold' => $markedSold, ...$counts], $initiatedBy);
 
         return [
@@ -188,19 +209,20 @@ class WestvaalImporter implements InventoryImporterInterface
     }
 
     /**
-     * The dealership's active Westvaal cars that are no longer at this branch (gone from the site, moved to another
-     * branch, or missing from the copy) become sold. Paused cars are left alone. @return int how many
+     * The dealership's active Westvaal cars that are no longer at one of its branches (gone from the site, moved to a
+     * branch it doesn't hold, or missing from the copy) become sold. Paused cars are left alone. @return int how many
      */
-    private function markGoneAsSold(int $dealerId, string $branchHash): int
+    private function markGoneAsSold(int $dealerId, array $branchHashes): int
     {
+        $ph = implode(',', array_fill(0, count($branchHashes), '?'));
         $s = $this->pdo->prepare("
             SELECT c.id FROM cars c
             LEFT JOIN westvaal_stock w ON w.stock_id = c.dealer_stock_no
             WHERE c.dealer_id = ? AND c.source_platform = 'westvaal' AND c.status = 'active'
               AND c.dealer_stock_no IS NOT NULL
-              AND (w.stock_id IS NULL OR w.gone_at IS NOT NULL OR (w.branch_hash IS NOT NULL AND w.branch_hash <> ?))
+              AND (w.stock_id IS NULL OR w.gone_at IS NOT NULL OR (w.branch_hash IS NOT NULL AND w.branch_hash NOT IN ({$ph})))
         ");
-        $s->execute([$dealerId, $branchHash]);
+        $s->execute(array_merge([$dealerId], $branchHashes));
         $ids = array_map('intval', $s->fetchAll(PDO::FETCH_COLUMN));
         if (!$ids) {
             return 0;

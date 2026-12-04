@@ -28,3 +28,19 @@
 
 .wvb-check-note { color: var(--amber); }
 .wvb-head__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* One dealership per town (4 Dec 2026) */
+.wvb-town { border-top: 1px solid var(--border); padding-top: .25rem; margin-top: 1rem; }
+.wvb-town:first-of-type { border-top: 0; margin-top: .5rem; }
+.wvb-target { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 24px; margin-bottom: .75rem; }
+.wvb-target .ui-field { min-width: 240px; flex: 0 1 320px; margin: 0; }
+.wvb-keepname { margin: 0; max-width: 320px; }
+.wvb-grouprow th { text-align: left; background: var(--bg); font-weight: 600; }
+.wvb-grouprow__town { display: inline-block; margin-right: 16px; padding: 6px 0; }
+.wvb-grouprow__name { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 400; }
+
+@media (max-width: 767px) {
+  .wvb-target .ui-field { flex-basis: 100%; }
+  .ui-table tr.wvb-grouprow th { display: block; }
+  .wvb-grouprow__name { display: flex; width: 100%; }
+}

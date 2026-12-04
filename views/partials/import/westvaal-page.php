@@ -8,7 +8,9 @@
  *
  * HOW IT WORKS: the nightly job keeps a copy of Westvaal's used and demo stock by branch (includes/westvaal.php).
  * Here the dealership picks its branch and imports from that copy: no waiting on the Westvaal site, photos and
- * features included. Commission is set once, on a car's first import. The same nightly job keeps the listings up
+ * features included. From 0045 a dealership can hold several branches (one dealership per town, its departments being
+ * separate branches on Westvaal's site, 4 Dec 2026): its branches are ticked, "Add another branch" adds one, and
+ * unticking one lets it go (its cars are marked sold). Commission is set once, on a car's first import. The same nightly job keeps the listings up
  * to date afterwards.
  */
 
@@ -29,19 +31,23 @@ $result   = null;
 $status   = sdWestvaalStatus();
 $branches = sdWestvaalBranches();
 $byHash   = array_column($branches, null, 'hash');
-$current  = $status['ready'] ? sdWestvaalDealerBranch($dealerId) : null;
+$multi    = sdWestvaalLinksReady();
+$current  = $status['ready'] ? sdWestvaalDealerBranches($dealerId) : [];
+$names    = sdWestvaalBranchNames($current) + array_column($branches, 'name', 'hash');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'import') {
     validateCSRF();
-    $branch    = strtolower(trim((string) ($_POST['branch'] ?? '')));
+    $add       = strtolower(trim((string) ($_POST['add_branch'] ?? '')));
+    $kept      = $multi ? array_values(array_intersect(sdWestvaalParseBranches((array) ($_POST['branches'] ?? [])), $current)) : [];
+    $wanted    = sdWestvaalParseBranches(array_merge($kept, [$add]));
     $confirmed = !empty($_POST['confirm_ownership']);
     $commType  = ($_POST['default_commission_type'] ?? '') === 'percentage' ? 'percentage' : 'fixed';
     $commValue = (float) str_replace([',', ' '], '', (string) ($_POST['default_commission_value'] ?? '0'));
 
     if (!$status['ready']) {
         $error = 'Westvaal import isn’t set up yet.';
-    } elseif (!isset($byHash[$branch])) {
-        $error = 'Please pick your branch from the list.';
+    } elseif (!$wanted || ($add !== '' && !isset($byHash[$add]))) {
+        $error = $current ? 'Keep at least one branch ticked, or pick one to add.' : 'Please pick your branch from the list.';
     } elseif (!$confirmed) {
         $error = 'Please confirm this is your own dealership’s stock before importing it.';
     } elseif ($commValue <= 0) {
@@ -50,18 +56,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'impor
         $error = 'Default percentage commission must be 30% or less.';
     } else {
         try {
-            $result = (new WestvaalImporter())->sync($dealerId, $branch, [
+            $result = (new WestvaalImporter())->sync($dealerId, implode(',', $wanted), [
                 'initiated_by'             => $userId,
                 'default_commission_type'  => $commType,
                 'default_commission_value' => $commValue,
                 'exec_id'                  => $isExec ? (int) $wvCtx['exec']['exec_id'] : null,
             ]);
-            $current = $branch;
+            $current = $wanted;
+            sdWestvaalSetDealerCommission($dealerId, $commType, $commValue);   // new cars from the nightly job get it too
             try {
                 writeAuditLog('vehicle_import.ownership_confirmed', 'dealer', $dealerId, null, [
                     'source_platform' => 'westvaal',
-                    'branch'          => $branch,
-                    'branch_name'     => $byHash[$branch]['name'],
+                    'branches'        => $wanted,
+                    'branch_names'    => array_values(array_intersect_key($names, array_flip($wanted))),
                     'by'              => $isExec ? 'sales_exec' : 'dealer',
                     'imported'        => $result['imported'],
                     'updated'         => $result['updated'],
@@ -85,8 +92,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'impor
 }
 
 $history  = sdImportHistory($dealerId, 10, 'westvaal');
+$ownComm  = $status['ready'] ? sdWestvaalDealerCommission($dealerId) : null;
 $plural   = static fn(int $n, string $one, string $many): string => $n === 1 ? $one : $many;
-$picked   = strtolower(trim((string) ($_POST['branch'] ?? ($current ?? ''))));
+$picked   = $error !== '' ? strtolower(trim((string) ($_POST['add_branch'] ?? ''))) : '';
+$ticked   = $error !== '' && $multi ? sdWestvaalParseBranches((array) ($_POST['branches'] ?? [])) : $current;
 $lastRun  = $status['last_run'] ?? null;
 $when     = static fn(?string $dt): string => $dt ? date('j M Y \a\t H:i', strtotime($dt)) : '';
 
@@ -102,7 +111,7 @@ if (!$isExec) {
 <?= sdUiPageHeader('Import from *Westvaal*',
     $isExec
         ? 'Bring in ' . $wvCtx['company_name'] . '’s used and demo cars from westvaal.co.za. Your dealership is told about every import.'
-        : 'Bring in your branch’s used and demo cars from westvaal.co.za. After that, SalesDesk keeps them up to date every night.',
+        : 'Bring in your branches’ used and demo cars from westvaal.co.za. After that, SalesDesk keeps them up to date every night.',
     '', $wvCtx['back'] ?? null, 'Import') ?>
 
 <?php if ($error): ?>
@@ -133,7 +142,7 @@ if (!$isExec) {
 <?php if ($result !== null): ?>
 <section class="ui-card imp-gap">
   <h2 class="ui-card__title"><i class="fa-solid fa-circle-check imp-ok" aria-hidden="true"></i>
-    <?= (int) $result['total'] ?> <?= $plural((int) $result['total'], 'car', 'cars') ?> at <?= htmlspecialchars($byHash[$current]['name'] ?? 'your branch') ?></h2>
+    <?= (int) $result['total'] ?> <?= $plural((int) $result['total'], 'car', 'cars') ?> at <?= count($current) === 1 ? htmlspecialchars($names[$current[0]] ?? 'your branch') : count($current) . ' branches' ?></h2>
   <div class="ui-stats imp-stats">
     <?= sdUiStat((string) $result['imported'], 'New', '', null, 'green') ?>
     <?= sdUiStat((string) $result['updated'], 'Updated', '', null, 'blue') ?>
@@ -171,22 +180,44 @@ if (!$isExec) {
 </p>
 
 <section class="ui-card imp-gap">
-  <h2 class="ui-card__title"><?= $current !== null ? 'Your Westvaal branch' : 'Pick your branch' ?></h2>
+  <h2 class="ui-card__title"><?= !$current ? 'Pick your branch' : (count($current) === 1 ? 'Your Westvaal branch' : 'Your Westvaal branches') ?></h2>
   <form method="POST" class="imp-form" data-imp-overlay="impOverlay">
     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf) ?>">
     <input type="hidden" name="action" value="import">
+    <?php if ($multi && $current): ?>
+    <fieldset class="imp-branches">
+      <legend class="ui-field__label">Branches</legend>
+      <?php $shown = $current;
+      usort($shown, static fn($x, $y) => strcasecmp($names[$x] ?? '', $names[$y] ?? ''));
+      foreach ($shown as $h): $carsNow = (int) ($byHash[$h]['cars'] ?? 0); ?>
+      <label class="imp-check">
+        <input type="checkbox" name="branches[]" value="<?= htmlspecialchars($h) ?>"<?= in_array($h, $ticked, true) ? ' checked' : '' ?>>
+        <span><?= htmlspecialchars($names[$h] ?? 'Branch') ?> <span class="imp-branches__cars">(<?= $carsNow ? $carsNow . ' ' . $plural($carsNow, 'car', 'cars') : 'no cars on the site right now' ?>)</span></span>
+      </label>
+      <?php endforeach; ?>
+      <p class="ui-field__help">Westvaal’s site lists each department (Hyundai, Isuzu, Foton …) as its own branch; on SalesDesk they’re one dealership.
+        Untick a branch to stop listing it: its cars are marked sold.</p>
+    </fieldset>
+    <?php endif; ?>
     <?php
-    $opts = '<option value="">Choose your branch…</option>';
+    $opts = '<option value="">' . ($multi && $current ? 'No, just check for updates' : 'Choose your branch…') . '</option>';
     foreach ($branches as $b) {
-        $opts .= '<option value="' . htmlspecialchars($b['hash']) . '"' . ($b['hash'] === $picked ? ' selected' : '') . '>'
+        if ($multi && in_array($b['hash'], $current, true)) {
+            continue;
+        }
+        $opts .= '<option value="' . htmlspecialchars($b['hash']) . '"' . ($b['hash'] === ($picked !== '' ? $picked : (!$multi ? ($current[0] ?? '') : '')) ? ' selected' : '') . '>'
             . htmlspecialchars($b['name']) . ' (' . $b['cars'] . ' ' . $plural($b['cars'], 'car', 'cars') . ')</option>';
     }
+    $addLabel = $multi && $current ? 'Add another branch' : 'Branch';
     ?>
-    <?= sdUiField('Branch', '<select class="ui-input" id="branch" name="branch" required>' . $opts . '</select>', 'branch',
-        'The name shown on your cars’ pages on westvaal.co.za. Each branch can go into one SalesDesk dealership.') ?>
+    <?= sdUiField($addLabel, '<select class="ui-input" id="add_branch" name="add_branch"' . ($multi && $current ? '' : ' required') . '>' . $opts . '</select>', 'add_branch',
+        $multi && $current
+            ? 'Another of your departments in the same town, as named on its cars’ pages on westvaal.co.za. Each branch can go into one SalesDesk dealership.'
+            : 'The name shown on your cars’ pages on westvaal.co.za. Each branch can go into one SalesDesk dealership.'
+              . ($multi ? ' Your other departments can be added after this.' : '')) ?>
     <div class="imp-grid-2">
-      <?= sdUiField('Default commission', '<select class="ui-input" id="default_commission_type" name="default_commission_type"><option value="fixed">Fixed amount (R)</option><option value="percentage"' . (($_POST['default_commission_type'] ?? '') === 'percentage' ? ' selected' : '') . '>Percentage (%)</option></select>', 'default_commission_type') ?>
-      <?= sdUiField('Amount', '<input class="ui-input" type="number" id="default_commission_value" name="default_commission_value" min="0.01" step="any" inputmode="decimal" placeholder="e.g. 5000" required value="' . htmlspecialchars((string) ($_POST['default_commission_value'] ?? '')) . '">', 'default_commission_value', 'Set once, when a car is first imported. Changes you make to a car later stay.') ?>
+      <?= sdUiField('Default commission', '<select class="ui-input" id="default_commission_type" name="default_commission_type"><option value="fixed">Fixed amount (R)</option><option value="percentage"' . (($_POST['default_commission_type'] ?? ($ownComm['type'] ?? '')) === 'percentage' ? ' selected' : '') . '>Percentage (%)</option></select>', 'default_commission_type') ?>
+      <?= sdUiField('Amount', '<input class="ui-input" type="number" id="default_commission_value" name="default_commission_value" min="0.01" step="any" inputmode="decimal" placeholder="e.g. 5000" required value="' . htmlspecialchars((string) ($_POST['default_commission_value'] ?? ($ownComm !== null ? rtrim(rtrim(number_format($ownComm['value'], 2, '.', ''), '0'), '.') : ''))) . '">', 'default_commission_value', 'For new cars, here and in the nightly update. Set once, when a car is first imported: changes you make to a car later stay.') ?>
     </div>
     <label class="imp-check">
       <input type="checkbox" name="confirm_ownership" value="1" required>
@@ -198,7 +229,7 @@ if (!$isExec) {
         I confirm this is my own dealership’s branch and I have the right to list its stock on SalesDesk.
       <?php endif; ?></span>
     </label>
-    <div class="ui-actions"><?= sdUiButton($current !== null ? 'Check for updates' : 'Import from Westvaal', null, 'primary', 'fa-solid fa-car-side', ['type' => 'submit']) ?></div>
+    <div class="ui-actions"><?= sdUiButton($current ? 'Check for updates' : 'Import from Westvaal', null, 'primary', 'fa-solid fa-car-side', ['type' => 'submit']) ?></div>
   </form>
 </section>
 <?php endif; ?>

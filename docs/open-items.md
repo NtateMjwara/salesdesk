@@ -117,6 +117,12 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
       branches, check the names, add them (offline by default). Re-run 0030 first (it adds the address column), let
       one nightly run pass, then press "Fill in missing addresses" and add any it couldn't match by hand. Bring them online once there's an
       agreement with Westvaal.
+- [ ] **Westvaal: one dealership per town (0045, 4 Dec 2026):** upload the files, run **0045** in Admin → Database
+      updates *before* merging (it records each dealership's branch and its commission for new cars), then open Admin →
+      Dealerships → Westvaal branches → One dealership per town, check each town's main dealership and name, untick
+      any to keep apart, and Merge. Then add any branches still listed (they join their town). Next morning, check the
+      Westvaal job's log in Scheduled jobs: each town's dealership should show all its departments' cars, none
+      wrongly marked sold. Open question for Sfiso: merged departments' cars keep the commission they had.
 - [ ] **Westvaal: ask for a stock feed** once they're a customer (Keyloop already feeds cars.co.za / AutoTrader). Today
       it reads their public pages (Sfiso, 29 Nov 2026). See `decisions/brand-importers.md`.
 

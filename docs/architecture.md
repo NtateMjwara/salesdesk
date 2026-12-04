@@ -193,8 +193,9 @@ runs `enrichNextBatch()` until the photos and features are done or the run's tim
 `cron/westvaal-nightly.php` (daily 01:30): `sdWestvaalNightlyRun()` in `includes/westvaal.php`. First it updates the
 shared copy of Westvaal Motor Group's used and demo stock (`westvaal_stock`, 0030): every stock-list page, then the car
 pages not read yet (branch, photos, features). Then it re-imports every dealership with Westvaal switched on from that
-copy, using its last import's branch (`vehicle_imports.source_ref` = `westvaal:<branch id>`) and the commission on its
-newest Westvaal car. Each crawl is logged in `westvaal_crawls`. The run is reported failed when the Westvaal site
+copy, with all its branches (`westvaal_dealer_branches`, 0045: one dealership per town holds its departments; before
+0045, its last import's branch) and its commission for new cars (`dealer_importers.default_commission_value`, else
+the one on its newest Westvaal car). Each crawl is logged in `westvaal_crawls`. The run is reported failed when the Westvaal site
 couldn't be read at all. See `docs/decisions/brand-importers.md`.
 
 `cron/car-thumbs.php` (daily 03:50, job `photo_thumbs`, Dec 2026): `sdCarThumbsBackfill()` in `includes/car_thumbs.php`

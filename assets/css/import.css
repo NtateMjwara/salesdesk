@@ -101,3 +101,9 @@
 .imp-overlay__box > i { font-size: 32px; color: var(--p); }
 .imp-overlay__title { margin: 14px 0 6px; font-size: var(--ui-fs-emph); font-weight: 600; color: var(--text); }
 .imp-overlay__text { margin: 0; font-size: var(--ui-fs-body); color: var(--muted); line-height: var(--ui-lh); }
+
+/* Westvaal: a dealership's branches (0045, 4 Dec 2026) */
+.imp-branches { border: 0; padding: 0; margin: 0 0 8px; min-width: 0; }
+.imp-branches .imp-check { margin: 4px 0 8px; }
+.imp-branches .ui-field__help { margin: 4px 0 16px; }
+.imp-branches__cars { color: var(--muted); font-size: var(--ui-fs-caption); }

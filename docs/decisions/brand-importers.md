@@ -79,8 +79,51 @@ Sfiso: prepopulate SalesDesk with the Westvaal dealerships (except Westvaal Secu
   address someone already set is never changed. Branches that match neither (e.g. a brand site not on the contact
   page) are listed for a person to add.
 
+## One Westvaal dealership per town (4 Dec 2026, 0045)
+
+Sfiso: "hyundai westvaal secunda, foton westvaal secunda, isuzu westvaal secunda … that is the same dealership, just
+different departments. We just need it to be Westvaal Secunda. The same thing is happening with other westvaal
+dealerships." Westvaal's site lists each franchise department as its own NetDirector location, and the 30 Nov work
+made each one its own SalesDesk dealership. Confirmed against Westvaal's contact page: about 40 sites in about 21 towns.
+
+- **Decided:** one SalesDesk dealership per town, holding all of Westvaal's departments there. Secunda's departments
+  merge into the existing **Westvaal Secunda** (it has its own dealer principal; the departments' cars go live under
+  his dealership). Plans are unchanged: grouping every town under one Westvaal Motor Group business account is not
+  part of this (see Open).
+- **0045** adds `westvaal_dealer_branches` (branch id → dealership; a branch belongs to one dealership at most), filled
+  from each dealership's last import. Before 0045 a dealership's one branch was worked out from its last import, and
+  that still works until 0045 runs. It also adds the **commission for new cars** to `dealer_importers`
+  (`default_commission_type/value`), filled from each dealership's newest Westvaal car. Without it, a merged
+  dealership's new cars would take the commission of whichever department's car happened to be newest.
+- **The importer** (`WestvaalImporter::sync`) takes a dealership's whole set of branches (comma-separated). The set
+  it's given becomes the dealership's set; cars at a branch it lets go are marked sold (as switching branch did
+  before). The nightly job refreshes each dealership's whole set, with its stored commission.
+- **Town**: a branch's is the city of its address (its car pages, else the matching site on the contact page), else a
+  town named in its name; a dealership's is the city of its address, else its branches' town, else its name. Places
+  with two names are one town (Nelspruit = Mbombela, Mashishing = Lydenburg, Witbank = eMalahleni, Mafikeng =
+  Mahikeng, Menlyn = Pretoria). The default name for a town's dealership is its plain site on the contact page
+  ("Westvaal Nelspruit", "Westvaal Mashishing") when there's exactly one, else "Westvaal <Town>".
+- **Admin → Westvaal branches → One dealership per town** shows every town with more than one Westvaal dealership:
+  the main one (the one with a dealer principal, else the one with most cars, else the oldest), the others ticked to
+  merge, and the name after merging (editable; a principal's dealership keeps its name). Confirm merges each town in
+  one transaction: cars, import history, enquiries (leads, their activity, tasks and nudges) and branches move to the
+  main dealership; the emptied dealership is deleted, and its business account too if it was the account's only
+  dealership. Car IDs and web addresses don't change, so desk listings keep working. Each step is audited
+  (`dealer.merged_in`, `dealer.merged_away`, `dealer.westvaal_branches`), and a principal is notified.
+- **Only safe merges**: a dealership with its own principal, commission records, sales execs, delegates, paid listings,
+  open exec invitations, or (when its business account goes with it) network brokers, invoices, a bank account,
+  payouts, a paid plan or listing credit is shown with the reason and left alone. Same for VIN or stock number clashes.
+- **Live or offline**: a main dealership that's offline stays offline; cars moved into a live one go live with it.
+  Merged cars keep the commission they had (refreshes never change it); new cars get the main dealership's own.
+- **Adding branches** now works by town: a branch whose town has a Westvaal dealership **joins** it (ticked); new
+  branches in the same town become **one** new dealership, with one name field per town.
+- **Dealer and exec Import page**: a dealership's branches are ticks, with "Add another branch" below. Unticking one
+  stops listing it (its cars are marked sold). The default commission there is now remembered for the nightly job.
+
 ## Open
 
+- Merged departments' cars keep the commission they were imported with (e.g. R5 000 set by SalesDesk) even where the
+  principal's own is different. Changing them is a money rule for Sfiso: ask before building it.
 - Westvaal branch dealerships each have their own business account; grouping them under one Westvaal Motor Group
   account is a later choice. The contact-page address list is a snapshot (30 Nov 2026): refresh it if Westvaal
   opens or moves sites.

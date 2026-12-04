@@ -72,6 +72,9 @@ decisions win. Undecided items are marked **(undecided)**: ask before building o
   Dealership → Platform controls (0029); there's no automatic detection. Verified sales execs at that dealership get
   the brand importer too (Motus only, not CSV); the principal is told about every exec import and every import is
   audited. **Website import is retired**: hidden from every page and marked for deletion later.
+- **One Westvaal dealership per town** (4 Dec 2026, 0045): Westvaal's departments (Hyundai, Isuzu, Foton … Westvaal
+  Secunda) are one SalesDesk dealership per town, not one each. Secunda's merge into the principal's Westvaal Secunda.
+  No group business account for now. Details: `decisions/brand-importers.md`.
 
 ## Editing cars (30 Nov 2026)
 - Full detail in `decisions/car-editing.md`. **Commission is locked on the lead**: a broker earns the commission showing

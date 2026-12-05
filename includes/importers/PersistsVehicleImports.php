@@ -36,6 +36,16 @@
  * rather than a hardcoded literal, so the value can never drift out of
  * sync with what getSourceName() actually returns.
  */
+/**
+ * Photos an imported car keeps when the brand's own photo addresses are used (Westvaal, Hatfield). Sfiso, 5 Dec 2026:
+ * "up to 30 for imports" (brands often have 15–30 photos a car, and they stay on the brand's servers, so they cost
+ * SalesDesk no storage). Hand uploads and re-hosted CSV photos keep platform_config.max_images_per_car (10).
+ * Motus keeps every photo its showroom lists.
+ */
+if (!defined('SD_IMPORT_MAX_PHOTOS')) {
+    define('SD_IMPORT_MAX_PHOTOS', 30);
+}
+
 trait PersistsVehicleImports
 {
     /**

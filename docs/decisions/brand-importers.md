@@ -13,7 +13,9 @@ Decided with Sfiso, 29 Nov 2026. Code: `includes/imports.php` (the list and the 
   come for free. A brand needing its own stored data gets one migration.
 - **Same rules for every brand importer:** commission is set once, on a car's first import (re-imports never change
   it); cars that leave the source are marked **sold**, never deleted, and a car the dealership paused stays paused;
-  photos are the source's own addresses (not copied to our server).
+  photos are the source's own addresses (not copied to our server). **Imported cars keep up to 30 photos** (Sfiso,
+  5 Dec 2026; `SD_IMPORT_MAX_PHOTOS`): brands often have 15–30 a car and they cost SalesDesk no storage. Hand uploads
+  stay at the platform's 10 (`max_images_per_car`). Motus keeps every photo its showroom lists.
 - **Website import is retired** (hidden; delete later, see `open-items.md`).
 
 ## Motus (0029)
@@ -185,6 +187,9 @@ The service also returns Hatfield's cost price, trade-in ("stand-in") value, reg
 - **Descriptions:** Hatfield's comments, then its extras (as a list) unless the comments already list them. Sentences
   with a phone number, email, web address, "contact", "call us", "WhatsApp" are dropped, so enquiries come through the
   broker's desk.
+- **Cars with one photo are listed as they are** (Sfiso, 5 Dec 2026). Many Hatfield cars, mostly new cars at the GWM
+  Haval dealerships (Woodmead, Midrand, Sandton), have a single photo on Hatfield's own site (checked 5 Dec 2026);
+  the nightly refresh picks up more as Hatfield adds them.
 - Hatfield sometimes lists one vehicle twice under the same VIN (as new and as demo, at different prices). Both are
   listed, as on Hatfield's site.
 

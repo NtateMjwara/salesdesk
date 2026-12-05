@@ -173,7 +173,7 @@ class HatfieldImporter implements InventoryImporterInterface
         $description = trim(implode("\n\n", array_filter([$comments, self::extrasText($rawRow['extras'] ?? null, $comments)])));
         $images = json_decode((string) ($rawRow['image_urls'] ?? '[]'), true) ?: [];
         $images = array_slice(array_values(array_filter($images, static fn($u) => is_string($u) && str_starts_with($u, SD_HATFIELD_PHOTO_HOST))),
-            0, max(1, getPlatformConfigInt('max_images_per_car', 10)));
+            0, SD_IMPORT_MAX_PHOTOS);   // up to 30 (Sfiso, 5 Dec 2026)
 
         $transRaw = strtolower((string) ($rawRow['transmission'] ?? ''));
         $trans = match (true) {

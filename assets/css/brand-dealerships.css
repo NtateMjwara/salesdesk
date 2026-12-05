@@ -1,4 +1,5 @@
-/* SalesDesk: Admin → Hatfield dealerships. Loaded by app/admin/hatfield-dealerships.php (0046). */
+/* SalesDesk: Admin → Hatfield dealerships and CFAO dealerships (brand importer set-up pages). Loaded by
+   app/admin/hatfield-dealerships.php (0046) and app/admin/cfao-dealerships.php (0047). */
 
 .hfd-table td { vertical-align: top; }
 .hfd-pick { width: 56px; text-align: center; }

@@ -52,6 +52,7 @@ const SD_MIGRATIONS = [
     '0044_vehicle_detail_columns.sql'       => 'Vehicle details and import columns that no earlier migration file creates (already on the live database: changes nothing there)',
     '0045_westvaal_dealer_branches.sql'     => 'One Westvaal dealership per town: a dealership can hold several Westvaal branches (its departments); keeps each dealership\'s current branch',
     '0046_hatfield_stock.sql'               => 'Hatfield import: the nightly copy of Hatfield Motor Group\'s new, used and demo stock, and a separate commission for new cars',
+    '0047_cfao_stock.sql'                   => 'CFAO import: the nightly copy of CFAO Mobility\'s new, used and demo cars, read from their car pages (dealerships start offline)',
 ];
 
 /**

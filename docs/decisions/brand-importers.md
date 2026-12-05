@@ -1,4 +1,4 @@
-# Brand importers (Motus, Westvaal, Hatfield; CFAO decided, waiting on CFAO)
+# Brand importers (Motus, Westvaal, Hatfield, CFAO)
 
 Decided with Sfiso, 29 Nov 2026. Code: `includes/imports.php` (the list and the switches), one importer class each in
 `includes/importers/`, one page each in `app/dealer/import-<key>.php` and `app/exec/import-<key>.php`.
@@ -200,7 +200,7 @@ The service also returns Hatfield's cost price, trade-in ("stand-in") value, reg
   against for now: one account each).
 - The contact-page address list is a snapshot (4 Dec 2026): refresh it if Hatfield opens or moves dealerships.
 
-## CFAO Mobility (decided 5 Dec 2026; not built: waiting on CFAO)
+## CFAO Mobility (0047, 5 Dec 2026; built, offline until Sfiso has spoken to CFAO)
 
 Sfiso: "Let's look at integrating CFAO (https://www.cfaomobility.co.za/)."
 
@@ -221,7 +221,9 @@ Hatfield and Westvaal had nothing like it.
 
 **Decided with Sfiso (5 Dec 2026):**
 
-- **Ask CFAO first** (permission to read the stock from their website, or a stock feed) before importing anything.
+- ~~Ask CFAO first~~ (first answer). Then, the same day: **"Build it anyway, we will keep the cars offline, and only go
+  live after communicating with CFAO."** So it's built, and every CFAO dealership is created offline (the admin page
+  has no "live straight away" option); Sfiso brings them online after speaking to CFAO.
 - **Stock: cars and bakkies, new, used and demo.** Motorbikes and trucks left out.
 - **One SalesDesk dealership per CFAO brand branch** (about 213), like Hatfield, not one per site.
 - **Same rules as Hatfield:** each dealership its own business account; two commissions typed in per dealership (new
@@ -229,6 +231,36 @@ Hatfield and Westvaal had nothing like it.
 - Not to be stored (as with Hatfield): registration numbers, the dealerships' phone numbers, CFAO's AI "market
   analysis". Use the original photos, not CFAO's AI-edited versions.
 
-**How it would be built** (once CFAO agrees): like Hatfield (`includes/cfao.php`, a `cfao_stock` copy, a nightly job
-that reads the sitemaps and only the car pages changed since the last read, Admin → Dealerships → CFAO dealerships,
-dealer and exec Import pages), unless CFAO provides a feed, which would replace the page reading.
+**How it's built (0047):**
+
+- `cron/cfao-nightly.php` (job `cfao_nightly`, daily 23:10, `includes/cfao.php`). Each run reads the sitemap index and
+  the 5 vehicle sitemaps (only `/used-cars/` pages: cars and bakkies; the bike and truck sitemaps' pages are skipped),
+  then the car pages that are new, changed since last read (the sitemap's last-changed date is newer) or not read for
+  14 days, one at a time with a 1-second pause, until its time is up (~40 minutes of reading on the server's cron, about
+  1 100 pages; the rest carry over). Then it refreshes every dealership with CFAO switched on. The first complete read
+  (~6 100 pages) takes about 5–6 nights; Run now in Scheduled jobs speeds it up. Reads logged in `cfao_crawls`.
+- `cfao_stock` is keyed by the **stock number at the end of the car's address** (unique across all 6 127 on 5 Dec 2026),
+  which stays the same when CFAO changes the make, model or year in the address. A car is gone after **two complete
+  sitemap reads** without it, or when its page answers not found and the sitemaps no longer list it. Only cars whose
+  page is read, with vehicle type Car or LCV, are imported.
+- **The page parser** (`sdCfaoParseCarPage`) reads the car record from the page's embedded Next.js data (`{"id":…,
+  "stockNumber":…}`), and the description from its schema.org Car. CFAO sends some yes/no fields as the text
+  "True"/"False" (`sdCfaoYes`): reading "False" as yes wiped prices before this was handled.
+- **Photos:** the original photos (`images[].url`), never CFAO's AI-edited `processedUrl`. Toyota cars' originals are on
+  Toyota's stock server (`fileone.e-toyota.co.za`), the rest on CFAO's CloudFront; both serve photos to other sites
+  (checked 5 Dec 2026). Up to 30 a car. They're full size (0.7–1.4 MB), see Open.
+- **Admin → Dealerships → CFAO dealerships** (`app/admin/cfao-dealerships.php`, `includes/cfao_dealerships.php`): as for
+  Hatfield (new / same name / linked; both commissions per branch; "same amounts for several"), but always offline.
+  Branches appear as their cars are read. Addresses and map positions come from the car pages (no separate list): CFAO's
+  "1 Voortrekker Rd, Bellville, Cape Town, 7535" with city Bellville is stored as street, suburb Bellville, city Cape Town.
+- `cars.source_external_id = '<stock key>:<branch id>'` (a car that moves branch is sold at the first and listed afresh
+  at the second). The dealer and exec Import page (`/app/dealer/import-cfao`, `/app/exec/import-cfao`) picks the branch
+  and both commissions. Descriptions go through the shared `CleansSourceText` (also Hatfield's), then CFAO's feature list.
+
+**Open:**
+
+- Speak to CFAO, then bring the dealerships online (one at a time or all, on the CFAO dealerships page). If CFAO sends a
+  feed, switch the nightly job to it.
+- CFAO's photos are full size (0.7–1.4 MB each) and shown as they are, card grids included (imports keep full size). If
+  browse pages with many CFAO cars feel slow, make card-size copies of imported photos too.
+- Motorbikes and trucks are left out (decided); `vehicle_type` is stored, so they could be added later.

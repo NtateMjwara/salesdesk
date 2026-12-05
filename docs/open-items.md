@@ -131,9 +131,13 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
       agreement with Hatfield. The server must be able to reach `engineapi.e5.ix.co.za` (the job's log says so if not).
 - [ ] **Hatfield: ask for a stock feed** (or iX's permission) once they're a customer. Today it reads the stock service
       their website uses (Sfiso, 4 Dec 2026). See `decisions/brand-importers.md`.
-- [ ] **CFAO Mobility (decided 5 Dec 2026, not built):** Sfiso to ask CFAO for permission to list their stock from
-      their website, or for a stock feed. Their robots.txt reserves rights against wholesale copying, so nothing is
-      imported until they agree. Then build it as in `decisions/brand-importers.md` ("CFAO Mobility").
+- [ ] **CFAO import go-live (0047, 5 Dec 2026):** upload the files, run **0047** in Admin → Database updates, add the
+      `cfao-nightly.php` cron line from Admin → Scheduled jobs (daily 23:10). The first complete read of CFAO's ~6 100
+      car pages takes about 5–6 nights (press Run now on "CFAO stock" during the day to speed it up). Branches appear in
+      Admin → Dealerships → CFAO dealerships as their cars are read: type both commissions and Add (always offline).
+      Bring them online only after speaking to CFAO (their robots.txt reserves their rights against wholesale copying).
+      The server must reach `www.cfaomobility.co.za`.
+- [ ] **CFAO: speak to CFAO** about listing their stock, or ask for a feed. See `decisions/brand-importers.md`.
 - [ ] **Westvaal: ask for a stock feed** once they're a customer (Keyloop already feeds cars.co.za / AutoTrader). Today
       it reads their public pages (Sfiso, 29 Nov 2026). See `decisions/brand-importers.md`.
 

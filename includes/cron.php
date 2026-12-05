@@ -95,6 +95,17 @@ const SD_CRON_JOBS = [
         'log'    => 'hatfield-nightly.log',
         'long'   => true,
     ],
+    'cfao_nightly' => [
+        'label'  => 'CFAO stock (nightly)',
+        'what'   => 'Reads CFAO Mobility\'s vehicle sitemaps and the car pages that are new or changed (one at a time, up to about 55 minutes; the first complete read takes several nights), then refreshes every dealership with CFAO import switched on: new cars added, prices updated, cars gone from the site marked sold.',
+        'script' => 'cron/cfao-nightly.php',
+        'cron'   => '10 23 * * *',
+        'when'   => 'Daily at 23:10',
+        'every'  => 1440,
+        'lock'   => 'sd_cron_cfao_nightly',
+        'log'    => 'cfao-nightly.log',
+        'long'   => true,
+    ],
     'broker_stock_weekly' => [
         'label'  => 'Broker stock email (weekly)',
         'what'   => 'Emails each broker the new cars of the past week at the dealerships they work with, and how many desk cars sold. Hourly on Mondays from 07:00: waits while an import is still running, sends up to 150 per run, and never emails a broker twice in a week.',
@@ -206,6 +217,9 @@ function sdCronJobWork(string $job, string $operator): array
         case 'hatfield_nightly':
             require_once $inc . '/hatfield.php';
             return sdHatfieldNightlyRun($operator);
+        case 'cfao_nightly':
+            require_once $inc . '/cfao.php';
+            return sdCfaoNightlyRun($operator);
         case 'broker_stock_weekly':
             require_once $inc . '/stock_digest.php';
             return sdStockDigestRun($operator);

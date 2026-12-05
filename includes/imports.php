@@ -4,7 +4,7 @@
  *
  * Import in the dealer menu opens a hub (app/dealer/import.php). It lists:
  *   • general importers, open to every dealership (today: CSV);
- *   • brand importers, which only work for one brand's dealer platform (today: Motus, Westvaal and Hatfield). A superadmin
+ *   • brand importers, which only work for one brand's dealer platform (today: Motus, Westvaal, Hatfield and CFAO). A superadmin
  *     switches each one on per dealership in Admin → Dealership → Platform controls (table
  *     dealer_importers). Verified sales execs at that dealership get the brand importers too (decided by
  *     Sfiso, 29 Nov 2026: execs get Motus only, not CSV). The principal is told about every exec import,
@@ -75,6 +75,16 @@ const SD_IMPORTERS = [
         'scope'        => 'brand',
         'source'       => 'Your dealership’s stock on hatfieldgroup.co.za (Hatfield Motor Group)',
         'source_label' => 'the Hatfield Motor Group website',
+    ],
+    'cfao' => [
+        'label'        => 'CFAO',
+        'short'        => 'Bring in your branch’s new, used and demo cars from cfaomobility.co.za. Kept up to date every night.',
+        'icon'         => 'fa-solid fa-car-side',
+        'page'         => '/app/dealer/import-cfao',
+        'exec_page'    => '/app/exec/import-cfao',
+        'scope'        => 'brand',
+        'source'       => 'Your branch’s cars and bakkies on cfaomobility.co.za (CFAO Mobility)',
+        'source_label' => 'the CFAO Mobility website',
     ],
 ];
 

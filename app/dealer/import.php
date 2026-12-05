@@ -69,7 +69,7 @@ require __DIR__ . '/../../views/partials/dealer-listings-paused.php';
 <?php else: ?>
 <p class="imp-note">
   <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
-  Some brands run their own dealer websites, like Motus, Westvaal and Hatfield. SalesDesk can switch on an importer for your brand’s platform,
+  Some brands run their own dealer websites, like Motus, Westvaal, Hatfield and CFAO. SalesDesk can switch on an importer for your brand’s platform,
   so your stock comes straight from there. Ask us if your dealership should have one.
 </p>
 <?php endif; ?>

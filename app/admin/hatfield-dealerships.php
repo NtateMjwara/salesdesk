@@ -121,7 +121,7 @@ $typeSel = static function (string $name, string $label) use ($posted): string {
 };
 
 $pageTitle  = 'Hatfield dealerships | Admin';
-$pageStyles = ['/assets/css/admin.css', '/assets/css/hatfield-dealerships.css'];
+$pageStyles = ['/assets/css/admin.css', '/assets/css/brand-dealerships.css'];
 ob_start();
 ?>
 <?= sdUiPageHeader('Hatfield dealerships', 'Hatfield Motor Group’s dealerships on SalesDesk: each its own dealership and business account, run by SalesDesk until a dealer principal joins.', '', '/app/admin/dealerships', 'Dealerships') ?>

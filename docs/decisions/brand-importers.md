@@ -1,4 +1,4 @@
-# Brand importers (Motus, Westvaal, Hatfield)
+# Brand importers (Motus, Westvaal, Hatfield; CFAO decided, waiting on CFAO)
 
 Decided with Sfiso, 29 Nov 2026. Code: `includes/imports.php` (the list and the switches), one importer class each in
 `includes/importers/`, one page each in `app/dealer/import-<key>.php` and `app/exec/import-<key>.php`.
@@ -199,3 +199,36 @@ The service also returns Hatfield's cost price, trade-in ("stand-in") value, reg
 - Whether Hatfield's dealerships should later be grouped under one Hatfield Motor Group business account (decided
   against for now: one account each).
 - The contact-page address list is a snapshot (4 Dec 2026): refresh it if Hatfield opens or moves dealerships.
+
+## CFAO Mobility (decided 5 Dec 2026; not built: waiting on CFAO)
+
+Sfiso: "Let's look at integrating CFAO (https://www.cfaomobility.co.za/)."
+
+How the site works (checked 5 Dec 2026): a Next.js site. About **6 100 vehicles** (5 941 cars and bakkies, 137
+motorbikes, 49 trucks; in a sample of 40 car pages about 40% used, 40% new, 20% demo) at **213 brand branches on 157
+sites** (32 sites hold several brands, e.g. CFAO Randfontein: Ford, Chery, GWM, Mahindra, Tank, WEY). Listing and
+find-a-dealer pages load their data from CFAO's API, which robots.txt closes to automated visitors (`Disallow:
+/api/`). Open to them: the **sitemaps** (`/sitemap/vehicles/1–5.xml`: every car page, each with a real last-changed
+date; `/sitemap/dealers.xml`: 214 dealer pages) and **each car page**, whose embedded data has the VIN, stock number,
+new/used/demo, price, mileage, specs, features, ~20 photos (CloudFront, an original and an AI-edited "showroom"
+version) and its branch (name, code, address, map position). Each dealer page has its address and map position
+(schema.org AutoDealer). A car page is ~85 KB compressed: a first full read is ~6 100 pages (~5 hours at a polite
+pace, so over the first 5–6 nights), then only cars changed that day (~25 minutes a night).
+
+**robots.txt also carries a rights reservation:** `Content-Signal: search=yes, ai-train=no, use=reference` ("AI systems
+may reference, not ingest wholesale"), stated as a text-and-data-mining opt-out under EU Directive 2019/790 Article 4.
+Hatfield and Westvaal had nothing like it.
+
+**Decided with Sfiso (5 Dec 2026):**
+
+- **Ask CFAO first** (permission to read the stock from their website, or a stock feed) before importing anything.
+- **Stock: cars and bakkies, new, used and demo.** Motorbikes and trucks left out.
+- **One SalesDesk dealership per CFAO brand branch** (about 213), like Hatfield, not one per site.
+- **Same rules as Hatfield:** each dealership its own business account; two commissions typed in per dealership (new
+  cars; used and demo cars), no default; offline until there's an agreement.
+- Not to be stored (as with Hatfield): registration numbers, the dealerships' phone numbers, CFAO's AI "market
+  analysis". Use the original photos, not CFAO's AI-edited versions.
+
+**How it would be built** (once CFAO agrees): like Hatfield (`includes/cfao.php`, a `cfao_stock` copy, a nightly job
+that reads the sitemaps and only the car pages changed since the last read, Admin → Dealerships → CFAO dealerships,
+dealer and exec Import pages), unless CFAO provides a feed, which would replace the page reading.

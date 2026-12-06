@@ -364,6 +364,11 @@ Azure photo store and only open with the signed token in their address (one toke
 - Dealer and exec Import page (`/app/dealer/import-motus`, `/app/exec/import-motus`, `views/partials/import/motus-page.php`):
   pick the Motus Select dealership and the two commissions. Before 0049 has run it shows the old showroom form.
 - Features are added to the description as a list. Descriptions go through the shared `CleansSourceText`.
+- **Cars short of photos** (6 Dec 2026, after Sfiso saw getWorth cars with none or one): about 3% of Motus Select cars
+  have no photos on Motus Select itself (its page shows a placeholder), mostly getWorth and some Motus Ford George demo
+  bakkies, and getWorth often lists a car before its photos are up. A car with fewer than 3 photos
+  (`SD_MS_FEW_PHOTOS`) is re-read every night, ahead of everything else, until its photos arrive; the next refresh then
+  updates the listed car. Such cars are listed as they are, as for Hatfield.
 
 **Open:**
 

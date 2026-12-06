@@ -106,6 +106,17 @@ const SD_CRON_JOBS = [
         'log'    => 'cfao-nightly.log',
         'long'   => true,
     ],
+    'ntt_nightly' => [
+        'label'  => 'NTT stock (nightly)',
+        'what'   => 'Reads NTT Motor Group\'s car list (WordPress\'s public feed) and the car pages that are new or changed (one at a time, up to about 55 minutes; the first complete read takes a couple of nights) and their dealerships\' addresses, then refreshes every dealership with NTT import switched on: new cars added, prices updated, cars gone from the site marked sold.',
+        'script' => 'cron/ntt-nightly.php',
+        'cron'   => '40 21 * * *',
+        'when'   => 'Daily at 21:40',
+        'every'  => 1440,
+        'lock'   => 'sd_cron_ntt_nightly',
+        'log'    => 'ntt-nightly.log',
+        'long'   => true,
+    ],
     'broker_stock_weekly' => [
         'label'  => 'Broker stock email (weekly)',
         'what'   => 'Emails each broker the new cars of the past week at the dealerships they work with, and how many desk cars sold. Hourly on Mondays from 07:00: waits while an import is still running, sends up to 150 per run, and never emails a broker twice in a week.',
@@ -220,6 +231,9 @@ function sdCronJobWork(string $job, string $operator): array
         case 'cfao_nightly':
             require_once $inc . '/cfao.php';
             return sdCfaoNightlyRun($operator);
+        case 'ntt_nightly':
+            require_once $inc . '/ntt.php';
+            return sdNttNightlyRun($operator);
         case 'broker_stock_weekly':
             require_once $inc . '/stock_digest.php';
             return sdStockDigestRun($operator);

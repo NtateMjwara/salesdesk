@@ -137,6 +137,11 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
       Admin → Dealerships → CFAO dealerships as their cars are read: type both commissions and Add (always offline).
       Bring them online only after speaking to CFAO (their robots.txt reserves their rights against wholesale copying).
       The server must reach `www.cfaomobility.co.za`.
+- [ ] **NTT import go-live (0048, 6 Dec 2026):** upload the files, run **0048** in Admin → Database updates, add the
+      `ntt-nightly.php` cron line from Admin → Scheduled jobs (daily 21:40). The first complete read of NTT's ~2 400 car
+      pages takes 2–3 nights (Run now on "NTT stock" speeds it up). Then Admin → Dealerships → NTT dealerships: type both
+      commissions for each and Add (offline by default). Bring them online once there's an agreement with NTT. The server
+      must reach `www.nttgroup.co.za`.
 - [ ] **CFAO: speak to CFAO** about listing their stock, or ask for a feed. See `decisions/brand-importers.md`.
 - [ ] **Westvaal: ask for a stock feed** once they're a customer (Keyloop already feeds cars.co.za / AutoTrader). Today
       it reads their public pages (Sfiso, 29 Nov 2026). See `decisions/brand-importers.md`.

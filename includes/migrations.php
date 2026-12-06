@@ -53,6 +53,7 @@ const SD_MIGRATIONS = [
     '0045_westvaal_dealer_branches.sql'     => 'One Westvaal dealership per town: a dealership can hold several Westvaal branches (its departments); keeps each dealership\'s current branch',
     '0046_hatfield_stock.sql'               => 'Hatfield import: the nightly copy of Hatfield Motor Group\'s new, used and demo stock, and a separate commission for new cars',
     '0047_cfao_stock.sql'                   => 'CFAO import: the nightly copy of CFAO Mobility\'s new, used and demo cars, read from their car pages (dealerships start offline)',
+    '0048_ntt_stock.sql'                    => 'NTT import: the nightly copy of NTT Motor Group\'s new, used and demo cars, and their dealerships\' addresses',
 ];
 
 /**

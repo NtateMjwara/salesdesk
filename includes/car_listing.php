@@ -362,6 +362,7 @@ function sdCarSourceLabel(string $source): string
         str_starts_with($source, 'westvaal') => 'the Westvaal stock feed',
         str_starts_with($source, 'hatfield') => 'the Hatfield stock feed',
         str_starts_with($source, 'cfao')     => 'the CFAO stock feed',
+        str_starts_with($source, 'ntt')      => 'the NTT stock feed',
         default                              => 'your stock feed',
     };
 }

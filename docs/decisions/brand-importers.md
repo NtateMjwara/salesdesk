@@ -1,4 +1,4 @@
-# Brand importers (Motus, Westvaal, Hatfield, CFAO)
+# Brand importers (Motus, Westvaal, Hatfield, CFAO, NTT)
 
 Decided with Sfiso, 29 Nov 2026. Code: `includes/imports.php` (the list and the switches), one importer class each in
 `includes/importers/`, one page each in `app/dealer/import-<key>.php` and `app/exec/import-<key>.php`.
@@ -264,3 +264,51 @@ Hatfield and Westvaal had nothing like it.
 - CFAO's photos are full size (0.7–1.4 MB each) and shown as they are, card grids included (imports keep full size). If
   browse pages with many CFAO cars feel slow, make card-size copies of imported photos too.
 - Motorbikes and trucks are left out (decided); `vehicle_type` is stored, so they could be added later.
+
+## NTT Motor Group (0048, 6 Dec 2026)
+
+Sfiso: "We can move on to NTT Group now."
+
+How the site works (checked 6 Dec 2026): NTT Motor Group's group site, www.nttgroup.co.za, is WordPress (a theme by
+webeng). Its robots.txt allows everything and has no rights notice. About **2 384 cars** (955 used, 768 demo, 661 new) at
+**61 dealerships with stock**, all in South Africa (64 listed; NTT's Botswana and Eswatini sites are separate and left
+out): mostly single-brand (Toyota, VW, Nissan, Isuzu, BYD, Suzuki, Ford, Audi), a few combined ("NTT Mahindra and Suzuki
+Mokopane") and two used-car outlets ("NTT Pre-Owned Plus"). WordPress's standard public feed lists every car with its
+dealership, condition and last change (`/wp-json/wp/v2/used-cars`, 100 a request) and the dealerships
+(`/wp/v2/dealer`, `/wp/v2/dealerships`). Each car page has the price, mileage (schema.org Car), the specifications table,
+the "Detailed specifications" text and ~12 photos; each dealership page its address and map position (schema.org
+AutomotiveBusiness). NTT's own endpoint `/wp-json/webeng/v1/used-car/{stockno}` needs an API key: never used. No VINs on
+the pages.
+
+**Decided with Sfiso (6 Dec 2026):** build it now (as Hatfield: ask for a feed once they're a customer); new, used and
+demo; one SalesDesk dealership per NTT dealership, each with its own business account; two commissions typed in per
+dealership (new; used and demo) with no default; offline by default until there's an agreement (the admin page offers
+"Live straight away", as Hatfield's does).
+
+**How it's built (0048):**
+
+- `cron/ntt-nightly.php` (job `ntt_nightly`, daily 21:40, `includes/ntt.php`). Each run reads the condition and dealer
+  terms, the dealership pages' list and the car list from WordPress's feed (~30 requests), then the car pages that are
+  new, changed (the feed's `modified_gmt` is newer than when the page was last read) or not read for 14 days, one at a
+  time with a 1-second pause, until its time is up (~1 100 pages; the first complete read of ~2 400 takes 2–3 nights),
+  then dealership addresses not read for 30 days. Then it refreshes every dealership with NTT switched on.
+- `ntt_stock` is keyed by **NTT's stock number** (the end of the car's address, e.g. `16viv00004`); `ntt_dealers` holds
+  each dealership's name and address. The car's condition comes from the feed (the page only knows new or used, not
+  demo). A car is gone after two complete car-list reads without it.
+- **Photos:** NTT's pages show them through `images.webeng.co`, whose address carries the original's address; SalesDesk
+  uses the original on `services.nttgroup.co.za` (only this car's photos, by stock number; ~115 KB each). Up to 30.
+- **Admin → Dealerships → NTT dealerships** (`app/admin/ntt-dealerships.php`, `includes/ntt_dealerships.php`): as for
+  Hatfield (new / same name / linked; both commissions; "same amounts for several"; offline or live, offline by default).
+  Addresses from the dealership pages ("Cnr Crown & General Street, Barberton, 1300, Mpumalanga" → street, town, postal
+  code, province, map position).
+- `cars.source_external_id = '<stock number>:<dealer term id>'`; `dealer_stock_no` = NTT's stock number (no VIN). The
+  dealer and exec Import page: `/app/dealer/import-ntt`, `/app/exec/import-ntt`. Descriptions go through the shared
+  `CleansSourceText`; "the price advertised is only valid for in-house finance transactions" stays (buyers should know).
+- Body types: NTT writes "Cross Over 5-door 4X2", "Double Cab 0-door"; the part before the door count is kept and the
+  vehicle names map it (Crossover, Bakkie).
+
+**Open:**
+
+- NTT abbreviates some model names ("L/CRUISER FJ" for Land Cruiser FJ). Add the spellings in Admin → Vehicle names as
+  they show up.
+- Ask NTT for a stock feed once they're a customer (their webeng platform has one behind an API key).

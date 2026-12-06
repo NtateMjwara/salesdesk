@@ -1,4 +1,4 @@
-# Brand importers (Motus Select, Westvaal, Hatfield, CFAO, NTT)
+# Brand importers (Motus Select, Westvaal, Hatfield, CFAO, NTT, CMH)
 
 Decided with Sfiso, 29 Nov 2026. Code: `includes/imports.php` (the list and the switches), one importer class each in
 `includes/importers/`, one page each in `app/dealer/import-<key>.php` and `app/exec/import-<key>.php`.
@@ -381,3 +381,56 @@ Azure photo store and only open with the signed token in their address (one toke
 - The photo token is valid until 31 Dec 2026 as seen today. The job picks up a new one automatically; if Motus moves to
   per-photo tokens, the photos would need copying instead.
 - Ask Motus for a stock feed once they're a customer.
+
+## CMH Group (0050, 6 Dec 2026)
+
+Sfiso: "Let's move on to integrating CMH Group."
+
+How the site works (checked 6 Dec 2026): CMH Group's site, cmh.co.za ("CMH Pre-Owned Cars"), is WordPress with
+WooCommerce, and its robots.txt allows the car pages. About **1 886 cars**, all used and demo (one marked new), at **32
+CMH dealerships with stock** in Gauteng and KwaZulu-Natal (Ford/Kempster Ford, Honda, Nissan, Mazda, Haval, Toyota,
+Volvo, Jaguar Land Rover, Isuzu, Suzuki, Jeep, Mitsubishi and a multi-franchise site). New cars are only on CMH's
+separate brand websites (cmhford.co.za, cmhfoton.co.za, …), each built differently. WordPress's public feed lists every
+car with its dealership, CMH's label, province and last change; WooCommerce's public store feed gives every car's price
+and stock code; each car page has make, model, year, mileage, a specifications list, the description and ~10–20 photos,
+which are on **CarShopHub** (www.carshophub.co.za), the stock service CMH uses (it already sends CMH's stock out as a
+feed). The dealers' addresses are in a script on the "Find a dealer" page. No VIN or colour on the pages.
+
+**Decided with Sfiso (6 Dec 2026):** build it now from the public site (ask CMH for a CarShopHub feed once they're a
+customer); used and demo cars only (new cars from the brand sites could be a later step); same as NTT: one SalesDesk
+dealership per CMH dealership, each with its own business account; two commissions typed in per dealership (new; used
+and demo) with no default; offline by default with a "Live straight away" choice.
+
+**How it's built (0050):**
+
+- `cron/cmh-nightly.php` (job `cmh_nightly`, daily 22:20, `includes/cmh.php`). Each run reads the dealers and the car
+  list from WordPress's feed (~20 requests) and **every car's price from the store feed (~19 requests), so prices are
+  never more than a day old**; then the car pages that are new, changed (the feed's `modified_gmt` is newer than when the
+  page was last read) or not read for 14 days, one at a time with a 1-second pause, until its time is up (pages are big,
+  ~4 seconds each: the first complete read of ~1 900 takes two or three nights); and the dealer list's addresses every
+  30 days. Then it refreshes every dealership with CMH switched on. A car is gone after two complete car-list reads
+  without it.
+- `cmh_stock` is keyed by **CMH's stock code** (the car's SKU, the end of its address, e.g. `10bmdemu04555`);
+  `cars.source_external_id = '<stock code>:<dealer term id>'`, `dealer_stock_no` = the stock code.
+- **Used or demo:** CMH's own labels mix them ("retail" holds both). `special-demo` is demo; `used-special` and
+  `retail-2` are used; `special-new` is new; anything else is **demo when it has at most 15 000 km and is no more than a
+  year old**, else used (`sdCmhCondition()`, `SD_CMH_DEMO_MAX_KM`).
+- **Photos:** CarShopHub's addresses, from the page's main gallery (the thumbnail strip can hold broken ones), in CMH's
+  order, except that "extras" banners (a photo with CMH's branding and a list of fitted extras) go last so a plain photo
+  leads. Up to 30.
+- **Addresses:** matched from CMH's dealer list by name, ignoring "Kempster" and "and", else by brand and the town in
+  the address ("CMH Ford Gezina" is "CMH Kempster Ford Pretoria North, 610 Steve Biko Road, Gezina"). The province comes
+  from CMH's cars (the dealer list has at least one wrong). Not on the list (6 Dec 2026): CMH Ford Steyns, CMH Multi
+  Franchise Pinetown, CMH Jaguar and Land Rover Menlyn: add those on the dealership.
+- **Admin → Dealerships → CMH dealerships** (`app/admin/cmh-dealerships.php`, `includes/cmh_dealerships.php`): as for
+  NTT (new / same name / linked; both commissions; "same amounts for several"; offline or live, offline by default;
+  Bring online / Bring offline). Dealer and exec Import page: `/app/dealer/import-cmh`, `/app/exec/import-cmh`.
+- The specifications list's equipment (Navigation, Park Distance Control, …) is added to the description as "Features";
+  descriptions go through the shared `CleansSourceText`. "**SUBJECT TO FINANCE THROUGH FORD CREDIT …**" notes stay
+  (buyers should know). "4×4" is written "4x4".
+
+**Open:**
+
+- Ask CMH for a CarShopHub stock feed once they're a customer, and switch the nightly job to it.
+- New cars: only on CMH's brand websites; a later step if Sfiso wants them.
+- Some CMH dealerships list other brands' used cars (e.g. Mitsubishis at CMH Honda The Glen); that's how CMH lists them.

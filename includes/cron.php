@@ -117,6 +117,17 @@ const SD_CRON_JOBS = [
         'log'    => 'ntt-nightly.log',
         'long'   => true,
     ],
+    'cmh_nightly' => [
+        'label'  => 'CMH stock (nightly)',
+        'what'   => 'Reads CMH Group\'s car list and every car\'s current price (WordPress\'s and WooCommerce\'s public feeds, about 40 requests), the car pages that are new or changed (one at a time, up to about 55 minutes; the first complete read of ~1 900 pages takes two or three nights) and the dealer list\'s addresses, then refreshes every dealership with CMH import switched on: new cars added, prices updated, cars gone from the site marked sold.',
+        'script' => 'cron/cmh-nightly.php',
+        'cron'   => '20 22 * * *',
+        'when'   => 'Daily at 22:20',
+        'every'  => 1440,
+        'lock'   => 'sd_cron_cmh_nightly',
+        'log'    => 'cmh-nightly.log',
+        'long'   => true,
+    ],
     'broker_stock_weekly' => [
         'label'  => 'Broker stock email (weekly)',
         'what'   => 'Emails each broker the new cars of the past week at the dealerships they work with, and how many desk cars sold. Hourly on Mondays from 07:00: waits while an import is still running, sends up to 150 per run, and never emails a broker twice in a week.',
@@ -242,6 +253,9 @@ function sdCronJobWork(string $job, string $operator): array
         case 'ntt_nightly':
             require_once $inc . '/ntt.php';
             return sdNttNightlyRun($operator);
+        case 'cmh_nightly':
+            require_once $inc . '/cmh.php';
+            return sdCmhNightlyRun($operator);
         case 'broker_stock_weekly':
             require_once $inc . '/stock_digest.php';
             return sdStockDigestRun($operator);

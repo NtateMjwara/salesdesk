@@ -96,6 +96,16 @@ const SD_IMPORTERS = [
         'source'       => 'Your dealership’s stock on nttgroup.co.za (NTT Motor Group)',
         'source_label' => 'the NTT Motor Group website',
     ],
+    'cmh' => [
+        'label'        => 'CMH',
+        'short'        => 'Bring in your dealership’s used and demo cars from cmh.co.za. Kept up to date every night.',
+        'icon'         => 'fa-solid fa-car-side',
+        'page'         => '/app/dealer/import-cmh',
+        'exec_page'    => '/app/exec/import-cmh',
+        'scope'        => 'brand',
+        'source'       => 'Your dealership’s stock on cmh.co.za (CMH Group pre-owned cars)',
+        'source_label' => 'the CMH Group website',
+    ],
 ];
 
 /** Does dealer_importers exist (0029)? */

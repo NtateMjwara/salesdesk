@@ -114,6 +114,7 @@ widening the page.
 | `imports.php` | Which importers exist and who may use them: `SD_IMPORTERS`, brand importers per dealership (0029), exec access |
 | `westvaal.php` | Westvaal Motor Group: the nightly stock copy (0030), the branch list, the nightly refresh job |
 | `motus_select.php` | Motus Select: the nightly copy from Motus Select's vehicle sitemap and car pages (0049), the photo-token swap, linking old Motus dealerships by name, the nightly refresh job; `motus_select_dealerships.php` adds them as dealerships. `motus_weekly.php` is the old weekly showroom refresh, used only before 0049 |
+| `cmh.php` | CMH Group: the nightly copy from WordPress's and WooCommerce's public feeds and the car pages (0050), the dealer list's addresses, the nightly refresh job; `cmh_dealerships.php` adds them as dealerships |
 | `ntt.php` | NTT Motor Group: the nightly copy from WordPress's public feed and NTT's car pages (0048), dealership addresses, the nightly refresh job; `ntt_dealerships.php` adds them as dealerships |
 | `cfao.php` | CFAO Mobility: the nightly copy read from CFAO's vehicle sitemaps and car pages (0047), the branch list, the nightly refresh job; `cfao_dealerships.php` adds them as dealerships (always offline) |
 | `hatfield.php` | Hatfield Motor Group: the nightly stock copy from iX's stock service (0046), the dealership list, the nightly refresh job; `hatfield_dealerships.php` adds them as dealerships |
@@ -163,7 +164,7 @@ audited `cron.run_now`). Each job takes a MySQL `GET_LOCK` so runs never overlap
 skipped), and every run is recorded in `cron_runs` (0028; pruned after 90 days). The page shows the crontab lines for
 this server and warns when a job hasn't been started by cron within 2.5× its schedule.
 
-**Long jobs run in the background** (`'long' => true`: the Motus, Westvaal, Hatfield, CFAO and NTT nightly jobs; 30 Nov 2026). The host cuts web
+**Long jobs run in the background** (`'long' => true`: the Motus, Westvaal, Hatfield, CFAO, NTT and CMH nightly jobs; 30 Nov 2026). The host cuts web
 requests off after about a minute, so "Run now" for these doesn't run them inside the request. `sdCronStartBackground()`
 first starts the job's own `cron/` script as a separate command-line process (`exec`, `--run-now=<user id>`, recorded as
 that superadmin's Run now). If `exec` or a command-line PHP isn't available, `sdCronRunDetached()` answers the browser
@@ -223,6 +224,12 @@ from WordPress's public feed, then the car pages that are new or changed and dea
 `ntt_dealers` (0048; logged in `ntt_crawls`), then re-imports every dealership with NTT switched on from its NTT
 dealership (`ntt_dealer_branches`) and its two commissions. A car counts as gone after two complete car-list reads
 without it.
+
+`cron/cmh-nightly.php` (daily 22:20): `sdCmhNightlyRun()` in `includes/cmh.php`. It reads CMH Group's dealers and car
+list from WordPress's public feed and every car's price from WooCommerce's store feed, then the car pages that are new
+or changed and, every 30 days, the dealer list's addresses, into `cmh_stock` and `cmh_dealers` (0050; logged in
+`cmh_crawls`), then re-imports every dealership with CMH switched on from its CMH dealership (`cmh_dealer_branches`) and
+its two commissions. A car counts as gone after two complete car-list reads without it.
 
 `cron/car-thumbs.php` (daily 03:50, job `photo_thumbs`, Dec 2026): `sdCarThumbsBackfill()` in `includes/car_thumbs.php`
 makes the 640 px WebP card copy (`/uploads/cars/thumbs/<name>.webp`) of every hand-uploaded photo that hasn't one yet.

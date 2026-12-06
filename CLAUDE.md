@@ -55,7 +55,7 @@ c/                    legacy /c/ redirect shims only
 - `php -S` ignores `.htaccess`, so clean URLs and desk slugs won't route. Test through Apache (or a local
   Apache/MariaDB container) when routing matters.
 - Cron: `php cron/crm-alerts.php` (every 15 minutes), `billing-daily.php` (daily 02:15), `nudge-check.php` (daily
-  08:00), `popia-scrub.php` (Sundays 02:00), `motus-nightly.php` (daily 04:10), `westvaal-nightly.php` (daily 01:30), `broker-stock-weekly.php` (Mondays hourly 07:00–17:00), `car-requests.php` (daily 07:40), `reach-nightly.php` (daily 03:20), `pushes-hourly.php` (hourly at :07), `push-payouts-monthly.php` (1st of the month, 05:40), `car-thumbs.php` (daily 03:50), `hatfield-nightly.php` (daily 00:50), `cfao-nightly.php` (daily 23:10), `ntt-nightly.php` (daily 21:40). All run through `includes/cron.php`; Admin → Scheduled jobs shows their runs,
+  08:00), `popia-scrub.php` (Sundays 02:00), `motus-nightly.php` (daily 04:10), `westvaal-nightly.php` (daily 01:30), `broker-stock-weekly.php` (Mondays hourly 07:00–17:00), `car-requests.php` (daily 07:40), `reach-nightly.php` (daily 03:20), `pushes-hourly.php` (hourly at :07), `push-payouts-monthly.php` (1st of the month, 05:40), `car-thumbs.php` (daily 03:50), `hatfield-nightly.php` (daily 00:50), `cfao-nightly.php` (daily 23:10), `ntt-nightly.php` (daily 21:40), `cmh-nightly.php` (daily 22:20). All run through `includes/cron.php`; Admin → Scheduled jobs shows their runs,
   the exact crontab lines, and has "Run now".
 
 ## Conventions (follow these)
@@ -152,8 +152,8 @@ c/                    legacy /c/ redirect shims only
 
 **Database**
 - New migration = `db/00NN_name.sql`, idempotent (safe to re-run). Register it in `SD_MIGRATIONS` in
-  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0049** (Motus
-  Select). The next new one is 0050.
+  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0050** (CMH
+  Group stock). The next new one is 0051.
 - Never drop tables holding real data without Sfiso's say-so. The October 2026 lean-up removed features but kept their tables.
 - Never run anything against production. Use a local copy.
 
@@ -225,7 +225,9 @@ created offline until Sfiso has spoken to CFAO; Admin → Dealerships → CFAO d
 dealership, offline until there's an agreement; Admin → Dealerships → NTT dealerships), **Motus from Motus Select** (0049,
 6 Dec 2026: replaces the showroom-address importer; used and demo cars of every Motus dealership from motusselect.co.za, one
 dealership per Motus Select dealership, existing ones linked by name with today's commission, new ones offline by default;
-Admin → Dealerships → Motus dealerships), and the **weekly broker stock email** (0031, `docs/decisions/broker-stock-emails.md`) on top of that.
+Admin → Dealerships → Motus dealerships), the **CMH Group importer** (0050, 6 Dec 2026: used and demo cars from cmh.co.za's
+public feeds and car pages, prices refreshed nightly; one dealership per CMH dealership, offline by default; Admin →
+Dealerships → CMH dealerships), and the **weekly broker stock email** (0031, `docs/decisions/broker-stock-emails.md`) on top of that.
 All of these were merged into `main` on 30 Nov 2026 (they were already on the server).
 Before going live, see `docs/open-items.md`. Secrets were purged from git history on 30 Nov 2026; rotating the exposed
 passwords and the PayFast passphrase is still outstanding.

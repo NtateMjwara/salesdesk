@@ -156,6 +156,13 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
       `app/dealer/api/motus-enrich-batch.php` (check nothing else loads them first).
 - [ ] **Motus: decide on getWorth** (Motus's car-buying arm), listed on Motus Select as a dealership with about a fifth of
       the cars. See `decisions/brand-importers.md`, "Motus Select".
+- [ ] **CMH import go-live (0050, 6 Dec 2026):** upload the files, run **0050** in Admin → Database updates, add the
+      `cmh-nightly.php` cron line from Admin → Scheduled jobs (daily 22:20). The first complete read of CMH's ~1 900 car
+      pages takes two or three nights (Run now on "CMH stock" speeds it up). Then Admin → Dealerships → CMH dealerships:
+      type both commissions for each and Add (offline by default); add the address on the dealership for the three not
+      on CMH's dealer list. Bring them online once there's an agreement with CMH. The server must reach `cmh.co.za` and
+      `www.carshophub.co.za`.
+- [ ] **CMH: ask for a CarShopHub stock feed** once they're a customer. See `decisions/brand-importers.md`.
 - [ ] **CFAO: speak to CFAO** about listing their stock, or ask for a feed. See `decisions/brand-importers.md`.
 - [ ] **Westvaal: ask for a stock feed** once they're a customer (Keyloop already feeds cars.co.za / AutoTrader). Today
       it reads their public pages (Sfiso, 29 Nov 2026). See `decisions/brand-importers.md`.

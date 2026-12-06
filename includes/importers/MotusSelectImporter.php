@@ -171,12 +171,22 @@ class MotusSelectImporter implements InventoryImporterInterface
         $importId = $this->createImportRun($dealerId, SD_MS_REF_PREFIX . $branchId, $initiatedBy);
         $counts   = ['imported' => 0, 'updated' => 0, 'skipped' => 0, 'failed' => 0];
         $errors   = [];
+        $removed  = 0;                                                // listed cars without photos, deleted
         $legacy   = $this->legacyCars($dealerId);                     // cars imported before 0049, by stock number
 
         foreach ($rows as $i => $row) {
             try {
                 $v = $this->parseVehicle($row);
                 $existing = $this->findMotusCar($dealerId, $v['external_id'], $v['vin'], $v['dealer_stock_no'], $legacy);
+                if ($v['image_urls'] === []) {
+                    // Sfiso, 6 Dec 2026: a car with no photos on Motus Select isn't listed, and one already listed without
+                    // photos is deleted. Its page is read again every few days like any car, so it's listed once photos come.
+                    if ($existing !== null && $this->deletePhotolessCar($dealerId, $existing['id'], $v)) {
+                        $removed++;
+                    }
+                    $counts['skipped']++;
+                    continue;
+                }
                 if ($existing !== null) {
                     $this->updateCar($existing, $dealerId, $v, $importId);
                     $counts['updated']++;
@@ -208,7 +218,8 @@ class MotusSelectImporter implements InventoryImporterInterface
             'total'       => count($rows),
             'imported'    => $counts['imported'],
             'updated'     => $counts['updated'],
-            'skipped'     => $counts['skipped'],
+            'skipped'     => $counts['skipped'],                         // cars with no photos on Motus Select
+            'removed'     => $removed,
             'failed'      => $counts['failed'],
             'errors'      => $errors,
             'marked_sold' => $markedSold,
@@ -263,6 +274,49 @@ class MotusSelectImporter implements InventoryImporterInterface
             }
         }
         return null;
+    }
+
+    /**
+     * Delete a listed car that has no photos (Sfiso, 6 Dec 2026). Only when nothing depends on it: no leads (the database
+     * refuses those anyway) and no paid listing; brokers' desk shares, saves and views go with it. A car with photos of
+     * its own (from an earlier read) is kept. Audited. @return bool deleted
+     */
+    private function deletePhotolessCar(int $dealerId, int $carId, array $v): bool
+    {
+        $s = $this->pdo->prepare("
+            SELECT c.id FROM cars c
+            WHERE c.id = ? AND c.dealer_id = ? AND c.source_platform = 'motus' AND COALESCE(JSON_LENGTH(c.image_urls), 0) = 0
+              AND NOT EXISTS (SELECT 1 FROM leads l WHERE l.car_id = c.id)
+        ");
+        $s->execute([$carId, $dealerId]);
+        if ($s->fetchColumn() === false) {
+            return false;
+        }
+        if (sdSchemaHasTables('car_pushes')) {
+            $p = $this->pdo->prepare("SELECT 1 FROM car_pushes WHERE car_id = ? LIMIT 1");
+            $p->execute([$carId]);
+            if ($p->fetchColumn() !== false) {
+                return false;
+            }
+        }
+        $this->pdo->beginTransaction();
+        try {
+            if (sdSchemaHasTables('car_request_matches')) {
+                $this->pdo->prepare("DELETE FROM car_request_matches WHERE car_id = ?")->execute([$carId]);
+            }
+            $this->pdo->prepare("DELETE FROM cars WHERE id = ? AND dealer_id = ?")->execute([$carId, $dealerId]);
+            writeAuditLog('vehicle_import.deleted_no_photos', 'car', $carId,
+                ['dealer_id' => $dealerId, 'external_id' => $v['external_id'], 'car' => trim("{$v['year']} {$v['make']} {$v['model']}")],
+                null, null);
+            $this->pdo->commit();
+            return true;
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            error_log('[SalesDesk motus-select] couldn’t delete car ' . $carId . ' without photos: ' . $e->getMessage());
+            return false;
+        }
     }
 
     /** True if another car at the dealership already has this value in $column (vin or dealer_stock_no: unique per dealership). */

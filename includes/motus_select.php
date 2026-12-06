@@ -11,8 +11,7 @@
  *   1. The vehicle sitemap (/sitemap/vehicles.xml): every car page (used and demo). Its dates change nightly for most
  *      cars, so they can't say which cars changed.
  *   2. Each car's own page: its embedded record (price, VIN, stock number, specs, features, photos, dealership with
- *      address and map position) and the description. Cars with fewer than SD_MS_FEW_PHOTOS photos first (every night, as
- *      their photos often come days after the car), then new cars, then the cars read longest ago (each about every
+ *      address and map position) and the description. New cars first, then the cars read longest ago (each about every
  *      SD_MS_RECHECK_DAYS days), one at a time with a pause, until the run's time is up. So a price change can take a
  *      few days to show; a car that leaves the site leaves the sitemap and is caught after two reads.
  *   3. Photos: Motus's photo store needs a signed token on every photo address (one token for the whole store). When a
@@ -37,8 +36,6 @@ const SD_MS_PHOTO_HOST   = 'https://motusselectprodzrs.blob.core.windows.net/';
 const SD_MS_USER_AGENT   = 'Mozilla/5.0 (compatible; SalesDeskImporter/1.0; +https://salesdesk.co.za)';
 const SD_MS_PAUSE_US     = 1_000_000;
 const SD_MS_RECHECK_DAYS = 5;            // re-read each car's page about this often (prices, photos)
-const SD_MS_FEW_PHOTOS   = 3;            // a car with fewer photos than this is re-read every night: Motus (getWorth
-                                         // above all) often lists a car first and adds its photos over the next days
 const SD_MS_MAX_ATTEMPTS = 5;
 const SD_MS_GONE_AFTER   = 2;
 const SD_MS_FRESH_HOURS  = 72;
@@ -365,15 +362,12 @@ function sdMotusSelectCrawl(float $deadline, ?callable $fetch = null): array
         $lines[] = 'The sitemap listed only ' . count($listed) . " cars against {$active} in the copy, so nothing was marked gone.";
     }
 
-    // ── 3. Car pages: cars still short of photos (every night, a few hundred at most), then new ones, then the ones read
-    //       longest ago ──
-    $few = "COALESCE(JSON_LENGTH(image_urls), 0) < " . SD_MS_FEW_PHOTOS;
+    // ── 3. Car pages: new ones first, then the ones read longest ago ──
     $q = $pdo->prepare("
         SELECT stock_key, url FROM motus_stock
         WHERE gone_at IS NULL AND detail_attempts < ?
-          AND (detail_fetched_at IS NULL OR detail_fetched_at < NOW() - INTERVAL " . SD_MS_RECHECK_DAYS . " DAY
-               OR ({$few} AND detail_fetched_at < NOW() - INTERVAL 20 HOUR))
-        ORDER BY (detail_fetched_at IS NOT NULL AND {$few}) DESC, detail_fetched_at IS NOT NULL, detail_fetched_at, first_seen_at
+          AND (detail_fetched_at IS NULL OR detail_fetched_at < NOW() - INTERVAL " . SD_MS_RECHECK_DAYS . " DAY)
+        ORDER BY detail_fetched_at IS NOT NULL, detail_fetched_at, first_seen_at
         LIMIT 8000
     ");
     $q->execute([SD_MS_MAX_ATTEMPTS]);
@@ -729,7 +723,8 @@ function sdMotusSelectNightlyRun(string $operator = 'cron', ?int $budgetSeconds 
                 'new_commission_type'   => $t['commission']['new']['type'],
                 'new_commission_value'  => $t['commission']['new']['value'],
             ]);
-            $lines[] = sprintf('%s: %d new, %d updated, %d marked sold, %d failed.', $name, $r['imported'], $r['updated'], $r['marked_sold'], $r['failed']);
+            $lines[] = sprintf('%s: %d new, %d updated, %d marked sold, %d failed, %d not listed (no photos on Motus Select)%s.', $name,
+                $r['imported'], $r['updated'], $r['marked_sold'], $r['failed'], $r['skipped'], $r['removed'] ? ", {$r['removed']} deleted (no photos)" : '');
             writeAuditLog('vehicle_import.scheduled', 'dealer', $t['dealer_id'], null, [
                 'source_platform' => 'motus', 'source' => 'motus_select', 'dealership_id' => $t['ms_id'], 'imported' => $r['imported'],
                 'updated' => $r['updated'], 'marked_sold' => $r['marked_sold'], 'operator' => $operator,

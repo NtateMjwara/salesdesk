@@ -174,6 +174,14 @@ if (!$isExec) {
     so <?= $plural((int) $result['marked_sold'], 'it was', 'they were') ?> marked <strong>sold</strong>. Nothing was deleted.
   </p>
   <?php endif; ?>
+  <?php if ($result['skipped'] > 0): ?>
+  <p class="imp-note">
+    <i class="fa-solid fa-image" aria-hidden="true"></i>
+    <?= (int) $result['skipped'] ?> <?= $plural((int) $result['skipped'], 'car has', 'cars have') ?> no photos on Motus Select yet, so
+    <?= $plural((int) $result['skipped'], 'it isn’t', 'they aren’t') ?> listed<?= !empty($result['removed']) ? ' (' . (int) $result['removed'] . ' already listed without photos ' . $plural((int) $result['removed'], 'was', 'were') . ' removed)' : '' ?>.
+    <?= $plural((int) $result['skipped'], 'It’s', 'They’re') ?> added once the photos are up.
+  </p>
+  <?php endif; ?>
   <?php if (!empty($result['errors'])): ?>
   <h3 class="imp-subhead">Cars with problems<?= count($result['errors']) > 50 ? ' (first 50 of ' . count($result['errors']) . ')' : '' ?></h3>
   <ul class="imp-errors">

@@ -364,11 +364,13 @@ Azure photo store and only open with the signed token in their address (one toke
 - Dealer and exec Import page (`/app/dealer/import-motus`, `/app/exec/import-motus`, `views/partials/import/motus-page.php`):
   pick the Motus Select dealership and the two commissions. Before 0049 has run it shows the old showroom form.
 - Features are added to the description as a list. Descriptions go through the shared `CleansSourceText`.
-- **Cars short of photos** (6 Dec 2026, after Sfiso saw getWorth cars with none or one): about 3% of Motus Select cars
-  have no photos on Motus Select itself (its page shows a placeholder), mostly getWorth and some Motus Ford George demo
-  bakkies, and getWorth often lists a car before its photos are up. A car with fewer than 3 photos
-  (`SD_MS_FEW_PHOTOS`) is re-read every night, ahead of everything else, until its photos arrive; the next refresh then
-  updates the listed car. Such cars are listed as they are, as for Hatfield.
+- **Cars without photos aren't listed** (Sfiso, 6 Dec 2026, after seeing getWorth cars with none: "instead of wasting
+  resources checking cars without photos, we delete them"). About 3% of Motus Select cars have no photos on Motus Select
+  itself (its page shows a placeholder), mostly getWorth and some Motus Ford George demo bakkies. The importer skips them
+  (counted as "not listed" on the Import page and in the job's log), and a Motus car already listed without photos is
+  **deleted**, unless it has a lead or a paid listing (then it stays as it is). Brokers' desk shares and buyers' saves of
+  it go with it. Audited as `vehicle_import.deleted_no_photos`. Their pages are re-read every 5 days like any car, so a
+  car is listed once its photos are up. Cars with one photo or more are listed as they are, as for Hatfield.
 
 **Open:**
 

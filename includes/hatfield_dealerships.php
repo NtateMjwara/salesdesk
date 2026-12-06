@@ -277,7 +277,7 @@ function sdHatfieldDealerships(): array
     $rows = Database::getInstance()->query("
         SELECT d.id, d.company_name, d.is_active, d.user_id, d.address_id, hb.client_id,
                (SELECT CONCAT_WS(', ', a.street_line1, a.suburb, a.city, a.province, a.postal_code) FROM addresses a WHERE a.id = d.address_id) AS address,
-               (SELECT COUNT(*) FROM cars c WHERE c.dealer_id = d.id AND c.source_platform = 'hatfield' AND c.status = 'active') AS cars
+               (SELECT COUNT(*) FROM cars c WHERE c.dealer_id = d.id AND c.source_platform = 'hatfield' AND c.status IN ('active', 'paused')) AS cars
         FROM dealers d
         JOIN dealer_importers di ON di.dealer_id = d.id AND di.importer_key = 'hatfield'
         LEFT JOIN hatfield_dealer_branches hb ON hb.dealer_id = d.id

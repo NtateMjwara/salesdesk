@@ -37,21 +37,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     sdRequireStepUp($self, 'Confirm it’s you, then press the button again. Nothing was changed.');
     $action = (string) ($_POST['action'] ?? '');
 
-    if ($action === 'online' || $action === 'online_all') {
-        $ids = [];
+    if (in_array($action, ['online', 'online_all', 'offline', 'offline_all'], true)) {
+        // Bring online / Bring offline (Sfiso, 6 Dec 2026: the buttons swap). Only dealerships SalesDesk runs.
+        $on   = str_starts_with($action, 'online');
+        $all  = str_ends_with($action, '_all');
+        $done = 0;
+        $last = $on ? 'Nothing to bring online.' : 'Nothing to take offline.';
         foreach (sdWestvaalDealerships() as $d) {
-            if (!$d['is_active'] && $d['user_id'] === null
-                && ($action === 'online_all' || $d['id'] === (int) ($_POST['dealer_id'] ?? 0))) {
-                $ids[] = $d['id'];
+            if ($d['user_id'] === null && (bool) $d['is_active'] !== $on
+                && ($all || $d['id'] === (int) ($_POST['dealer_id'] ?? 0))) {
+                [$ok, $last] = adminSetDealerOnline($adminId, $d['id'], $on);
+                $done += $ok ? 1 : 0;
             }
         }
-        $done = 0;
-        $last = 'Nothing to bring online.';
-        foreach ($ids as $id) {
-            [$ok, $last] = adminSetDealerOnline($adminId, $id, true);
-            $done += $ok ? 1 : 0;
-        }
-        $_SESSION[$done ? 'flash_ok' : 'flash_error'] = $done > 1 ? "{$done} Westvaal dealerships are now live." : $last;
+        $_SESSION[$done ? 'flash_ok' : 'flash_error'] = $done > 1
+            ? ($on ? "{$done} Westvaal dealerships are now live." : "{$done} Westvaal dealerships are now offline. Their cars are hidden until you bring them back online.")
+            : $last;
         redirect($self . '#on-salesdesk');
     }
 
@@ -130,6 +131,7 @@ $comm    = $ready ? sdWestvaalSuggestedCommission() : null;
 $posted  = $_SERVER['REQUEST_METHOD'] === 'POST';
 $csrfIn  = [CSRF_TOKEN_NAME => generateCSRFToken()];
 $offline = array_filter($mine, static fn($d) => !$d['is_active'] && $d['user_id'] === null);
+$liveRun = array_filter($mine, static fn($d) => $d['is_active'] && $d['user_id'] === null);
 $counts  = array_count_values(array_column($plan, 'state'));
 
 $pageTitle  = 'Westvaal branches | Admin';
@@ -344,6 +346,10 @@ ob_start();
     <?= sdUiPostButton('Bring all ' . count($offline) . ' online', $csrfIn + ['action' => 'online_all'], 'secondary', 'fa-solid fa-power-off',
         sdUiConfirmAttrs('Bring all ' . count($offline) . ' offline Westvaal dealerships online?', 'Their cars show on the marketplace straight away.', 'Bring online', false)) ?>
     <?php endif; ?>
+    <?php if (count($liveRun) > 1): ?>
+    <?= sdUiPostButton('Bring all ' . count($liveRun) . ' offline', $csrfIn + ['action' => 'offline_all'], 'secondary', 'fa-solid fa-power-off',
+        sdUiConfirmAttrs('Take all ' . count($liveRun) . ' live Westvaal dealerships offline?', 'Their cars are hidden from buyers and brokers until you bring them back online. Nothing is deleted.', 'Bring offline', true)) ?>
+    <?php endif; ?>
     </div>
   </div>
   <?php if ($noAddr): ?>
@@ -367,6 +373,10 @@ ob_start();
         <td class="adm-mono"><?= $d['cars'] ?></td>
         <td>
           <?php if ($d['is_active']): ?><?= sdUiPill('live', 'Live', 'green') ?>
+            <?php if ($d['user_id'] === null): ?>
+            <?= sdUiPostButton('Bring offline', $csrfIn + ['action' => 'offline', 'dealer_id' => (string) $d['id']], 'ghost', '',
+                sdUiConfirmAttrs('Take ' . $d['company_name'] . ' offline?', 'Its cars are hidden from buyers and brokers until you bring it back online. Nothing is deleted.', 'Bring offline', true)) ?>
+            <?php endif; ?>
           <?php else: ?>
             <?= sdUiPill('offline', 'Offline', 'grey') ?>
             <?php if ($d['user_id'] === null): ?>

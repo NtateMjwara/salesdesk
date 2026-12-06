@@ -391,7 +391,7 @@ function sdWestvaalDealerships(): array
         SELECT d.id, d.company_name, d.is_active, d.user_id, d.address_id,
                (SELECT CONCAT_WS(', ', a.street_line1, a.suburb, a.city, a.province, a.postal_code) FROM addresses a WHERE a.id = d.address_id) AS address,
                (SELECT a.city FROM addresses a WHERE a.id = d.address_id) AS city,
-               (SELECT COUNT(*) FROM cars c WHERE c.dealer_id = d.id AND c.source_platform = 'westvaal' AND c.status = 'active') AS cars
+               (SELECT COUNT(*) FROM cars c WHERE c.dealer_id = d.id AND c.source_platform = 'westvaal' AND c.status IN ('active', 'paused')) AS cars
         FROM dealers d
         JOIN dealer_importers di ON di.dealer_id = d.id AND di.importer_key = 'westvaal'
         ORDER BY d.company_name

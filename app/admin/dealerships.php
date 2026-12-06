@@ -147,6 +147,7 @@ $subLine = count($dealers) . ' ' . (isSuperadmin($adminId) ? 'on the platform' :
       . (isSuperadmin($adminId) && is_file(__DIR__ . '/hatfield-dealerships.php') ? sdUiButton('Hatfield dealerships', '/app/admin/hatfield-dealerships', 'secondary', 'fa-solid fa-code-branch') : '')
       . (isSuperadmin($adminId) && is_file(__DIR__ . '/cfao-dealerships.php') ? sdUiButton('CFAO dealerships', '/app/admin/cfao-dealerships', 'secondary', 'fa-solid fa-code-branch') : '')
       . (isSuperadmin($adminId) && is_file(__DIR__ . '/ntt-dealerships.php') ? sdUiButton('NTT dealerships', '/app/admin/ntt-dealerships', 'secondary', 'fa-solid fa-code-branch') : '')
+      . (isSuperadmin($adminId) && is_file(__DIR__ . '/motus-dealerships.php') ? sdUiButton('Motus dealerships', '/app/admin/motus-dealerships', 'secondary', 'fa-solid fa-code-branch') : '')
       . sdUiButton('Add dealership', null, 'primary', 'fa-solid fa-plus', ['data-modal-open' => 'createDealerModal'])) ?>
 
 <?= sdUiFilterBar([

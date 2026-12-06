@@ -358,7 +358,7 @@ function sdCarSourceLabel(string $source): string
     return match (true) {
         $source === 'csv'                    => 'your CSV stock file',
         $source === 'website'                => 'your website',
-        str_starts_with($source, 'motus')    => 'the Motus stock feed',
+        str_starts_with($source, 'motus')    => 'the Motus Select stock feed',
         str_starts_with($source, 'westvaal') => 'the Westvaal stock feed',
         str_starts_with($source, 'hatfield') => 'the Hatfield stock feed',
         str_starts_with($source, 'cfao')     => 'the CFAO stock feed',

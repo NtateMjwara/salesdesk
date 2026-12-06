@@ -1,4 +1,4 @@
-# Brand importers (Motus, Westvaal, Hatfield, CFAO, NTT)
+# Brand importers (Motus Select, Westvaal, Hatfield, CFAO, NTT)
 
 Decided with Sfiso, 29 Nov 2026. Code: `includes/imports.php` (the list and the switches), one importer class each in
 `includes/importers/`, one page each in `app/dealer/import-<key>.php` and `app/exec/import-<key>.php`.
@@ -15,14 +15,16 @@ Decided with Sfiso, 29 Nov 2026. Code: `includes/imports.php` (the list and the 
   it); cars that leave the source are marked **sold**, never deleted, and a car the dealership paused stays paused;
   photos are the source's own addresses (not copied to our server). **Imported cars keep up to 30 photos** (Sfiso,
   5 Dec 2026; `SD_IMPORT_MAX_PHOTOS`): brands often have 15–30 a car and they cost SalesDesk no storage. Hand uploads
-  stay at the platform's 10 (`max_images_per_car`). Motus keeps every photo its showroom lists.
+  stay at the platform's 10 (`max_images_per_car`).
 - **Website import is retired** (hidden; delete later, see `open-items.md`).
 
-## Motus (0029)
+## Motus (0029; replaced by Motus Select in 0049, below)
 
-Each Motus brand site has a showroom page whose embedded `VLPData` lists every branch's cars. The dealership gives its
-showroom page and its exact branch name; discovery is one fetch, then photos and features are filled in a few cars at a
-time (`enrichNextBatch`). Weekly refresh: `cron/motus-weekly.php`, Mondays 04:00. Details: `docs/architecture.md`.
+Each Motus brand site has a showroom page whose embedded `VLPData` lists every branch's cars. The dealership gave its
+showroom page and its exact branch name; discovery was one fetch, then photos and features were filled in a few cars at
+a time (`enrichNextBatch`). Weekly refresh: `cron/motus-weekly.php`, Mondays 04:00. Details: `docs/architecture.md`.
+Since 0049 this only runs until the migration has run on the server (`views/partials/import/motus-legacy-page.php`,
+`includes/motus_weekly.php`, `MotusApiImporter`); after that those files can be deleted (`docs/open-items.md`).
 
 ## Westvaal Motor Group (0030)
 
@@ -312,3 +314,63 @@ dealership (new; used and demo) with no default; offline by default until there'
 - NTT abbreviates some model names ("L/CRUISER FJ" for Land Cruiser FJ). Add the spellings in Admin → Vehicle names as
   they show up.
 - Ask NTT for a stock feed once they're a customer (their webeng platform has one behind an API key).
+
+## Motus Select (0049, 6 Dec 2026)
+
+Sfiso: "Motus VW is the only one configured that way where users have to manually type in url to import cars. Let's
+configure the way we have configured other dealerships."
+
+How the site works (checked 6 Dec 2026): Motus Select (www.motusselect.co.za; motus.cars now goes there) is the Motus
+group's used and demo marketplace: about **6 400 cars** at Motus dealerships across all brands (Motus VW, Toyota, Kia,
+Ford, Hyundai, Mercedes-Benz and others, Motus Select used-car centres, and getWorth, Motus's car-buying arm, which shows
+as a dealership of its own). No new cars. It is a Next.js site: the vehicle sitemap lists every car page (used and demo),
+and each car page carries the car's full record in its embedded data (dealership id, name, address and map position,
+make, model, variant, year, price, mileage, colour, VIN, stock number, M&M code, specifications, features, description
+and ~15 photos). The sitemap's change dates aren't meaningful, so pages are re-read on a timer. Photos are on Motus's
+Azure photo store and only open with the signed token in their address (one token for the whole store, valid until
+31 Dec 2026 when checked).
+
+**Decided with Sfiso (6 Dec 2026):**
+
+- Source: **Motus Select (all brands)**, used and demo.
+- The Motus dealerships SalesDesk already had (from the showroom-address importer) are **linked automatically by name**.
+- **Two commissions per dealership** (new; used and demo), as for the other brands. **Existing Motus dealerships start
+  with today's commission for both** (the commission on their newest Motus car); new ones are typed in, no default.
+- New dealerships are **offline by default**, with a "Live straight away" choice as for Hatfield and NTT.
+
+**How it's built (0049):**
+
+- `cron/motus-nightly.php` (job `motus_nightly`, daily 04:10, `includes/motus_select.php`) replaces the weekly Motus job.
+  Each run reads the vehicle sitemap, then the car pages never read (first) and those not read for 5 days, one at a time
+  with a 1-second pause, for up to ~55 minutes (the first complete read of ~6 400 pages takes several nights). A car is
+  gone after two complete sitemap reads without it. It keeps to the sitemap and car pages (never search, filter or data
+  addresses). Then it links any old Motus dealership not linked yet, and refreshes every dealership with Motus import on.
+- `motus_stock` is keyed by the car's **VIN** (the end of its address), else the address. `motus_crawls.photo_token`
+  keeps the photo token last seen; when Motus changes it, the job swaps the new token into every stored Motus photo
+  address (the copy and listed cars) in one go, so photos don't break.
+- `motus_dealer_branches` links one SalesDesk dealership to one Motus Select dealership.
+  `cars.source_external_id = '<VIN or address>:<dealership id>'`; VIN, stock number and M&M code are kept. Cars keep
+  `source_platform = 'motus'`.
+- **Carry-over of cars imported before 0049:** the stock number at the end of an old car's address
+  (`…/showroom/625-vwmvusc898208/1/`) is its Motus Select stock number (checked on 13 of 13 cars), so the same car is
+  updated in place: its commission, status, leads and broker shares stay. Until every car page has been read once, an
+  old car that hasn't been matched yet is never marked sold (it may simply not have been read). Old VW **new** cars (the
+  showroom importer brought new cars too) aren't on Motus Select, so they're marked sold once every page has been read.
+- **Admin → Dealerships → Motus dealerships** (`app/admin/motus-dealerships.php`, `includes/motus_select_dealerships.php`):
+  as for Hatfield and NTT (new / same name / linked; both commissions; "same amounts for several"; offline or live,
+  offline by default; Bring online / Bring offline). Opening it also links old Motus dealerships by name. Addresses come
+  from Motus Select ("Cnr Zastron &, Aliwal St, Bloemfontein, 9301" → street, town, postal code; province and map
+  position stored separately).
+- Dealer and exec Import page (`/app/dealer/import-motus`, `/app/exec/import-motus`, `views/partials/import/motus-page.php`):
+  pick the Motus Select dealership and the two commissions. Before 0049 has run it shows the old showroom form.
+- Features are added to the description as a list. Descriptions go through the shared `CleansSourceText`.
+
+**Open:**
+
+- Prices and photos can lag Motus Select by up to ~5–6 days (each page is re-read every 5 days, because the sitemap's
+  change dates can't be trusted). Shorten `SD_MS_RECHECK_DAYS` if that matters once the first full read is done.
+- getWorth (Motus's buying arm) is listed as a dealership, about a fifth of the cars. Whether SalesDesk lists its cars is
+  Sfiso's call; it isn't ticked any differently from the others today.
+- The photo token is valid until 31 Dec 2026 as seen today. The job picks up a new one automatically; if Motus moves to
+  per-photo tokens, the photos would need copying instead.
+- Ask Motus for a stock feed once they're a customer.

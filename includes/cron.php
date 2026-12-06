@@ -62,15 +62,15 @@ const SD_CRON_JOBS = [
         'lock'   => 'sd_cron_popia_scrub',
         'log'    => 'popia.log',
     ],
-    'motus_weekly' => [
-        'label'  => 'Motus stock refresh (weekly)',
-        'what'   => 'Re-imports stock for every dealership with Motus import switched on, using its last import\'s settings: new cars added, prices updated, cars gone from the site marked sold, then photos and features filled in.',
-        'script' => 'cron/motus-weekly.php',
-        'cron'   => '0 4 * * 1',
-        'when'   => 'Mondays at 04:00',
-        'every'  => 10080,
-        'lock'   => 'sd_cron_motus_weekly',
-        'log'    => 'motus-weekly.log',
+    'motus_nightly' => [
+        'label'  => 'Motus stock (nightly)',
+        'what'   => 'Reads Motus Select\'s vehicle sitemap (Motus\'s used and demo cars, all brands) and the car pages that are new or not read for 5 days (one at a time, up to about 55 minutes; the first complete read of ~6 400 pages takes several nights), links the Motus dealerships SalesDesk already had by name, then refreshes every dealership with Motus import switched on: new cars added, prices updated, cars gone from the site marked sold. Before 0049 it runs the old weekly showroom refresh instead, on Mondays.',
+        'script' => 'cron/motus-nightly.php',
+        'cron'   => '10 4 * * *',
+        'when'   => 'Daily at 04:10',
+        'every'  => 1440,
+        'lock'   => 'sd_cron_motus_nightly',
+        'log'    => 'motus-nightly.log',
         'long'   => true,
     ],
     'westvaal_nightly' => [
@@ -219,7 +219,15 @@ function sdCronJobWork(string $job, string $operator): array
         case 'popia_scrub':
             require_once $inc . '/popia.php';
             return sdPopiaWeeklyJob($operator);
-        case 'motus_weekly':
+        case 'motus_nightly':
+            require_once $inc . '/motus_select.php';
+            if (sdMotusSelectReady()) {
+                return sdMotusSelectNightlyRun($operator);
+            }
+            // Before 0049: the old weekly refresh from each dealership's showroom address, on Mondays (or Run now).
+            if ($operator === 'cron' && date('N') !== '1') {
+                return ['Motus Select isn’t installed yet (run 0049 in Admin → Database updates). Until then the old Motus refresh runs on Mondays only.'];
+            }
             require_once $inc . '/motus_weekly.php';
             return sdMotusWeeklyRun($operator);
         case 'westvaal_nightly':

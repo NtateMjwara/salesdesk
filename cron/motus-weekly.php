@@ -1,16 +1,11 @@
 <?php
 /**
- * SalesDesk — weekly Motus stock refresh.
+ * SalesDesk — OLD weekly Motus refresh, kept so a crontab that still has its line keeps working.
  *
- * Run weekly via crontab (Mondays at 04:00):
- *   0 4 * * 1 php /path/to/salesdesk/cron/motus-weekly.php >> /path/to/logs/motus-weekly.log 2>&1
- *
- * Re-imports stock for every active dealership with Motus import switched on, with the settings of its
- * own last Motus import (showroom page, branch name, commission for new cars). The work is in
- * includes/motus_weekly.php and runs through sdCronRun() (includes/cron.php), the same runner as
- * Admin → Scheduled jobs → "Run now". Each run is recorded in cron_runs (0028); a run that starts while
- * the previous one is still busy is skipped. Each dealership refreshed is audited as
- * vehicle_import.scheduled.
+ * Since 0049 (6 Dec 2026) Motus stock comes from Motus Select every night: cron/motus-nightly.php, job "motus_nightly".
+ * This file runs that same job. Replace the old crontab line
+ *   0 4 * * 1 php /path/to/salesdesk/cron/motus-weekly.php …
+ * with the one shown in Admin → Scheduled jobs (cron/motus-nightly.php, daily at 04:10), then this file can go.
  */
 
 declare(strict_types=1);
@@ -22,4 +17,4 @@ require_once $root . '/includes/functions.php';
 require_once $root . '/includes/cron.php';
 
 @set_time_limit(0);
-sdCronCli('motus_weekly');
+sdCronCli('motus_nightly');

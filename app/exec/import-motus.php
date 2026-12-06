@@ -1,6 +1,6 @@
 <?php
 /**
- * SalesDesk — Motus import for sales execs. UX phase 5, 0029.
+ * SalesDesk — Motus import for sales execs. UX phase 5, 0029; from Motus Select since 0049.
  *
  * Verified execs at a dealership with Motus import switched on can bring the dealership's stock in from
  * Motus (decided by Sfiso, 29 Nov 2026: Motus only, no CSV for execs). The principal is notified about

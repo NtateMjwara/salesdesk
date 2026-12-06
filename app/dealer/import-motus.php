@@ -1,11 +1,11 @@
 <?php
 /**
- * SalesDesk — Motus import (dealer side). UX phase 5, 0029.
+ * SalesDesk — Motus import (dealer side). UX phase 5, 0029; from Motus Select since 0049.
  *
  * Only for dealerships with Motus import switched on (Admin → Dealership → Platform controls; see
  * includes/imports.php). Principal, delegate or operating admin, as before; a superadmin may also refresh
- * a principal-owned dealership's stock here. The page itself (form, discovery, enrichment progress) is
- * shared with verified sales execs: views/partials/import/motus-page.php.
+ * a principal-owned dealership's stock here. The page itself (Motus Select dealership picker and import; the
+ * old showroom-address form before 0049) is shared with verified sales execs: views/partials/import/motus-page.php.
  */
 
 require_once '../../includes/security.php';

@@ -54,6 +54,7 @@ const SD_MIGRATIONS = [
     '0046_hatfield_stock.sql'               => 'Hatfield import: the nightly copy of Hatfield Motor Group\'s new, used and demo stock, and a separate commission for new cars',
     '0047_cfao_stock.sql'                   => 'CFAO import: the nightly copy of CFAO Mobility\'s new, used and demo cars, read from their car pages (dealerships start offline)',
     '0048_ntt_stock.sql'                    => 'NTT import: the nightly copy of NTT Motor Group\'s new, used and demo cars, and their dealerships\' addresses',
+    '0049_motus_select.sql'                 => 'Motus import moves to Motus Select: a nightly copy of Motus\'s used and demo cars across all brands, picked by dealership',
 ];
 
 /**

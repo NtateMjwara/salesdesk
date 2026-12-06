@@ -1,6 +1,8 @@
 <?php
 /**
- * SalesDesk — weekly Motus stock refresh (scheduled job "motus_weekly", cron/motus-weekly.php).
+ * SalesDesk — the OLD weekly Motus stock refresh, from each dealership's showroom address. Since 0049 (6 Dec 2026) the
+ * scheduled job "motus_nightly" reads Motus Select instead (includes/motus_select.php); it only falls back to this
+ * (on Mondays) while 0049 hasn't run. Can be deleted once 0049 has run on the server.
  *
  * For every active dealership with Motus import switched on, re-runs the same two steps as the Motus
  * import page: discover() (one listing-page fetch: new cars added, prices and details updated, cars gone

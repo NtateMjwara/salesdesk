@@ -25,7 +25,7 @@ migration numbers) and what's still open.
 | `decisions/superadmin.md` | Superadmin vs admin powers, Users page, guardrails |
 | `decisions/desk-org-seo.md` | Attribution, desk/org titles, directory and hubs, canonical and noindex rules |
 | `decisions/public-ux-system.md` | Public site CSS layers, components, partials, JS hooks |
-| `decisions/brand-importers.md` | Brand importers per dealership: Motus, Westvaal, Hatfield, CFAO, NTT (how each source works, the rules they share) |
+| `decisions/brand-importers.md` | Brand importers per dealership: Motus Select, Westvaal, Hatfield, CFAO, NTT (how each source works, the rules they share) |
 | `decisions/broker-stock-emails.md` | The Monday email of new cars for brokers' desks, opt-out, and how sold cars leave desks |
 | `decisions/car-editing.md` | Editing a listed car: who can edit, imported cars, commission locked on the lead (0032) |
 | `decisions/paid-distribution.md` | Paid distribution (decided 1 Dec 2026; steps 1–5 built, 0038–0042): dealers and execs pay brokers to push cars to their desks, Pro (can't refuse pushes, 50c) and Elite (unlimited, sets its price, chooses pushes, listed first), Silver/Gold/Platinum reach badges, prepaid credit, brokers' push earnings paid monthly from R500, open items |

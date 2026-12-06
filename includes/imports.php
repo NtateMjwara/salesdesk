@@ -47,13 +47,13 @@ const SD_IMPORTERS = [
     ],
     'motus' => [
         'label'        => 'Motus',
-        'short'        => 'Bring in your stock from your Motus showroom page, and keep it up to date.',
+        'short'        => 'Bring in your dealership’s used and demo cars from Motus Select. Kept up to date every night.',
         'icon'         => 'fa-solid fa-car-side',
         'page'         => '/app/dealer/import-motus',
         'exec_page'    => '/app/exec/import-motus',
         'scope'        => 'brand',
-        'source'       => 'Your branch’s showroom page on a Motus Group site (motusvw.co.za and similar)',
-        'source_label' => 'their Motus showroom listing',
+        'source'       => 'Your dealership on Motus Select (motusselect.co.za): Motus’s used and demo cars, all brands (0049; before it, your branch’s showroom page on a Motus brand site)',
+        'source_label' => 'their Motus Select listing',
         'legacy_open'  => true,   // before 0029, Motus stays open on the dealer side as it was
     ],
     'westvaal' => [

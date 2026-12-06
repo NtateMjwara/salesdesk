@@ -83,7 +83,7 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
 - [ ] **Website import is retired** (Sfiso, 29 Nov 2026): hidden from every page, and `/app/dealer/import-website`
       now just opens the Import hub. Delete later: `app/dealer/import-website.php`,
       `includes/importers/WebsiteImporter.php` and `includes/importers/SchemaOrgVehicleParser.php` (only website import
-      loads them; keep `MotusShowroomParser.php`, which Motus import needs). Old runs stay in the import history.
+      loads them; keep `MotusShowroomParser.php` until the old Motus importer goes, below). Old runs stay in the import history.
 - [x] The four dealer patch stylesheets were deleted (UX phase 2, 28 Nov 2026): `dealer-dashboard-patch.css`,
       `dealer-analytics-patch.css`, `dealer-settings-leads-team-patch.css`, `exec-leads-patch.css`. **Delete them on
       the server too.** One of them hid anything wider than the screen; with it gone, two phone layouts that were too
@@ -142,6 +142,20 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
       pages takes 2–3 nights (Run now on "NTT stock" speeds it up). Then Admin → Dealerships → NTT dealerships: type both
       commissions for each and Add (offline by default). Bring them online once there's an agreement with NTT. The server
       must reach `www.nttgroup.co.za`.
+- [ ] **Motus Select go-live (0049, 6 Dec 2026):** upload the files, run **0049** in Admin → Database updates, and in
+      the crontab replace the old `motus-weekly.php` line with the `motus-nightly.php` line from Admin → Scheduled jobs
+      (daily 04:10). The first complete read of Motus Select's ~6 400 car pages takes several nights (Run now on "Motus
+      stock" during the day speeds it up). Existing Motus dealerships are linked by name (when the job runs or Admin →
+      Dealerships → Motus dealerships opens) and keep today's commission; check that list for any left "Not linked yet".
+      Their old cars carry over; old VW new cars are marked sold once every page has been read. New Motus dealerships:
+      type both commissions and Add (offline by default). The server must reach `www.motusselect.co.za` and
+      `motusselectprodzrs.blob.core.windows.net`.
+- [ ] **Motus: after 0049 has run on the server,** delete the old showroom importer: `views/partials/import/motus-legacy-page.php`,
+      `includes/motus_weekly.php`, `cron/motus-weekly.php` (once the crontab line is gone),
+      `includes/importers/MotusApiImporter.php`, `includes/importers/MotusShowroomParser.php` and
+      `app/dealer/api/motus-enrich-batch.php` (check nothing else loads them first).
+- [ ] **Motus: decide on getWorth** (Motus's car-buying arm), listed on Motus Select as a dealership with about a fifth of
+      the cars. See `decisions/brand-importers.md`, "Motus Select".
 - [ ] **CFAO: speak to CFAO** about listing their stock, or ask for a feed. See `decisions/brand-importers.md`.
 - [ ] **Westvaal: ask for a stock feed** once they're a customer (Keyloop already feeds cars.co.za / AutoTrader). Today
       it reads their public pages (Sfiso, 29 Nov 2026). See `decisions/brand-importers.md`.

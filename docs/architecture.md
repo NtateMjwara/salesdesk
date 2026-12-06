@@ -113,6 +113,7 @@ widening the page.
 | `importers/` | Stock importers (each `insertCar` calls `sdAssertDealerCanList()`) |
 | `imports.php` | Which importers exist and who may use them: `SD_IMPORTERS`, brand importers per dealership (0029), exec access |
 | `westvaal.php` | Westvaal Motor Group: the nightly stock copy (0030), the branch list, the nightly refresh job |
+| `motus_select.php` | Motus Select: the nightly copy from Motus Select's vehicle sitemap and car pages (0049), the photo-token swap, linking old Motus dealerships by name, the nightly refresh job; `motus_select_dealerships.php` adds them as dealerships. `motus_weekly.php` is the old weekly showroom refresh, used only before 0049 |
 | `ntt.php` | NTT Motor Group: the nightly copy from WordPress's public feed and NTT's car pages (0048), dealership addresses, the nightly refresh job; `ntt_dealerships.php` adds them as dealerships |
 | `cfao.php` | CFAO Mobility: the nightly copy read from CFAO's vehicle sitemaps and car pages (0047), the branch list, the nightly refresh job; `cfao_dealerships.php` adds them as dealerships (always offline) |
 | `hatfield.php` | Hatfield Motor Group: the nightly stock copy from iX's stock service (0046), the dealership list, the nightly refresh job; `hatfield_dealerships.php` adds them as dealerships |
@@ -162,7 +163,7 @@ audited `cron.run_now`). Each job takes a MySQL `GET_LOCK` so runs never overlap
 skipped), and every run is recorded in `cron_runs` (0028; pruned after 90 days). The page shows the crontab lines for
 this server and warns when a job hasn't been started by cron within 2.5× its schedule.
 
-**Long jobs run in the background** (`'long' => true`: Motus weekly, Westvaal, Hatfield, CFAO and NTT nightly; 30 Nov 2026). The host cuts web
+**Long jobs run in the background** (`'long' => true`: the Motus, Westvaal, Hatfield, CFAO and NTT nightly jobs; 30 Nov 2026). The host cuts web
 requests off after about a minute, so "Run now" for these doesn't run them inside the request. `sdCronStartBackground()`
 first starts the job's own `cron/` script as a separate command-line process (`exec`, `--run-now=<user id>`, recorded as
 that superadmin's Run now). If `exec` or a command-line PHP isn't available, `sdCronRunDetached()` answers the browser
@@ -186,12 +187,15 @@ through `sdPopiaWeeklyJob()` in `includes/popia.php`, the same clean-up as super
 data", including the `notes` field of old `lead.status_changed` audit entries. Refuses to run if the retention setting
 is under 30 days. Logs each run in `popia_audit`.
 
-`cron/motus-weekly.php` (weekly, Mondays 04:00): `sdMotusWeeklyRun()` in `includes/motus_weekly.php` re-imports every
-active dealership with Motus import switched on (a `dealer_importers` row from 0029; before 0029, any dealership with a
-completed Motus import). It reuses that dealership's last import: showroom URL from `vehicle_imports.source_ref`, branch
-name from its cars' `import_raw_payload.dealer_name`, and commission for new cars from its newest Motus car. Then it
-runs `enrichNextBatch()` until the photos and features are done or the run's time is up. Audited as
-`vehicle_import.scheduled`. A dealership with no completed Motus import is skipped with a note in the log.
+`cron/motus-nightly.php` (daily 04:10, 0049): `sdMotusSelectNightlyRun()` in `includes/motus_select.php`. It reads
+Motus Select's vehicle sitemap, then the car pages never read and those not read for 5 days, into `motus_stock` (logged
+in `motus_crawls`, which also keeps the photo store's signed token; a new token is swapped into every stored Motus photo
+address). Then it links old Motus dealerships to their Motus Select dealership by name (`sdMotusSelectAutoLink()`,
+today's commission for both amounts) and re-imports every dealership with Motus switched on from its Motus Select
+dealership (`motus_dealer_branches`) and its two commissions. Cars imported before 0049 are matched by the stock number
+at the end of their old address. Before 0049 has run, the same job runs the old weekly refresh instead, on Mondays
+(`sdMotusWeeklyRun()` in `includes/motus_weekly.php`, from each dealership's last showroom import). `cron/motus-weekly.php`
+now runs this job too, for a crontab that still has the old line.
 
 `cron/westvaal-nightly.php` (daily 01:30): `sdWestvaalNightlyRun()` in `includes/westvaal.php`. First it updates the
 shared copy of Westvaal Motor Group's used and demo stock (`westvaal_stock`, 0030): every stock-list page, then the car

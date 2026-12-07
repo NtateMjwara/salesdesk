@@ -590,6 +590,7 @@ $deskCars    = (int) ($stats['cars_on_desk'] ?? 0);
 require_once __DIR__ . '/../includes/assets.php';   // content-hash asset URLs (a CSS change reaches phones at once)
 $extraCss             = '<link rel="stylesheet" href="' . sdAsset('/assets/css/desks.css') . '">' . "\n";
 $extraJs              = ['/assets/js/browse.js'];
+$deskVisitId          = $salesdeskId;   // 0053: counts towards the desk's unique visitors (broker tiers)
 
 require_once __DIR__ . '/../views/partials/vehicle-card.php';
 require_once __DIR__ . '/../views/partials/body-type-icon.php';

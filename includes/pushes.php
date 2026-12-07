@@ -14,6 +14,14 @@
  *     renewal, or the car stops being for sale. A placement is never cut short by the broker; no refunds.
  *   - A lead on a pushed placement earns that broker no commission (sdPushLockLead()).
  *   - Only after launch (sdPushLaunched()), only Business Pro / Enterprise (can_push).
+ *
+ * New pricing, phase 5 (0055; docs/decisions/pricing-model.md), once "New pricing live" is ticked:
+ *   - The broker's tier is their plan: Silver = Pro's terms (fixed R0.50, can't refuse, 25 000 cars), Gold = Elite's
+ *     (own price R0.50–R5, accepts each, 100 000 cars, listed first), Bronze none. No dealership limit on either.
+ *   - Each listing records the terms it runs under (car_pushes.placed_tier). If the broker moves below them, or the
+ *     dealership's plan no longer includes paid listings, it runs to the end of its 30 days and doesn't renew; listings
+ *     still waiting for an answer are released (credit back) within the hour.
+ *   - Brokers keep the full fee (sdPushFeePct() = 0). Dealers see prices and totals in credits (1 credit = R0.50).
  */
 
 declare(strict_types=1);
@@ -31,6 +39,7 @@ const SD_PUSH_PERIOD_DAYS   = 30;
 const SD_PUSH_ANSWER_DAYS   = 3;
 const SD_PUSH_MIN_PRICE     = 50;     // R0.50
 const SD_PUSH_MAX_PRICE     = 5000;   // R50 (protects dealers from a mistyped price)
+const SD_PUSH_MAX_PRICE_NEW = 500;    // R5 = 10 credits: Gold's most once the new pricing is live (Sfiso, 7 Dec 2026)
 const SD_PUSH_MAX_BATCH     = 2000;   // pushes in one go
 const SD_PUSH_RUN_LIMIT     = 2000;   // renewals per job run
 
@@ -48,6 +57,63 @@ function sdPushReady(): bool
 }
 
 // ── Desks and prices ─────────────────────────────────────────
+
+/** Is the new pricing live (broker tiers drive paid listings)? */
+function sdPushTiersLive(): bool
+{
+    require_once __DIR__ . '/pricing_model.php';
+    return sdNewPricingLive();
+}
+
+/** Has 0055 run (car_pushes.placed_tier)? */
+function sdPushTierColumnReady(): bool
+{
+    static $ready = null;
+    if ($ready === null) {
+        try {
+            $ready = sdSchemaHas('car_pushes', 'placed_tier');
+        } catch (Throwable) {
+            $ready = false;
+        }
+    }
+    return $ready;
+}
+
+/** The most a broker may charge per car per 30 days (cents): R5 once the new pricing is live, R50 before. */
+function sdPushMaxPrice(): int
+{
+    return sdPushTiersLive() ? SD_PUSH_MAX_PRICE_NEW : SD_PUSH_MAX_PRICE;
+}
+
+/** What the two kinds of desk are called: Silver / Gold once live, Pro / Elite before. */
+function sdPushDeskName(bool $chooses): string
+{
+    return sdPushTiersLive() ? ($chooses ? 'Gold' : 'Silver') : ($chooses ? 'Elite' : 'Pro');
+}
+
+/**
+ * A listing price as the dealer sees it: "4 credits" once live (they pay from credit, 1 credit = R0.50), "R2" before.
+ */
+function sdPushCost(int $cents): string
+{
+    return sdCreditAmount($cents);
+}
+
+/**
+ * The terms a broker's desk takes paid listings on: 2 = sets own price and accepts each (Gold / Elite), 1 = fixed price,
+ * straight on (Silver / Pro), 0 = none (Bronze / Free). Remembered for the request (the hourly job asks per listing).
+ */
+function sdPushBrokerTerms(int $brokerUserId): int
+{
+    static $memo = [];
+    return $memo[$brokerUserId] ??= (sdPushBrokerReceives($brokerUserId) ? (sdPushBrokerChooses($brokerUserId) ? 2 : 1) : 0);
+}
+
+/** 'silver' | 'gold' for terms 1 | 2 (what car_pushes.placed_tier records). */
+function sdPushTermsTier(int $terms): ?string
+{
+    return [1 => 'silver', 2 => 'gold'][$terms] ?? null;
+}
 
 /** Can this broker's plan receive pushes? */
 function sdPushBrokerReceives(int $brokerUserId): bool
@@ -70,21 +136,24 @@ function sdPushBrokerPrice(int $brokerUserId): int
     $st = Database::getInstance()->prepare("SELECT price_cents FROM broker_push_prices WHERE user_id = ?");
     $st->execute([$brokerUserId]);
     $p = $st->fetchColumn();
-    return $p !== false ? max(SD_PUSH_MIN_PRICE, min(SD_PUSH_MAX_PRICE, (int) $p)) : SD_PUSH_FEE_CENTS;
+    return $p !== false ? max(SD_PUSH_MIN_PRICE, min(sdPushMaxPrice(), (int) $p)) : SD_PUSH_FEE_CENTS;
 }
 
-/** An Elite broker sets their price (R0.50–R50). New pushes use it; placements already running keep theirs. */
+/**
+ * An Elite (Gold, once live) broker sets their price (R0.50–R50; R0.50–R5 once live). New pushes use it; placements
+ * already running keep theirs (once live, capped at R5 when they renew).
+ */
 function sdPushSetPrice(int $brokerUserId, string $rand): array
 {
     if (!sdPushReady()) {
         return [false, 'Paid listings aren’t switched on yet.'];
     }
     if (!sdPushBrokerChooses($brokerUserId)) {
-        return [false, 'Setting your own price comes with Elite.'];
+        return [false, 'Setting your own price comes with ' . sdPushDeskName(true) . '.'];
     }
     $cents = sdCreditParseRand($rand);
-    if ($cents === null || $cents < SD_PUSH_MIN_PRICE || $cents > SD_PUSH_MAX_PRICE) {
-        return [false, 'Choose a price between ' . sdCreditMoney(SD_PUSH_MIN_PRICE) . ' and ' . sdCreditMoney(SD_PUSH_MAX_PRICE) . ' per car.'];
+    if ($cents === null || $cents < SD_PUSH_MIN_PRICE || $cents > sdPushMaxPrice()) {
+        return [false, 'Choose a price between ' . sdCreditMoney(SD_PUSH_MIN_PRICE) . ' and ' . sdCreditMoney(sdPushMaxPrice()) . ' per car.'];
     }
     $old = sdPushBrokerPrice($brokerUserId);
     Database::getInstance()->prepare("INSERT INTO broker_push_prices (user_id, price_cents) VALUES (?, ?) ON DUPLICATE KEY UPDATE price_cents = VALUES(price_cents)")
@@ -140,8 +209,29 @@ function sdPushDirectory(array $f = [], int $limit = 200): array
     $st->execute($v);
     $out = [];
     $minRank = isset(SD_REACH_LEVELS[$f['badge'] ?? '']) ? sdReachLevelRank((string) $f['badge']) : 0;
-    foreach ($st->fetchAll() as $d) {
+    $rows    = $st->fetchAll();
+    // New pricing (0053): the broker's tier replaces the reach badge once live.
+    $tiers   = [];
+    if (sdNewPricingLive()) {
+        require_once __DIR__ . '/tiers.php';
+        if (sdTiersReady() && $rows) {
+            $ids = array_map(static fn($d) => (int) $d['user_id'], $rows);
+            $tq  = Database::getInstance()->prepare("SELECT user_id, tier, visitors_90, leads_90 FROM broker_tiers WHERE user_id IN (" . implode(',', array_fill(0, count($ids), '?')) . ")");
+            $tq->execute($ids);
+            $tiers = $tq->fetchAll(PDO::FETCH_UNIQUE);
+        }
+    }
+    foreach ($rows as $d) {
         $uid = (int) $d['user_id'];
+        if (sdNewPricingLive()) {
+            $d['tier']          = (string) ($tiers[$uid]['tier'] ?? 'bronze');
+            $d['visitors_90']   = (int) ($tiers[$uid]['visitors_90'] ?? 0);
+            $d['tier_leads_90'] = (int) ($tiers[$uid]['leads_90'] ?? 0);
+            $d['level'] = 'none';
+            if ($minRank > 0 && sdTierRank($d['tier']) < min($minRank, 2)) {
+                continue;
+            }
+        }
         if (!sdPushBrokerReceives($uid)) {
             continue;
         }
@@ -149,7 +239,7 @@ function sdPushDirectory(array $f = [], int $limit = 200): array
         if (!empty($f['elite']) && !$d['elite']) {
             continue;
         }
-        if ($minRank > 0 && sdReachLevelRank((string) $d['level']) < $minRank) {
+        if ($minRank > 0 && !isset($d['tier']) && sdReachLevelRank((string) $d['level']) < $minRank) {
             continue;
         }
         $d['price_cents']  = sdPushBrokerPrice($uid);
@@ -159,7 +249,11 @@ function sdPushDirectory(array $f = [], int $limit = 200): array
         $d['full']         = $d['max_cars'] !== null && $d['counts']['cars'] >= $d['max_cars'];
         $out[] = $d;
     }
-    usort($out, static fn($a, $b) => [(int) $b['elite'], (int) $b['reach'], -(int) $a['desk_id']] <=> [(int) $a['elite'], (int) $a['reach'], -(int) $b['desk_id']]);
+    // Gold (Elite) desks first. Then, once live, by the tier's numbers (unique visitors, then leads); before, by reach.
+    $key = sdPushTiersLive()
+        ? static fn($d) => [(int) $d['elite'], (int) ($d['visitors_90'] ?? 0), (int) ($d['tier_leads_90'] ?? 0), -(int) $d['desk_id']]
+        : static fn($d) => [(int) $d['elite'], (int) $d['reach'], -(int) $d['desk_id']];
+    usort($out, static fn($a, $b) => $key($b) <=> $key($a));
     return array_slice($out, 0, max(1, $limit));
 }
 
@@ -235,7 +329,7 @@ function sdPushPreview(array $ctx, array $deskIds, array $carIds): array
         return $out;
     }
     if (!sdCreditOrgCanPush($ctx['org_id'])) {
-        $out['message'] = 'Placing paid listings on brokers comes with Business Pro and Enterprise.';
+        $out['message'] = 'Placing paid listings on brokers comes with ' . sdCreditPushPlansText() . '.';
         return $out;
     }
     $deskIds = array_values(array_unique(array_filter(array_map('intval', $deskIds))));
@@ -337,10 +431,13 @@ function sdPushCreate(array $ctx, array $deskIds, array $carIds, int $accountId)
         $desk = $d->fetch();
         $brokerId = (int) $desk['user_id'];
         $deskDone = 0;
+        // 0055: once live, record the tier terms the listing is placed under.
+        $tierCol = sdPushTiersLive() && sdPushTierColumnReady();
+        $tier    = sdPushTermsTier($line['elite'] ? 2 : 1);
         foreach ($line['cars'] as $carId) {
-            $pdo->prepare("INSERT INTO car_pushes (car_id, dealer_id, salesdesk_id, broker_user_id, pushed_by, account_id, price_cents, status, pushed_at)
-                           VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', NOW())")
-                ->execute([$carId, $ctx['dealer_id'], $line['desk_id'], $brokerId, $ctx['user_id'], $accountId, $line['price_cents']]);
+            $pdo->prepare("INSERT INTO car_pushes (car_id, dealer_id, salesdesk_id, broker_user_id, pushed_by, account_id, price_cents, status, pushed_at" . ($tierCol ? ', placed_tier' : '') . ")
+                           VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', NOW()" . ($tierCol ? ', ?' : '') . ")")
+                ->execute(array_merge([$carId, $ctx['dealer_id'], $line['desk_id'], $brokerId, $ctx['user_id'], $accountId, $line['price_cents']], $tierCol ? [$tier] : []));
             $pushId = (int) $pdo->lastInsertId();
             $note   = sdPushCarTitle($carId) . ' → ' . $desk['display_name'];
             if ($line['elite']) {
@@ -375,9 +472,9 @@ function sdPushCreate(array $ctx, array $deskIds, array $carIds, int $accountId)
         return [false, 'Not enough credit for these paid listings. Top up, then try again.'];
     }
     $parts = [];
-    if ($done) { $parts[] = $done . ' car' . ($done === 1 ? '' : 's') . ' on Pro desks now'; }
-    if ($held) { $parts[] = $held . ' waiting for Elite brokers to accept (credit set aside)'; }
-    $msg = 'Listed: ' . implode('; ', $parts) . '. ' . sdCreditMoney($spent) . ' for 30 days.';
+    if ($done) { $parts[] = $done . ' car' . ($done === 1 ? '' : 's') . ' on ' . sdPushDeskName(false) . ' desks now'; }
+    if ($held) { $parts[] = $held . ' waiting for ' . sdPushDeskName(true) . ' brokers to accept (credit set aside)'; }
+    $msg = 'Listed: ' . implode('; ', $parts) . '. ' . sdPushCost($spent) . ' for 30 days.';
     if ($short) { $msg .= ' ' . $short . ' not listed: not enough credit.'; }
     if ($pv['skipped']) { $msg .= ' ' . $pv['skipped'] . ' skipped (already on the desk or desk full).'; }
     return [true, $msg];
@@ -471,6 +568,11 @@ function sdPushAccept(int $pushId, int $brokerId): array
         sdPushClose($p, 'lapsed', 'The car is no longer for sale');
         return [false, 'That car is no longer for sale, so the paid listing was cancelled and the dealer’s credit returned.'];
     }
+    // 0055: once live, only a Gold desk accepts, and only while the dealership's plan includes paid listings.
+    if (sdPushTiersLive() && ($why = sdPushPendingBlocker($p)) !== null) {
+        sdPushClose($p, 'lapsed', $why);
+        return [false, str_replace('The broker moved', 'You moved', $why) . ', so this paid listing was cancelled and the dealer’s credit returned.'];
+    }
     $hold = Database::getInstance()->prepare("SELECT paid_cents, promo_cents FROM credit_holds WHERE id = ?");
     $hold->execute([(int) $p['hold_id']]);
     $h = $hold->fetch();
@@ -519,6 +621,75 @@ function sdPushClose(array $p, string $to, string $reason, ?int $actorId = null)
     $pdo->prepare("UPDATE car_pushes SET status = ?, ended_at = NOW(), end_reason = ?, responded_at = COALESCE(responded_at, NOW()) WHERE id = ?")
         ->execute([$to, mb_substr($reason, 0, 160), (int) $p['id']]);
     writeAuditLog('push.' . $to, 'push', (int) $p['id'], ['status' => $p['status']], ['status' => $to, 'reason' => $reason], $actorId);
+}
+
+// ── Moving down (new pricing, phase 5, 0055) ─────────────────
+
+/** "Gold" / "Silver" / "Bronze" for a broker's current terms (the tier names, once live). */
+function sdPushTermsLabel(int $terms): string
+{
+    return [2 => 'Gold', 1 => 'Silver'][$terms] ?? 'Bronze';
+}
+
+/**
+ * Once live: why a listing still waiting for the broker's answer can no longer be accepted (the broker is no longer
+ * Gold, or the dealership's plan no longer includes paid listings), or null. Its credit then goes back.
+ */
+function sdPushPendingBlocker(array $p): ?string
+{
+    if (!sdPushTiersLive()) {
+        return null;
+    }
+    $terms = sdPushBrokerTerms((int) $p['broker_user_id']);
+    if ($terms < 2) {
+        return 'The broker moved down to ' . sdPushTermsLabel($terms);
+    }
+    if (!sdPushDealerCanPush((int) $p['dealer_id'])) {
+        return 'The dealership’s plan no longer includes paid listings';
+    }
+    return null;
+}
+
+/**
+ * Why a running listing won't renew at the end of its 30 days although renewal is on, or null:
+ *   - the broker's plan no longer takes paid listings (once live: moved down to Bronze);
+ *   - once live, the broker moved below the tier it was placed under (Gold → Silver ends Gold listings);
+ *   - the dealership's plan no longer includes paid listings (e.g. dropped to Free).
+ */
+function sdPushRenewBlocker(array $p): ?string
+{
+    $live  = sdPushTiersLive();
+    $terms = sdPushBrokerTerms((int) $p['broker_user_id']);
+    if ($terms === 0) {
+        return $live ? 'The broker moved down to Bronze' : 'The broker’s plan no longer takes paid listings';
+    }
+    if ($live && !empty($p['placed_tier']) && $terms < ($p['placed_tier'] === 'gold' ? 2 : 1)) {
+        return 'The broker moved down to ' . sdPushTermsLabel($terms);
+    }
+    if (!sdPushDealerCanPush((int) $p['dealer_id'])) {
+        return 'The dealership’s plan no longer includes paid listings';
+    }
+    return null;
+}
+
+/** Can this dealership's business still place paid listings? Remembered for the request. */
+function sdPushDealerCanPush(int $dealerId): bool
+{
+    static $memo = [];
+    return $memo[$dealerId] ??= sdCreditOrgCanPush(sdDealerOrgId($dealerId));
+}
+
+/**
+ * The price a running listing renews at. Before go-live: its own. Once live, on the desk's current terms: Silver
+ * R0.50; Gold its own price, at most R5 (a listing placed before go-live at more comes down to R5).
+ */
+function sdPushRenewPrice(array $p): int
+{
+    $price = (int) $p['price_cents'];
+    if (!sdPushTiersLive()) {
+        return $price;
+    }
+    return sdPushBrokerTerms((int) $p['broker_user_id']) >= 2 ? min($price, sdPushMaxPrice()) : SD_PUSH_FEE_CENTS;
 }
 
 // ── Renewal on/off ───────────────────────────────────────────
@@ -576,7 +747,15 @@ function sdPushList(string $by, int $id, string $status, int $limit = 200): arra
         ORDER BY " . ($status === 'active' ? 'p.period_end ASC' : 'p.id DESC') . " LIMIT " . max(1, min(1000, $limit))
     );
     $q->execute([$id]);
-    return $q->fetchAll();
+    $rows = $q->fetchAll();
+    // Running listings that won't renew although renewal is on (the broker moved down, or the dealership's plan no
+    // longer includes paid listings): the lists say so, with the date they come off.
+    foreach ($rows as &$r) {
+        $r['renew_blocker'] = $status === 'active' && (int) $r['renew'] ? sdPushRenewBlocker($r) : null;
+        $r['renew_price']   = $status === 'active' ? sdPushRenewPrice($r) : (int) $r['price_cents'];   // once live: on the desk's current terms
+    }
+    unset($r);
+    return $rows;
 }
 
 function sdPushCounts(string $by, int $id): array
@@ -620,7 +799,8 @@ function sdPushLockLead(int $leadId): void
 /**
  * Lapse unanswered Elite pushes (credit back), end placements whose car is no longer for sale, and renew placements
  * whose 30 days are up (or end them when renewal is off, the broker or business can no longer take part, or there's
- * not enough credit). Returns log lines.
+ * not enough credit). Once live (0055) also releases waiting listings the broker can no longer accept, ends listings
+ * whose broker moved below their tier, and renews on the desk's current terms. Returns log lines.
  */
 function sdPushesRun(): array
 {
@@ -628,11 +808,21 @@ function sdPushesRun(): array
         return ['Paid listings: database update 0041 not run yet; nothing to do.'];
     }
     $pdo = Database::getInstance();
-    $n = ['lapsed' => 0, 'gone' => 0, 'renewed' => 0, 'ended' => 0];
+    $n = ['lapsed' => 0, 'gone' => 0, 'renewed' => 0, 'ended' => 0, 'released' => 0];
 
     foreach ($pdo->query("SELECT * FROM car_pushes WHERE status = 'pending' AND pushed_at < NOW() - INTERVAL " . SD_PUSH_ANSWER_DAYS . " DAY LIMIT " . SD_PUSH_RUN_LIMIT)->fetchAll() as $p) {
         sdPushClose($p, 'lapsed', 'The broker didn’t answer within ' . SD_PUSH_ANSWER_DAYS . ' days');
         $n['lapsed']++;
+    }
+    // 0055: once live, listings waiting for a broker who is no longer Gold (or from a dealership whose plan no longer
+    // includes paid listings) are released straight away: credit back.
+    if (sdPushTiersLive()) {
+        foreach ($pdo->query("SELECT * FROM car_pushes WHERE status = 'pending' LIMIT " . SD_PUSH_RUN_LIMIT)->fetchAll() as $p) {
+            if (($why = sdPushPendingBlocker($p)) !== null) {
+                sdPushClose($p, 'lapsed', $why);
+                $n['released']++;
+            }
+        }
     }
     foreach ($pdo->query("SELECT p.* FROM car_pushes p JOIN cars c ON c.id = p.car_id WHERE p.status = 'active' AND c.status <> 'active' LIMIT " . SD_PUSH_RUN_LIMIT)->fetchAll() as $p) {
         sdPushClose($p, 'ended', 'The car is no longer for sale');
@@ -648,20 +838,22 @@ function sdPushesRun(): array
         $why = null;
         if (!(int) $p['renew']) {
             $why = $p['renew_stopped_by'] === 'broker' ? 'Renewal stopped by the broker' : 'Renewal stopped by the dealer';
-        } elseif (!sdPushBrokerReceives((int) $p['broker_user_id'])) {
-            $why = 'The broker’s plan no longer takes paid listings';
         } else {
-            $org = sdDealerOrgId((int) $p['dealer_id']);
-            if (!sdCreditOrgCanPush($org)) {
-                $why = 'The dealership’s plan no longer includes paid listings';
-            }
+            $why = sdPushRenewBlocker($p);
         }
         if ($why === null) {
-            [$ok, , $ledgerId] = sdCreditCharge((int) $p['account_id'], (int) $p['price_cents'], (int) $p['pushed_by'], 'push', (int) $p['id'],
+            // 0055: once live, the listing renews on the desk's current terms (price and tier).
+            $price = sdPushRenewPrice($p);
+            [$ok, , $ledgerId] = sdCreditCharge((int) $p['account_id'], $price, (int) $p['pushed_by'], 'push', (int) $p['id'],
                 'Renewal: ' . sdPushCarTitle((int) $p['car_id']));
             if ($ok) {
-                $pdo->prepare("UPDATE car_pushes SET period_start = period_end, period_end = period_end + INTERVAL " . SD_PUSH_PERIOD_DAYS . " DAY WHERE id = ?")
-                    ->execute([(int) $p['id']]);
+                $tier = sdPushTiersLive() && sdPushTierColumnReady() ? sdPushTermsTier(sdPushBrokerTerms((int) $p['broker_user_id'])) : null;
+                $pdo->prepare("UPDATE car_pushes SET period_start = period_end, period_end = period_end + INTERVAL " . SD_PUSH_PERIOD_DAYS . " DAY, price_cents = ?"
+                    . ($tier !== null ? ', placed_tier = ?' : '') . " WHERE id = ?")
+                    ->execute(array_merge([$price], $tier !== null ? [$tier] : [], [(int) $p['id']]));
+                if ($price !== (int) $p['price_cents']) {
+                    writeAuditLog('push.repriced', 'push', (int) $p['id'], ['price_cents' => (int) $p['price_cents']], ['price_cents' => $price, 'why' => 'new pricing terms'], null);
+                }
                 $p2 = sdPushFind((int) $p['id']);
                 sdPushRecordPeriod($p2, sdPushLedgerSplit((int) $ledgerId));
                 $n['renewed']++;
@@ -672,7 +864,8 @@ function sdPushesRun(): array
         sdPushClose($p, 'ended', $why);
         $n['ended']++;
     }
-    return ["Paid listings: {$n['renewed']} renewed, {$n['ended']} ended at the end of their 30 days, {$n['gone']} ended (car no longer for sale), {$n['lapsed']} lapsed (no answer)."];
+    return ["Paid listings: {$n['renewed']} renewed, {$n['ended']} ended at the end of their 30 days, {$n['gone']} ended (car no longer for sale), {$n['lapsed']} lapsed (no answer)"
+        . ($n['released'] ? ", {$n['released']} released (the broker moved down or the dealership's plan changed)" : '') . '.'];
 }
 
 // ── The Push cars page (dealer and exec) ─────────────────────
@@ -690,8 +883,20 @@ function sdPushPage(?array $ctx, bool $canAct, string $self, string $creditPath)
     $pp = ['self' => $self, 'ctx' => $ctx, 'can_act' => $canAct, 'ready' => $ready, 'launched' => $launched, 'can_push' => $canPush,
            'view' => 'push', 'step' => 'desks', 'filters' => [], 'desks' => [], 'chosen' => [], 'cars' => [], 'car_q' => '', 'preselect' => [],
            'review' => null, 'review_desks' => [], 'review_cars' => [], 'list' => [], 'counts' => ['pending' => 0, 'active' => 0, 'ended' => 0],
-           'csrf' => generateCSRFToken(), 'credit_path' => $creditPath];
+           'csrf' => generateCSRFToken(), 'credit_path' => $creditPath, 'wind_down' => false];
     if (!$canPush || !$launched) {
+        // A dealership whose plan no longer includes paid listings (e.g. dropped to Free) still sees the ones it has
+        // running, read-only: they stay to the end of their 30 days and don't renew.
+        if ($ready && $launched && $ctx !== null && $_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $pp['counts'] = sdPushCounts('dealer', $ctx['dealer_id']);
+            if ($pp['counts']['active'] + $pp['counts']['pending'] > 0) {
+                $view            = (string) ($_GET['view'] ?? '');
+                $pp['wind_down'] = true;
+                $pp['can_act']   = false;
+                $pp['view']      = in_array($view, ['active', 'pending', 'ended'], true) ? $view : 'active';
+                $pp['list']      = sdPushList('dealer', $ctx['dealer_id'], $pp['view']);
+            }
+        }
         return $pp;
     }
 

@@ -28,6 +28,7 @@ require_once __DIR__ . '/schema.php';   // sdSchemaHas(): remembered readiness c
 
 require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/functions.php';
+require_once __DIR__ . '/pricing_model.php';   // phase 6: sdNetworksRetired()
 require_once __DIR__ . '/entitlements.php';
 
 const SD_NETWORK_ANNOUNCEMENTS_PER_DAY = 3;
@@ -103,6 +104,9 @@ function sdPostAnnouncement(int $orgId, string $title, string $body, bool $email
 {
     if (!sdNetDashReady()) {
         return [false, 'Run 0025 first.'];
+    }
+    if (sdNetworksRetired()) {
+        return [false, 'Network announcements have been retired with business networks.'];
     }
     if (!sdNetDashVip($orgId)) {
         return [false, 'Announcements come with the Pro and Enterprise business plans.'];
@@ -194,7 +198,7 @@ function sdAnnouncements(int $orgId, int $limit = 20): array
  */
 function sdBrokerAnnouncements(int $userId, int $per = 3): array
 {
-    if (!sdNetDashReady()) {
+    if (!sdNetDashReady() || sdNetworksRetired()) {
         return [];
     }
     $s = Database::getInstance()->prepare("

@@ -135,7 +135,7 @@ if ($gOrgId) {
         $gPausedN = (int) $gp->fetchColumn();
     }
 }
-$netOrgId   = sdNetworksReady() ? sdDealerOrgId((int) $ws['dealer_id']) : null;
+$netOrgId   = sdNetworksReady() && !sdNetworksRetired() ? sdDealerOrgId((int) $ws['dealer_id']) : null;   // phase 6: none once retired
 $netSummary = $netOrgId ? sdNetworkSummary($netOrgId) : null;
 
 $hour     = (int) date('H');

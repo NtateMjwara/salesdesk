@@ -12,6 +12,11 @@
  * (SD_PUSH_FEE_CENTS), its fee (SD_PUSH_FEE_PCT) and the R500 minimum payout. Paid listings are the
  * "pushes" of docs/decisions/paid-distribution.md; they switch on when Elite is ticked "Offered".
  *
+ * New pricing, phase 7 (docs/decisions/pricing-model.md): once "New pricing live" is on ($np) the page shows the free
+ * Bronze / Silver / Gold tiers and how to reach them, paid listings at R0.50 on Silver and the broker's own price on
+ * Gold (the broker keeps the full fee), a calculator without a membership cost, and its own FAQ. Until then the page
+ * is exactly as before.
+ *
  * Built on the shared how-it-works components (branch claude/dealer-hiw): includes/hiw_ui.php,
  * assets/css/hw.css and assets/js/how-it-works.js (calculator).
  * No auth required.
@@ -57,6 +62,10 @@ $planNames    = ['pro' => 'Pro', 'elite' => 'Elite'];
 $planPrices   = ['pro' => 'R99', 'elite' => 'R199'];
 $cat          = null;
 $myCode       = '';          // the signed-in broker's plan ("Your plan")
+$np           = false;       // phase 7: the new pricing is live
+$tiers        = ['silver' => ['followers' => 50000, 'visitors' => 1000, 'leads' => 10], 'gold' => ['followers' => 100000, 'visitors' => 5000, 'leads' => 50]];
+$goldMaxCents = 500;         // Gold's most per car per 30 days, once live
+$tierMax      = ['broker_silver' => 25000, 'broker_gold' => 100000];
 try {
     require_once '../includes/database.php';
     require_once '../includes/pricing.php';
@@ -86,6 +95,18 @@ try {
     if ($role === 'broker') {
         $myCode = (string) (sdAccountPlan('broker', (int) $_SESSION['user_id'])['code'] ?? '');
     }
+    $np = !empty($cat['new_pricing']);
+    if ($np) {   // phase 7: brokers keep the full listing fee; Gold sets its own price up to R5
+        require_once '../includes/pushes.php';
+        $listingNet   = $listingCents;
+        $tiers        = sdTierThresholds();
+        $goldMaxCents = SD_PUSH_MAX_PRICE_NEW;
+        foreach ($plans as $p) {
+            if (isset($tierMax[$p['code']])) {
+                $tierMax[$p['code']] = sdPlanLimit($p, 'max_pushed_cars');
+            }
+        }
+    }
 } catch (Throwable) {}
 
 $money      = static fn (int $cents): string => 'R' . number_format($cents / 100, 2, '.', "\u{00A0}");
@@ -103,8 +124,13 @@ $cardTaglines = [
     'broker_free'      => 'Start your automotive brokerage business.',
     'broker_pro'       => 'Grow your marketplace and monetise your reach.',
     SD_ELITE_PLAN_CODE => 'For larger distribution channels.',
+    // phase 7: the tiers (only offered once the new pricing is live)
+    'broker_bronze'    => 'Every desk starts here, free.',
+    'broker_silver'    => 'Earned by your audience.',
+    'broker_gold'      => 'Earned by your results.',
 ];
-$cardLines = static function (array $p) use ($listingTxt, $num): array {
+$goldMaxTxt = $np ? sdPriceText($goldMaxCents) : $money($goldMaxCents);   // "R5"
+$cardLines = static function (array $p) use ($listingTxt, $num, $tiers, $goldMaxTxt, $tierMax): array {
     $cars = sdPlanLimit($p, 'max_desk_cars');
     $nets = sdPlanLimit($p, 'max_networks');
     $carsTxt = $cars === null ? 'Unlimited cars on your desk' : 'Up to ' . $num($cars) . ' cars on your desk';
@@ -121,6 +147,18 @@ $cardLines = static function (array $p) use ($listingTxt, $num): array {
             ];
         case SD_ELITE_PLAN_CODE:
             return ['Choose which paid listings you accept', 'Set your own price per listing', 'Shown first when dealers choose desks'];
+        case 'broker_bronze':   // phase 7
+            $cars = sdPlanLimit($p, 'max_desk_cars');
+            return [$cars === null ? 'Commission on any car you choose' : 'Commission on up to ' . $num($cars) . ' cars you choose',
+                    'Buyer demand: the top 3 searches', 'Move up on visitors, leads or followers'];
+        case 'broker_silver':
+            return ['Dealers pay ' . $listingTxt . ' a car per 30 days to list on your desk',
+                    ($tierMax['broker_silver'] === null ? 'Any number of paid listings' : 'Up to ' . $num($tierMax['broker_silver']) . ' paid listings') . ', and you keep the full fee',
+                    $num($tiers['silver']['visitors']) . '+ unique visitors or ' . $num($tiers['silver']['leads']) . '+ leads in 90 days'];
+        case 'broker_gold':
+            return ['Set your own price, ' . $listingTxt . ' to ' . $goldMaxTxt . ', and accept each listing',
+                    ($tierMax['broker_gold'] === null ? 'Any number of paid listings' : 'Up to ' . $num($tierMax['broker_gold']) . ' paid listings') . ', listed first',
+                    $num($tiers['gold']['visitors']) . '+ unique visitors or ' . $num($tiers['gold']['leads']) . '+ leads in 90 days'];
         default:
             return array_slice(array_map(static fn ($f) => $f['text'], $p['features'] ?? []), 0, 3);
     }
@@ -128,6 +166,10 @@ $cardLines = static function (array $p) use ($listingTxt, $num): array {
 
 // ── Calculator defaults (also what shows without JavaScript) ──────────────────────────────────────
 $calc = ['cars' => 2000, 'deals' => 2, 'commission' => 3500, 'plan' => intdiv($proCents, 100)];
+if ($np) {   // phase 7: no membership cost; a Silver desk carrying 3 000 paid listings at R0.50 earns R1 500 a month
+    $calc['cars'] = 3000;
+    $calc['plan'] = 0;
+}
 $calcListing = $calc['cars'] * $listingNet / 100;
 $calcSales   = $calc['deals'] * $calc['commission'] * (100 - $fee) / 100;
 $calcTotal   = $calcListing + $calcSales - $calc['plan'];
@@ -158,6 +200,33 @@ $faqs = [
      . '. Joining a network never limits what else you can list.'],
 ];
 
+if ($np) {   // phase 7: the new pricing's FAQ
+    $tierLine = static fn (string $t): string => $num($tiers[$t]['visitors']) . '+ unique desk visitors or ' . $num($tiers[$t]['leads'])
+        . '+ verified leads in the last 90 days, or ' . $num($tiers[$t]['followers']) . '+ verified followers';
+    $faqs = [
+        ['How do I earn money on SalesDesk?',
+         'In two ways. <strong>Commission</strong>, in every tier: add cars from participating dealerships to your desk, and when a buyer enquires through your desk and the dealership completes the sale, you earn the commission the dealer set, less our ' . $fee . '% platform fee. <strong>Paid listings</strong>, on Silver and Gold: dealerships and their sales executives pay to place cars on your desk, and you keep the full fee for every 30 days each car stays on.'],
+        ['What does it cost to be on SalesDesk?',
+         'Nothing. Bronze, Silver and Gold are all free, and SalesDesk takes no cut of listing fees. We earn ' . $fee . '% of commission when a sale pays out.'],
+        ['How do I move up to Silver and Gold?',
+         'Every desk starts on Bronze. You reach Silver with any one of ' . $tierLine('silver') . '. Gold needs ' . $tierLine('gold') . '. You move up the night you qualify. Tiers are checked on the 1st of every month, and you move down only after missing two checks in a row. A tier reached on followers needs the visitors or leads within 90 days to stay.'],
+        ['What counts as a visitor, a lead and a follower?',
+         'Visitors are unique people on your desk over 90 days, not counting bots or you. A lead counts once the buyer confirms it with a code sent by email, and not if it’s linked to your own phone, email or device. Followers count from your YouTube, TikTok, X, Facebook, Instagram and LinkedIn accounts once SalesDesk has checked them: add them under <strong>Your tier</strong>.'],
+        ['Can I earn without selling a vehicle?',
+         'Yes, on Silver and Gold. A paid listing earns you its fee for every 30 days it’s on your desk, whether or not the car sells. Dealers choose which desks they pay to list on, so paid listings aren’t guaranteed: Gold desks are listed first, then desks with the most visitors and leads.'],
+        ['What is the difference between Silver and Gold?',
+         'On Silver a paid listing is ' . $listingTxt . ' a car per 30 days and goes straight onto your desk' . ($tierMax['broker_silver'] !== null ? ', up to ' . $num($tierMax['broker_silver']) . ' cars' : '') . '; you can’t refuse one, but you can stop it renewing. On Gold you set your own price, from ' . $listingTxt . ' to ' . $goldMaxTxt . ', accept or decline each listing' . ($tierMax['broker_gold'] !== null ? ', carry up to ' . $num($tierMax['broker_gold']) . ' cars' : '') . ', and dealers see your desk first. A Silver desk carrying 3 000 paid listings earns ' . sdRand(1500) . ' a month; a Gold desk carrying 2 000 at R1 earns ' . sdRand(2000) . '.'],
+        ['Can I earn from both models simultaneously?',
+         'Yes. The cars you add yourself still earn commission, and paid listings come on top. A dealer can’t place a paid listing for a car that’s already on your desk, so the cars you picked keep earning commission. A paid listing earns no commission on your desk; the listing fee is what it pays you.'],
+        ['How and when are listing payments processed?',
+         'A listing fee counts as earned as soon as its 30 days are paid for, and you keep all of it. Once a month we pay what you’ve earned into your own bank account when ' . htmlspecialchars($payoutMin) . ' or more is due; less carries over to the next month. Commission is paid per deal, into the same account, once the dealership confirms the sale.'],
+        ['What happens if my tier moves down?',
+         'Paid listings already on your desk stay to the end of the 30 days paid for and don’t renew; no new ones arrive that your tier doesn’t take. The cars you added yourself stay, and keep earning commission.'],
+        ['Do I need a large social media following?',
+         'No. Followers are one way up, but unique visitors and verified leads count most, and they’re what keeps a tier. A smaller audience that enquires can reach Silver or Gold.'],
+    ];
+}
+
 // ── Illustrations ─────────────────────────────────────────────────────────────────────────────────
 $car = static fn (string $svg, string $meta, string $name, int $price): string =>
     '<div class="hw-car"><div class="hw-car__art"><svg viewBox="0 0 210 100">' . $svg . '</svg></div>'
@@ -184,7 +253,7 @@ ob_start();
     'eyebrow'    => 'For brokers',
     'title'      => "Your marketplace.\nYour audience.\n*Your business.*",
     'sub'        => 'Build your own automotive marketplace using inventory from participating dealerships across South Africa. Earn through paid vehicle listings, sales commissions, or both — without owning a single vehicle.',
-    'actions'    => [['Create your SalesDesk', '/auth/register', 'accent', true], ['Explore plans', '#plans', 'ghost']],
+    'actions'    => [['Create your SalesDesk', '/auth/register', 'accent', true], [$np ? 'See the tiers' : 'Explore plans', '#plans', 'ghost']],
     'checks'     => ['No stock', 'No premises', 'No employees'],
     'visualHtml' => $storefront . sdHwToast('chart-line', 'green', 'Paid listing received', 'Illustrative broker activity', '+ ' . $listingNetTxt),
 ]) ?>
@@ -192,14 +261,14 @@ ob_start();
 <?= sdHwStrip([['store', 'Your own branded storefront'], ['building', 'Multiple dealerships'], ['coins', 'Two earning models'], ['location-dot', 'Built for South Africa']]) ?>
 
 <?= sdHwSection(
-    sdHwHead('The earning models', 'Two ways to earn. One marketplace.', 'Choose how you monetise your SalesDesk, based on your membership plan.')
+    sdHwHead('The earning models', 'Two ways to earn. One marketplace.', $np ? 'Commission in every tier; paid listings once your desk reaches Silver or Gold.' : 'Choose how you monetise your SalesDesk, based on your membership plan.')
     . sdHwGrid([
         sdHwCard(['tag' => 'Performance-based', 'icon' => 'chart-line', 'title' => 'Sales commissions',
             'text'  => 'Select vehicles from participating dealerships, promote them to your audience and earn commission when a sale is successfully completed.',
-            'ticks' => ['No subscription required on the free plan', 'Choose your own inventory', 'Earn on completed sales']]),
+            'ticks' => [$np ? 'Free in every tier' : 'No subscription required on the free plan', 'Choose your own inventory', 'Earn on completed sales']]),
         sdHwCard(['tag' => 'Upfront revenue', 'icon' => 'coins', 'tone' => 'green', 'title' => 'Paid listings',
             'text'  => 'Monetise your marketplace by allowing dealerships and sales executives to pay to feature their vehicles on your SalesDesk.',
-            'ticks' => ['Upfront listing earnings', 'Receive inventory directly', 'No completed sale required']]),
+            'ticks' => [$np ? 'You keep the full listing fee' : 'Upfront listing earnings', 'Receive inventory directly', 'No completed sale required']]),
     ]),
     '', 'models') ?>
 
@@ -216,7 +285,7 @@ ob_start();
 
 <?= sdHwSection(
     sdHwHead('How it works', "Start with a marketplace.\nChoose how you earn.")
-    . sdHwStepBox('Create your SalesDesk', 'Set up your branded marketplace and select a plan.')
+    . sdHwStepBox('Create your SalesDesk', $np ? 'Set up your branded marketplace. Every desk starts on Bronze, free.' : 'Set up your branded marketplace and select a plan.')
     . sdHwConnector()
     . sdHwGrid([
         sdHwSteps('01 / Sales commissions', [
@@ -244,12 +313,19 @@ ob_start();
     </div>
     <div data-hw-group="listing">
       <div class="hw-control">
-        <label for="hwCars">Paid listings per month <output data-hw-out="cars" for="hwCars"><?= $num($calc['cars']) ?></output></label>
-        <input id="hwCars" data-hw-in="cars" type="range" min="0" max="<?= (int) $proMaxCars ?>" step="100" value="<?= $calc['cars'] ?>">
+        <label for="hwCars"><?= $np ? 'Paid listings on your desk' : 'Paid listings per month' ?> <output data-hw-out="cars" for="hwCars"><?= $num($calc['cars']) ?></output></label>
+        <input id="hwCars" data-hw-in="cars" type="range" min="0" max="<?= (int) ($np ? ($tierMax['broker_gold'] ?? 100000) : $proMaxCars) ?>" step="100" value="<?= $calc['cars'] ?>">
       </div>
+      <?php if ($np): ?>
+      <div class="hw-control">
+        <label for="hwPrice">Price per car per 30 days <output data-hw-out="price" for="hwPrice"><?= $listingTxt ?></output></label>
+        <input id="hwPrice" data-hw-in="price" type="range" min="<?= $listingCents / 100 ?>" max="<?= $goldMaxCents / 100 ?>" step="0.5" value="<?= $listingCents / 100 ?>">
+      </div>
+      <?php else: ?>
       <div class="hw-control">
         <label for="hwPlan">Monthly membership cost (R) <input id="hwPlan" data-hw-in="plan" type="number" min="0" step="1" inputmode="numeric" value="<?= $calc['plan'] ?>"></label>
       </div>
+      <?php endif; ?>
     </div>
     <div data-hw-group="commission">
       <div class="hw-control">
@@ -261,14 +337,18 @@ ob_start();
         <input id="hwComm" data-hw-in="comm" type="range" min="500" max="15000" step="500" value="<?= $calc['commission'] ?>">
       </div>
     </div>
-    <?= sdHwNote('Illustrative: paid listings at the ' . sdHwE($pro) . ' price of ' . $listingTxt . ' a car per 30 days (' . sdHwE($elite) . ' brokers set their own), less SalesDesk’s ' . (int) $listingFee . '% fee; commission less the ' . (int) $fee . '% platform fee. Dealers choose which desks get paid listings, and set the commission on each car.') ?>
+    <?= $np
+        ? sdHwNote('Illustrative: paid listings at the Silver price of ' . $listingTxt . ' a car per 30 days, or the price a Gold broker sets (up to ' . $goldMaxTxt . '); you keep the full fee. Commission less the ' . (int) $fee . '% platform fee. Paid listings start at Silver; dealers choose which desks get them, and set the commission on each car.')
+        : sdHwNote('Illustrative: paid listings at the ' . sdHwE($pro) . ' price of ' . $listingTxt . ' a car per 30 days (' . sdHwE($elite) . ' brokers set their own), less SalesDesk’s ' . (int) $listingFee . '% fee; commission less the ' . (int) $fee . '% platform fee. Dealers choose which desks get paid listings, and set the commission on each car.') ?>
   </div>
   <div class="hw-result" aria-live="polite">
     <p>Estimated monthly earnings</p>
     <div class="hw-amount" data-hw-out="total"><?= sdRand($calcTotal) ?></div>
     <div class="hw-result__row" data-hw-group="listing"><span>Paid listing revenue</span><strong data-hw-out="listing"><?= sdRand($calcListing) ?></strong></div>
     <div class="hw-result__row" data-hw-group="commission"><span>Net sales commission</span><strong data-hw-out="sales"><?= sdRand($calcSales) ?></strong></div>
+    <?php if (!$np): ?>
     <div class="hw-result__row" data-hw-group="listing"><span>Membership cost</span><strong data-hw-out="plan">− <?= sdRand($calc['plan']) ?></strong></div>
+    <?php endif; ?>
     <div class="hw-bar" aria-hidden="true"><span class="hw-bar__a" data-hw-bar="a"></span><span class="hw-bar__b" data-hw-bar="b"></span></div>
     <p class="hw-legend"><span class="hw-legend__a">Listings</span><span class="hw-legend__b">Commissions</span> · Earnings not guaranteed.</p>
   </div>
@@ -298,9 +378,13 @@ ob_start();
     ])) ?>
 
 <?= sdHwSection(
-    sdHwHead('Membership', 'A plan for every stage.', 'Start with commissions or unlock paid listing opportunities with eligible membership tiers.')
-    . sdHwPlans($plans, $cardLines, ['role' => $role, 'cat' => $cat, 'myCode' => $myCode, 'taglines' => $cardTaglines])
-    . sdHwNote('Prices exclude VAT. <a href="/pricing#brokers">Compare every plan on the pricing page</a>.', true),
+    ($np
+        ? sdHwHead('Tiers', 'Free at every stage.', 'Every desk starts on Bronze. Unique visitors, verified leads or followers move you up to Silver and Gold, where dealerships pay to list cars on your desk.')
+        : sdHwHead('Membership', 'A plan for every stage.', 'Start with commissions or unlock paid listing opportunities with eligible membership tiers.'))
+    . sdHwPlans($plans, $cardLines, ['role' => $role, 'cat' => $cat, 'myCode' => $myCode, 'taglines' => $cardTaglines, 'mineLabel' => $np ? 'Your tier' : 'Your plan'] + ($np ? ['freeLabel' => 'Free'] : []))
+    . ($np
+        ? sdHwNote('Every tier is free. <a href="/pricing#tiers">See how brokers move up on the pricing page</a>.', true)
+        : sdHwNote('Prices exclude VAT. <a href="/pricing#brokers">Compare every plan on the pricing page</a>.', true)),
     'soft', 'plans') ?>
 
 <?= sdHwSection(

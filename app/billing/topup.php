@@ -29,6 +29,7 @@ $money   = static fn (int $c): string => 'R ' . number_format($c / 100, 2, '.', 
 $status  = ['awaiting' => 'Open', 'paid' => 'Paid', 'cancelled' => 'Void'][$t['status']] ?? 'Open';
 $back    = $role === 'admin' ? '/app/admin/credit' : ($role === 'sales_exec' ? '/app/exec/credit' : '/app/dealer/credit');
 $company = getPlatformConfig('salesdesk_bank_holder', 'SalesDesk (Pty) Ltd');
+$feeCents = (int) ($t['fee_cents'] ?? 0);
 ?><!DOCTYPE html>
 <html lang="en-ZA">
 <head>
@@ -76,19 +77,26 @@ $company = getPlatformConfig('salesdesk_bank_holder', 'SalesDesk (Pty) Ltd');
       <thead><tr><th scope="col">Description</th><th scope="col">Type</th><th scope="col" class="num">Amount</th></tr></thead>
       <tbody>
         <tr>
-          <td>SalesDesk listing credit</td>
+          <td>SalesDesk listing credit<?= $feeCents > 0 ? ': ' . $e(sdCreditsText((int) $t['amount_cents'])) : '' ?></td>
           <td>Prepaid credit (no expiry, not refundable)</td>
           <td class="num"><?= $e($money((int) $t['amount_cents'])) ?></td>
         </tr>
+        <?php if ($feeCents > 0): /* new pricing (0052): the plan's top-up fee */ ?>
+        <tr>
+          <td>Top-up fee</td>
+          <td><?= (int) ($t['fee_pct'] ?? 0) ?>% on your plan</td>
+          <td class="num"><?= $e($money($feeCents)) ?></td>
+        </tr>
+        <?php endif; ?>
       </tbody>
       <tfoot>
-        <tr><th scope="row" colspan="2">Total due</th><td class="num"><?= $e($money($t['status'] === 'awaiting' ? (int) $t['amount_cents'] : 0)) ?></td></tr>
+        <tr><th scope="row" colspan="2">Total due</th><td class="num"><?= $e($money($t['status'] === 'awaiting' ? sdCreditTopupTotal($t) : 0)) ?></td></tr>
       </tfoot>
     </table>
     <p class="inv-vat">Prices exclude VAT. SalesDesk is not registered for VAT.</p>
 
     <?php if ($t['status'] === 'awaiting'): ?>
-    <?php $payPurpose = 'topup'; $payId = (int) $t['id']; $payAmountCents = (int) $t['amount_cents'];
+    <?php $payPurpose = 'topup'; $payId = (int) $t['id']; $payAmountCents = sdCreditTopupTotal($t);
           require __DIR__ . '/../../views/partials/billing/pay-online.php';   /* 0043 */ ?>
     <section class="inv-pay">
       <h2>Pay by EFT</h2>

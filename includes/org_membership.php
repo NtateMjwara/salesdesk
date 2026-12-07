@@ -39,6 +39,10 @@ require_once __DIR__ . '/mailer.php';
 require_once __DIR__ . '/filter-whitelists.php';
 require_once __DIR__ . '/business.php';
 require_once __DIR__ . '/entitlements.php';
+require_once __DIR__ . '/pricing_model.php';   // phase 6: sdNetworksRetired()
+
+/** Phase 6: what anyone trying to use a business network is told once networks are retired. */
+const SD_NETWORKS_RETIRED_MSG = 'Business networks have been retired. Dealerships now place paid listings on the desks they choose, and every car is open to every broker.';
 
 /** Decode organizations.brands / dealers.brand_focus (JSON) into a clean array. */
 function orgBrands(?string $json): array
@@ -137,7 +141,7 @@ function brokerNetworkAllowance(int $userId): array
  */
 function listOpenNetworks(?int $userId = null, string $province = ''): array
 {
-    if (!sdNetworksReady()) {
+    if (!sdNetworksReady() || sdNetworksRetired()) {
         return [];
     }
     $params = [];
@@ -220,6 +224,9 @@ function sdNetworkReviewers(int $orgId): array
  */
 function applyToNetwork(int $userId, int $orgId, string $brokerEmail): array
 {
+    if (sdNetworksRetired()) {   // phase 6
+        return [false, SD_NETWORKS_RETIRED_MSG];
+    }
     if (!sdNetworksReady()) {
         return [false, 'Business networks aren’t available yet.'];
     }
@@ -527,6 +534,9 @@ function sdNetworkRoster(int $orgId): array
  */
 function sdSetNetworkOpen(int $dealerId, bool $open, int $actorId): array
 {
+    if (sdNetworksRetired()) {   // phase 6
+        return [false, SD_NETWORKS_RETIRED_MSG];
+    }
     if (!sdBusinessReady()) {
         return [false, 'Business networks aren’t available yet.'];
     }
@@ -563,6 +573,9 @@ function sdSetNetworkOpen(int $dealerId, bool $open, int $actorId): array
  */
 function sdNetworkReview(int $orgId, int $memberId, string $action, string $reason, int $actorId): array
 {
+    if (sdNetworksRetired()) {   // phase 6
+        return [false, SD_NETWORKS_RETIRED_MSG];
+    }
     $pdo  = Database::getInstance();
     $stmt = $pdo->prepare("
         SELECT m.id, m.user_id, m.organization_id, m.status,
@@ -753,6 +766,9 @@ function sdBrokerProvinces(): array
  */
 function sdInviteBroker(int $orgId, int $brokerId, int $actorId): array
 {
+    if (sdNetworksRetired()) {   // phase 6
+        return [false, SD_NETWORKS_RETIRED_MSG];
+    }
     if (!sdNetworkInvitesReady()) {
         return [false, 'Run 0021 Network invites in Admin → Migrations first.'];
     }
@@ -826,6 +842,9 @@ function sdInviteBroker(int $orgId, int $brokerId, int $actorId): array
  */
 function brokerRespondInvite(int $userId, int $orgId, bool $accept): array
 {
+    if (sdNetworksRetired()) {   // phase 6
+        return [false, SD_NETWORKS_RETIRED_MSG];
+    }
     $pdo = Database::getInstance();
     $m   = $pdo->prepare("
         SELECT m.id, m.invited_by, o.name, o.is_active FROM organization_members m

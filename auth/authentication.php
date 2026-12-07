@@ -305,7 +305,8 @@ function handleWizardDesk(): never
     // dealership. Unticking one on the back button withdraws it. The plan's
     // max_networks applies (Free: 3).
     require_once __DIR__ . '/../includes/org_membership.php';
-    $picked = array_values(array_unique(array_filter(array_map('intval', (array) ($_POST['org_ids'] ?? [])))));
+    $picked = sdNetworksRetired() ? []   // phase 6: no networks to join once they're retired
+            : array_values(array_unique(array_filter(array_map('intval', (array) ($_POST['org_ids'] ?? [])))));
     $existing = [];
     foreach (brokerNetworks($userId) as $n) {
         $existing[(int) $n['org_id']] = $n['status'];

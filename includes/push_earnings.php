@@ -41,10 +41,20 @@ function sdPushEarningsReady(): bool
     return $ready;
 }
 
+/**
+ * SalesDesk's fee on listing fees (%): 10 before the new pricing, none once it's live (new pricing, phase 5, 0055:
+ * brokers keep the full fee for periods paid after go-live). Periods already recorded keep the fee they were paid with.
+ */
+function sdPushFeePct(): int
+{
+    require_once __DIR__ . '/pricing_model.php';
+    return sdNewPricingLive() ? 0 : SD_PUSH_FEE_PCT;
+}
+
 /** [fee, broker's share] of a push price, in cents. The fee is rounded to the cent. */
 function sdPushFeeSplit(int $priceCents): array
 {
-    $fee = (int) round($priceCents * SD_PUSH_FEE_PCT / 100);
+    $fee = (int) round($priceCents * sdPushFeePct() / 100);
     return [$fee, $priceCents - $fee];
 }
 
@@ -368,7 +378,8 @@ function sdPushPayoutMarkPaid(int $payoutId, string $reference, int $actorId, st
         . '</strong> were paid into your bank account.</p>'
         . '<table cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;background:#f8faff;border:1px solid #e2e8f0;border-radius:10px;margin:0 0 18px;font-size:13px;">'
         . '<tr><td style="padding:10px 16px;color:#475569;">Listing fees (' . (int) $po['periods'] . ' placements)</td><td style="padding:10px 16px;font-family:monospace;text-align:right;">' . sdPushMoney((int) $po['gross_cents']) . '</td></tr>'
-        . '<tr><td style="padding:10px 16px;color:#475569;">SalesDesk fee (' . SD_PUSH_FEE_PCT . '%)</td><td style="padding:10px 16px;font-family:monospace;text-align:right;color:#dc2626;">&minus; ' . sdPushMoney((int) $po['fee_cents']) . '</td></tr>'
+        . ((int) $po['fee_cents'] > 0   // 0055: no fee on periods paid after go-live, so no fee line
+            ? '<tr><td style="padding:10px 16px;color:#475569;">SalesDesk fee</td><td style="padding:10px 16px;font-family:monospace;text-align:right;color:#dc2626;">&minus; ' . sdPushMoney((int) $po['fee_cents']) . '</td></tr>' : '')
         . '<tr><td style="padding:12px 16px;font-weight:700;color:#1e293b;">Paid to you</td><td style="padding:12px 16px;font-family:monospace;font-weight:800;text-align:right;color:#15803d;">' . $amt . '</td></tr>'
         . '<tr><td style="padding:10px 16px;color:#475569;">EFT reference</td><td style="padding:10px 16px;font-family:monospace;text-align:right;">' . htmlspecialchars($reference, ENT_QUOTES, 'UTF-8') . '</td></tr></table>'
         . '<p style="font-size:13px;color:#64748b;line-height:1.6;margin:0 0 18px;">Allow 1–2 business days for the EFT to clear.</p>');

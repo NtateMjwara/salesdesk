@@ -557,7 +557,7 @@ function applyCachePolicy(string $type): void
 
 function getPlatformConfig(string $key, string $default = ''): string
 {
-    static $cache = [];
+    $cache =& sdPlatformConfigCache();
 
     if (!isset($cache[$key])) {
         $pdo  = Database::getInstance();
@@ -573,6 +573,24 @@ function getPlatformConfig(string $key, string $default = ''): string
 function getPlatformConfigInt(string $key, int $default = 0): int
 {
     return (int) getPlatformConfig($key, (string) $default);
+}
+
+/** Per-request cache of getPlatformConfig(). */
+function &sdPlatformConfigCache(): array
+{
+    static $cache = [];
+    return $cache;
+}
+
+/** Forget cached settings after writing platform_config in the same request (e.g. the new pricing switch). */
+function sdPlatformConfigForget(?string $key = null): void
+{
+    $cache =& sdPlatformConfigCache();
+    if ($key === null) {
+        $cache = [];
+    } else {
+        unset($cache[$key]);
+    }
 }
 
 
@@ -942,7 +960,7 @@ const SD_RESERVED_DESK_SLUGS = [
     // .htaccess §7 and planned pages
     'about', 'admin', 'brokers', 'compare', 'contact', 'dashboard', 'dealers', 'guides',
     'help', 'login', 'logout', 'popia', 'privacy', 'register', 'reviews', 'search', 'sell',
-    'terms', 'support', 'plans', 'billing',
+    'terms', 'support', 'plans', 'billing', 'enquiry', 'car-requests',
     // Roles and platform words
     'car', 'dealer', 'exec', 'org', 'platform', 'salesdesk',
 ];

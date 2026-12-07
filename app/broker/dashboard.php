@@ -162,7 +162,7 @@ $deskShown   = preg_replace('#^https?://#', '', $deskUrl);
 $waText      = 'Have a look at the cars on my SalesDesk: ' . $deskUrl;
 
 // 2b: business networks summary (details on /app/broker/networks)
-$myNets    = brokerNetworks($userId);
+$myNets    = sdNetworksRetired() ? [] : brokerNetworks($userId);   // phase 6: no network nudges once networks are retired
 $netsIn    = array_values(array_filter($myNets, static fn ($n) => $n['status'] === 'verified'));
 $netsWait  = array_values(array_filter($myNets, static fn ($n) => $n['status'] === 'pending'));
 $netsInv   = array_values(array_filter($myNets, static fn ($n) => $n['status'] === 'invited'));   // 2c

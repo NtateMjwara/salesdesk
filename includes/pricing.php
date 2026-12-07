@@ -30,6 +30,7 @@ require_once __DIR__ . '/billing.php';      // SD_INVOICED_PLAN_CODES, sdBilling
 require_once __DIR__ . '/plan_grace.php';   // SD_GRACE_DAYS
 require_once __DIR__ . '/invoicing.php';    // SD_INVOICE_DUE_DAYS
 require_once __DIR__ . '/push_earnings.php'; // SD_PUSH_FEE_PCT, SD_PUSH_PAYOUT_MIN_CENTS (launch copy)
+require_once __DIR__ . '/pricing_model.php';  // phase 7: the new pricing's public copy once it's live
 
 /** Where the public "Talk to us" buttons send people. */
 const SD_PRICING_SALES_EMAIL_DEFAULT = 'sales@salesdesk.co.za';
@@ -45,7 +46,7 @@ const SD_PRICING_AUDIENCES = [
  *
  * @return array{
  *   ready: bool, fee_percent: int, online_billing: bool, sales_email: string,
- *   grace_days: int, invoice_due_days: int, billing_grace_days: int,
+ *   grace_days: int, invoice_due_days: int, billing_grace_days: int, new_pricing: bool,
  *   audiences: array<string, array{plans: array<int, array>, free: ?array, from_paid: ?array}>
  * }
  */
@@ -59,6 +60,7 @@ function sdPricingCatalogue(): array
         'grace_days'         => SD_GRACE_DAYS,
         'invoice_due_days'   => SD_INVOICE_DUE_DAYS,
         'billing_grace_days' => SD_BILLING_GRACE_DAYS,
+        'new_pricing'        => false,   // phase 7: the new pricing is live (tiers for brokers, Free / Pro / Elite with credit)
         'audiences'          => [],
     ];
     try {
@@ -75,11 +77,14 @@ function sdPricingCatalogue(): array
     if (!sdPlansReady()) {
         return $out;
     }
+    // Phase 7: once the new pricing is live, plans retired at go-live are never shown, even if still ticked "Offered".
+    $live = sdNewPricingLive();
+    $out['new_pricing'] = $live;
 
     foreach (array_keys(SD_PRICING_AUDIENCES) as $audience) {
         $plans = array_values(array_filter(
             sdPlans($audience),
-            static fn ($p) => $p['is_active']
+            static fn ($p) => $p['is_active'] && !($live && sdNewPricingPlanRole((string) $p['code']) === 'retiring')
         ));
         usort($plans, static fn ($a, $b) => [$a['sort_order'], $a['price_cents'], $a['id']] <=> [$b['sort_order'], $b['price_cents'], $b['id']]);
 
@@ -126,6 +131,8 @@ function sdPricingDecorate(array $plan, bool $featured): array
     $plan['price_amount'] = number_format($cents / 100, 2, '.', '');
     $plan['features']     = [];
     $plan['cells']        = [];
+    $plan['tagline']      = sdNewPricingTagline($plan);   // phase 7: no network taglines once networks are retired
+    $live                 = sdNewPricingLive();
     // 0038: brokers who can't receive pushes get no push lines (Free shows "commission-based" once instead).
     $receives = $plan['audience'] !== 'broker' || (sdPlanLimit($plan, 'max_pushed_cars') ?? 1) !== 0;
     foreach (SD_LIMIT_KEYS as $key => $meta) {
@@ -134,7 +141,9 @@ function sdPricingDecorate(array $plan, bool $featured): array
         }
         $value = sdPlanLimit($plan, $key);
         $quiet = (!$receives && in_array($key, ['max_push_dealers', 'push_control'], true))
-              || ($key === 'can_push' && $value === 0);
+              || ($key === 'can_push' && $value === 0)
+              // phase 7: a plan without included credit or a top-up fee (Free) can't place paid listings at all
+              || ($live && in_array($key, ['included_credits', 'topup_fee_pct'], true) && $value === 0);
         if (!$quiet) {
             $plan['features'][] = sdPricingFeature($key, $value);
         }
@@ -175,6 +184,9 @@ function sdPricingFeature(string $key, ?int $value): array
 {
     $on = $value === null || $value > 0;
     $n  = $value === null ? '' : number_format($value, 0, '.', ' ');
+    if (sdNewPricingLive() && ($live = sdPricingFeatureNew($key, $value, $on, $n)) !== null) {
+        return $live;   // phase 7: the new pricing's wording
+    }
     [$text, $icon] = match ($key) {
         'max_desk_cars'       => [$value === null ? 'Unlimited cars on your desk' : 'Up to ' . $n . ' cars on your desk', 'fa-car'],
         'max_networks'        => [$value === null ? 'Join unlimited dealer networks'
@@ -210,6 +222,37 @@ function sdPricingFeature(string $key, ?int $value): array
         $icon = 'fa-user-check';
     }
     return ['text' => $text, 'on' => $on, 'icon' => $icon, 'key' => $key];
+}
+
+/**
+ * Phase 7: a feature line in the new pricing's words (broker tiers; dealer plans with sales execs and listing credit),
+ * or null to use today's wording.
+ *
+ * @return array{text: string, on: bool, icon: string, key: string}|null
+ */
+function sdPricingFeatureNew(string $key, ?int $value, bool $on, string $n): ?array
+{
+    require_once __DIR__ . '/pushes.php';   // SD_PUSH_MAX_PRICE_NEW (Gold's most, R5)
+    $price = sdPriceText(SD_PUSH_FEE_CENTS);
+    $max   = sdPriceText(SD_PUSH_MAX_PRICE_NEW);
+    $line  = match ($key) {
+        'max_desk_cars'   => [$value === null ? 'Commission on any number of cars you choose' : 'Commission on up to ' . $n . ' cars you choose', 'fa-car', true],
+        'max_pushed_cars' => $value === 0
+                             ? ['Commission-based: earn when a car on your desk sells', 'fa-bullhorn', true]
+                             : [$value === null ? 'Dealers pay to list any number of cars on your desk' : 'Dealers pay to list up to ' . $n . ' cars on your desk', 'fa-bullhorn', true],
+        'push_control'    => $on
+                             ? ['Set your own price (' . $price . ' to ' . $max . '), accept each listing, listed first', 'fa-sliders', true]
+                             : [$price . ' a car per 30 days: paid listings go straight on your desk', 'fa-sliders', true],
+        'max_execs'       => [$value === null ? 'Unlimited sales execs' : ($value === 1 ? '1 sales exec' : 'Up to ' . $n . ' sales execs'), 'fa-user-tie', true],
+        'included_credits'=> [$n . ' listing credits included every month', 'fa-wallet', true],
+        'topup_fee_pct'   => ['Top up listing credit any time (' . $n . '% fee)', 'fa-coins', true],
+        'can_push'        => [$on ? 'Place paid listings on the desks you choose' : 'No paid listings', 'fa-paper-plane', $on],
+        default           => null,
+    };
+    if ($line === null) {
+        return null;
+    }
+    return ['text' => $line[0], 'on' => $line[2], 'icon' => $line[1], 'key' => $key];
 }
 
 /**
@@ -250,6 +293,16 @@ function sdPricingCta(array $plan, string $role, array $cat): array
     $page     = sdBillingPlanPage($audience);
     $mine     = ($audience === 'broker' && $role === 'broker')
              || ($audience === 'organization' && $role === 'dealer');
+
+    // Phase 7: broker tiers are free and earned, never bought: everyone starts on Bronze and moves up on results.
+    if (!empty($cat['new_pricing']) && sdIsTierPlan((string) $plan['code'])) {
+        if ($mine) {
+            return ['href' => '/app/broker/reach', 'label' => 'See your tier', 'note' => '', 'mailto' => false];
+        }
+        $first = $plan['code'] === 'broker_bronze';
+        return ['href' => '/auth/register', 'label' => $role === '' ? 'Join free' : 'Get started',
+                'note' => $first ? 'No card needed.' : 'Every desk starts on Bronze and moves up when it qualifies.', 'mailto' => false];
+    }
 
     if ($plan['is_invoiced']) {
         if ($mine) {
@@ -369,4 +422,76 @@ function sdPricingSchema(array $cat, string $baseUrl): array
         ];
     }
     return $services;
+}
+
+/**
+ * Phase 7: the /pricing FAQ once the new pricing is live (plain text: the page escapes it, and the same answers go
+ * into the FAQPage JSON-LD). Numbers come from the live settings: tier routes (Admin → Plans → New pricing), plan
+ * prices, included credit and top-up fees (the dealer plans' limits), the platform fee and the payout minimum.
+ *
+ * @return list<array{0: string, 1: string}>
+ */
+function sdPricingNewFaqs(array $cat): array
+{
+    require_once __DIR__ . '/credit.php';    // SD_CREDIT_MIN_TOPUP_CENTS
+    require_once __DIR__ . '/pushes.php';    // SD_PUSH_MAX_PRICE_NEW, SD_PUSH_ANSWER_DAYS
+    $fee    = (int) $cat['fee_percent'];
+    $nf     = static fn (int $n): string => number_format($n, 0, '.', ' ');
+    $tiers  = sdTierThresholds();
+    $price  = sdPriceText(SD_PUSH_FEE_CENTS);
+    $max    = sdPriceText(SD_PUSH_MAX_PRICE_NEW);
+    $payout = sdPriceText(SD_PUSH_PAYOUT_MIN_CENTS);
+    $topup  = sdPriceText(SD_CREDIT_MIN_TOPUP_CENTS);
+    $silver    = sdPlanByCode('broker_silver');
+    $silverMax = $silver ? sdPlanLimit($silver, 'max_pushed_cars') : 25000;   // null = no cap
+
+    // The paying dealer plans, as "Pro (R3 000 a month, 3 000 credits, 20% top-up fee)".
+    $paid = [];
+    foreach ($cat['audiences']['organization']['plans'] ?? [] as $p) {
+        if ($p['is_free']) {
+            continue;
+        }
+        $credits = sdPlanLimit($p, 'included_credits');
+        $topFee  = sdPlanLimit($p, 'topup_fee_pct');
+        $paid[]  = $p['name'] . ' (' . $p['price_text'] . ' a month, ' . $nf((int) $credits) . ' listing credits included, '
+                 . (int) $topFee . '% fee on top-ups)';
+    }
+    $paidTxt  = $paid ? implode(' and ', $paid) : 'Pro and Elite';
+    $paidName = implode(' and ', array_map(static fn ($p) => $p['name'],
+        array_filter($cat['audiences']['organization']['plans'] ?? [], static fn ($p) => !$p['is_free']))) ?: 'Pro and Elite';
+
+    $faqs = [];
+    $faqs[] = ['Is SalesDesk free to use?',
+        'For brokers, always: Bronze, Silver and Gold are all free. Dealerships list unlimited cars on commission on the Free plan, with no card and no contract. '
+        . $paidName . ' are optional monthly plans that add sales execs and listing credit for paid listings.'];
+    $faqs[] = ['How does SalesDesk make money?',
+        'From three places: ' . $fee . '% of a broker’s commission when a sale pays out, the dealer plans, and a fee on extra listing credit. '
+        . 'Brokers pay SalesDesk nothing and keep the full listing fee. Dealerships pay no fee on top of commission.'];
+    $faqs[] = ['How do brokers move up to Silver and Gold?',
+        'Every desk starts on Bronze. A broker reaches Silver with any one of: ' . $nf($tiers['silver']['visitors']) . '+ unique desk visitors or '
+        . $nf($tiers['silver']['leads']) . '+ verified leads in the last 90 days, or ' . $nf($tiers['silver']['followers']) . '+ verified followers. Gold needs '
+        . $nf($tiers['gold']['visitors']) . '+ visitors, ' . $nf($tiers['gold']['leads']) . '+ leads or ' . $nf($tiers['gold']['followers']) . '+ followers. '
+        . 'A desk moves up the night it qualifies. Tiers are checked on the 1st of every month, and a desk moves down only after missing two checks in a row. '
+        . 'Visitors and leads count most: a tier reached on followers needs the visitors or leads within 90 days to stay.'];
+    $faqs[] = ['What counts as a visitor, a lead and a follower?',
+        'Visitors are unique people on the desk over 90 days, not counting bots or the broker. A lead counts once the buyer confirms it with a code sent by email, '
+        . 'and not if it’s linked to the broker’s own phone, email or device. Followers count from YouTube, TikTok, X, Facebook, Instagram and LinkedIn accounts SalesDesk has checked.'];
+    $faqs[] = ['What are paid listings?',
+        'Dealerships on ' . $paidName . ', and their sales executives, pay to put cars on brokers’ desks for 30 days at a time. '
+        . 'On a Silver desk a paid listing is ' . $price . ' a car per 30 days and goes straight on' . ($silverMax !== null ? ', up to ' . $nf($silverMax) . ' cars' : '') . '. '
+        . 'Gold brokers set their own price, from ' . $price . ' to ' . $max . ', accept each listing within ' . (int) SD_PUSH_ANSWER_DAYS . ' days, and are listed first. Bronze desks earn on commission. '
+        . 'The broker keeps the full listing fee, paid monthly to their own bank account once ' . $payout . ' or more is due. A paid listing earns no commission on the desk it’s listed on.'];
+    $faqs[] = ['What are listing credits?',
+        'Paid listings are paid with listing credit. One credit is ' . $price . ' of listing value: a Silver listing takes 1 credit per car per 30 days, '
+        . 'and a Gold broker charging R2 takes 4. ' . $paidTxt . '. Included credit lands each month the plan renews. '
+        . 'Top up any time from ' . $topup . ' of credit, plus your plan’s fee, online or by EFT. Credit never expires and isn’t refunded.'];
+    $faqs[] = ['Do prices include VAT?', 'No. All prices are shown excluding VAT.'];
+    $faqs[] = ['How do I pay for a dealer plan?',
+        'Choose the plan from the Plan page in your dealer portal. It’s paid monthly by auto-debit through Stitch, and you can cancel any time: the plan stays on until the end of the month you’ve paid for.'];
+    $faqs[] = ['What happens if a dealership goes back to Free?',
+        'Nothing is deleted. Leftover listing credit is frozen and works again if you upgrade. Paid listings already running finish their 30 days and don’t renew. '
+        . 'Sales execs above the Free plan’s seats are paused, most recently added first, and their open leads move to the dealer principal; they come back if you upgrade.'];
+    $faqs[] = ['Can a dealership run several branches on one account?',
+        'Each account covers one dealership. A group runs each dealership as its own account, with its own plan.'];
+    return $faqs;
 }

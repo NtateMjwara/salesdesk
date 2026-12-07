@@ -11,6 +11,11 @@
  * subscribers can cancel or update their card here. Without it, "Request
  * Pro" notifies the superadmins, who set the plan up by hand.
  *
+ * New pricing, phase 7: once "New pricing live" is on ($np) brokers are on free tiers (Bronze / Silver / Gold) that
+ * follow their results, so nothing is bought here: the page shows their tier, the cars they've added, and what each
+ * tier gives and needs, pointing to Your tier (/app/broker/reach). Buying or requesting a plan is turned away. An
+ * online subscription left over from before go-live can still be cancelled. Until then the page is exactly as before.
+ *
  * Logic: includes/entitlements.php. Styles: assets/css/plans.css.
  */
 
@@ -27,6 +32,7 @@ require_once '../../includes/billing.php';   // Phase 3: PayFast
 require_once '../../includes/pricing.php';   // 0038: paid distribution plan lines
 require_once '../../includes/plan_grace.php';   // 3b: downgrade window banner
 require_once '../../includes/ui.php';   // UX phase 3: shared components
+require_once '../../includes/pricing_model.php';   // phase 7: sdNewPricingLive(), sdTierThresholds()
 
 applyCachePolicy('auth');
 requireLogin();
@@ -38,6 +44,10 @@ $self   = '/app/broker/plan';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     validateCSRF();
     $action = $_POST['action'] ?? '';
+    if (in_array($action, ['request_upgrade', 'checkout'], true) && sdNewPricingLive()) {   // phase 7: tiers aren't bought
+        $_SESSION['flash_error'] = 'Tiers are free and follow your desk’s results, so there’s nothing to buy. See Your tier for what moves you up.';
+        redirect($self);
+    }
     if ($action === 'request_upgrade') {
         [$ok, $msg] = sdRequestUpgrade($userId, (string) ($_POST['plan_code'] ?? ''));
         $_SESSION[$ok ? 'flash_ok' : 'flash_error'] = $msg;
@@ -67,7 +77,9 @@ $carLimit    = brokerDeskCarLimit($userId, $rules['car_limit']);
 $carsUsed    = $desk ? brokerDeskCarCount((int) $desk['id']) : 0;
 $netLimit    = entitlement('broker', $userId, 'max_networks');
 $netUsed     = brokerNetworkCount($userId);
-$plans       = $ready ? array_filter(sdPlans('broker'), static fn ($p) => $p['is_active'] || ($plan && $p['id'] === $plan['id'])) : [];
+$np          = $ready && sdNewPricingLive();   // phase 7: free tiers
+$plans       = $ready ? array_filter(sdPlans('broker'), static fn ($p) => $np ? sdIsTierPlan((string) $p['code'])
+                                                                        : ($p['is_active'] || ($plan && $p['id'] === $plan['id']))) : [];
 $lastRequest = $ready ? sdLastUpgradeRequest($userId) : null;
 $requested   = $lastRequest && strtotime($lastRequest) > strtotime('-7 days');
 $overrides   = $ready ? sdLimitOverrides('broker', $userId) : [];
@@ -90,7 +102,9 @@ $pct = static fn (int $used, ?int $limit): int => $limit === null || $limit <= 0
 
 ob_start();
 ?>
-<?= sdUiPageHeader('Your *plan*', $plan ? 'You’re on ' . $plan['name'] . '. Prices exclude VAT.' : 'Prices exclude VAT.') ?>
+<?= $np
+    ? sdUiPageHeader('Your *plan*', ($plan ? 'You’re on ' . $plan['name'] . '. ' : '') . 'Every tier is free.', sdUiButton('Your tier', '/app/broker/reach', 'secondary', 'fa-solid fa-trophy'))
+    : sdUiPageHeader('Your *plan*', $plan ? 'You’re on ' . $plan['name'] . '. Prices exclude VAT.' : 'Prices exclude VAT.') ?>
 
 <?php if (!$ready): ?>
 <div class="alert alert-warn"><i class="fa-solid fa-circle-info alert-icon" aria-hidden="true"></i>
@@ -122,9 +136,11 @@ ob_start();
   <div class="card-body">
     <div class="plan-usage__head">
       <div>
-        <div class="plan-usage__name"><?= htmlspecialchars($plan['name']) ?> plan</div>
+        <div class="plan-usage__name"><?= htmlspecialchars($plan['name']) ?> <?= $np && sdIsTierPlan((string) $plan['code']) ? 'tier' : 'plan' ?></div>
         <div class="plan-usage__meta">
-          <?php if ($plan['is_default']): ?>
+          <?php if ($np && sdIsTierPlan((string) $plan['code']) && !$isOnline): /* phase 7 */ ?>
+          Free. Your tier follows your desk’s unique visitors, verified leads and followers.
+          <?php elseif ($plan['is_default']): ?>
           Free forever — no card needed.
           <?php elseif ($isOnline && $cancelling): ?>
           Cancelled · stays on until <?= htmlspecialchars($paidThrough) ?>, then back to Free.
@@ -158,7 +174,7 @@ ob_start();
     <div class="plan-meters">
       <div class="plan-meter">
         <div class="plan-meter__label">
-          <span>Cars on your desk</span>
+          <span><?= $np ? 'Cars you’ve added (commission)' : 'Cars on your desk' ?></span>
           <strong><?= $carsUsed ?> / <?= sdLimitText($carLimit) ?></strong>
         </div>
         <progress class="plan-meter__bar<?= $carLimit === null ? ' is-unlimited' : ($carsUsed >= $carLimit ? ' is-full' : '') ?>"
@@ -171,6 +187,7 @@ ob_start();
         <?php endif; ?>
       </div>
 
+      <?php if (sdLimitKeyShown('max_networks')): /* phase 6: gone once networks are retired */ ?>
       <div class="plan-meter">
         <div class="plan-meter__label">
           <span>Business networks</span>
@@ -181,10 +198,39 @@ ob_start();
                   aria-label="Business networks: <?= $netUsed ?> of <?= sdLimitText($netLimit, 'max_networks') ?>"></progress>
         <p class="plan-meter__note">Applications waiting for review count too. <a href="/app/broker/networks">My networks</a></p>
       </div>
+      <?php endif; ?>
     </div>
   </div>
 </div>
 
+<?php if ($np): $thr = sdTierThresholds(); $nf = static fn (int $n): string => number_format($n, 0, '.', ' '); /* phase 7 */ ?>
+<h2 class="plan-compare__title">The tiers</h2>
+<div class="plan-compare">
+  <?php foreach ($plans as $p):
+    $isCurrent = $plan && $p['id'] === $plan['id'];
+    $t = substr((string) $p['code'], 7);   // bronze | silver | gold ?>
+  <div class="plan-option<?= $isCurrent ? ' is-current' : '' ?>">
+    <div class="plan-option__head">
+      <span class="plan-option__name"><?= htmlspecialchars($p['name']) ?></span>
+      <?php if ($isCurrent): ?><span class="plan-option__tag">Your tier</span><?php endif; ?>
+    </div>
+    <div class="plan-option__price"><strong>Free</strong></div>
+    <?php if ($p['tagline']): ?><p class="plan-option__tagline"><?= htmlspecialchars($p['tagline']) ?></p><?php endif; ?>
+    <ul class="plan-option__list">
+      <?php foreach (sdPricingDecorate($p, false)['features'] as $f): ?>
+      <li><i class="fa-solid <?= htmlspecialchars($f['on'] ? $f['icon'] : 'fa-xmark') ?>" aria-hidden="true"></i> <?= htmlspecialchars($f['text']) ?></li>
+      <?php endforeach; ?>
+    </ul>
+    <?php if (isset($thr[$t])): ?>
+    <p class="plan-option__fine">Reach it with <?= $nf($thr[$t]['visitors']) ?>+ unique visitors or <?= $nf($thr[$t]['leads']) ?>+ verified leads in 90 days, or <?= $nf($thr[$t]['followers']) ?>+ verified followers.</p>
+    <?php else: ?>
+    <p class="plan-option__fine">Every desk starts here.</p>
+    <?php endif; ?>
+  </div>
+  <?php endforeach; ?>
+</div>
+<p class="plan-compare__fine">Every tier is free, and you keep the full listing fee. SalesDesk takes <?= (int) getPlatformConfigInt('platform_fee_percent', 10) ?>% of commission when a sale pays out. <a href="/app/broker/reach">See what moves you up</a>.</p>
+<?php else: ?>
 <h2 class="plan-compare__title">Compare plans</h2>
 <div class="plan-compare">
   <?php foreach ($plans as $p):
@@ -207,8 +253,10 @@ ob_start();
       <?php $pc = sdPlanLimit($p, 'max_desk_cars'); $pn = sdPlanLimit($p, 'max_networks'); ?>
       <li><i class="fa-solid fa-car-side" aria-hidden="true"></i>
         <?= $pc === null ? 'Unlimited cars on your desk' : sdLimitText($pc) . ' cars on your desk' ?></li>
+      <?php if (sdLimitKeyShown('max_networks')): ?>
       <li><i class="fa-solid fa-building" aria-hidden="true"></i>
         <?= $pn === null ? 'Join unlimited business networks' : 'Join up to ' . sdLimitText($pn, 'max_networks') . ' business networks' ?></li>
+      <?php endif; ?>
       <?php $pdm = sdPlanLimit($p, 'demand_detail'); ?>
       <li><i class="fa-solid fa-chart-line" aria-hidden="true"></i>
         <?= ($pdm === null || $pdm > 0) ? 'Full buyer demand: by province, make and budget' : 'Buyer demand: the top 3 searches' ?></li>
@@ -257,6 +305,7 @@ ob_start();
   <?php endforeach; ?>
 </div>
 <p class="plan-compare__fine">Prices exclude VAT. Commission and the platform fee work the same on every plan.</p>
+<?php endif; /* phase 7 */ ?>
 
 <?php endif; ?>
 <?php

@@ -225,7 +225,7 @@ $priceMaxQ = $priceMax > 0 ? (string) $priceMax : '';
 $province  = trim($_GET['province']  ?? '');
 $commType  = trim($_GET['comm_type'] ?? '');
 // 4a: 'mine' = every business whose network I'm in; an id = one of them
-$myOrgs    = sdBrokerVerifiedOrgIds($userId);
+$myOrgs    = sdNetworksRetired() ? [] : sdBrokerVerifiedOrgIds($userId);   // phase 6: no network filter or bonus once retired
 $net       = (string) ($_GET['net'] ?? '');
 $net       = $net === 'mine' || in_array((int) $net, $myOrgs, true) ? $net : '';
 $sort      = trim($_GET['sort']      ?? 'commission_desc');
@@ -285,7 +285,7 @@ if ($tab === 'desk') {
             bi.id AS bi_id, bi.tracking_code, bi.views, bi.added_at,
             c.id, c.make, c.model, c.year, c.price, c.image_urls, c.mileage, c.condition_type,
             c.commission_type, c.commission_value, c.status AS car_status, c.slug AS car_slug,
-            " . (sdVipReady() ? 'c.network_exclusive' : '0 AS network_exclusive') . ", d.organization_id AS org_id,
+            " . (sdVipReady() && !sdNetworksRetired() ? 'c.network_exclusive' : '0 AS network_exclusive') . ", d.organization_id AS org_id,
             d.company_name AS dealer_name, d.verification_status AS dealer_verification, a.city AS dealer_city,
             (SELECT COUNT(*) FROM leads l WHERE l.salesdesk_id = ? AND l.car_id = c.id) AS lead_count
         FROM broker_inventory bi
@@ -375,7 +375,7 @@ $mktStmt = $pdo->prepare("
         c.id, c.make, c.model, c.year, c.price, c.image_urls, c.slug AS car_slug,
         c.commission_type, c.commission_value, c.mileage, c.condition_type,
         ({$commExpr}) AS comm_rand,
-        " . (sdVipReady() ? 'c.network_exclusive' : '0 AS network_exclusive') . ", d.organization_id AS org_id,
+        " . (sdVipReady() && !sdNetworksRetired() ? 'c.network_exclusive' : '0 AS network_exclusive') . ", d.organization_id AS org_id,
         d.id AS dealer_id, d.company_name AS dealer_name,
         d.verification_status AS dealer_verification,
         a.city AS dealer_city,

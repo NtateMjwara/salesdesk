@@ -269,8 +269,8 @@ ob_start();
       <span class="be-summary__sub"><?= (int) $pushSum['paid_n'] ?> payout<?= (int) $pushSum['paid_n'] === 1 ? '' : 's' ?> all time</span>
     </div>
   </section>
-  <p class="be-how">You earn the push fee for each car a dealership pays to put on your desk, for every 30 days it stays, less
-    SalesDesk’s <?= SD_PUSH_FEE_PCT ?>% fee. It counts the moment the 30 days are paid for. On the 1st of each month SalesDesk
+  <p class="be-how">You earn the listing fee for each car a dealership pays to put on your desk, for every 30 days it stays<?= sdPushFeePct() > 0
+    ? ', less SalesDesk’s ' . sdPushFeePct() . '% fee' : ' (you keep the full fee; listings paid before the new pricing carry SalesDesk’s ' . SD_PUSH_FEE_PCT . '% fee)' ?>. It counts the moment the 30 days are paid for. On the 1st of each month SalesDesk
     pays what you earned up to the end of the previous month into your bank account, when it’s
     <?= $e(sdPushMoney(SD_PUSH_PAYOUT_MIN_CENTS)) ?> or more; less carries over to the next month.</p>
   <?php if (empty($pushMonths)): ?>
@@ -291,7 +291,7 @@ ob_start();
         <td class="is-primary" data-label=""><?= $e(sdPushMonthLabel((string) $m['ym'])) ?></td>
         <td class="is-num" data-label="Placements"><?= $n ?></td>
         <td class="is-num" data-label="To you"><strong class="be-net"><?= $e(sdPushMoney((int) $m['net'])) ?></strong>
-          <span class="be-gross"><?= $e(sdPushMoney((int) $m['gross'])) ?> less <?= $e(sdPushMoney((int) $m['fee'])) ?> fee</span></td>
+          <span class="be-gross"><?= (int) $m['fee'] > 0 ? $e(sdPushMoney((int) $m['gross'])) . ' less ' . $e(sdPushMoney((int) $m['fee'])) . ' fee' : 'No fee' ?></span></td>
         <td data-label="Status"><?= $status ?></td>
       </tr>
       <?php endforeach; ?>

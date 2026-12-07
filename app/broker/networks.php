@@ -38,6 +38,11 @@ requireRole('broker');
 $userId = (int) $_SESSION['user_id'];
 $self   = '/app/broker/networks';
 
+if (sdNetworksRetired()) {   // new pricing, phase 6: business networks are retired
+    $retiredFor = 'broker';
+    require '../../views/partials/networks-retired.php';
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     validateCSRF();
     $action = $_POST['action'] ?? '';

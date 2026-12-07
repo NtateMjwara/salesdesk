@@ -35,6 +35,7 @@ require_once '../../includes/functions.php';
 require_once '../../includes/mailer.php';
 require_once '../../includes/dealer_context.php';
 require_once '../../includes/crm.php';   // 0027: release a departing exec's leads
+require_once '../../includes/exec_seats.php';   // 0052: exec seats per plan (new pricing)
 
 applyCachePolicy('auth');
 $ws = requireDealerWorkspace();   // 0015: principal, or admin in a dealer workspace
@@ -91,6 +92,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $execName    = trim(($exec['first_name'] ?? '') . ' ' . ($exec['last_name'] ?? ''));
     $execEmail   = $exec['email'];
     $prevStatus  = $exec['verification_status'];
+
+    // 0052 (new pricing): approving or reinstating needs a free exec seat on the plan.
+    if (in_array($action, ['approve', 'reinstate'], true) && ($seatErr = sdExecSeatGuard($dealerId, $execId))) {
+        $_SESSION['flash_error'] = $seatErr;
+        redirect('/app/dealer/team');
+    }
 
     match ($action) {
         'approve'   => _doApprove($pdo, $execId, $execUserId, $execName, $execEmail, $prevStatus, $principalId, $dealerName),
@@ -172,6 +179,7 @@ function _doApprove(
     );
 
     sendSalesExecApproved($execEmail, $execName, $dealerName);
+    sdExecSeatClear($execId);   // 0052
 
     $_SESSION['flash_ok'] = "{$execName} has been approved and can now upload cars.";
 }
@@ -281,6 +289,7 @@ function _doReinstate(
     ");
     $restoreStmt->execute([$execId]);
     $restoredCount = $restoreStmt->rowCount();
+    sdExecSeatClear($execId);   // 0052: reinstated by hand, no longer waiting for a seat
 
     writeAuditLog(
         'sales_executive.reinstated',
@@ -415,6 +424,10 @@ if ($byStatus['pending']) {
     $subParts[] = count($byStatus['pending']) . ' waiting for you';
 }
 $past = array_merge($byStatus['suspended'], $byStatus['rejected']);
+$seatSum = sdExecSeatsSummary($dealerId);   // 0052 (new pricing): seats shown once it's live
+if ($seatSum['live'] && $seatSum['seats'] !== null) {
+    $subParts[] = $seatSum['used'] . ' of ' . $seatSum['seats'] . ' exec seat' . ($seatSum['seats'] === 1 ? '' : 's') . ' in use';
+}
 
 ob_start();
 ?>

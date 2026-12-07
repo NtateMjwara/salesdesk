@@ -433,7 +433,7 @@ ob_start();
             <tr>
               <td>
                 <span class="adm-strong"><?= htmlspecialchars($def['label']) ?></span>
-                <?php if ($key === 'max_networks'): ?><div class="adm-sub">Enforced from plans Phase 2</div><?php endif; ?>
+                <?php if (sdLimitKeyRetired($key)): /* phase 6 */ ?><div class="adm-sub">Retired with business networks</div><?php elseif ($key === 'max_networks'): ?><div class="adm-sub">Enforced from plans Phase 2</div><?php endif; ?>
               </td>
               <td class="adm-mono"><?= sdLimitText($planVal, $key) ?></td>
               <td>

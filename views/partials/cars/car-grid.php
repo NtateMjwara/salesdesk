@@ -47,7 +47,7 @@ require_once __DIR__ . '/../../../includes/car_thumbs.php';
       <span class="car-card__noimg"><i class="fa-solid fa-car-side" aria-hidden="true"></i><span>No photo yet</span></span>
       <?php endif; ?>
       <span class="car-card__status"><?= sdUiPill((string) $car['status']) ?></span>
-      <?php if (!empty($car['network_only'])): /* 4a */ ?>
+      <?php if (!empty($car['network_only']) && !(function_exists('sdNetworksRetired') && sdNetworksRetired())): /* 4a; phase 6: no mark once networks are retired */ ?>
       <a class="car-card__net" href="/app/dealer/network?tab=perks"
          title="<?= (int) $car['network_exclusive'] ? 'Only your network brokers can list this car' : 'Marked network-only: switches on with a Pro or Enterprise plan' ?>">
         <i class="fa-solid fa-lock" aria-hidden="true"></i> Network only<?= (int) $car['network_exclusive'] ? '' : ' (off)' ?>

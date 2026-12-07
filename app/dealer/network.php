@@ -50,6 +50,11 @@ $ws = requireDealerWorkspace();   // principal, or admin in a dealer workspace
 $actorId  = (int) $_SESSION['user_id'];
 $dealerId = (int) $ws['dealer_id'];
 $self     = '/app/dealer/network';
+
+if (sdNetworksRetired()) {   // new pricing, phase 6: business networks are retired
+    $retiredFor = 'dealer';
+    require '../../views/partials/networks-retired.php';
+}
 $tab      = in_array($_GET['tab'] ?? '', ['find', 'perks', 'dashboard'], true) ? $_GET['tab'] : 'members';
 $ready    = sdNetworksReady();
 $orgId    = $ready ? sdEnsureDealerOrganization($dealerId, $actorId) : null;

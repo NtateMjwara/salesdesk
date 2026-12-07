@@ -63,6 +63,7 @@ require_once '../../includes/crm.php';         // 0027: default owner for the le
 require_once '../../includes/car_listing.php'; // 0032: commission locked on the lead
 require_once '../../includes/enquiry.php';     // 0035: WhatsApp enquiries (phase 3)
 require_once '../../includes/pushes.php';      // 0041: no commission on a pushed placement
+require_once '../../includes/lead_confirm.php'; // 0054: verified leads (the buyer confirms their email)
 
 applyCachePolicy('api');
 header('Content-Type: application/json; charset=utf-8');
@@ -423,6 +424,13 @@ try {
 
     $leadId = (int) $pdo->lastInsertId();
 
+    // 0054: a desk lead linked to the broker who gets it (their session, browser, phone or email) never counts
+    // towards their tier. It's still a normal lead for the dealer.
+    if (!$isPlatformAttribution && sdLeadConfirmReady()
+        && ($own = sdLeadOwnLink((int) $track['broker_id'], $buyerPhone, $buyerEmail)) !== null) {
+        $pdo->prepare("UPDATE leads SET broker_own = ? WHERE id = ?")->execute([$own, $leadId]);
+    }
+
     // 4a: a network broker's lead locks in the business's network bonus
     // as it is now (paid on close with the commission).
     if (!empty($track['organization_id']) && sdVipReady()
@@ -583,7 +591,16 @@ try {
         'car_model'   => $track['model'],
         'car_year'    => $track['year'],
     ];
-    sendBuyerConfirmation($leadForMailer, 'email');
+    // 0054: the same email, with a code and a button to confirm it's really the buyer's address.
+    $confirming = false;
+    try {
+        $confirming = sdLeadConfirmStart($leadId);
+    } catch (Throwable $e) {
+        error_log('[SalesDesk leads/submit confirm] ' . $e->getMessage());
+    }
+    if (!$confirming) {
+        sendBuyerConfirmation($leadForMailer, 'email');
+    }
 
     // 0035: how the buyer enquired; a WhatsApp enquiry gets its chat link now that the lead is saved.
     if (sdEnquiryChannelReady()) {
@@ -595,6 +612,7 @@ try {
         'success'      => true,
         'lead_id'      => $leadId,
         'whatsapp_url' => $waUrl,
+        'confirm'      => $confirming ? ['email' => sdLeadMaskEmail($buyerEmail)] : null,   // 0054: show the code box
     ], static fn($v) => $v !== null), JSON_THROW_ON_ERROR);
 
 } catch (Throwable $e) {

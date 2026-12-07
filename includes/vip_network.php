@@ -33,6 +33,11 @@
  *   sdVipSyncCars(carIds)    — a dealer marks / unmarks cars
  *   sdVipSyncBroker(userId)  — a broker joins, leaves, is suspended,
  *                              reinstated or removed (org_membership.php)
+ *
+ * New pricing, phase 6 (sdNetworksRetired()): once live, VIP perks are retired. vip_perks is off for everyone, so no
+ * new network bonus is locked on a lead; network-only cars are open to every broker and buyer at once (the SQL
+ * helpers below stop filtering), and the daily sync clears their in-force flag and brings back parked desk rows.
+ * cars.network_only is kept, so switching the new pricing off again restores the marks.
  */
 
 require_once __DIR__ . '/schema.php';   // sdSchemaHas(): remembered readiness checks (Dec 2026 audit)
@@ -41,6 +46,7 @@ require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/functions.php';
 require_once __DIR__ . '/entitlements.php';
 require_once __DIR__ . '/plan_grace.php';
+require_once __DIR__ . '/pricing_model.php';   // phase 6: sdNetworksRetired()
 
 const SD_NETWORK_BONUS_MAX_PCT   = 10;       // % of the car price
 const SD_NETWORK_BONUS_MAX_FIXED = 100000;   // rand
@@ -70,7 +76,7 @@ function sdVipReady(): bool
  */
 function sdPublicCarSql(string $c = 'c'): string
 {
-    if (!sdVipReady()) {
+    if (!sdVipReady() || sdNetworksRetired()) {
         return '1=1';
     }
     return "({$c}.network_exclusive = 0 OR EXISTS (SELECT 1 FROM broker_inventory bx_vip WHERE bx_vip.car_id = {$c}.id))";
@@ -99,7 +105,7 @@ function sdBrokerVerifiedOrgIds(int $userId): array
  */
 function sdMarketplaceNetworkSql(int $userId, string $c = 'c', string $d = 'd'): array
 {
-    if (!sdVipReady()) {
+    if (!sdVipReady() || sdNetworksRetired()) {
         return ['1=1', []];
     }
     $orgs = sdBrokerVerifiedOrgIds($userId);
@@ -112,7 +118,7 @@ function sdMarketplaceNetworkSql(int $userId, string $c = 'c', string $d = 'd'):
 /** May this broker list this car (network-only rule only)? */
 function sdBrokerMayListCar(int $userId, int $carId): bool
 {
-    if (!sdVipReady()) {
+    if (!sdVipReady() || sdNetworksRetired()) {
         return true;
     }
     $s = Database::getInstance()->prepare("SELECT c.network_exclusive, d.organization_id FROM cars c JOIN dealers d ON d.id = c.dealer_id WHERE c.id = ?");
@@ -251,6 +257,9 @@ function sdSetOrgBonus(int $orgId, ?string $type, $value, int $actorId): array
     if (!sdVipReady()) {
         return [false, 'Run 0024 first.'];
     }
+    if (sdNetworksRetired()) {
+        return [false, 'The network bonus has been retired with business networks.'];
+    }
     if (!sdOrgVipActive($orgId)) {
         return [false, 'The network bonus comes with the Pro and Enterprise business plans.'];
     }
@@ -304,6 +313,9 @@ function sdSetCarsNetworkOnly(int $dealerId, array $scopeIds, array $onIds, int 
     }
     $pdo = Database::getInstance();
     $org = (int) $pdo->query('SELECT COALESCE(organization_id, 0) FROM dealers WHERE id = ' . $dealerId)->fetchColumn();
+    if (sdNetworksRetired()) {
+        return [false, 'Network-only cars have been retired: every car is open to every broker.'];
+    }
     if (!sdOrgVipActive($org)) {
         return [false, 'Network-only stock comes with the Pro and Enterprise business plans.'];
     }
@@ -542,7 +554,8 @@ function sdVipDaily(): array
         $p  += $res['parked'];
         $r  += $res['restored'];
     }
-    return [($p || $r) ? "VIP: {$p} desk car(s) paused, {$r} brought back." : 'VIP: nothing to do.'];
+    return [(($p || $r) ? "VIP: {$p} desk car(s) paused, {$r} brought back." : 'VIP: nothing to do.')
+        . (sdNetworksRetired() ? ' (Networks are retired: network-only marks are off.)' : '')];
 }
 
 

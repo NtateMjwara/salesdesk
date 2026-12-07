@@ -23,6 +23,12 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
     // 0040: Push credit is in the dealer and exec menus once paid distribution launches (Elite offered).
     require_once __DIR__ . '/entitlements.php';
     $pushLive = sdPushLaunched();
+    // 0053: broker tiers. Brokers see "Your tier" once the new pricing is live; superadmins get Broker tiers (a
+    // preview until then) as soon as the database update has run.
+    require_once __DIR__ . '/pricing_model.php';
+    $tiersLive  = sdNewPricingLive();
+    $netsLive   = !sdNetworksRetired();   // phase 6: business networks go when the new pricing goes live
+    $tiersAdmin = $superadmin && sdSchemaHasTables('broker_tiers');
 
     return match ($navRole) {
         'dealer' => [
@@ -37,7 +43,7 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
                 ]],
                 ['label' => 'Dealership', 'items' => [
                     $i('/app/dealer/team', 'Team', 'fa-solid fa-users', true),
-                    $i('/app/dealer/network', 'Network', 'fa-solid fa-people-group'),
+                    ...($netsLive ? [$i('/app/dealer/network', 'Network', 'fa-solid fa-people-group')] : []),
                     $i('/app/dealer/analytics', 'Analytics', 'fa-solid fa-chart-column'),
                     $i('/app/dealer/demand', 'Buyer demand', 'fa-solid fa-chart-line'),
                     ...($pushLive ? [$i('/app/dealer/credit', 'Listing credit', 'fa-solid fa-wallet')] : []),
@@ -76,8 +82,8 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
                 ['label' => 'Business', 'items' => [
                     $i('/app/broker/earnings', 'Earnings', 'fa-solid fa-wallet'),
                     $i('/app/broker/demand', 'Buyer demand', 'fa-solid fa-chart-line'),
-                    $i('/app/broker/reach', 'Reach', 'fa-solid fa-bullhorn'),
-                    $i('/app/broker/networks', 'Networks', 'fa-solid fa-people-group'),
+                    $tiersLive ? $i('/app/broker/reach', 'Your tier', 'fa-solid fa-trophy') : $i('/app/broker/reach', 'Reach', 'fa-solid fa-bullhorn'),
+                    ...($netsLive ? [$i('/app/broker/networks', 'Networks', 'fa-solid fa-people-group')] : []),
                     $i('/app/broker/plan', 'Plan', 'fa-solid fa-gem'),
                     $i('/app/settings', 'Settings', 'fa-solid fa-gear'),
                 ]],
@@ -95,6 +101,7 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
                     $i('/app/admin/admins', 'Admins', 'fa-solid fa-user-shield'),
                     $i('/app/admin/unplaced-execs', 'Unplaced execs', 'fa-solid fa-user-clock'),
                     $i('/app/admin/reach', 'Reach checks', 'fa-solid fa-bullhorn'),
+                    ...($tiersAdmin ? [$i('/app/admin/tiers', 'Broker tiers', 'fa-solid fa-trophy')] : []),
                 ]],
                 ['label' => 'Dealerships', 'items' => [
                     $i('/app/admin/dealerships', 'Dealerships', 'fa-solid fa-building', true),

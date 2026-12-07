@@ -310,8 +310,18 @@ function sdBillingStartCheckout(string $type, int $accountId, string $planCode, 
     if (sdPlanIsInvoiced($plan)) {
         return [false, $plan['name'] . ' is arranged with SalesDesk and invoiced monthly. Ask us about it from your Plan page.', null];
     }
+    require_once __DIR__ . '/pricing_model.php';   // phase 7: plans retired at go-live are never sold once it's live
+    if (sdNewPricingLive() && sdNewPricingPlanRole((string) $plan['code']) === 'retiring') {
+        return [false, 'That plan isn’t available.', null];
+    }
     $sub = sdSubscription($type, $accountId);
-    if ($sub && sdSubscriptionGrants($sub)) {
+    require_once __DIR__ . '/pricing_golive.php';   // phase 8: an invoiced plan that has stopped moves to auto-debit
+    $autoDebit = $type === 'organization' ? sdGoLiveAutoDebit($sub) : null;
+    if ($autoDebit && !$autoDebit['open']) {
+        return [false, 'Your plan is paid until ' . date('j M Y', $autoDebit['until']) . '. You can set up the monthly auto-debit from '
+            . date('j M Y', $autoDebit['from']) . ', so you don’t pay twice.', null];
+    }
+    if ($sub && sdSubscriptionGrants($sub) && !$autoDebit) {
         $online = in_array((string) ($sub['provider'] ?? ''), SD_BILLING_ONLINE_PROVIDERS, true);
         if ($online && !(int) ($sub['cancel_at_period_end'] ?? 0)) {
             return [false, 'You’re already subscribed. Your plan renews automatically.', null];
@@ -695,6 +705,8 @@ function sdBillingRenew(?array $sub, ?array $checkout, string $token): string
     if ($sub['status'] === 'past_due') {
         sdBillingNotify($sub['account_type'], (int) $sub['account_id'], 'Payment received', 'Thanks. Your plan is up to date again.');
     }
+    require_once __DIR__ . '/plan_credit.php';   // 0052: the new period's included listing credit
+    sdPlanCreditGrantQuietly((string) $sub['account_type'], (int) $sub['account_id']);
     return 'renewed';
 }
 

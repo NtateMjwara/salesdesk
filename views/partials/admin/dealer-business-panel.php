@@ -178,6 +178,7 @@ $bizSuper = isSuperadmin($adminId);
     </div>
   </div>
 
+  <?php if (!sdNetworksRetired()): ?>
   <!-- 2b: the business's broker network -->
   <div class="ui-card adm-card adm-card-wide" id="network">
     <div class="card-body">
@@ -263,6 +264,15 @@ $bizSuper = isSuperadmin($adminId);
       <?php endif; ?>
     </div>
   </div>
+  <?php else: /* new pricing, phase 6: business networks are retired; the members stay on record */ ?>
+  <div class="ui-card adm-card adm-card-wide" id="network">
+    <div class="card-body">
+      <h2 class="ui-card__title">Broker network</h2>
+      <p class="adm-muted">Business networks were retired with the new pricing: every broker can list this business’s cars, and it
+        places paid listings on the desks it chooses. <?= (int) $biz['brokers'] ?> broker<?= (int) $biz['brokers'] === 1 ? ' was' : 's were' ?> in its network; their records are kept.</p>
+    </div>
+  </div>
+  <?php endif; ?>
 
   <div class="ui-card adm-card adm-card-wide" id="plan">
     <div class="card-body">
@@ -281,7 +291,7 @@ $bizSuper = isSuperadmin($adminId);
         Business Pro can pay online from the dealer portal (Plan page); Enterprise is invoiced monthly (below).
         <em>Paid</em> set by hand means they pay outside SalesDesk billing, <em>Comped</em> means free of charge.
       </p>
-      <?php if (!empty($biz['perks'])): $pk = $biz['perks']; /* 4a */ ?>
+      <?php if (!empty($biz['perks']) && !sdNetworksRetired()): $pk = $biz['perks']; /* 4a; off once networks are retired */ ?>
       <p class="adm-muted adm-gap">
         <strong>VIP perks</strong> <?= $pk['vip'] ? '(on)' : '(not on this plan)' ?> —
         network bonus: <?= $pk['raw_bonus'] ? htmlspecialchars(sdBonusText($pk['raw_bonus']['type'], $pk['raw_bonus']['value'])) . ($pk['vip'] ? '' : ' (saved, off)') : 'none' ?>;
@@ -468,7 +478,8 @@ $bizSuper = isSuperadmin($adminId);
             $ov      = $biz['overrides'][$key] ?? null;
             $isBool  = $def['type'] === 'bool'; ?>
             <tr>
-              <td><span class="adm-strong"><?= htmlspecialchars($def['label']) ?></span></td>
+              <td><span class="adm-strong"><?= htmlspecialchars($def['label']) ?></span>
+                <?php if (sdLimitKeyRetired($key)): /* phase 6 */ ?><div class="adm-sub">Retired with business networks</div><?php elseif (($def['launch'] ?? '') === 'pricing' && !sdLimitKeyShown($key)): /* 0051 */ ?><div class="adm-sub">Applies from go-live of the new pricing</div><?php endif; ?></td>
               <td class="adm-mono"><?= sdLimitText($planVal, $key) ?></td>
               <td>
                 <?php if ($ov): ?>
@@ -498,10 +509,12 @@ $bizSuper = isSuperadmin($adminId);
                     <option value="0" <?= !$cur ? 'selected' : '' ?>>No</option>
                   </select>
                   <?php else: ?>
-                  <input class="ui-input" type="number" name="limit_value" min="0" max="100000"
+                  <input class="ui-input" type="number" name="limit_value" min="0" max="<?= sdLimitKeyMax($key) ?>"
                          value="<?= $ov && $ov['limit_value'] !== null ? (int) $ov['limit_value'] : ($planVal ?? '') ?>"
-                         aria-label="<?= htmlspecialchars($def['label']) ?>">
+                         aria-label="<?= htmlspecialchars($def['label']) ?>"<?= sdLimitKeyAllowsUnlimited($key) ? '' : ' required' ?>>
+                  <?php if (sdLimitKeyAllowsUnlimited($key)): /* 0051: included credit and the top-up fee always need a number */ ?>
                   <label class="plan-unl"><input type="checkbox" name="limit_unlimited" value="1" <?= $ov && $ov['limit_value'] === null ? 'checked' : '' ?>> Unlimited</label>
+                  <?php endif; ?>
                   <?php endif; ?>
                   <input class="ui-input" name="limit_reason" maxlength="255" placeholder="Reason (required)" required
                          aria-label="Reason for <?= htmlspecialchars($def['label']) ?>">

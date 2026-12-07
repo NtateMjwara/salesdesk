@@ -4,6 +4,8 @@
  * Elite: pushes waiting for an answer (accept, decline, accept all from a dealership) and the broker's own price.
  * Pro and Elite: cars pushed onto the desk, with the date each renews, and "Stop renewal". A pushed car stays for the
  * 30 days the dealer paid for; no commission on it (the broker earns the push fee).
+ * New pricing, phase 5 (0055): once live, Silver = Pro's terms and Gold = Elite's (own price up to R5); the broker keeps
+ * the full fee; a listing that won't renew because the broker moved down says so.
  */
 require_once '../../includes/security.php';
 require_once '../../includes/session.php';
@@ -49,20 +51,32 @@ $price    = $receives ? sdPushBrokerPrice($userId) : SD_PUSH_FEE_CENTS;
 $maxCars  = $receives ? entitlement('broker', $userId, 'max_pushed_cars') : 0;
 $csrf     = generateCSRFToken();
 $fmt      = static fn(int $c): string => sdCreditMoney($c);
+$live     = sdPushTiersLive();
+$feeNote  = sdPushFeePct() > 0 ? 'You earn the listing fee (less SalesDesk’s ' . sdPushFeePct() . '%)' : 'You keep the full listing fee';
 
 ob_start();
 ?>
-<?= sdUiPageHeader('Paid *listings*', 'Cars dealerships pay to put on your desk. You earn the listing fee (less SalesDesk’s 10%); there’s no commission on these cars.') ?>
+<?= sdUiPageHeader('Paid *listings*', 'Cars dealerships pay to put on your desk. ' . $feeNote . '; there’s no commission on these cars.') ?>
 
 <?php if (!$ready || !$launched): ?>
 <?= sdUiEmpty('Paid listings aren’t live yet', 'When it is, dealerships can pay to put their cars on your desk.', [], 'fa-solid fa-paper-plane') ?>
 <?php elseif (!$receives && !$counts['active'] && !$counts['ended']): ?>
+<?php if ($live): ?>
+<?= sdUiEmpty('Paid listings come with Silver and Gold', 'On Silver, dealerships pay R0.50 per car per 30 days to put cars on your desk. On Gold you set your own price, up to ' . $fmt(sdPushMaxPrice()) . ', and choose what to accept. Your tier follows your desk’s unique visitors and leads.', [['See your tier', '/app/broker/reach']], 'fa-solid fa-paper-plane') ?>
+<?php else: ?>
 <?= sdUiEmpty('Paid listings come with Pro and Elite', 'On Pro, dealerships pay 50c per car per 30 days to put cars on your desk. On Elite you set your own price and choose what to accept.', [['See plans', '/app/broker/plan']], 'fa-solid fa-paper-plane') ?>
+<?php endif; ?>
 <?php else: ?>
 
+<?php if ($live && !$receives): ?>
+<p class="push-fine">Your desk is Bronze now, so dealerships can’t place new paid listings on it. Cars already on it stay until their 30 days end and don’t renew.</p>
+<?php elseif ($live && !$chooses && $counts['pending']): ?>
+<p class="push-fine">Your desk is Silver now, so you no longer choose what to accept: listings still waiting are cancelled within the hour and the dealers’ credit returned. Gold listings already on your desk stay until their 30 days end and don’t renew.</p>
+<?php endif; ?>
+
 <div class="ui-stats">
-  <?= sdUiStat((string) $counts['active'], 'On your desk', $maxCars === null ? 'No limit' : 'Up to ' . number_format((int) $maxCars, 0, '.', ' '), null, 'blue') ?>
-  <?= sdUiStat($fmt($price), 'Your price', $chooses ? 'Per car per 30 days · you set it' : 'Per car per 30 days (Pro)', null, 'green') ?>
+  <?= sdUiStat((string) $counts['active'], 'On your desk', !$receives ? 'No new ones on your plan' : ($maxCars === null ? 'No limit' : 'Up to ' . number_format((int) $maxCars, 0, '.', ' ')), null, 'blue') ?>
+  <?php if ($receives): ?><?= sdUiStat($fmt($price), 'Your price', $chooses ? 'Per car per 30 days · you set it' : 'Per car per 30 days (' . sdPushDeskName(false) . ')', null, 'green') ?><?php endif; ?>
   <?php $earn = sdPushEarningsSummary($userId); if (sdPushEarningsReady()): ?><?= sdUiStat($fmt($earn['unpaid']), 'Earned, not paid yet', 'Paid monthly from R500 · see Earnings', '/app/broker/earnings#push') ?><?php endif; ?>
   <?php if ($chooses): ?><?= sdUiStat((string) $counts['pending'], 'Waiting for you', 'Answer within ' . SD_PUSH_ANSWER_DAYS . ' days', null, $counts['pending'] ? 'amber' : '') ?><?php endif; ?>
 </div>
@@ -71,7 +85,7 @@ ob_start();
 <?= sdUiCard('Your *listing price*',
     '<form method="post" action="' . $self . '"><input type="hidden" name="csrf_token" value="' . htmlspecialchars($csrf) . '"><input type="hidden" name="action" value="price">'
     . sdUiField('Rand per car per 30 days', '<input class="ui-input" id="ppPrice" name="price" inputmode="decimal" required maxlength="6" value="' . htmlspecialchars(rtrim(rtrim(number_format($price / 100, 2, '.', ''), '0'), '.')) . '">', 'ppPrice',
-        'Between ' . $fmt(SD_PUSH_MIN_PRICE) . ' and ' . $fmt(SD_PUSH_MAX_PRICE) . '. New paid listings use it; cars already on your desk keep their price.')
+        'Between ' . $fmt(SD_PUSH_MIN_PRICE) . ' and ' . $fmt(sdPushMaxPrice()) . '. New paid listings use it; cars already on your desk keep their price' . ($live ? ' (at most ' . $fmt(sdPushMaxPrice()) . ' when they renew)' : '') . '.')
     . sdUiButton('Save price', null, 'secondary', 'fa-solid fa-check', ['type' => 'submit']) . '</form>', '', 'push-price push-card') ?>
 <?php endif; ?>
 
@@ -93,7 +107,7 @@ ob_start();
     foreach ($byDealer as $dealerId => $rows): ?>
 <section class="ui-card push-card" aria-label="<?= htmlspecialchars($rows[0]['company_name']) ?>">
   <h2 class="ui-card__title"><?= htmlspecialchars($rows[0]['company_name']) ?> · <?= count($rows) ?> car<?= count($rows) === 1 ? '' : 's' ?></h2>
-  <p class="push-fine">You’d earn <?= $fmt(array_sum(array_map(static fn($r) => sdPushFeeSplit((int) $r['price_cents'])[1], $rows))) ?> for 30 days (after SalesDesk’s 10%), renewed every 30 days until either side stops it.</p>
+  <p class="push-fine">You’d earn <?= $fmt(array_sum(array_map(static fn($r) => sdPushFeeSplit((int) $r['price_cents'])[1], $rows))) ?> for 30 days<?= sdPushFeePct() > 0 ? ' (after SalesDesk’s ' . sdPushFeePct() . '%)' : '' ?>, renewed every 30 days until either side stops it.</p>
   <?php if (count($rows) > 1): ?>
   <?= sdUiPostButton('Accept all ' . count($rows), ['csrf_token' => $csrf, 'action' => 'accept_all', 'dealer_id' => (string) $dealerId], 'secondary', 'fa-solid fa-check', '', $self) ?>
   <?php endif; ?>
@@ -112,16 +126,19 @@ ob_start();
 <div class="ui-list">
   <?php foreach ($list as $p):
     if ($view === 'active') {
-        $meta = [$fmt((int) $p['price_cents']) . ' per 30 days', ((int) $p['renew'] ? 'Renews ' : 'Ends ') . date('j M Y', strtotime((string) $p['period_end']))];
-        $pill = (int) $p['renew'] ? sdUiPill('renews', 'Renews', 'green') : sdUiPill('ends', $p['renew_stopped_by'] === 'dealer' ? 'Dealer stopped renewal' : 'Won’t renew', 'grey');
+        $renews = (int) $p['renew'] && $p['renew_blocker'] === null;
+        $meta = [$fmt((int) $p['price_cents']) . ' per 30 days', ($renews ? 'Renews ' : 'Ends ') . date('j M Y', strtotime((string) $p['period_end']))];
+        if ($p['renew_blocker'] !== null) { $meta[] = str_replace('The broker moved', 'You moved', $p['renew_blocker']); }
+        elseif ($renews && $p['renew_price'] !== (int) $p['price_cents']) { $meta[] = 'Renews at ' . $fmt($p['renew_price']); }
+        $pill = $renews ? sdUiPill('renews', 'Renews', 'green') : sdUiPill('ends', $p['renew_stopped_by'] === 'dealer' ? 'Dealer stopped renewal' : 'Won’t renew', 'grey');
     } else {
-        $meta = [(string) $p['end_reason']];
+        $meta = [str_replace('The broker moved', 'You moved', (string) $p['end_reason'])];
         $pill = sdUiPill((string) $p['status'], ['declined' => 'Declined', 'lapsed' => 'Lapsed', 'ended' => 'Ended'][$p['status']] ?? 'Ended', 'grey');
     } ?>
   <?= sdUiRow(['icon' => 'fa-solid fa-car-side', 'title' => $p['car_title'], 'sub' => $p['company_name'], 'meta' => $meta, 'pill' => $pill]) ?>
   <?php if ($view === 'active'): ?>
   <div class="push-row-action">
-    <?php if ((int) $p['renew']): ?>
+    <?php if ($renews): ?>
     <?= sdUiPostButton('Stop renewal', ['csrf_token' => $csrf, 'action' => 'renew_off', 'push_id' => (string) (int) $p['id']], 'ghost', 'fa-solid fa-xmark',
         sdUiConfirmAttrs('Stop this car renewing?', 'It stays on your desk until ' . date('j M Y', strtotime((string) $p['period_end'])) . ', then comes off.', 'Stop renewal', false), $self) ?>
     <?php elseif ($p['renew_stopped_by'] === 'broker'): ?>

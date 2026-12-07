@@ -1,6 +1,6 @@
 <?php
 /**
- * SalesDesk — In-app migration runner  (0012–0045)
+ * SalesDesk — In-app migration runner  (0012–0056)
  *
  * WHY: pasting a migration into a web SQL tool (app/admin/database.php,
  * or phpMyAdmin on some hosts) sends the SQL in the request body. Hosting
@@ -56,6 +56,12 @@ const SD_MIGRATIONS = [
     '0048_ntt_stock.sql'                    => 'NTT import: the nightly copy of NTT Motor Group\'s new, used and demo cars, and their dealerships\' addresses',
     '0049_motus_select.sql'                 => 'Motus import moves to Motus Select: a nightly copy of Motus\'s used and demo cars across all brands, picked by dealership',
     '0050_cmh_stock.sql'                    => 'CMH Group import: a nightly copy of CMH\'s used and demo cars (cmh.co.za), picked by dealership',
+    '0051_pricing_model_plans.sql'          => 'New pricing, phase 1: Bronze / Silver / Gold broker tiers and the Elite dealer plan (not offered until the new pricing goes live), exec seats, included credit, top-up fees, tier qualifying numbers',
+    '0052_pricing_dealer_plans.sql'         => 'New pricing, phase 2: included plan credit (once per paid period), top-up fees on credit invoices, exec seats (last in, first out); waits for the new pricing to go live',
+    '0053_pricing_broker_tiers.sql'         => 'New pricing, phase 3: broker tiers (Bronze / Silver / Gold) worked out nightly, and unique desk visitors counted from now on; brokers see tiers once the new pricing goes live',
+    '0054_pricing_verified_leads.sql'       => 'New pricing, phase 4: verified leads. Buyers who give an email confirm their enquiry with a code or button from now on; only confirmed leads not linked to the broker count towards tiers',
+    '0055_pricing_paid_listings.sql'        => 'New pricing, phase 5: paid listings under broker tiers. Records the tier terms each paid listing runs under, so a broker who moves down keeps their listings to the end of the 30 days without renewing',
+    '0056_social_signin.sql'                => 'New pricing, phase 9: brokers sign in to YouTube, TikTok, X, Facebook or Instagram so their follower count is read from the platform (one account counts for one broker only; no tokens kept)',
 ];
 
 /**

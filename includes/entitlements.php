@@ -40,11 +40,13 @@ require_once __DIR__ . '/functions.php';
  */
 const SD_LIMIT_KEYS = [
     'max_desk_cars'       => ['audience' => 'broker',       'label' => 'Desk cars',               'type' => 'count', 'fallback' => 150],
-    'max_networks'        => ['audience' => 'broker',       'label' => 'Networks they can join',  'type' => 'count', 'fallback' => 3],
+    // 'retired' => 'pricing' (new pricing, phase 6): business networks and VIP perks go when the new pricing goes live;
+    // from then on the setting is off for everyone (entitlement() 0) and hidden on /pricing and the Plan pages.
+    'max_networks'        => ['audience' => 'broker',       'label' => 'Networks they can join',  'type' => 'count', 'fallback' => 3, 'retired' => 'pricing'],
     'max_dealerships'     => ['audience' => 'organization', 'label' => 'Dealerships',             'type' => 'count', 'fallback' => 1],
-    'max_network_brokers' => ['audience' => 'organization', 'label' => 'Brokers in network',      'type' => 'count', 'fallback' => 5],
-    'can_invite_brokers'  => ['audience' => 'organization', 'label' => 'Invite brokers',          'type' => 'bool',  'fallback' => 0],
-    'vip_perks'           => ['audience' => 'organization', 'label' => 'VIP network perks',       'type' => 'bool',  'fallback' => 0],
+    'max_network_brokers' => ['audience' => 'organization', 'label' => 'Brokers in network',      'type' => 'count', 'fallback' => 5, 'retired' => 'pricing'],
+    'can_invite_brokers'  => ['audience' => 'organization', 'label' => 'Invite brokers',          'type' => 'bool',  'fallback' => 0, 'retired' => 'pricing'],
+    'vip_perks'           => ['audience' => 'organization', 'label' => 'VIP network perks',       'type' => 'bool',  'fallback' => 0, 'retired' => 'pricing'],
     // 0037: buyer demand (includes/buyer_demand.php). Off = the top 3 groups only; on = the full report.
     'demand_detail'       => ['audience' => 'broker',       'label' => 'Full buyer demand',       'type' => 'bool',  'fallback' => 0],
     'biz_demand_detail'   => ['audience' => 'organization', 'label' => 'Full buyer demand',       'type' => 'bool',  'fallback' => 0],
@@ -54,6 +56,12 @@ const SD_LIMIT_KEYS = [
     'max_push_dealers'    => ['audience' => 'broker',       'label' => 'Dealerships that can list on your desk', 'type' => 'count', 'fallback' => 0, 'launch' => 'push'],
     'push_control'        => ['audience' => 'broker',       'label' => 'Choose and price your paid listings', 'type' => 'bool', 'fallback' => 0, 'launch' => 'push'],
     'can_push'            => ['audience' => 'organization', 'label' => 'Place paid listings on brokers’ desks', 'type' => 'bool', 'fallback' => 0, 'launch' => 'push'],
+    // 0051: the Dec 2026 pricing model (docs/decisions/pricing-model.md, includes/pricing_model.php). 'launch' =>
+    // 'pricing': hidden on /pricing and the Plan pages, and not enforced, until the new pricing goes live.
+    // 'unlimited' => false: a number is always needed (no "Unlimited" box in the forms).
+    'max_execs'           => ['audience' => 'organization', 'label' => 'Sales execs',             'type' => 'count', 'fallback' => null, 'launch' => 'pricing'],
+    'included_credits'    => ['audience' => 'organization', 'label' => 'Listing credits included each month', 'type' => 'count', 'fallback' => 0, 'launch' => 'pricing', 'unlimited' => false],
+    'topup_fee_pct'       => ['audience' => 'organization', 'label' => 'Fee on credit top-ups',   'type' => 'percent', 'fallback' => 0, 'launch' => 'pricing', 'unlimited' => false],
 ];
 
 const SD_ACCOUNT_TYPES = ['broker', 'organization'];
@@ -324,7 +332,11 @@ function sdBiPushReady(): bool
     return $ready;
 }
 
-/** 0038: the Elite broker plan, and the fixed push price on Pro (cents per car per 30 days). */
+/**
+ * 0038: the Elite broker plan, and the fixed push price on Pro (cents per car per 30 days).
+ * 0051: this broker Elite (R199) is retired when the new pricing goes live; "Elite" then means the dealer plan
+ * (business_elite). See includes/pricing_model.php.
+ */
 const SD_ELITE_PLAN_CODE = 'broker_elite';
 const SD_PUSH_FEE_CENTS  = 50;
 
@@ -337,14 +349,51 @@ function sdPushLaunched(): bool
     if (!sdPlansReady()) {
         return false;
     }
+    require_once __DIR__ . '/pricing_model.php';   // 0051: paid listings are part of the new pricing
+    if (sdNewPricingLive()) {
+        return true;
+    }
     $elite = sdPlanByCode(SD_ELITE_PLAN_CODE);
     return $elite !== null && (bool) $elite['is_active'];
+}
+
+/** Phase 6: is this plan setting retired (business networks and VIP perks, once the new pricing is live)? */
+function sdLimitKeyRetired(string $key): bool
+{
+    if ((SD_LIMIT_KEYS[$key]['retired'] ?? '') !== 'pricing') {
+        return false;
+    }
+    require_once __DIR__ . '/pricing_model.php';
+    return sdNetworksRetired();
 }
 
 /** Should this plan setting show on public and account pages yet? */
 function sdLimitKeyShown(string $key): bool
 {
-    return (SD_LIMIT_KEYS[$key]['launch'] ?? '') !== 'push' || sdPushLaunched();
+    if (sdLimitKeyRetired($key)) {
+        return false;
+    }
+    return match (SD_LIMIT_KEYS[$key]['launch'] ?? '') {
+        'push'    => sdPushLaunched(),
+        'pricing' => (static function (): bool {   // 0051
+            require_once __DIR__ . '/pricing_model.php';
+            return sdNewPricingLive();
+        })(),
+        default   => true,
+    };
+}
+
+/** 0051: may this setting be Unlimited (NULL)? Included credit and the top-up fee always need a number. */
+function sdLimitKeyAllowsUnlimited(string $key): bool
+{
+    $def = SD_LIMIT_KEYS[$key] ?? [];
+    return ($def['type'] ?? 'count') === 'count' && ($def['unlimited'] ?? true);
+}
+
+/** 0051: the largest custom value an account can be given (percentages stop at 100). */
+function sdLimitKeyMax(string $key): int
+{
+    return (SD_LIMIT_KEYS[$key]['type'] ?? 'count') === 'percent' ? 100 : 100000;
 }
 
 /**
@@ -355,6 +404,9 @@ function entitlement(string $type, int $accountId, string $key): ?int
 {
     if (!isset(SD_LIMIT_KEYS[$key])) {
         error_log("[SalesDesk entitlements] unknown limit key '{$key}'");
+        return 0;
+    }
+    if (sdLimitKeyRetired($key)) {   // phase 6: retired with business networks, for every account
         return 0;
     }
     if (!sdPlansReady()) {
@@ -441,11 +493,14 @@ function brokerDeskCarCount(int $salesdeskId): int
 // DISPLAY
 // ============================================================
 
-/** "150", "Unlimited", "Yes" / "No". */
+/** "150", "Unlimited", "Yes" / "No", "20%". */
 function sdLimitText(?int $value, string $key = 'max_desk_cars'): string
 {
     if ((SD_LIMIT_KEYS[$key]['type'] ?? 'count') === 'bool') {
         return ($value === null || $value > 0) ? 'Yes' : 'No';
+    }
+    if ((SD_LIMIT_KEYS[$key]['type'] ?? 'count') === 'percent') {   // 0051
+        return $value === null ? 'None' : $value . '%';
     }
     return $value === null ? 'Unlimited' : number_format($value, 0, '.', ' ');
 }
@@ -642,6 +697,11 @@ function sdPlanChangedRecheck(string $type, int $accountId): void
         } catch (Throwable $e) {
             error_log('[SalesDesk vip] sync failed: ' . $e->getMessage());
         }
+        // 0052 (new pricing): included listing credit for a newly paid period; exec seats follow the plan.
+        require_once __DIR__ . '/plan_credit.php';
+        require_once __DIR__ . '/exec_seats.php';
+        sdPlanCreditGrantQuietly($type, $accountId);
+        sdExecSeatsRecheckQuietly($accountId);
     }
 }
 
@@ -662,12 +722,22 @@ function sdSetLimitOverride(string $type, int $accountId, string $key, ?int $val
     if (!sdAccountExists($type, $accountId)) {
         return [false, 'That account was not found.'];
     }
+    if ($value === null && $def['type'] !== 'bool' && !sdLimitKeyAllowsUnlimited($key)) {   // 0051
+        return [false, $def['label'] . ' needs a number.'];
+    }
     if ($value !== null) {
         if ($def['type'] === 'bool') {
             $value = $value > 0 ? 1 : 0;
-        } elseif ($value < 0 || $value > 100000) {
-            return [false, 'Enter a number from 0 to 100 000, or choose Unlimited.'];
+        } elseif ($value < 0 || $value > sdLimitKeyMax($key)) {
+            $max = number_format(sdLimitKeyMax($key), 0, '.', ' ');
+            return [false, sdLimitKeyAllowsUnlimited($key)
+                ? "Enter a number from 0 to {$max}, or choose Unlimited."
+                : "Enter a number from 0 to {$max}."];
         }
+    }
+    require_once __DIR__ . '/pricing_model.php';
+    if ($key === 'max_dealerships' && $value !== 1 && sdNewPricingLive()) {   // 0052: one dealership per account
+        return [false, 'Every business account holds one dealership in the new pricing. A group runs each dealership as its own account.'];
     }
     if ($key === 'max_dealerships' && ($err = sdDealershipLimitGuard($accountId, $value))) {   // 2d
         return [false, $err];
@@ -757,6 +827,14 @@ function sdUpdatePlan(int $planId, array $in, int $actorId): array
     if ($plan['is_default'] && (!$active || $priceCents !== 0)) {
         return [false, 'The default (Free) plan must stay active and free — accounts without a plan land on it.'];
     }
+    // 0051: the new pricing's own plans can't be offered before it goes live, and broker tiers are always free.
+    require_once __DIR__ . '/pricing_model.php';
+    if ($active && !$plan['is_active'] && in_array($plan['code'], SD_NEW_PRICING_ONLY_PLANS, true) && !sdNewPricingLive()) {
+        return [false, $plan['name'] . ' is part of the new pricing: it’s offered when the new pricing goes live, not before.'];
+    }
+    if (sdIsTierPlan($plan['code']) && $priceCents !== 0) {
+        return [false, 'Broker tiers are free: a broker earns ' . $plan['name'] . ', never pays for it.'];
+    }
 
     $limits = [];
     foreach (SD_LIMIT_KEYS as $key => $def) {
@@ -765,15 +843,22 @@ function sdUpdatePlan(int $planId, array $in, int $actorId): array
         }
         if ($def['type'] === 'bool') {
             $limits[$key] = !empty($in['limit'][$key]) ? 1 : 0;
-        } elseif (!empty($in['unlimited'][$key])) {
+        } elseif (!empty($in['unlimited'][$key]) && sdLimitKeyAllowsUnlimited($key)) {
             $limits[$key] = null;
         } else {
             $raw = trim((string) ($in['limit'][$key] ?? ''));
-            if (!preg_match('/^\d{1,6}$/', $raw)) {
-                return [false, $def['label'] . ': enter a whole number or tick Unlimited.'];
+            if (!preg_match('/^\d{1,6}$/', $raw) || ($def['type'] === 'percent' && (int) $raw > 100)) {
+                return [false, $def['label'] . ($def['type'] === 'percent'
+                    ? ': enter a whole number from 0 to 100.'
+                    : (sdLimitKeyAllowsUnlimited($key) ? ': enter a whole number or tick Unlimited.' : ': enter a whole number.'))];
             }
             $limits[$key] = (int) $raw;
         }
+    }
+    // 0052: in the new pricing every business account holds one dealership (Free, Pro and Elite).
+    if (array_key_exists('max_dealerships', $limits) && $limits['max_dealerships'] !== 1 && sdNewPricingLive()
+        && in_array((string) $plan['code'], ['business_free', 'business_pro', 'business_elite'], true)) {
+        return [false, 'Dealerships: every business account holds one dealership in the new pricing, so this stays 1.'];
     }
 
     $pdo = Database::getInstance();
@@ -883,7 +968,7 @@ function sdRecentPlanChanges(int $limit = 15): array
         LEFT JOIN profiles ap ON ap.user_id = a.actor_id
         LEFT JOIN users tu    ON a.entity_type = 'user' AND tu.id = a.entity_id
         LEFT JOIN organizations org ON a.entity_type = 'organization' AND org.id = a.entity_id
-        WHERE a.action LIKE 'plan.%'
+        WHERE (a.action LIKE 'plan.%' OR a.action IN ('tier.thresholds_updated', 'pricing.went_live', 'pricing.switched_off'))   -- 0051, phase 8
         ORDER BY a.created_at DESC, a.id DESC
         LIMIT " . max(1, min(100, $limit))
     );

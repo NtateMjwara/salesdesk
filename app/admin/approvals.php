@@ -45,8 +45,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $pending      = adminPendingExecApplications($adminId);
 $agentPending = adminPendingAgentApplications($adminId);
 
+$netsLive = !sdNetworksRetired();   // new pricing, phase 6: no network applications once networks are retired
 $tab = $_GET['tab'] ?? '';
-if (!in_array($tab, ['execs', 'agents'], true)) {
+if (!$netsLive || !in_array($tab, ['execs', 'agents'], true)) {
     $tab = (!$pending && $agentPending) ? 'agents' : 'execs';
 }
 
@@ -56,8 +57,9 @@ ob_start();
 
 <?= sdUiSegmented([
     'execs'  => ['label' => 'Sales execs', 'href' => '?tab=execs', 'count' => count($pending) ?: null, 'alert' => (bool) $pending],
+] + ($netsLive ? [
     'agents' => ['label' => 'Network brokers', 'href' => '?tab=agents', 'count' => count($agentPending) ?: null, 'alert' => (bool) $agentPending],
-], $tab, 'Approval queues') ?>
+] : []), $tab, 'Approval queues') ?>
 
 <?php if ($tab === 'execs'): ?>
   <p class="adm-muted adm-gap">

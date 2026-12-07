@@ -555,6 +555,11 @@ function sdLegacyOrgSql(string $alias = 'o'): string
  */
 function sdLeadOrgSubquery(string $deskAlias = 'sd', string $dealerAlias = 'd'): string
 {
+    // Phase 6: once networks are retired, no new lead carries a network (and so no network bonus). Past leads keep theirs.
+    require_once __DIR__ . '/pricing_model.php';
+    if (sdNetworksRetired()) {
+        return 'NULL';
+    }
     if (sdBusinessReady()) {
         return "(SELECT om.organization_id FROM organization_members om
                  WHERE om.user_id = {$deskAlias}.user_id

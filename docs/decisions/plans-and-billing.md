@@ -1,5 +1,7 @@
 # Plans & billing — spec (Nov 2026)
 
+> **7 Dec 2026:** the broker and dealer plans and listing-fee split in this doc are being replaced by `pricing-model.md` (decided, not built). Where they differ, `pricing-model.md` wins.
+
 ## Decided
 - **Two paying account types: Broker and Business.** Sales execs work under their dealership and have no plan. SalesDesk is the platform and owns no org.
 - **The org *is* the business account.** Registering a business (a single dealership's company, or a brand/group) creates its organisation automatically. One org per business, one business per org.

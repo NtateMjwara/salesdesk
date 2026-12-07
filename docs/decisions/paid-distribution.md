@@ -1,5 +1,7 @@
 # Paid distribution: dealers and execs push cars to brokers' desks
 
+> **7 Dec 2026:** the broker and dealer plans and listing-fee split in this doc are being replaced by `pricing-model.md` (decided, not built). Where they differ, `pricing-model.md` wins.
+
 **Status: decided 1 Dec 2026. Steps 1–6 built (0038–0043), 1 Dec 2026; step 6 (Stitch) is in `payments-stitch.md`.
 Paid distribution can launch now (tick "Offered" on Elite in Admin → Plans): brokers see what they earn and are paid
 monthly, by Stitch (or EFT) once Stitch is set up.** Not a pivot: the commission model stays as it is for Free brokers, and paid distribution is added for

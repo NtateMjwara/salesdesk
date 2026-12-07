@@ -19,6 +19,7 @@ migration numbers) and what's still open.
 
 | Doc | Covers |
 |---|---|
+| `decisions/pricing-model.md` | **Pricing model (decided 7 Dec 2026, not built):** brokers free in Bronze / Silver / Gold tiers by verified audience or results; dealers Free / Pro R3 000 / Elite R4 500 with included listing credit, top-up fees, exec seats. Wins over `plans-and-billing.md` and `paid-distribution.md` where they differ |
 | `decisions/plans-and-billing.md` | Plans, limits, entitlements, business orgs and networks, PayFast, invoicing, grace, VIP perks, pricing page |
 | `decisions/payments-stitch.md` | Payments on Stitch Express (decided and built 1 Dec 2026, 0043): Pay now on top-ups / invoices / commission invoices, monthly card subscriptions, payouts stay EFT, PayFast for existing subscribers, Admin → Stitch, open items |
 | `decisions/dealer-workspace.md` | How admins work inside dealerships: principal / operator / delegate / viewer, money controls, delegation, unplaced execs |

@@ -26,6 +26,13 @@ decisions win. Undecided items are marked **(undecided)**: ask before building o
 - Settled by the dealer workspace model: admins are read-only on principal-owned dealerships unless the principal
   delegates. They operate fully only on no-principal dealerships.
 
+## Pricing model (Dec 2026)
+- Full model in `decisions/pricing-model.md` (decided 6–7 Dec 2026, **not built**). Brokers pay nothing: Bronze /
+  Silver / Gold tiers by verified audience or results on Salesdesk (followers don't necessarily equal outcomes).
+  Dealers: Free (1 exec, no paid listings), Pro R3 000 (15 execs, R1 500 kept, 3 000 credits), Elite R4 500 (30 execs,
+  R2 000 kept, 5 000 credits); one dealership per account; top-up fee 20% Pro / 10% Elite, the only cut on credit;
+  brokers keep the full listing fee. A single Westvaal Motor Group account is parked.
+
 ## Organisations, networks and attribution
 - September's "desk organisation" model (admin-run online dealerships with a 3-brand rule) was **replaced** in November by
   the business-org model: the org is the business account, brokers never create orgs, open marketplace with VIP networks.

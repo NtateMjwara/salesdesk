@@ -5,6 +5,9 @@
  * The broker adds their social accounts (link + followers); SalesDesk checks each one. Shows their reach (verified
  * followers + desk car views, 90 days), leads (90 days), their badge and what the next level needs. Badges come with
  * plans that can receive pushes (Pro, Elite); anyone can add accounts.
+ *
+ * Phase 9 of the new pricing (0056): where SalesDesk has an app with the platform, the broker can sign in instead and
+ * the follower count is read from the platform (includes/social_signin.php, back through /app/broker/social-callback).
  */
 require_once '../../includes/security.php';
 require_once '../../includes/session.php';
@@ -14,6 +17,7 @@ require_once '../../includes/csrf.php';
 require_once '../../includes/entitlements.php';
 require_once '../../includes/reach.php';
 require_once '../../includes/tiers.php';   // 0053: once the new pricing is live this page is "Your tier"
+require_once '../../includes/social_signin.php';   // 0056: sign in to count followers
 require_once '../../includes/ui.php';
 
 applyCachePolicy('auth');
@@ -30,6 +34,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         [$ok, $msg] = sdReachSaveAccount($userId, (string) ($_POST['platform'] ?? ''), (string) ($_POST['profile_url'] ?? ''), (string) ($_POST['followers'] ?? ''));
     } elseif ($action === 'remove') {
         [$ok, $msg] = sdReachRemoveAccount($userId, (string) ($_POST['platform'] ?? ''));
+    } elseif ($action === 'signin') {
+        [$ok, $msg] = sdSocialStart($userId, (string) ($_POST['platform'] ?? ''));
+        if ($ok) {
+            header('Location: ' . $msg, true, 303);   // the platform's own sign-in page
+            exit;
+        }
+    } elseif ($action === 'choose') {
+        [$ok, $msg] = sdSocialChoose($userId, (string) ($_POST['account'] ?? ''));
+    } elseif ($action === 'choose_cancel') {
+        sdSocialChoiceCancel();
+        [$ok, $msg] = [true, 'Nothing was changed.'];
     } else {
         [$ok, $msg] = [false, 'Something went wrong. Please try again.'];
     }
@@ -47,6 +62,8 @@ $editRow  = $edit !== '' ? ($accounts[$edit] ?? null) : null;
 $csrf     = generateCSRFToken();
 $fmt      = static fn(int $n): string => number_format($n, 0, '.', ' ');
 $tierView = $ready && sdNewPricingLive() && sdTiersReady();
+$signins  = $ready ? sdSocialAvailable() : [];        // platforms with a SalesDesk app (0056)
+$choice   = $signins ? sdSocialChoice($userId) : null; // Facebook: which of your Pages counts
 if ($tierView) {
     $tRow  = sdTierRow($userId);
     $tier  = (string) ($tRow['tier'] ?? 'bronze');
@@ -81,7 +98,7 @@ ob_start();
   <?= sdUiStat(sdTierLabel($tier), 'Your tier', $tierSub, null, $tier === 'gold' ? 'amber' : ($tier === 'silver' ? 'blue' : '')) ?>
   <?= sdUiStat($fmt($tNum['visitors_90']), 'Unique desk visitors', 'Last ' . SD_TIER_WINDOW_DAYS . ' days, not counting you', null, 'green') ?>
   <?= sdUiStat($fmt($tNum['leads_90']), $leadsLbl, $verified ? 'Buyers who confirmed, last ' . SD_TIER_WINDOW_DAYS . ' days' : 'Last ' . SD_TIER_WINDOW_DAYS . ' days', '/app/broker/leads', 'green') ?>
-  <?= sdUiStat($fmt($tNum['followers']), 'Verified followers', 'Accounts SalesDesk has checked', null, 'blue') ?>
+  <?= sdUiStat($fmt($tNum['followers']), 'Verified followers', $signins ? 'Signed in, or checked by SalesDesk' : 'Accounts SalesDesk has checked', null, 'blue') ?>
 </div>
 
 <?php
@@ -155,6 +172,36 @@ if ($next !== null):
 <?php endif; ?>
 <?php endif; /* tier view */ ?>
 
+<?php if ($choice):
+    $opts = '';
+    foreach ($choice['accounts'] as $i => $acc) {
+        $opts .= '<label class="social-choose__opt"><input type="radio" name="account" value="' . htmlspecialchars((string) $acc['id']) . '"' . ($i === 0 ? ' checked' : '') . ' required>'
+            . '<span><strong>' . htmlspecialchars((string) $acc['handle']) . '</strong> · ' . $fmt((int) $acc['followers']) . ' followers</span></label>';
+    } ?>
+<?= sdUiCard('Which *' . SD_SOCIAL_PROVIDERS[$choice['platform']]['label'] . ' Page* is yours?',
+    '<form method="post" action="' . $self . '" id="socialChoose">'
+    . '<input type="hidden" name="csrf_token" value="' . htmlspecialchars($csrf) . '"><input type="hidden" name="action" value="choose">'
+    . '<fieldset class="social-choose"><legend class="sr-only">Your Pages</legend>' . $opts . '</fieldset>'
+    . '<div class="reach-form__actions">' . sdUiButton('Count this Page', null, 'primary', 'fa-solid fa-check', ['type' => 'submit']) . '</div></form>'
+    . '<div class="reach-form__remove">' . sdUiPostButton('Cancel', ['csrf_token' => $csrf, 'action' => 'choose_cancel'], 'ghost', 'fa-solid fa-xmark', '', $self) . '</div>',
+    'You manage more than one Page. One Page counts for one desk.', 'reach-note') ?>
+<?php endif; ?>
+
+<?php if ($signins):
+    $btns = '';
+    foreach ($signins as $pf) {
+        $btns .= sdUiButton(SD_SOCIAL_PROVIDERS[$pf]['label'], null, 'secondary', '', ['type' => 'submit', 'name' => 'platform', 'value' => $pf]);
+    } ?>
+<?= sdUiCard('Sign in to *count your followers*',
+    '<form method="post" action="' . $self . '" class="social-signin">'
+    . '<input type="hidden" name="csrf_token" value="' . htmlspecialchars($csrf) . '"><input type="hidden" name="action" value="signin">'
+    . '<div class="social-signin__btns">' . $btns . '</div></form>'
+    . '<p class="reach-levels__note">The platform asks you to let SalesDesk read your public profile. SalesDesk reads your follower count once and keeps '
+    . 'nothing else: it can’t post or see your messages. Your followers count the moment you’ve signed in, with no wait for a check. '
+    . 'Every ' . SD_REACH_RECHECK_DAYS . ' days we ask you to sign in again to refresh the count.</p>',
+    '', 'reach-note') ?>
+<?php endif; ?>
+
 <section aria-labelledby="reachAccounts">
   <h2 class="ui-section-title" id="reachAccounts">Your accounts</h2>
   <?php if (!$accounts): ?>
@@ -162,12 +209,21 @@ if ($next !== null):
   <?php else: ?>
   <div class="ui-list">
     <?php foreach ($accounts as $pf => $a):
-      $pill = match ($a['status']) {
-          'verified' => sdUiPill('verified', 'Checked', 'green'),
-          'rejected' => sdUiPill('rejected', 'Not accepted', 'red'),
-          default    => sdUiPill('pending', $a['followers_verified'] !== null ? 'Being rechecked' : 'Waiting for a check', 'amber'),
+      $signedIn = ($a['verify_method'] ?? 'admin') === 'signin';
+      $pill = match (true) {
+          $a['status'] === 'verified' && $signedIn => sdUiPill('signed_in', 'Signed in', 'green'),
+          $a['status'] === 'verified'              => sdUiPill('verified', 'Checked', 'green'),
+          $a['status'] === 'rejected'              => sdUiPill('rejected', 'Not accepted', 'red'),
+          $signedIn && in_array($pf, $signins, true) => sdUiPill('pending', 'Sign in again', 'amber'),
+          default => sdUiPill('pending', $a['followers_verified'] !== null ? 'Being rechecked' : 'Waiting for a check', 'amber'),
       };
-      $meta = ['You said ' . $fmt((int) $a['followers_claimed'])];
+      if ($signedIn) {
+          $handle = (string) ($a['platform_handle'] ?? '');
+          $meta = array_values(array_filter([$handle !== '' && stripos((string) $a['profile_url'], ltrim($handle, '@')) === false ? $handle : '',
+              'Read from ' . SD_REACH_PLATFORMS[$pf]['label'] . ' on ' . date('j M Y', strtotime((string) $a['signed_in_at']))]));
+      } else {
+          $meta = ['You said ' . $fmt((int) $a['followers_claimed'])];
+      }
       if ($a['followers_verified'] !== null) { $meta[] = $fmt((int) $a['followers_verified']) . ' counted'; }
       if ($a['status'] === 'rejected' && $a['review_note']) { $meta[] = (string) $a['review_note']; } ?>
     <?= sdUiRow(['icon' => 'fa-solid fa-share-nodes', 'title' => SD_REACH_PLATFORMS[$pf]['label'],
@@ -195,7 +251,9 @@ foreach (SD_REACH_PLATFORMS as $k => $p) {
     . '</form>'
     . ($editRow ? '<div class="reach-form__remove">' . sdUiPostButton('Remove ' . SD_REACH_PLATFORMS[$edit]['label'], ['csrf_token' => $csrf, 'action' => 'remove', 'platform' => $edit], 'ghost', 'fa-solid fa-xmark',
         sdUiConfirmAttrs('Remove ' . SD_REACH_PLATFORMS[$edit]['label'] . '?', 'Its followers stop counting towards your reach tonight.', 'Remove'), $self) . '</div>' : ''),
-    'Each account is checked against the profile before its followers count.', 'reach-form') ?>
+    $signins ? 'Or add a link and SalesDesk checks it against the profile before its followers count. LinkedIn, and accounts '
+        . 'a platform won’t share a count for, are checked this way.'
+             : 'Each account is checked against the profile before its followers count.', 'reach-form') ?>
 
 <?php if ($tierView):
 $cell = static fn(int $n): string => number_format($n, 0, '.', ' ');

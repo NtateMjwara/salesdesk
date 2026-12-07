@@ -152,8 +152,8 @@ c/                    legacy /c/ redirect shims only
 
 **Database**
 - New migration = `db/00NN_name.sql`, idempotent (safe to re-run). Register it in `SD_MIGRATIONS` in
-  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0055** (new
-  pricing, phase 5: paid listings under broker tiers). The next new one is 0056.
+  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0056** (new
+  pricing, phase 9: brokers sign in to social accounts). The next new one is 0057.
 - Never drop tables holding real data without Sfiso's say-so. The October 2026 lean-up removed features but kept their tables.
 - Never run anything against production. Use a local copy.
 
@@ -229,8 +229,10 @@ Admin → Dealerships → Motus dealerships), the **CMH Group importer** (0050, 
 public feeds and car pages, prices refreshed nightly; one dealership per CMH dealership, offline by default; Admin →
 Dealerships → CMH dealerships), and the **weekly broker stock email** (0031, `docs/decisions/broker-stock-emails.md`) on top of that.
 All of these were merged into `main` on 30 Nov 2026 (they were already on the server).
-The **Dec 2026 pricing model** (`docs/decisions/pricing-model.md`, 0051–0055: free broker tiers Bronze / Silver / Gold,
+The **Dec 2026 pricing model** (`docs/decisions/pricing-model.md`, 0051–0056: free broker tiers Bronze / Silver / Gold,
 dealer Free / Pro / Elite with listing credit, networks and VIP perks retired) is built behind one switch, Admin → Plans →
 New pricing (`sdNewPricingLive()`; going live and back in `includes/pricing_golive.php`). Not switched on yet.
+Brokers can sign in to YouTube, TikTok, X, Facebook or Instagram to count followers (`includes/social_signin.php`, 0056),
+once each platform's app is in `includes/social.config.php` (server only).
 Before going live, see `docs/open-items.md`. Secrets were purged from git history on 30 Nov 2026; rotating the exposed
 passwords and the PayFast passphrase is still outstanding.

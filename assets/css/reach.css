@@ -39,3 +39,15 @@
 .tier-table th, .tier-table td { text-align: left; padding: 8px 10px 8px 0; border-bottom: 1px solid var(--border); vertical-align: top; }
 .tier-table th { font-weight: 600; color: var(--text2); }
 .tier-open__leads { margin-bottom: 16px; }
+
+/* Broker: sign in to count followers (0056) */
+.social-signin__btns { display: flex; flex-wrap: wrap; gap: 10px; }
+.social-choose { border: 0; margin: 0 0 14px; padding: 0; display: grid; gap: 8px; }
+.social-choose__opt { display: flex; align-items: center; gap: 10px; min-height: var(--ui-tap, 44px); padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; color: var(--text); cursor: pointer; }
+.social-choose__opt input { width: 18px; height: 18px; flex: none; }
+
+/* Admin: sign-in apps (0056) */
+.social-apps { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
+.social-apps li { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--text); }
+.social-apps__uri { display: block; margin-top: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; word-break: break-all; color: var(--text); }
+.social-apps .ui-field__help { display: block; margin: 2px 0 0; }

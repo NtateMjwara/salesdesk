@@ -1,6 +1,6 @@
 # Salesdesk pricing model — brokers and dealers (Dec 2026)
 
-**Status: decided by Sfiso on 6–7 Dec 2026. Built in phases 1–8 (7 Dec 2026, 0051–0055). Not live until Sfiso
+**Status: decided by Sfiso on 6–7 Dec 2026. Built in phases 1–9 (7 Dec 2026, 0051–0056). Not live until Sfiso
 switches it on** in Admin → Plans → New pricing (phase 8); until then brokers and dealers see today's plans. Build plan at the end of this doc. Once live, this
 model replaces the broker Free / Pro R99 / Elite R199 plans, the dealer Free / Business Pro / Enterprise plans, the 10%
 Salesdesk cut of listing fees and multi-dealership accounts. Where `plans-and-billing.md` or `paid-distribution.md`
@@ -70,7 +70,8 @@ audience. Gold brokers set their own price and are listed first, so Gold must be
 ### Verification
 
 - Followers count only from accounts the broker connects by signing in to that platform, or that an admin verifies.
-  Platforms: YouTube, TikTok, X, Facebook, Instagram, LinkedIn.
+  Platforms: YouTube, TikTok, X, Facebook, Instagram, LinkedIn. Signing in is built (phase 9, 0056) for all but
+  LinkedIn, and each platform switches on once its app is approved; LinkedIn stays on admin checks.
 - Desk visitors are unique people over 90 days, excluding bots and the broker's own visits.
 - A lead counts only if the buyer confirmed it with a one-time code **by email** (Sfiso, 7 Dec 2026) and it isn't linked
   to the broker's own phone, email or device.
@@ -209,7 +210,7 @@ each other.
 | 6 ✓ | Retire networks and VIP perks: menus, pages, limits, emails and lead code; the organisation stays as the business account; network-only cars open to every broker; past records kept | — (none needed) | — |
 | 7 ✓ | Public pages and copy: /pricing, broker and dealer how-it-works and FAQs, earnings calculator, "We earn when you earn", hero toast R0.50, portal Plan pages | — | 1 (built alongside 2–6) |
 | 8 ✓ | Go-live: R99 test account to Bronze, Business Pro → Pro, Enterprise → Elite; sweep in each state and role; Sfiso ticks the switch | — | 1–7 |
-| 9 | Brokers sign in to their social accounts (admin checks remain meanwhile) | 0056 | Platform app reviews |
+| 9 ✓ | Brokers sign in to their social accounts (admin checks remain meanwhile) | 0056 | Platform app reviews |
 
 Phase 9 doesn't block go-live.
 
@@ -597,7 +598,7 @@ page before and inside its last week; checkout refused before the week, started 
 payment replacing the invoiced plan with Elite on auto-debit and adding its 5 000 credits; a retired plan refused; every
 public and portal page loading with no PHP errors; switched off (plans restored, brokers back on Free) and on again.
 
-### Choices made while building (Sfiso to confirm)
+### Choices made while building (confirmed by Sfiso, 7 Dec 2026)
 
 1. **No refund for the rest of a cancelled R99 / R199 month.** The broker moves onto their tier straight away (which
    includes what Pro gave). Only the test account pays R99 today.
@@ -610,3 +611,52 @@ public and portal page loading with no PHP errors; switched off (plans restored,
 5. **Going live is blocked** while a business holds more than one dealership or an Enterprise business pays by card;
    the other checklist items only warn.
 6. **Switching off doesn't restart cancelled subscriptions** or move Elite businesses back to Enterprise.
+
+## Phase 9 as built (7 Dec 2026, 0056)
+
+Brokers can sign in to YouTube, TikTok, X, Facebook or Instagram on **Your tier** (before go-live: **Your reach**),
+`/app/broker/reach`. The platform asks them to let SalesDesk read their public profile; SalesDesk reads the account's id,
+handle and follower count and records the account as verified at once (`verify_method = 'signin'`), with no admin check.
+Adding a link for an admin to check stays exactly as before, for every platform.
+
+- **Module:** `includes/social_signin.php`. `sdSocialStart()` keeps a one-time state (and a PKCE verifier for YouTube
+  and X) in the session for 15 minutes and sends the broker to the platform; `/app/broker/social-callback` checks the
+  state (one use, same broker), swaps the code for a token, reads the account, throws the token away and records it
+  (`sdSocialRecord()`, audited `reach.account_signed_in`).
+- **What is read:** YouTube, the channel's subscriber count (refused if hidden); TikTok, `follower_count`; X,
+  `public_metrics.followers_count`; Facebook, a **Page** the broker manages (`followers_count`), with a chooser when they
+  manage several; Instagram, a **professional** account's `followers_count`.
+- **One account, one broker:** the platform's own account id is stored (`platform_user_id`, unique per platform). A
+  second broker signing in to the same account is refused and audited (`reach.signin_refused`).
+- **Apps:** each platform needs a SalesDesk app (client id and secret) in `includes/social.config.php` on the server
+  (template `includes/social.config.example.php`, gitignored like the Stitch and PayFast files). A platform without an
+  app shows no button. **Admin → Reach checks → Sign-in apps** shows which are on, what each platform's console needs,
+  and the redirect address to register: `https://salesdesk.co.za/app/broker/social-callback`.
+- **Re-checks:** a signed-in account comes up for its 90-day check like any other; the nightly job also tells the broker
+  to sign in again (notification), and their page shows "Sign in again". Signing in refreshes the count at once; until
+  then the last count keeps counting and the account waits in Admin → Reach checks, where it's marked as signed in.
+- **Typing over a signed-in account** (new count or link) sends it to the admin queue as before; a different link lets
+  go of the platform id. An admin's verify makes the count the admin's (`verify_method = 'admin'`).
+- **0056** adds `verify_method`, `platform_user_id`, `platform_handle`, `signed_in_at` and the unique key. Before it runs,
+  and with no apps configured, every page is as before.
+
+Tested locally against a stand-in server for all five platforms: sign-in for each, the Facebook Page chooser,
+hidden YouTube count, personal Instagram, no Page shared, a failed token swap, cancelling at the platform, a replayed or
+another broker's state, a missing CSRF token, LinkedIn refused, the same account for a second broker refused, typing
+over a signed-in account, the 90-day recheck and its notification, signing in again, admin verify; pages before and
+after 0056 with no apps identical apart from the admin's new card; old and new pricing views.
+
+### Choices made while building (Sfiso to confirm)
+
+1. **No tokens are kept.** The count is read once, at sign-in. SalesDesk can't refresh it in the background, so the
+   broker signs in again every 90 days (asked by notification). Keeping tokens would allow silent refreshes but means
+   storing secrets for every broker.
+2. **A signed-in account counts at once**, with no admin look. An admin can still mark it not accepted.
+3. **One platform account counts for one broker.** A second broker is told to contact SalesDesk.
+4. **LinkedIn stays on admin checks**: LinkedIn's API doesn't give apps a person's follower count.
+5. **Facebook counts Pages only, Instagram professional accounts only**: Meta's API has no follower count for personal
+   profiles. Those brokers add a link for an admin check.
+6. **What Sfiso needs to do** (outside the code): register an app with each platform and pass its review (Google's
+   verification for YouTube; TikTok's app review; Meta's app review and business verification for Facebook and
+   Instagram; an X developer account whose access level allows reading the signed-in user, which may be a paid tier),
+   then put each client id and secret in `includes/social.config.php`. Platforms can be switched on one at a time.

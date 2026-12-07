@@ -14,6 +14,10 @@
  *
  * Live values: plans, prices and limits (Admin → Plans), the paid listing price (SD_PUSH_FEE_CENTS), the smallest
  * credit top-up and how long an Elite broker has to answer. No auth required.
+ *
+ * New pricing, phase 7 (docs/decisions/pricing-model.md): once "New pricing live" is on ($np) the page shows Free /
+ * Pro / Elite with listing credit and sales exec seats, Silver and Gold desks instead of Pro and Elite brokers, and no
+ * broker networks or VIP perks (retired in phase 6). Until then the page is exactly as before.
  */
 
 declare(strict_types=1);
@@ -49,6 +53,8 @@ $plans      = [];
 $names      = [];       // "Pro" is also a broker plan: the business one reads "Business Pro" (Free stays "Free")
 $myCode     = '';
 $cat        = null;
+$np         = false;    // phase 7: the new pricing is live
+$goldMax    = 'R5';
 try {
     require_once '../includes/database.php';
     require_once '../includes/pricing.php';
@@ -62,6 +68,10 @@ try {
     $brokerNames = array_map(static fn ($p) => $p['name'], $cat['audiences']['broker']['plans'] ?? []);
     foreach ($plans as $p) {
         $names[$p['code']] = (!$p['is_free'] && in_array($p['name'], $brokerNames, true)) ? 'Business ' . $p['name'] : $p['name'];
+    }
+    $np = !empty($cat['new_pricing']);
+    if ($np) {
+        $goldMax = sdPriceText(SD_PUSH_MAX_PRICE_NEW);
     }
     if ($role === 'dealer') {
         $st = Database::getInstance()->prepare('SELECT organization_id FROM dealers WHERE user_id = ? LIMIT 1');
@@ -80,7 +90,17 @@ $pro      = $names['business_pro'] ?? 'Business Pro';
 $ent      = $names['business_enterprise'] ?? 'Enterprise';
 
 /** The membership cards: three lines each (Sfiso, 2 Dec 2026), numbers from the plan's limits. */
-$planLines = static function (array $p) use ($num, $pro): array {
+$planLines = static function (array $p) use ($num, $pro, $np): array {
+    if ($np) {   // phase 7: plans with sales exec seats and monthly listing credit
+        $execs   = sdPlanLimit($p, 'max_execs');
+        $execTxt = $execs === null ? 'Unlimited sales execs' : ($execs === 1 ? '1 sales exec' : 'Up to ' . $num($execs) . ' sales execs');
+        $credits = (int) sdPlanLimit($p, 'included_credits');
+        $fee     = (int) sdPlanLimit($p, 'topup_fee_pct');
+        return (int) sdPlanLimit($p, 'can_push') === 0 && $credits === 0
+            ? ['List unlimited cars on commission', 'Pay commission only when a car sells', $execTxt]
+            : [$num($credits) . ' listing credits included every month', 'Place paid listings on the desks you choose',
+               $execTxt . ', ' . $fee . '% fee on top-ups'];
+    }
     $brokers    = sdPlanLimit($p, 'max_network_brokers');
     $brokersTxt = $brokers === null ? 'Unlimited network brokers' : 'Up to ' . $num($brokers) . ' broker' . ($brokers === 1 ? '' : 's') . ' in your network';
     switch ($p['code']) {
@@ -130,6 +150,35 @@ $faqs = [
     ['Can I continue using Cars.co.za and AutoTrader?',
      'Yes. SalesDesk is designed to complement existing advertising channels.'],
 ];
+
+if ($np) {   // phase 7: the new pricing's FAQ
+    $paidPlans = array_values(array_filter($plans, static fn ($p) => !$p['is_free']));
+    $paidNames = implode(' and ', array_map(static fn ($p) => $names[$p['code']] ?? $p['name'], $paidPlans)) ?: 'Pro and Elite';
+    $paidLines = implode('; ', array_map(static fn ($p) => ($names[$p['code']] ?? $p['name']) . ' is ' . $p['price_text'] . ' a month and includes '
+        . $num((int) sdPlanLimit($p, 'included_credits')) . ' listing credits', $paidPlans));
+    $faqs = [
+        ['How much does distribution cost?',
+         'Commission-based distribution is free on every plan: list unlimited cars, set the commission on each, and pay it only when a car sells. Paid listings come with ' . sdHwE($paidNames) . ($paidLines !== '' ? ': ' . sdHwE($paidLines) : '') . '. A paid listing on a Silver broker’s desk is ' . $priceTxt . ' a car per 30 days (1 credit); Gold brokers set their own price, up to ' . sdHwE($goldMax) . '. Each desk is a separate listing, and it renews every 30 days from your credit until you stop it, the broker stops it renewing, or the car sells. Prices exclude VAT.'],
+        ['What are listing credits?',
+         'Paid listings are paid with listing credit. One credit is ' . $priceTxt . ' of listing value, so a Silver listing takes 1 credit per car per 30 days and a Gold broker charging R2 takes 4. Your plan’s credit lands each month it renews. Top up any time from ' . sdHwE($topupMin) . ' of credit, plus your plan’s top-up fee, online or by EFT. Credit never expires and isn’t refunded; on the Free plan it’s frozen until you upgrade.'],
+        ['Can I use both models?',
+         'Yes. Brokers can add any of your cars to their desks for commission, and you can place paid listings on the desks you choose. A car can’t get a paid listing on a desk it’s already on, and a paid listing earns that broker no commission: the listing fee is what it costs you.'],
+        ['Can I choose which brokers advertise my vehicles?',
+         'For paid listings, yes: you choose desks from a directory showing each desk’s tier, unique visitors, leads and province, with Gold desks first. On a Silver desk the car goes straight on; a Gold broker accepts each one within ' . (int) $answerDays . ' days, and you’re only charged if they do. For commission, the marketplace is open: any broker can list your cars.'],
+        ['What are Silver and Gold desks?',
+         'Brokers on SalesDesk are free and move up from Bronze to Silver and Gold on their results: unique desk visitors and buyer-confirmed leads over the last 90 days, or verified followers. Only Silver and Gold desks take paid listings, so a paid listing always goes to a desk with a proven audience.'],
+        ['Who handles the actual sale?',
+         'Your dealership remains responsible for test drives, finance, trade-ins, documentation and delivery. Buyer enquiries come to your dealership, or to the sales executive working the lead, never to the broker.'],
+        ['Can my sales executives use SalesDesk?',
+         'Yes. Your sales executives get their own logins: they upload or import cars, and work their leads in the CRM. Free includes 1 sales exec' . implode('', array_map(static fn ($p) => ', ' . ($names[$p['code']] ?? $p['name']) . ' ' . sdLimitText(sdPlanLimit($p, 'max_execs'), 'max_execs'), $paidPlans)) . '. On ' . sdHwE($paidNames) . ' they can also place paid listings, from their own credit or from the business’s credit up to a monthly limit you set for each of them.'],
+        ['What happens when a vehicle is sold?',
+         'Mark it sold and it comes off the public site and every broker’s desk straight away; no new enquiries can be made on it. A paid listing for it ends at once (the current 30 days aren’t refunded). Leads it already brought in stay attributed to the desk they came through.'],
+        ['Does SalesDesk guarantee enquiries or sales?',
+         'No. A paid listing buys a placement on a desk, not guaranteed traffic, enquiries or sales. Commission is only ever paid on a completed sale.'],
+        ['Can I continue using Cars.co.za and AutoTrader?',
+         'Yes. SalesDesk is designed to complement existing advertising channels.'],
+    ];
+}
 
 // ── Illustrations ─────────────────────────────────────────────────────────────────────────────────
 $dashboard = sdHwBrowser('salesdesk.co.za · Dealer portal',
@@ -215,14 +264,19 @@ ob_start();
       <label for="hwDesks">Number of broker marketplaces <output data-hw-out="desks" for="hwDesks"><?= $calcDesks ?></output></label>
       <input id="hwDesks" data-hw-in="desks" type="range" min="1" max="200" step="1" value="<?= $calcDesks ?>">
     </div>
+    <?php if ($np): /* phase 7 */ ?>
+    <div class="hw-price"><strong><?= $priceTxt ?></strong><p>Price per vehicle, per Silver desk, for 30 days (1 listing credit).</p></div>
+    <?= sdHwNote('Each paid listing runs for 30 days and renews from your listing credit until you stop it. Gold brokers set their own price, up to ' . sdHwE($goldMax) . '. Paid listings come with ' . sdHwE($pro) . ' and ' . sdHwE($names['business_elite'] ?? 'Elite') . ', which include listing credit every month; prices exclude VAT. No guarantee of traffic, enquiries or sales.') ?>
+    <?php else: ?>
     <div class="hw-price"><strong><?= $priceTxt ?></strong><p>Price per vehicle, per Pro marketplace, for 30 days.</p></div>
     <?= sdHwNote('Each paid listing runs for 30 days and renews from your credit until you stop it. Elite brokers set their own price. Paid listings come with ' . sdHwE($pro) . ' and ' . sdHwE($ent) . '; prices exclude VAT. No guarantee of traffic, enquiries or sales.') ?>
+    <?php endif; ?>
   </div>
   <div class="hw-result" aria-live="polite">
     <p>Estimated distribution cost for 30 days</p>
     <div class="hw-amount" data-hw-out="cost"><?= sdRand($calcPlacements * $priceCents / 100) ?></div>
     <div class="hw-result__row"><span>Total listing placements</span><strong data-hw-out="placements"><?= $num($calcPlacements) ?></strong></div>
-    <div class="hw-result__row"><span>Per vehicle per marketplace</span><strong><?= $priceTxt ?></strong></div>
+    <div class="hw-result__row"><span><?= $np ? 'Per vehicle per Silver desk' : 'Per vehicle per marketplace' ?></span><strong><?= $priceTxt ?></strong></div>
     <div class="hw-result__row"><span>Per vehicle across selected marketplaces</span><strong data-hw-out="pervehicle"><?= sdRand($calcDesks * $priceCents / 100) ?></strong></div>
   </div>
 </div>
@@ -256,7 +310,7 @@ ob_start();
         ['Manage your inventory, distribution partners and buyer opportunities from one workspace.'],
         sdHwFeatures([
             ['store', 'Inventory management', 'Manage vehicle listings centrally.'],
-            ['users', 'Broker networks', 'Manage distribution partnerships.'],
+            $np ? ['paper-plane', 'Paid listings', 'Place and track cars on brokers’ desks.'] : ['users', 'Broker networks', 'Manage distribution partnerships.'],
             ['inbox', 'Integrated CRM', 'Track enquiries and sales opportunities.'],
             ['user-tie', 'Sales team management', 'Manage sales executives and permissions.'],
             ['chart-column', 'Performance analytics', 'Understand channel performance.'],
@@ -277,7 +331,18 @@ ob_start();
     ])])
     . sdHwNote('General comparison; individual classified platforms vary.')) ?>
 
-<?= sdHwSection(sdHwSplit(
+<?= $np ? sdHwSection(sdHwSplit(   /* phase 7: networks and VIP perks are retired; this panel is about paid listings */
+    sdHwIntro('Paid distribution', 'Put your stock on the desks you choose.',
+        ['Pro and Elite include listing credit every month. Choose desks by tier, visitors, leads and province, and keep a listing on for as long as it works.'],
+        sdHwButton('Register your dealership', '/auth/register', 'accent', true)),
+    sdHwCard(['tag' => $pro . ' and ' . ($names['business_elite'] ?? 'Elite'), 'class' => 'hw-card--tagged', 'bodyHtml' => sdHwFeatures([
+        ['paper-plane', 'Choose the desks', 'Place cars on the broker desks that suit your stock.'],
+        ['trophy', 'Gold desks first', 'See the desks with proven results first.'],
+        ['wallet', 'Listing credit included', 'Every month, with your plan.', 'green'],
+        ['user-tie', 'Your sales team', 'Execs place listings from their own or the business’s credit.'],
+        ['chart-line', 'Know what works', 'Leads by desk in your dealer portal.'],
+    ])])
+), 'dark') : sdHwSection(sdHwSplit(
     sdHwIntro('Commercial partnerships', 'Build a distribution network around your dealership.',
         ['Establish long-term partnerships with brokers, creators and automotive marketplaces that align with your brand.'],
         sdHwButton('Register your dealership', '/auth/register', 'accent', true)),

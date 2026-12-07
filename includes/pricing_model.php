@@ -25,6 +25,27 @@ const SD_NEW_PRICING_ONLY_PLANS = ['broker_bronze', 'broker_silver', 'broker_gol
 /** Plans that carry over into the new pricing (same code, new settings once live). */
 const SD_NEW_PRICING_KEPT_PLANS = ['business_free', 'business_pro'];
 
+/**
+ * Phase 7: the public tagline of a plan that carries over, once the new pricing is live. Today's taglines for these
+ * plans describe broker networks, which retire at go-live (phase 6), so a tagline that still mentions a network is
+ * shown as this instead. Once a tagline is edited in Admin → Plans to leave networks out, the edit is shown.
+ */
+const SD_NEW_PRICING_TAGLINES = [
+    'business_free' => 'One dealership and unlimited cars on commission.',
+    'business_pro'  => 'R3 000 a month, includes 3 000 listing credits.',
+];
+
+/** Phase 7: the tagline to show for a plan (the stored one, unless it describes networks that are now retired). */
+function sdNewPricingTagline(array $plan): string
+{
+    $tagline = (string) ($plan['tagline'] ?? '');
+    $code    = (string) ($plan['code'] ?? '');
+    if (isset(SD_NEW_PRICING_TAGLINES[$code]) && stripos($tagline, 'network') !== false && sdNewPricingLive()) {
+        return SD_NEW_PRICING_TAGLINES[$code];
+    }
+    return $tagline;
+}
+
 /** Plans retired at go-live: kept so past records still read correctly, never offered again. */
 const SD_RETIRED_AT_GO_LIVE_PLANS = ['broker_free', 'broker_pro', 'broker_elite', 'business_enterprise'];
 

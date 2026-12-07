@@ -207,7 +207,7 @@ each other.
 | 4 ✓ | Verified leads: the enquiry goes through as today; a buyer who gave an email confirms it with a code or link; leads linked to the broker's own phone, email or device don't count | 0054 | — |
 | 5 ✓ | Paid listings: Silver = fixed R0.50, can't refuse, up to 25,000, no dealership limit; Gold = accepts each, own price R0.50–R5, up to 100,000, listed first; Bronze none; no 10% cut on periods paid after go-live | 0055 | 2, 3 |
 | 6 ✓ | Retire networks and VIP perks: menus, pages, limits, emails and lead code; the organisation stays as the business account; network-only cars open to every broker; past records kept | — (none needed) | — |
-| 7 | Public pages and copy: /pricing, broker and dealer how-it-works and FAQs, earnings calculator, "We earn when you earn", hero toast R0.50, portal Plan pages | — | 1 (built alongside 2–6) |
+| 7 ✓ | Public pages and copy: /pricing, broker and dealer how-it-works and FAQs, earnings calculator, "We earn when you earn", hero toast R0.50, portal Plan pages | — | 1 (built alongside 2–6) |
 | 8 | Go-live: R99 test account to Bronze, Business Pro → Pro, Enterprise → Elite; sweep in each state and role; Sfiso ticks the switch | — | 1–7 |
 | 9 | Brokers sign in to their social accounts (admin checks remain meanwhile) | 0056 | Platform app reviews |
 
@@ -499,7 +499,7 @@ network-only car visible to a broker outside the network, the nightly job openin
 car, a lead on a network member's desk carrying no network or bonus; switched off again: the bonus and the network-only
 pause came back.
 
-### Choices made while building (Sfiso to confirm)
+### Choices made while building (confirmed by Sfiso, 7 Dec 2026)
 
 1. **No migration.** Everything is switched off in code, so going back is possible. The tables stay (nothing dropped).
    Phase 9 now takes migration 0056.
@@ -510,3 +510,47 @@ pause came back.
 4. **Old links keep working** and show the retired page, rather than a "page not found".
 5. **The dealer's network-only tick is kept in the database**, so unticking "New pricing live" puts it back. It's no
    longer shown on the car form.
+
+## Phase 7 as built (7 Dec 2026, no migration)
+
+The public pages and the portal Plan pages show the new pricing once "New pricing live" is ticked. With it unticked
+every page is exactly as today (checked page by page against the old code).
+
+- **/pricing.** Hero "Free for brokers. Simple plans for dealerships." Broker cards Bronze / Silver / Gold, each "Free"
+  ("Earned on results, never bought" on Silver and Gold) with "Join free" (or "See your tier" for a signed-in broker).
+  A new "How brokers move up" table shows the routes (1 000+ / 5 000+ unique visitors, 10+ / 50+ verified leads in 90
+  days, 50 000+ / 100 000+ verified followers) and how the checks work. Dealer cards Free / Pro R3 000 / Elite R4 500
+  with "includes 3 000 (5 000) listing credits", exec seats and top-up fees; billing "monthly auto-debit, cancel any
+  time". The platform fee reads "10% of commission"; the fee band says "We earn when you earn" on commission only.
+  A new FAQ (10 questions) replaces the network and Pro R99 ones. Retired plans (broker Free / Pro / Elite, Enterprise)
+  are hidden.
+- **How it works, brokers.** Tiers instead of membership plans ("Free at every stage", "Your tier" on the broker's
+  own), new FAQ, the hero toast reads "+ R0.50". The earnings calculator drops the membership cost and gains a price
+  slider (R0.50 to R5); it starts at 3 000 paid listings at R0.50, up to Gold's 100 000.
+- **How it works, dealers.** Plan lines show execs, included credits and the top-up fee; the dark "Broker networks"
+  panel becomes "Paid distribution: put your stock on the desks you choose"; new FAQ including listing credits and
+  Silver / Gold desks.
+- **Plan pages.** Dealer: meters for sales execs and listing credit instead of dealerships; the three plans with the
+  new lines. Broker: "Every tier is free", the three tiers with how to reach each, no buy buttons; buying a broker
+  plan is refused once live, and checkout refuses any retiring plan.
+- One shared catalogue (`includes/pricing.php`) feeds all of these, so the texts agree everywhere. The kept Free / Pro
+  business plans still have network taglines in the database; `sdNewPricingTagline()` shows the new ones once live.
+
+Tested locally: switch off, every affected page (pricing as guest, broker and dealer; both how-it-works pages and the
+sales exec one; both Plan pages; reach; home) identical to the old code; switch on with the new plans offered: all
+pages load with no PHP errors, the texts above checked, the calculator at R0.50 × 3 000 = R1 500.
+
+### Choices made while building (Sfiso to confirm)
+
+1. **Retired plans disappear once live**, from /pricing and the Plan pages, and can't be bought, even if still ticked
+   "Offered". The new plans (Bronze, Silver, Gold, Elite) still need ticking "Offered" at go-live (phase 8 does it).
+2. **The broker Plan page has no buy buttons**: it shows the three tiers and how to reach each. A broker still on the
+   R99 subscription sees the tiers and can cancel (phase 8 moves them to Bronze).
+3. **The public FAQ says "one credit is R0.50 of listing value"**, so a dealer can work out what 3 000 credits buy.
+   It doesn't say how much of the R3 000 SalesDesk keeps.
+4. **The calculator starts at 3 000 listings at R0.50** (R1 500 a month) with a slider up to R5, and says earnings
+   aren't guaranteed.
+5. **Dealer plan cards say "Monthly auto-debit · cancel any time".**
+6. **Top-up fees are shown publicly**: 20% on Pro, 10% on Elite.
+7. **The kept plans' new taglines are shown by code** ("One dealership and unlimited cars on commission." and
+   "R3 000 a month, includes 3 000 listing credits."); phase 8 can store them in the plans instead.

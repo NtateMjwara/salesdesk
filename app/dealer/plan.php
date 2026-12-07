@@ -17,6 +17,10 @@
  * single-dealership business or the business owner can pay, cancel or ask
  * (sdCanManageBilling).
  *
+ * New pricing, phase 7: once "New pricing live" is on ($np) the page shows the business's sales exec seats and listing
+ * credit, compares Free / Pro / Elite only (plans retired at go-live are left out unless it's still on one), and
+ * describes each with the new pricing's wording (includes/pricing.php). Until then the page is exactly as before.
+ *
  * Logic: includes/billing.php, includes/invoicing.php, includes/entitlements.php.
  * Styles: assets/css/plans.css. Scripts: admin.js (confirm), billing-return.js.
  */
@@ -32,6 +36,7 @@ require_once '../../includes/entitlements.php';
 require_once '../../includes/billing.php';
 require_once '../../includes/invoicing.php';
 require_once '../../includes/pricing.php';   // 0038: paid distribution plan lines
+require_once '../../includes/pricing_model.php';   // phase 7: sdNewPricingLive()
 
 applyCachePolicy('auth');
 $ws = requireDealerWorkspace();
@@ -68,7 +73,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $ready   = sdPlansReady() && $orgId;
 $plan    = $ready ? sdAccountPlan('organization', $orgId) : null;
 $sub     = $plan['subscription'] ?? null;
-$plans   = $ready ? array_values(array_filter(sdPlans('organization'), static fn ($p) => $p['is_active'] || ($plan && $p['id'] === $plan['id']))) : [];
+$np      = $ready && sdNewPricingLive();   // phase 7
+$plans   = $ready ? array_values(array_filter(sdPlans('organization'), static fn ($p) => ($p['is_active'] && !($np && sdNewPricingPlanRole((string) $p['code']) === 'retiring'))
+                                                                          || ($plan && $p['id'] === $plan['id']))) : [];
+if ($np) {   // phase 7: exec seats and listing credit
+    require_once '../../includes/exec_seats.php';
+    require_once '../../includes/credit.php';
+    $seats     = sdExecSeatsSummary($dealerId);
+    $credit    = sdCreditBalance(sdCreditReady() ? sdCreditAccount('organization', $orgId) : null);
+    $included  = (int) entitlement('organization', $orgId, 'included_credits');
+}
 $netsOn  = !sdNetworksRetired();   // phase 6: network lines go once business networks are retired
 $sum     = $orgId && $netsOn ? sdNetworkSummary($orgId) : null;
 $dealers = $orgId ? sdOrgDealerCount($orgId) : 1;
@@ -179,11 +193,24 @@ ob_start();
     <?php endif; ?>
 
     <div class="plan-meters">
+      <?php if ($np): /* phase 7 */ ?>
+      <div class="plan-meter">
+        <div class="plan-meter__label"><span>Sales execs</span><strong><?= (int) $seats['used'] ?> / <?= sdLimitText($seats['seats'], 'max_execs') ?></strong></div>
+        <progress class="plan-meter__bar<?= $seats['seats'] === null ? ' is-unlimited' : ((int) $seats['used'] >= $seats['seats'] ? ' is-full' : '') ?>" max="100"
+                  value="<?= $seats['seats'] === null ? 100 : $pct((int) $seats['used'], $seats['seats']) ?>" aria-label="Sales execs: <?= (int) $seats['used'] ?> of <?= sdLimitText($seats['seats'], 'max_execs') ?>"></progress>
+        <p class="plan-meter__note"><a href="/app/dealer/team">Your team</a></p>
+      </div>
+      <div class="plan-meter">
+        <div class="plan-meter__label"><span>Listing credit</span><strong><?= htmlspecialchars(sdCreditsText($credit['available'])) ?></strong></div>
+        <p class="plan-meter__note"><?= $included > 0 ? htmlspecialchars(sdCreditsText($included * SD_CREDIT_UNIT_CENTS)) . ' land each month your plan renews. ' : 'Pro and Elite include listing credit every month. ' ?><a href="/app/dealer/credit">Listing credit</a></p>
+      </div>
+      <?php else: ?>
       <div class="plan-meter">
         <div class="plan-meter__label"><span>Dealerships</span><strong><?= $dealers ?> / <?= sdLimitText($dLimit, 'max_dealerships') ?></strong></div>
         <progress class="plan-meter__bar<?= $dLimit === null ? ' is-unlimited' : ($dealers >= $dLimit ? ' is-full' : '') ?>" max="100"
                   value="<?= $dLimit === null ? 100 : $pct($dealers, $dLimit) ?>" aria-label="Dealerships: <?= $dealers ?> of <?= sdLimitText($dLimit, 'max_dealerships') ?>"></progress>
       </div>
+      <?php endif; ?>
       <?php if ($sum): ?>
       <div class="plan-meter">
         <div class="plan-meter__label"><span>Brokers in your network</span><strong><?= (int) $sum['verified'] ?> / <?= sdLimitText($sum['limit'], 'max_network_brokers') ?></strong></div>
@@ -239,8 +266,15 @@ ob_start();
     <div class="plan-option__price">
       <strong><?= htmlspecialchars((int) $p['price_cents'] > 0 ? sdPriceText((int) $p['price_cents']) : 'R0') ?></strong><span>/month</span>
     </div>
-    <?php if ($p['tagline']): ?><p class="plan-option__tagline"><?= htmlspecialchars($p['tagline']) ?></p><?php endif; ?>
+    <?php $tagline = sdNewPricingTagline($p); if ($tagline !== ''): ?><p class="plan-option__tagline"><?= htmlspecialchars($tagline) ?></p><?php endif; ?>
     <ul class="plan-option__list">
+      <?php if ($np): /* phase 7: the new pricing's wording, the same as /pricing */ ?>
+      <li><i class="fa-solid fa-store" aria-hidden="true"></i> 1 dealership, unlimited cars on commission</li>
+      <?php foreach (sdPricingDecorate($p, false)['features'] as $f): if (in_array($f['key'], ['max_dealerships'], true)) continue; ?>
+      <li><i class="fa-solid <?= htmlspecialchars($f['on'] ? $f['icon'] : 'fa-xmark') ?>" aria-hidden="true"></i> <?= htmlspecialchars($f['text']) ?></li>
+      <?php endforeach; ?>
+      <li><i class="fa-solid fa-file-invoice-dollar" aria-hidden="true"></i> <?= $p['is_default'] ? 'No monthly fee' : ($invoiced ? 'Invoiced monthly · EFT' : 'Monthly auto-debit · cancel any time') ?></li>
+      <?php else: ?>
       <li><i class="fa-solid fa-store" aria-hidden="true"></i> <?= $pd === null ? 'Several dealerships' : ($pd === 1 ? '1 dealership' : $pd . ' dealerships') ?></li>
       <?php if ($netsOn): ?>
       <li><i class="fa-solid fa-people-group" aria-hidden="true"></i> <?= $pb === null ? 'Unlimited network brokers' : 'Up to ' . $pb . ' network brokers' ?></li>
@@ -253,6 +287,7 @@ ob_start();
       <li><i class="fa-solid <?= htmlspecialchars($pf['on'] ? $pf['icon'] : 'fa-xmark') ?>" aria-hidden="true"></i> <?= htmlspecialchars($pf['text']) ?></li>
       <?php endforeach; ?>
       <li><i class="fa-solid fa-file-invoice-dollar" aria-hidden="true"></i> <?= $p['is_default'] ? 'No monthly fee' : ($invoiced ? 'Invoiced monthly · EFT' : 'Pay monthly by card · cancel any time') ?></li>
+      <?php endif; ?>
     </ul>
 
     <?php if ($isCurrent): ?>
@@ -286,7 +321,7 @@ ob_start();
   </div>
   <?php endforeach; ?>
 </div>
-<p class="plan-compare__fine">Prices exclude VAT. Broker commission and the SalesDesk fee work the same on every plan.</p>
+<p class="plan-compare__fine">Prices exclude VAT. <?= $np ? 'Commission works the same on every plan: you pay it only when a car sells.' : 'Broker commission and the SalesDesk fee work the same on every plan.' ?></p>
 
 <?php endif; ?>
 <?php

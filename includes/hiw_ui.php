@@ -281,7 +281,7 @@ function sdHwPlans(array $plans, callable $lines, array $o): string
         $label = ($o['role'] === '' && !$p['is_invoiced']) ? ($p['is_free'] ? 'Get started' : 'Get ' . $name)
                : ($name !== $p['name'] ? str_replace($p['name'], $name, $cta['label']) : $cta['label']);   // "Upgrade to Business Pro"
         $mine  = ($o['myCode'] ?? '') === $p['code'];
-        $tag   = $mine ? '<span class="hw-tag hw-tag--mine">Your plan</span>'
+        $tag   = $mine ? '<span class="hw-tag hw-tag--mine">' . sdHwE($o['mineLabel'] ?? 'Your plan') . '</span>'
                : ($p['featured'] ? '<span class="hw-tag hw-tag--accent">Most popular</span>' : '');
         $ticks = '';
         foreach ($lines($p) as $l) {
@@ -290,7 +290,7 @@ function sdHwPlans(array $plans, callable $lines, array $o): string
         $tagline = $o['taglines'][$p['code']] ?? '';
         $out .= '<article class="hw-card hw-plan' . ($p['featured'] ? ' hw-plan--featured' : '') . '">' . $tag
             . '<h3>' . sdHwE($name) . '</h3>'
-            . '<div class="hw-plan__price"><strong>' . sdHwE($p['price_text']) . '</strong>' . ($p['is_free'] ? '' : sdHwE($p['is_invoiced'] ? $p['per_text'] . ' · invoiced' : $p['per_text'])) . '</div>'
+            . '<div class="hw-plan__price"><strong>' . sdHwE($p['is_free'] && isset($o['freeLabel']) ? $o['freeLabel'] : $p['price_text']) . '</strong>' . ($p['is_free'] ? '' : sdHwE($p['is_invoiced'] ? $p['per_text'] . ' · invoiced' : $p['per_text'])) . '</div>'
             . ($tagline !== '' ? '<p>' . sdHwE($tagline) . '</p>' : '')
             . '<ul class="hw-ticks">' . $ticks . '</ul>'
             . sdHwButton($label, $cta['href'], $p['featured'] ? 'accent' : 'ghost', false, 'pub-btn-full')

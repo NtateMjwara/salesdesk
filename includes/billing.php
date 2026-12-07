@@ -310,6 +310,10 @@ function sdBillingStartCheckout(string $type, int $accountId, string $planCode, 
     if (sdPlanIsInvoiced($plan)) {
         return [false, $plan['name'] . ' is arranged with SalesDesk and invoiced monthly. Ask us about it from your Plan page.', null];
     }
+    require_once __DIR__ . '/pricing_model.php';   // phase 7: plans retired at go-live are never sold once it's live
+    if (sdNewPricingLive() && sdNewPricingPlanRole((string) $plan['code']) === 'retiring') {
+        return [false, 'That plan isn’t available.', null];
+    }
     $sub = sdSubscription($type, $accountId);
     if ($sub && sdSubscriptionGrants($sub)) {
         $online = in_array((string) ($sub['provider'] ?? ''), SD_BILLING_ONLINE_PROVIDERS, true);

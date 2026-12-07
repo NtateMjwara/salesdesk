@@ -687,6 +687,7 @@ require_once __DIR__ . '/../../includes/assets.php';   // CACHE-2: content-hash 
 $extraCss             = ($coverImg ? '<link rel="preload" as="image" href="' . $e($coverImg) . '">' . "\n" : '')   // the cover photo first
                       . sdCssBundle('car', ['/assets/css/finance-estimator.css', '/assets/css/car-detail.css']) . "\n";   // one file (Dec 2026 audit)
 $extraJs              = ['/assets/js/car-detail.js'];   // phase 6: gallery, enquiry form, sticky bar, section nav (out of public.js)
+$deskVisitId          = !$isPlatformCar ? (int) $deskRow['salesdesk_id'] : 0;   // 0053: a desk's car page counts towards its visitors
 $includeBrowseCss     = false;
 $bodyClass            = 'cd-page';
 

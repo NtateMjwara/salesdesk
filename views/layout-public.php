@@ -38,6 +38,8 @@
  *                                search sidebar (Cars for sale, desk storefront) set true
  *   (bool $includeHowItWorksCss: gone in Dec 2026 with how-it-works.css, which no page used)
  *   string $bodyClass            extra class(es) on <body>
+ *   int    $deskVisitId          a broker's desk this page belongs to (storefront, desk car page): the visit counts
+ *                                towards the desk's unique visitors (broker tiers, 0053; assets/js/desk-visit.js)
  *   string $navMode              ignored since Dec 2026: every public page uses the same header
  *                                (Sfiso: "the header of the homepage, cars for sale and car detail,
  *                                everywhere"). The professional pages are reached through the
@@ -119,6 +121,14 @@ $includeBrowseCss     = $includeBrowseCss     ?? false;
 // PERF (Dec 2026): browse.css only where the car search sidebar is (Cars for sale, desk storefront);
 // those pages set $includeBrowseCss = true. It was opt-out and loaded unused on six pages.
 $bodyClass      = trim('sd-public ' . ($bodyClass ?? ''));
+$deskVisitId    = (int) ($deskVisitId ?? 0);
+if ($deskVisitId > 0) {
+    require_once __DIR__ . '/../includes/desk_visits.php';
+    $deskVisitId = sdDeskVisitsReady() ? $deskVisitId : 0;   // nothing on the page until 0053 has run
+}
+if ($deskVisitId > 0) {
+    $extraJs = array_merge((array) $extraJs, ['/assets/js/desk-visit.js']);
+}
 
 // Site root (scheme://host, no path) — used by the Organization and
 // BreadcrumbList JSON-LD below.
@@ -220,7 +230,7 @@ foreach (array_slice(array_keys($GLOBALS['sdPreconnectOrigins'] ?? []), 0, 3) as
   <?= sdCssBundle('public' . ($includeBrowseCss ? '-browse' : ''), $publicCss) ?>
   <?= $extraCss ?>
 </head>
-<body class="<?= htmlspecialchars($bodyClass) ?>"<?= !empty($visitor['id']) ? ' data-visitor' : '' ?>><?php /* data-visitor: this browser has a visitor session, so public.js checks its saved cars */ ?>
+<body class="<?= htmlspecialchars($bodyClass) ?>"<?= !empty($visitor['id']) ? ' data-visitor' : '' ?><?= $deskVisitId > 0 ? ' data-desk-visit="' . $deskVisitId . '"' : '' ?>><?php /* data-visitor: this browser has a visitor session, so public.js checks its saved cars */ ?>
 
 <?php require __DIR__ . '/partials/public-header.php';   // header, search sheet, phone menu (shared with layout-auth.php) ?>
 

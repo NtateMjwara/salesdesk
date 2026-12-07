@@ -13,6 +13,7 @@ require_once '../../includes/functions.php';
 require_once '../../includes/csrf.php';
 require_once '../../includes/entitlements.php';
 require_once '../../includes/reach.php';
+require_once '../../includes/tiers.php';   // 0053: once the new pricing is live this page is "Your tier"
 require_once '../../includes/ui.php';
 
 applyCachePolicy('auth');
@@ -45,15 +46,83 @@ $edit     = isset(SD_REACH_PLATFORMS[$_GET['edit'] ?? '']) ? (string) $_GET['edi
 $editRow  = $edit !== '' ? ($accounts[$edit] ?? null) : null;
 $csrf     = generateCSRFToken();
 $fmt      = static fn(int $n): string => number_format($n, 0, '.', ' ');
+$tierView = $ready && sdNewPricingLive() && sdTiersReady();
+if ($tierView) {
+    $tRow  = sdTierRow($userId);
+    $tier  = (string) ($tRow['tier'] ?? 'bronze');
+    $tNum  = sdTierNumbers($userId);
+    $thr   = sdTierThresholds();
+    $date  = static fn(?string $d): string => $d ? date('j M Y', strtotime($d)) : '';
+    $held  = !empty($tRow['hold_until']) && $tRow['hold_until'] >= date('Y-m-d');
+    $tierSub = match (true) {
+        $held                              => 'Set by SalesDesk',
+        !empty($tRow['followers_audit_at']) => 'On followers until ' . $date($tRow['followers_audit_at']),
+        $tier === 'bronze'                 => 'Every broker starts here',
+        default                            => 'On ' . (SD_TIER_ROUTE_LABELS[$tRow['route'] ?? ''] ?? 'your numbers'),
+    };
+}
 
 ob_start();
 ?>
-<?= sdUiPageHeader('Your *reach*', 'Show dealerships how many people your desk reaches. Only accounts SalesDesk has checked count.') ?>
+<?= $tierView
+    ? sdUiPageHeader('Your *tier*', 'Bronze, Silver and Gold are all free. Your verified followers, unique desk visitors or leads move you up.')
+    : sdUiPageHeader('Your *reach*', 'Show dealerships how many people your desk reaches. Only accounts SalesDesk has checked count.') ?>
 
 <?php if (!$ready): ?>
 <?= sdUiEmpty('Reach isn’t on yet', 'You’ll be able to add your social accounts here soon.', [], 'fa-solid fa-bullhorn') ?>
 <?php else: ?>
 
+<?php if ($tierView): ?>
+
+<div class="ui-stats">
+  <?= sdUiStat(sdTierLabel($tier), 'Your tier', $tierSub, null, $tier === 'gold' ? 'amber' : ($tier === 'silver' ? 'blue' : '')) ?>
+  <?= sdUiStat($fmt($tNum['visitors_90']), 'Unique desk visitors', 'Last ' . SD_TIER_WINDOW_DAYS . ' days, not counting you', null, 'green') ?>
+  <?= sdUiStat($fmt($tNum['leads_90']), 'Leads', 'Last ' . SD_TIER_WINDOW_DAYS . ' days', '/app/broker/leads', 'green') ?>
+  <?= sdUiStat($fmt($tNum['followers']), 'Verified followers', 'Accounts SalesDesk has checked', null, 'blue') ?>
+</div>
+
+<?php
+// What the next tier needs (any one route), or what keeps Gold (visitors or leads).
+$routeLine = static function (string $label, int $have, int $need) use ($fmt): string {
+    $met = $have >= $need;
+    return '<li class="' . ($met ? 'is-met' : '') . '"><span>' . htmlspecialchars($label) . '</span><strong>'
+        . ($met ? 'Done (' . $fmt($have) . ')' : $fmt($have) . ' of ' . $fmt($need)) . '</strong></li>';
+};
+$next = $tier === 'bronze' ? 'silver' : ($tier === 'silver' ? 'gold' : null);
+$notes = [];
+if (!empty($tRow['followers_audit_at']) && !$held) {
+    $notes[] = 'You reached ' . sdTierLabel($tier) . ' on followers. To keep it, your desk needs ' . $fmt($thr[$tier]['visitors'])
+        . ' unique visitors or ' . $thr[$tier]['leads'] . ' leads by ' . $date($tRow['followers_audit_at']) . '.';
+}
+if ((int) ($tRow['missed_checks'] ?? 0) > 0 && !$held) {
+    $notes[] = 'Your desk missed this month’s check for ' . sdTierLabel($tier) . '. If it misses next month’s too, your tier moves down.';
+}
+if ($held) {
+    $notes[] = 'SalesDesk has set your tier until ' . $date($tRow['hold_until']) . '. After that it follows your numbers again.';
+}
+if ((int) ($tRow['followers_off'] ?? 0) === 1) {
+    $notes[] = 'Followers no longer move you up, because a tier you reached on followers wasn’t backed by visitors or leads in time.';
+}
+$body = '';
+if ($next) {
+    $body .= '<p class="reach-levels__note reach-plan__text">Reach any one of these:</p><ul class="tier-routes">'
+        . ((int) ($tRow['followers_off'] ?? 0) === 1 ? '' : $routeLine('Verified followers', $tNum['followers'], $thr[$next]['followers']))
+        . $routeLine('Unique desk visitors, last ' . SD_TIER_WINDOW_DAYS . ' days', $tNum['visitors_90'], $thr[$next]['visitors'])
+        . $routeLine('Leads, last ' . SD_TIER_WINDOW_DAYS . ' days', $tNum['leads_90'], $thr[$next]['leads']) . '</ul>'
+        . '<p class="reach-levels__note">You move up the night you reach one.</p>';
+}
+if ($tier !== 'bronze') {
+    $body .= '<p class="reach-levels__note reach-plan__text">To keep ' . sdTierLabel($tier) . ' at the monthly check, either of these:</p><ul class="tier-routes">'
+        . $routeLine('Unique desk visitors, last ' . SD_TIER_WINDOW_DAYS . ' days', $tNum['visitors_90'], $thr[$tier]['visitors'])
+        . $routeLine('Leads, last ' . SD_TIER_WINDOW_DAYS . ' days', $tNum['leads_90'], $thr[$tier]['leads']) . '</ul>';
+}
+foreach ($notes as $note) {
+    $body .= '<p class="reach-levels__note">' . htmlspecialchars($note) . '</p>';
+}
+?>
+<?= sdUiCard($next ? 'Next: *' . sdTierLabel($next) . '*' : 'You’re on *Gold*', $body, '', 'reach-note') ?>
+
+<?php else: ?>
 <?php if (!$num['eligible']): ?>
 <?= sdUiCard('Badges come with *Pro and Elite*',
     '<p class="reach-levels__note reach-plan__text">Add your accounts now. Your badge starts as soon as you’re on Pro or Elite.</p>'
@@ -81,6 +150,7 @@ if ($next !== null):
                                            $needLeads > 0 ? $needLeads . ' more lead' . ($needLeads === 1 ? '' : 's') : 'Leads done']))]) ?>
 </div>
 <?php endif; ?>
+<?php endif; /* tier view */ ?>
 
 <section aria-labelledby="reachAccounts">
   <h2 class="ui-section-title" id="reachAccounts">Your accounts</h2>
@@ -124,6 +194,20 @@ foreach (SD_REACH_PLATFORMS as $k => $p) {
         sdUiConfirmAttrs('Remove ' . SD_REACH_PLATFORMS[$edit]['label'] . '?', 'Its followers stop counting towards your reach tonight.', 'Remove'), $self) . '</div>' : ''),
     'Each account is checked against the profile before its followers count.', 'reach-form') ?>
 
+<?php if ($tierView):
+$cell = static fn(int $n): string => number_format($n, 0, '.', ' ');
+$howHtml = '<div class="ui-table-wrap"><table class="tier-table"><thead><tr><th scope="col">Any one of</th><th scope="col">Silver</th><th scope="col">Gold</th></tr></thead><tbody>'
+    . '<tr><td>Verified followers, all your accounts</td><td>' . $cell($thr['silver']['followers']) . '</td><td>' . $cell($thr['gold']['followers']) . '</td></tr>'
+    . '<tr><td>Unique desk visitors, last ' . SD_TIER_WINDOW_DAYS . ' days</td><td>' . $cell($thr['silver']['visitors']) . '</td><td>' . $cell($thr['gold']['visitors']) . '</td></tr>'
+    . '<tr><td>Leads, last ' . SD_TIER_WINDOW_DAYS . ' days</td><td>' . $cell($thr['silver']['leads']) . '</td><td>' . $cell($thr['gold']['leads']) . '</td></tr>'
+    . '</tbody></table></div>'
+    . '<p class="reach-levels__note">You move up the night you reach any one. Visitors and leads keep a tier: on the 1st of each month your '
+    . 'desk needs that tier’s visitors or leads, and after two missed checks in a row your tier moves down. A tier reached on followers '
+    . 'is yours for ' . SD_TIER_FOLLOWER_AUDIT_DAYS . ' days; after that it needs visitors or leads. Your own visits to your desk don’t count. '
+    . 'Accounts are checked again every ' . SD_REACH_RECHECK_DAYS . ' days.</p>';
+?>
+<?= sdUiCard('How *tiers* work', $howHtml, '', 'reach-how') ?>
+<?php else: ?>
 <?php
 $levelsHtml = '<ul class="reach-levels">';
 foreach (array_reverse(SD_REACH_LEVELS, true) as $k => $l) {
@@ -134,10 +218,11 @@ $levelsHtml .= '</ul><p class="reach-levels__note">Reach = your checked follower
     . SD_REACH_GRACE_DAYS . ' more days. Accounts are checked again every ' . SD_REACH_RECHECK_DAYS . ' days.</p>';
 ?>
 <?= sdUiCard('How *badges* work', $levelsHtml, '', 'reach-how') ?>
+<?php endif; /* tier view */ ?>
 
 <?php endif; ?>
 <?php
 $pageContent = ob_get_clean();
-$pageTitle   = 'Your reach';
+$pageTitle   = $tierView ? 'Your tier' : 'Your reach';
 $pageStyles  = ['/assets/css/reach.css'];
 require_once '../../views/layout-app.php';

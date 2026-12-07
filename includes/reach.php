@@ -97,6 +97,13 @@ function sdReachBadgeHtml(string $level): string
     return sdUiPill('reach_' . $level, SD_REACH_LEVELS[$level]['label'] . ' reach', SD_REACH_LEVELS[$level]['tone']);
 }
 
+/** Is the new pricing live (tiers replace badges)? Loads includes/pricing_model.php only when asked. */
+function sdNewPricingLiveQuiet(): bool
+{
+    require_once __DIR__ . '/pricing_model.php';
+    return sdNewPricingLive();
+}
+
 /** A broker's accounts, keyed by platform. */
 function sdReachAccounts(int $userId): array
 {
@@ -316,7 +323,8 @@ function sdReachReview(int $accountId, string $decision, string $verifiedFollowe
             ['platform' => $a['platform'], 'claimed' => (int) $a['followers_claimed'], 'verified' => $a['followers_verified']],
             ['platform' => $a['platform'], 'verified' => $count], $actorId);
         sdReachNotify((int) $a['user_id'], $label . ' verified',
-            number_format($count, 0, '.', ' ') . ' followers now count towards your reach. Your badge updates tonight.');
+            number_format($count, 0, '.', ' ') . ' followers now count towards your '
+            . (sdNewPricingLiveQuiet() ? 'tier. Your tier updates tonight.' : 'reach. Your badge updates tonight.'));
         return [true, $label . ' verified at ' . number_format($count, 0, '.', ' ') . ' followers.'];
     }
     if ($decision === 'reject') {
@@ -365,6 +373,10 @@ function sdReachRunNightly(): array
     ");
     $counts = ['platinum' => 0, 'gold' => 0, 'silver' => 0];
     $changed = 0;
+    // New pricing (0053): once live the broker's tier (includes/tiers.php) replaces the reach badge. Accounts are still
+    // checked and rechecked here; badges end quietly.
+    require_once __DIR__ . '/pricing_model.php';
+    $badgesOff = sdNewPricingLive();
     foreach ($users as $uid) {
         $uid  = (int) $uid;
         $n    = sdReachNumbers($uid);
@@ -375,7 +387,9 @@ function sdReachRunNightly(): array
         $since = $old['level_since'] ?? null;
         $grace = null;
 
-        if (!$n['eligible']) {
+        if ($badgesOff) {
+            $level = 'none';                                   // tiers replace badges
+        } elseif (!$n['eligible']) {
             $level = 'none';                                   // off Pro / Elite: no badge, no grace
         } elseif (sdReachLevelRank($earn) < sdReachLevelRank($was)) {
             $graceUntil = $old['grace_until'] ?? null;
@@ -394,7 +408,9 @@ function sdReachRunNightly(): array
             $since = $level === 'none' ? null : date('Y-m-d H:i:s');
             $changed++;
             writeAuditLog('reach.level_changed', 'user', $uid, ['level' => $was], ['level' => $level, 'reach' => $n['reach'], 'leads' => $n['leads_90']], null);
-            if (sdReachLevelRank($level) > sdReachLevelRank($was)) {
+            if ($badgesOff) {
+                // no message: the broker hears about their tier instead
+            } elseif (sdReachLevelRank($level) > sdReachLevelRank($was)) {
                 sdReachNotify($uid, 'You’ve earned ' . SD_REACH_LEVELS[$level]['label'] . ' reach',
                     'Your desk now shows a ' . SD_REACH_LEVELS[$level]['label'] . ' reach badge.');
             } elseif ($level !== 'none' || $n['eligible']) {

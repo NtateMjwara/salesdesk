@@ -140,8 +140,29 @@ function sdPushDirectory(array $f = [], int $limit = 200): array
     $st->execute($v);
     $out = [];
     $minRank = isset(SD_REACH_LEVELS[$f['badge'] ?? '']) ? sdReachLevelRank((string) $f['badge']) : 0;
-    foreach ($st->fetchAll() as $d) {
+    $rows    = $st->fetchAll();
+    // New pricing (0053): the broker's tier replaces the reach badge once live.
+    $tiers   = [];
+    if (sdNewPricingLive()) {
+        require_once __DIR__ . '/tiers.php';
+        if (sdTiersReady() && $rows) {
+            $ids = array_map(static fn($d) => (int) $d['user_id'], $rows);
+            $tq  = Database::getInstance()->prepare("SELECT user_id, tier, visitors_90, leads_90 FROM broker_tiers WHERE user_id IN (" . implode(',', array_fill(0, count($ids), '?')) . ")");
+            $tq->execute($ids);
+            $tiers = $tq->fetchAll(PDO::FETCH_UNIQUE);
+        }
+    }
+    foreach ($rows as $d) {
         $uid = (int) $d['user_id'];
+        if (sdNewPricingLive()) {
+            $d['tier']          = (string) ($tiers[$uid]['tier'] ?? 'bronze');
+            $d['visitors_90']   = (int) ($tiers[$uid]['visitors_90'] ?? 0);
+            $d['tier_leads_90'] = (int) ($tiers[$uid]['leads_90'] ?? 0);
+            $d['level'] = 'none';
+            if ($minRank > 0 && sdTierRank($d['tier']) < min($minRank, 2)) {
+                continue;
+            }
+        }
         if (!sdPushBrokerReceives($uid)) {
             continue;
         }

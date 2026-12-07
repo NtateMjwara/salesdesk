@@ -70,7 +70,7 @@ $hiddenIds = static function (string $name, array $ids) use ($e): string {
   <?php foreach ($pp['chosen'] as $d): ?>
   <?= sdUiRow(['icon' => $d['elite'] ? 'fa-solid fa-crown' : 'fa-solid fa-table-columns', 'title' => $d['display_name'],
       'sub' => $money((int) $d['price_cents']) . ' per car per 30 days' . ($d['elite'] ? ' · Elite' : ''),
-      'pill' => sdReachBadgeHtml((string) $d['level'])]) ?>
+      'pill' => isset($d['tier']) ? sdTierBadgeHtml((string) $d['tier']) : sdReachBadgeHtml((string) $d['level'])]) ?>
   <?php endforeach; ?>
 </div>
 <p class="push-fine"><a href="<?= $e($self . '?' . http_build_query(['desks' => array_column($pp['chosen'], 'desk_id')])) ?>">Change desks</a></p>
@@ -110,7 +110,9 @@ echo sdUiFilterBar([
     'search' => ['name' => 'q', 'placeholder' => 'Search desks or brokers'],
     'fields' => [
         ['name' => 'province', 'label' => 'Province', 'options' => ['' => 'Anywhere'] + array_combine($provinces, $provinces)],
-        ['name' => 'badge', 'label' => 'Reach badge', 'options' => ['' => 'Any', 'silver' => 'Silver or higher', 'gold' => 'Gold or higher', 'platinum' => 'Platinum']],
+        sdNewPricingLive()   // 0053: the tier replaces the reach badge once the new pricing is live
+            ? ['name' => 'badge', 'label' => 'Tier', 'options' => ['' => 'Any', 'silver' => 'Silver or Gold', 'gold' => 'Gold']]
+            : ['name' => 'badge', 'label' => 'Reach badge', 'options' => ['' => 'Any', 'silver' => 'Silver or higher', 'gold' => 'Gold or higher', 'platinum' => 'Platinum']],
         ['name' => 'elite', 'label' => 'Plan', 'options' => ['' => 'Pro and Elite', '1' => 'Elite only']],
     ],
     'count' => count($pp['desks']), 'noun' => ['desk', 'desks'],
@@ -130,13 +132,19 @@ echo sdUiFilterBar([
         <strong><?= $e($d['display_name']) ?></strong>
         <span><?= $e(trim((string) $d['broker_name'])) ?><?= $d['province'] ? ' · ' . $e($d['city'] ? $d['city'] . ', ' . $d['province'] : $d['province']) : '' ?></span>
         <span class="push-pick__facts">
+          <?php if (isset($d['tier'])): /* new pricing (0053): the tier pill says the level; the facts are the tier's numbers */ ?>
+          <?= $d['elite'] ? '<span class="push-pick__elite"><i class="fa-solid fa-crown" aria-hidden="true"></i> Chooses what to accept</span>' : '<span>Cars go straight on</span>' ?>
+          <span><?= number_format((int) $d['visitors_90'], 0, '.', ' ') ?> unique <?= (int) $d['visitors_90'] === 1 ? 'visitor' : 'visitors' ?></span>
+          <span><?= (int) $d['tier_leads_90'] ?> <?= (int) $d['tier_leads_90'] === 1 ? 'lead' : 'leads' ?> in 90 days</span>
+          <?php else: ?>
           <?= $d['elite'] ? '<span class="push-pick__elite"><i class="fa-solid fa-crown" aria-hidden="true"></i> Elite · chooses what to accept</span>' : '<span>Pro · cars go straight on</span>' ?>
           <span>Reach <?= number_format((int) $d['reach'], 0, '.', ' ') ?></span>
           <span><?= (int) $d['leads_90'] ?> leads in 90 days</span>
+          <?php endif; ?>
           <?php if ($d['full']): ?><span>Full</span><?php elseif ($free !== null && $free < 1000): ?><span><?= number_format($free, 0, '.', ' ') ?> places left</span><?php endif; ?>
         </span>
       </span>
-      <span class="push-pick__side"><?= sdReachBadgeHtml((string) $d['level']) ?><strong><?= $e($money((int) $d['price_cents'])) ?></strong><span>per car / 30 days</span></span>
+      <span class="push-pick__side"><?= isset($d['tier']) ? sdTierBadgeHtml((string) $d['tier']) : sdReachBadgeHtml((string) $d['level']) ?><strong><?= $e($money((int) $d['price_cents'])) ?></strong><span>per car / 30 days</span></span>
     </label>
     <?php endforeach; ?>
   </div>

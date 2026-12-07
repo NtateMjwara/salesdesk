@@ -59,9 +59,9 @@ qualify. Review the numbers after three months of real data.
 **Visitors and leads take precedence over followers** (Sfiso, 7 Dec 2026). Followers can promote a broker, but
 staying in the tier needs results: at the 90-day audit, a broker who reached Silver or Gold on followers must show
 that tier's unique visitors or leads over those 90 days, or is demoted to the tier their visitors and leads support.
-Example: 100,000 followers → Gold; 90 days later, without 5,000+ unique visitors or 50+ leads, they drop. (Claude's
-reading, to confirm in phase 3: the audit is 90 days after a follower-based promotion; a broker demoted at it can't
-go straight back up on followers alone, only on visitors or leads.)
+Example: 100,000 followers → Gold; 90 days later, without 5,000+ unique visitors or 50+ leads, they drop. (Built in
+phase 3 this way: the audit is 90 days after a follower-based promotion; a broker demoted at it can't go straight back
+up on followers alone, only on visitors or leads, until a superadmin lets followers count again. To confirm.)
 
 Why these levels: Silver brokers can't refuse paid listings, so dealers need to know a Silver desk has a real
 audience. Gold brokers set their own price and are listed first, so Gold must be clearly earned.
@@ -202,7 +202,7 @@ each other.
 | 0 | Record decisions in this doc | — | — |
 | 1 ✓ | Plan catalogue and settings: Bronze / Silver / Gold (free); dealer Free / Pro / Elite (Enterprise becomes Elite); retire broker Pro R99 and Elite R199; settings for exec seats, included credit, top-up fee and tier thresholds; a list of business accounts holding more than one dealership | 0051 | — |
 | 2 ✓ | Dealer plans: included credit lands at each renewal; credits shown instead of Rand (ledger stays in cents); top-up fee by plan; exec seats with last-in-first-out suspension and restore, open leads to the dealer principal; credit frozen on Free; one dealership per account; Enterprise invoices move to auto-debit | 0052 | 1 |
-| 3 | Broker tiers: unique desk visitors (90 days, no bots, not the broker's own visits); monthly re-check on the 1st, promotion the night a broker qualifies, demotion after two missed checks; admin override with reason; the tier replaces the reach badges | 0053 | 1 |
+| 3 ✓ | Broker tiers: unique desk visitors (90 days, no bots, not the broker's own visits); monthly re-check on the 1st, promotion the night a broker qualifies, demotion after two missed checks; admin override with reason; the tier replaces the reach badges | 0053 | 1 |
 | 4 | Verified leads: the enquiry goes through as today; a buyer who gave an email confirms it with a code or link; leads linked to the broker's own phone, email or device don't count | 0054 | — |
 | 5 | Paid listings: Silver = fixed R0.50, can't refuse, up to 25,000, no dealership limit; Gold = accepts each, own price R0.50–R5, up to 100,000, listed first; Bronze none; no 10% cut on periods paid after go-live | 0055 | 2, 3 |
 | 6 | Retire networks and VIP perks: menus, pages, limits, emails and lead code; the organisation stays as the business account; network-only cars open to every broker; past records kept | 0056 | — |
@@ -290,7 +290,7 @@ code, before and after 0052).
   (`STITCH_SUBSCRIPTIONS`).
 - Wording: "Business Pro and Enterprise" becomes "Pro and Elite" once live (credit pages, paid listings, admin).
 
-### Choices made while building (Sfiso to confirm)
+### Choices made while building (confirmed by Sfiso, 7 Dec 2026)
 
 1. **A comped (free) plan gets no included credit.** Give promotional credit instead when it's wanted.
 2. **Included credit follows a payment made after go-live.** It lands once per payment: a renewal, or the plan being
@@ -302,3 +302,64 @@ code, before and after 0052).
 5. **Switching the new pricing off again brings paused execs back** (the next daily job), so the switch can be undone.
 6. Running paid listings when a dealer drops to Free are handled with paid listings (phase 5).
 
+## Phase 3 as built (7 Dec 2026, 0053)
+
+Brokers see nothing new until the new pricing goes live. Before that the tiers are worked out every night as a preview
+that only superadmins see (Admin → Broker tiers): no notifications, no plan changes, the Reach page and reach badges
+as today. Unique desk visitors are counted from the day 0053 runs, so brokers have their 90 days of numbers at go-live.
+
+- **Migration** `db/0053_pricing_broker_tiers.sql`: tables `desk_visitors` (one row per desk per visitor) and
+  `broker_tiers` (one row per broker: tier, how it was reached, follower audit date, missed checks, admin hold and
+  the numbers behind it), and a random salt for hashing IP addresses (`platform_config.desk_visit_salt`).
+- **Unique desk visitors** (`includes/desk_visits.php`, `api/salesdesks/visit.php`, `assets/js/desk-visit.js`): the
+  desk's storefront and its car pages report the visit once per page, by script, after the page loads (bots that
+  don't run scripts never report; known crawlers and tools are turned away). A visitor is the browser's visitor
+  cookie; seeing the desk again doesn't add one. Not counted: the broker signed in, a browser that has been signed in
+  to the broker's account, admins and superadmins. One connection adds at most 5 new visitors to a desk a day (so
+  clearing cookies can't pump the number). The IP address is stored only as a salted hash. Rows are deleted 180 days
+  after the visitor was last seen (POPIA). Platform car pages (no desk in the URL) don't count for any desk.
+- **Tier engine** (`includes/tiers.php`), run every night with the reach job (`reach_nightly`, 03:20; no new cron
+  line):
+  - Promotion the night a broker qualifies on any one route (followers, visitors or leads, thresholds from Admin →
+    Plans → New pricing).
+  - A tier reached on followers gets a 90-day audit. At the audit the broker needs that tier's visitors or leads, or
+    moves to the tier those support, and followers stop promoting them.
+  - On the 1st of each month (the first nightly run of the month) a Silver or Gold broker whose visitors and leads
+    don't support their tier misses the check; two misses in a row and they move to the tier their numbers support. A
+    check they pass resets the count. A broker still inside a follower audit isn't monthly-checked (the audit covers
+    it).
+  - Once live: the broker is notified of every move and warning, the change is audited (`tier.changed`), and the tier
+    becomes their plan (Bronze / Silver / Gold, comped, provider `tier`), so limits and buyer demand follow it.
+    A broker still paying for Pro or Elite online is left on it; moving them is part of go-live (phase 8).
+- **Admin → Broker tiers** (`/app/admin/tiers`, superadmins): count per tier, every broker with their numbers and how
+  they got their tier, and a form to set a tier by hand with a reason, optionally held until a date (no automatic
+  change until then), end a hold, or let followers count again. Audited `tier.set_by_admin` / `tier.hold_released`.
+  Admin → Plans → New pricing shows tonight's counts and links to it.
+- **The tier replaces the reach badges** once live: the broker's Reach page becomes **Your tier** (tier, unique
+  visitors, leads, verified followers, what the next tier needs and what keeps this one, how tiers work); the menu
+  item becomes "Your tier"; the paid listings desk list shows the tier pill, the tier's numbers and a Tier filter; the
+  nightly job stops awarding badges. Follower accounts are still checked in Admin → Reach checks.
+- Leads count every lead on the broker's desk over 90 days until verified leads (phase 4) narrow it (one function,
+  `sdTierLeadCounts()`).
+- Tested on local MariaDB through Apache: 0053 run twice; every affected page identical to the old code before 0053;
+  after it, with the switch off, only the desk pages' visit script and the admin menu and Plans link differ; the visit
+  endpoint (counted, repeat, owner, admin, bot, daily cap, missing header, wrong method, CSRF on admin forms); the
+  nightly job off and on (promotion on visitors and followers, follower audit demotion, two missed monthly checks,
+  re-promotion, admin hold kept overnight, hold ended, paid Pro subscription left alone); a real browser on a desk,
+  a desk car page and a platform car page; and 25 unit checks of the tier rules.
+
+### Choices made while building (Sfiso to confirm)
+
+1. **Counting starts when 0053 runs**, before go-live, so no broker starts at zero. Nobody but superadmins sees the
+   numbers until then.
+2. **What counts as a visitor:** a browser (cookie) that runs the page's script, at most 5 new ones per connection per
+   desk per day; the broker's own browser and SalesDesk staff don't count. Visitor rows are deleted after 180 days.
+3. **A failed follower audit stops followers promoting** that broker until a superadmin ticks "Let followers count
+   again" in Admin → Broker tiers.
+4. **Demotion goes straight to the tier the numbers support** (Gold with Bronze numbers goes to Bronze, not Silver).
+5. **The monthly check runs on the first nightly run of each month**, and a broker inside a follower audit skips it.
+6. **An admin hold is optional.** Without a date, the admin's tier stands until the normal checks move it (a follower
+   audit doesn't apply; two missed monthly checks do).
+7. **Until verified leads (phase 4), every desk lead counts.**
+8. **Once live, the tier is the broker's plan** (comped). Brokers still paying R99 / R199 online are moved at go-live.
+9. What happens to running paid listings when a broker moves down is built with paid listings (phase 5).

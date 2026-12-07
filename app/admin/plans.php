@@ -284,6 +284,11 @@ ob_start();
       </div>
       <button class="ui-btn ui-btn--primary" type="submit">Save qualifying numbers</button>
     </form>
+    <?php require_once __DIR__ . '/../../includes/tiers.php';   // 0053: tiers worked out nightly (a preview until go-live)
+    if (sdTiersReady()): $npTierCounts = sdTierCounts(); ?>
+    <p class="adm-sub adm-gap">Tonight’s numbers: <?= (int) $npTierCounts['gold'] ?> Gold, <?= (int) $npTierCounts['silver'] ?> Silver,
+      <?= (int) $npTierCounts['bronze'] ?> Bronze. <a href="/app/admin/tiers">See every broker’s tier</a>.</p>
+    <?php endif; ?>
   </div>
 </div>
 

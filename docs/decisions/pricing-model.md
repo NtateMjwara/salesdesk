@@ -25,12 +25,14 @@ Every broker tier is free. A broker's tier is set by verified audience or result
 | Commission cars the broker adds | Up to 150 | Up to 150 | Up to 150 |
 | Paid listings received | None | Up to 25,000 | Up to 100,000 |
 | Can refuse a paid listing | — | No | Yes, accepts or declines each one |
-| Listing price | — | R0.50 per car per 30 days | Sets own price (minimum R0.50) |
+| Listing price | — | R0.50 per car per 30 days | Sets own price, R0.50 to R5 |
 | Placement | Standard | Standard | Listed first |
 | Broker keeps | Commission on sales | Commission + full R0.50 per listing | Commission + full own price |
 
 Rules carried over from earlier decisions:
 
+- A Silver desk takes paid listings from any number of dealerships, up to its 25,000 cap (today's Pro limit of 50
+  dealerships per desk is dropped; Sfiso, 7 Dec 2026). A Gold broker's price is at most R5 per car per 30 days (was R50).
 - A broker can't remove an accepted paid listing, but can stop it renewing.
 - Broker payouts are by EFT, monthly, with a R500 minimum payout.
 - A listing fee counts as earned once its 30 days are paid.
@@ -62,7 +64,8 @@ audience. Gold brokers set their own price and are listed first, so Gold must be
 - Followers count only from accounts the broker connects by signing in to that platform, or that an admin verifies.
   Platforms: YouTube, TikTok, X, Facebook, Instagram, LinkedIn.
 - Desk visitors are unique people over 90 days, excluding bots and the broker's own visits.
-- A lead counts only if the buyer passed OTP verification and isn't linked to the broker's own phone, email or device.
+- A lead counts only if the buyer confirmed it with a one-time code **by email** (Sfiso, 7 Dec 2026) and it isn't linked
+  to the broker's own phone, email or device.
 
 ### Re-checks and demotion
 
@@ -74,8 +77,8 @@ audience. Gold brokers set their own price and are listed first, so Gold must be
 
 ## Dealer plans
 
-Every dealer plan covers one dealership, unlimited cars on commission and unlimited brokers in its network. Paying
-plans add sales exec seats, the right to place paid listings, and monthly listing credit.
+Every dealer plan covers one dealership and unlimited cars on commission. Paying plans add sales exec seats, the right
+to place paid listings, and monthly listing credit.
 
 |  | Free | Pro | Elite |
 | --- | --- | --- | --- |
@@ -92,13 +95,25 @@ plans add sales exec seats, the right to place paid listings, and monthly listin
 Public wording: "Pro, R3,000 a month, includes 3,000 listing credits." The split between what Salesdesk keeps and the
 credit isn't shown publicly.
 
-Prices exclude VAT until VAT becomes a legal requirement. Monthly plans are paid by Stitch auto-debit.
+Prices exclude VAT until VAT becomes a legal requirement. Monthly plans are paid by Stitch auto-debit. Enterprise
+accounts invoiced today move to Elite on Stitch auto-debit (Sfiso, 7 Dec 2026).
+
+## Networks and VIP perks are retired (Sfiso, 7 Dec 2026)
+
+Dealers now place paid listings on the desks they choose, so neither side needs a network.
+
+- **Broker networks** go: brokers no longer join business networks, and there are no network limits on any tier.
+- **Dealer networks** go: the organisation stays only as the **business account** (one dealership, owner, plan,
+  billing, credit, execs). No applications, invitations or network brokers.
+- **VIP perks** go: network-only stock, the network bonus, network announcements and the network dashboard.
+- Tables and past records are kept (nothing is dropped). Leads that already carry a network bonus keep it, because
+  commission is locked on the lead when the buyer enquires.
 
 ## Credits and top-ups
 
 One credit is R0.50 of listing value, not one listing.
 
-- A Silver listing costs 1 credit per car per 30 days. A Gold broker charging R2 draws 4 credits.
+- A Silver listing costs 1 credit per car per 30 days. A Gold broker charging R2 draws 4 credits (R5, the most, draws 10).
 - Plan credit lands each month the plan renews.
 - Pro and Elite dealers can top up any time. The smallest top-up is R100 of credit, plus the plan's top-up fee.
 - Free dealers can't top up, because they can't place paid listings.
@@ -148,6 +163,10 @@ first out).
 | Salesdesk cut of listing fees | 10% | None; brokers keep the full fee |
 | Dealer plans | Free, Business Pro, Enterprise | Free, Pro, Elite |
 | Multiple dealerships | Enterprise feature | Removed; one dealership per account |
+| Business networks | Brokers join dealers' networks | Removed; the organisation is only the business account |
+| VIP perks | Business Pro and Enterprise | Removed |
+| Gold / Elite listing price | R0.50 to R50 | R0.50 to R5 |
+| Dealerships per Pro / Silver desk | 50 | No limit (25,000 cap only) |
 | Plan fee vs credit | Separate | Plan includes credit |
 | Top-up fee | None | 20% Pro, 10% Elite |
 
@@ -175,27 +194,30 @@ each other.
 | --- | --- | --- | --- |
 | 0 | Record decisions in this doc | — | — |
 | 1 | Plan catalogue and settings: Bronze / Silver / Gold (free); dealer Free / Pro / Elite (Enterprise becomes Elite); retire broker Pro R99 and Elite R199; settings for exec seats, included credit, top-up fee and tier thresholds; a list of business accounts holding more than one dealership | 0051 | — |
-| 2 | Dealer plans: included credit lands at each renewal; credits shown instead of Rand (ledger stays in cents); top-up fee by plan; exec seats with last-in-first-out suspension and restore, open leads to the dealer principal; credit frozen on Free; one dealership per account | 0052 | 1 |
+| 2 | Dealer plans: included credit lands at each renewal; credits shown instead of Rand (ledger stays in cents); top-up fee by plan; exec seats with last-in-first-out suspension and restore, open leads to the dealer principal; credit frozen on Free; one dealership per account; Enterprise invoices move to auto-debit | 0052 | 1 |
 | 3 | Broker tiers: unique desk visitors (90 days, no bots, not the broker's own visits); monthly re-check on the 1st, promotion the night a broker qualifies, demotion after two missed checks; admin override with reason; the tier replaces the reach badges | 0053 | 1 |
-| 4 | Paid listings: Silver = fixed R0.50, can't refuse, up to 25,000; Gold = accepts each, own price, up to 100,000, listed first; Bronze none; no 10% cut on periods paid after go-live | 0054 | 2, 3 |
-| 5 | Public pages and copy: /pricing, broker and dealer how-it-works and FAQs, earnings calculator, "We earn when you earn", hero toast R0.50, portal Plan pages | — | 1 (built alongside 2–4) |
-| 6 | Go-live: R99 test account to Bronze, Business Pro → Pro, Enterprise → Elite; sweep in each state and role; Sfiso ticks the switch | — | 1–5 |
-| 7 | Verified leads: buyer confirms an enquiry with a one-time code; leads linked to the broker's own phone, email or device don't count | 0055 | Open question 2 |
-| 8 | Brokers sign in to their social accounts (admin checks remain meanwhile) | 0056 | Platform app reviews |
+| 4 | Verified leads: the buyer confirms the enquiry with a code sent by email; leads linked to the broker's own phone, email or device don't count | 0054 | Open question 2 |
+| 5 | Paid listings: Silver = fixed R0.50, can't refuse, up to 25,000, no dealership limit; Gold = accepts each, own price R0.50–R5, up to 100,000, listed first; Bronze none; no 10% cut on periods paid after go-live | 0055 | 2, 3 |
+| 6 | Retire networks and VIP perks: menus, pages, limits, emails and lead code; the organisation stays as the business account; past records kept | 0056 | Open question 3 |
+| 7 | Public pages and copy: /pricing, broker and dealer how-it-works and FAQs, earnings calculator, "We earn when you earn", hero toast R0.50, portal Plan pages | — | 1 (built alongside 2–6) |
+| 8 | Go-live: R99 test account to Bronze, Business Pro → Pro, Enterprise → Elite; sweep in each state and role; Sfiso ticks the switch | — | 1–7 |
+| 9 | Brokers sign in to their social accounts (admin checks remain meanwhile) | 0057 | Platform app reviews |
 
-Phases 7 and 8 don't block go-live. Until phase 7, the leads route counts nothing.
+Phase 9 doesn't block go-live.
 
-## Open questions for Sfiso (7 Dec 2026)
+## Answered 7 Dec 2026
+
+- Lead codes by email. Networks and VIP perks retired (above). Gold's maximum price R5. Silver's 50-dealership limit
+  dropped, 25,000 cap kept. Enterprise moves to auto-debit.
+
+## Open questions for Sfiso
 
 Claude's suggestion in brackets.
 
 1. Do verified followers stay a route? With no time rule, bought followers could reach Gold on day one.
    (Keep followers, but only as Silver's route, or Gold only with some visitors or leads too.)
-2. Verification codes for leads: SMS, WhatsApp or email? SMS and WhatsApp cost per code and need a provider.
-   (Email first, then WhatsApp.)
-3. Broker networks and the full buyer demand report per tier (today Free: 3 networks, top 3 groups).
-   (All tiers: unlimited networks, full report.)
-4. Dealer "invite brokers" and VIP perks: paid plans only? (Yes, Pro and Elite.)
-5. Gold's maximum price: keep R50 per car per 30 days? (Yes.)
-6. Silver's limit of 50 dealerships per desk: keep or drop? (Drop; the 25,000 cap is enough.)
-7. Enterprise accounts invoiced today: move to Elite on Stitch auto-debit at their next renewal? (Yes, with notice.)
+2. Email is optional on an enquiry today, and enquiries are WhatsApp-first. How does the buyer confirm? (The enquiry
+   goes through as today; a buyer who gives an email gets a code or link to confirm it; only confirmed leads count
+   towards tiers. Email stays optional, so buyers aren't put off.)
+3. Cars marked network-only today: when networks go, do they open to every broker or stay off desks?
+   (Open to every broker, the open-marketplace rule; dealers told beforehand.)

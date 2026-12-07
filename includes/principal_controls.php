@@ -37,6 +37,7 @@ require_once __DIR__ . '/schema.php';   // sdSchemaHas(): remembered readiness c
 require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/functions.php';
 require_once __DIR__ . '/business.php';   // 0020: handover moves org ownership too
+require_once __DIR__ . '/dealer_context.php';   // 0057 audit: sdWorkspaceLink() for SalesDesk staff's notifications
 
 const SD_DELEGATION_DAYS = [7, 30];
 
@@ -151,7 +152,7 @@ function sdGrantDelegation(int $dealerId, int $principalId, int $days, string $n
     foreach (sdDealerManagerIds($dealerId) as $adminId) {
         sdNotify($adminId, 'delegation_granted', 'Dealership access granted',
             'A principal has let SalesDesk manage their dealership for ' . $days . ' days'
-            . ($note !== '' ? ': “' . $note . '”' : '.'), ['dealer_id' => $dealerId]);
+            . ($note !== '' ? ': “' . $note . '”' : '.'), ['dealer_id' => $dealerId, 'link' => sdWorkspaceLink($dealerId, '/app/dealer/dashboard')]);
     }
     return [true, 'SalesDesk can now help run your dealership for ' . $days . ' days. You can switch this off at any time.'];
 }
@@ -369,7 +370,8 @@ function sdConfirmDeal(int $commissionId, int $dealerId, int $principalId): arra
     if (!empty($c['closed_by_user_id'])) {
         sdNotify((int) $c['closed_by_user_id'], 'deal_confirmed', 'Deal confirmed by the dealer',
             'The principal confirmed the deal you closed. It can now be approved for payout.',
-            ['commission_id' => $commissionId]);
+            ['commission_id' => $commissionId, 'dealer_id' => $dealerId, 'lead_id' => (int) $c['lead_id'],
+             'link' => sdWorkspaceLink($dealerId, '/app/dealer/leads?id=' . (int) $c['lead_id'])]);   // 0057 audit (D1)
     }
     return [true, 'Thanks — deal confirmed. Your commission invoice is on its way.'];
 }
@@ -416,12 +418,13 @@ function sdDisputeDeal(int $commissionId, int $dealerId, int $principalId, strin
     if (!empty($c['broker_id'])) {
         sdNotify((int) $c['broker_id'], 'deal_reopened', 'Deal reopened by the dealer',
             'The dealer reopened a deal that was marked as closed, so its commission was withdrawn. The lead is back in negotiation.',
-            ['lead_id' => (int) $c['lead_id']]);
+            ['lead_id' => (int) $c['lead_id'], 'link' => '/app/broker/leads?id=' . (int) $c['lead_id']]);
     }
     if (!empty($c['closed_by_user_id'])) {
         sdNotify((int) $c['closed_by_user_id'], 'deal_disputed', 'Deal disputed by the dealer',
             'The principal disputed a deal you closed: “' . $reason . '”. The lead is back in negotiation.',
-            ['lead_id' => (int) $c['lead_id']]);
+            ['lead_id' => (int) $c['lead_id'], 'dealer_id' => $dealerId,   // the closer is SalesDesk staff: they reopen it from the workspace
+             'link' => sdWorkspaceLink($dealerId, '/app/dealer/leads?id=' . (int) $c['lead_id'])]);
     }
     return [true, 'Got it — the lead is back in negotiation and SalesDesk has been told why.'];
 }

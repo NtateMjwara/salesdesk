@@ -365,6 +365,21 @@ function sdWorkspaceDeny(bool $isApi, int $status, string $message, string $redi
 }
 
 /**
+ * 0057 audit (D1): where to go after opening a workspace from a link. Only a dealer-portal path is accepted
+ * (/app/dealer/…, with an optional query), so the link can't send anyone off-site or into another area.
+ */
+function sdWorkspaceNext(string $next): ?string
+{
+    return preg_match('#^/app/dealer/[A-Za-z0-9/_\-]*(\?[A-Za-z0-9_\-=&%]*)?$#', $next) ? $next : null;
+}
+
+/** A link for an admin to one dealership's page: opens that workspace first (app/admin/workspace.php). */
+function sdWorkspaceLink(int $dealerId, string $next): string
+{
+    return '/app/admin/workspace?open=' . $dealerId . '&next=' . rawurlencode($next);
+}
+
+/**
  * Dealerships an admin can open, with the access they'd get.
  * @return list<array{id:int,company_name:string,has_principal:bool,access:string}>
  */

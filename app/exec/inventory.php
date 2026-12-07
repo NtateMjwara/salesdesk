@@ -1,6 +1,8 @@
 <?php
 /**
- * SalesDesk — Sales exec Cars (the cars they listed). UX phase 2 (docs/ux/brief.md §7).
+ * SalesDesk — Sales exec Cars. UX phase 2 (docs/ux/brief.md §7).
+ * 0057 audit (Sfiso, 7 Dec 2026): the whole dealership's cars (B2: most stock is imported), with a "Listed by" filter;
+ * Edit / Pause / Resume only on the cars this exec listed, and only at their current dealership (B1).
  * Views by status, search, car cards with Edit / Pause / Resume in a "⋯" menu (marking a car sold stays with
  * the dealership; a sold car leaves this page and its counts, Sfiso 30 Nov 2026), and "List a car" as the header button on desktop and a floating button on phones.
  */
@@ -30,8 +32,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // Verify car belongs to this exec
     if ($carId > 0) {
-        $check = $pdo->prepare("SELECT id, status FROM cars WHERE id = ? AND uploaded_by_exec_id = ?");
-        $check->execute([$carId, $execId]);
+        $check = $pdo->prepare("SELECT id, status FROM cars WHERE id = ? AND uploaded_by_exec_id = ? AND dealer_id = ?");
+        $check->execute([$carId, $execId, $dealerId]);
         $carRow = $check->fetch();
 
         if ($carRow) {
@@ -45,8 +47,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             if ($newStatus) {
-                $pdo->prepare("UPDATE cars SET status = ?, updated_at = NOW() WHERE id = ?")
-                    ->execute([$newStatus, $carId]);
+                $pdo->prepare("UPDATE cars SET status = ?" . (sdSchemaHas('cars', 'exec_paused_at') ? ', exec_paused_at = NULL' : '') . ", updated_at = NOW() WHERE id = ?")
+                    ->execute([$newStatus, $carId]);   // 0057: a pause or resume by hand is never undone by a reinstatement
                 writeAuditLog('car.status_changed', 'car', $carId,
                     ['status' => $carRow['status']], ['status' => $newStatus]);
                 $_SESSION['flash_ok'] = "Listing " . ($newStatus === 'paused' ? 'paused' : 'resumed') . ".";
@@ -59,13 +61,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 // ── Filters ───────────────────────────────────────────────────
 $filterStatus = in_array($_GET['status'] ?? '', ['active', 'paused'], true) ? $_GET['status'] : '';   // sold cars aren't shown
 $search       = trim($_GET['q'] ?? '');
+$filterBy     = ($_GET['by'] ?? '') === 'me' ? 'me' : '';   // B2: '' = the whole dealership
 
-// ── Status counts ─────────────────────────────────────────────
+// ── Status counts (the dealership's cars, or this exec's) ─────
+$scope       = 'c.dealer_id = ?' . ($filterBy === 'me' ? ' AND c.uploaded_by_exec_id = ?' : '');
+$scopeParams = $filterBy === 'me' ? [$dealerId, $execId] : [$dealerId];
 $countsStmt = $pdo->prepare("
-    SELECT status, COUNT(*) AS cnt FROM cars
-    WHERE uploaded_by_exec_id = ? AND status <> 'sold' GROUP BY status
+    SELECT c.status, COUNT(*) AS cnt FROM cars c
+    WHERE {$scope} AND c.status <> 'sold' GROUP BY c.status
 ");
-$countsStmt->execute([$execId]);
+$countsStmt->execute($scopeParams);
 $statusCounts = ['active' => 0, 'paused' => 0];
 foreach ($countsStmt->fetchAll() as $r) {
     if (isset($statusCounts[$r['status']])) {
@@ -73,9 +78,9 @@ foreach ($countsStmt->fetchAll() as $r) {
     }
 }
 
-// ── Load cars — exec-scoped ───────────────────────────────────
-$where  = ['c.uploaded_by_exec_id = ?', "c.status <> 'sold'"];
-$params = [$execId];
+// ── Load cars — dealership-scoped ─────────────────────────────
+$where  = [$scope, "c.status <> 'sold'"];
+$params = $scopeParams;
 if ($filterStatus) { $where[] = 'c.status = ?'; $params[] = $filterStatus; }
 if ($search) {
     $where[] = '(c.make LIKE ? OR c.model LIKE ? OR c.colour LIKE ?)';
@@ -84,19 +89,23 @@ if ($search) {
 $wc = implode(' AND ', $where);
 
 // One page of 48 (sdInventoryPage(), Dec 2026 audit)
-$list = sdInventoryPage($pdo, $wc, $params, sdPhase3Ready() ? 'c.hold_reason,' : 'NULL AS hold_reason,', false, (int) ($_GET['page'] ?? 1));   // 0017: SalesDesk hold
+$list = sdInventoryPage($pdo, $wc, $params, sdPhase3Ready() ? 'c.hold_reason,' : 'NULL AS hold_reason,', true, (int) ($_GET['page'] ?? 1));   // 0017: SalesDesk hold; who listed it
 $cars = $list['cars'];
 
 $totalCars = array_sum($statusCounts);
-$viewUrl   = static fn(string $st): string => '/app/exec/inventory' . (($q = array_filter(['status' => $st, 'q' => $search], fn($v) => $v !== '')) ? '?' . http_build_query($q) : '');
+$filters   = ['status' => $filterStatus, 'by' => $filterBy, 'q' => $search];
+$viewUrl   = static fn(string $st): string => '/app/exec/inventory' . (($q = array_filter(['status' => $st, 'by' => $filterBy, 'q' => $search], fn($v) => $v !== '')) ? '?' . http_build_query($q) : '');
 $segItems  = ['all' => ['label' => 'All', 'href' => $viewUrl(''), 'count' => $totalCars]];
 foreach (['active' => 'Active', 'paused' => 'Paused'] as $k => $label) {
     $segItems[$k] = ['label' => $label, 'href' => $viewUrl($k), 'count' => $statusCounts[$k]];
 }
-if ($totalCars === 0) {
+if ($totalCars === 0 && $filterBy === 'me') {
+    $emptyHtml = sdUiEmpty('You haven’t listed a car yet', 'Brokers can’t send buyers for a car until it’s listed. You can still work leads on the dealership’s other cars.',
+        [['List a car', '/app/exec/car-upload'], ['See all the dealership’s cars', '/app/exec/inventory', 'secondary']], 'fa-solid fa-car');
+} elseif ($totalCars === 0) {
     $emptyHtml = sdUiEmpty('No cars listed yet', 'Brokers can’t send buyers for a car until it’s listed.', [['List a car', '/app/exec/car-upload']], 'fa-solid fa-car');
 } elseif ($search !== '') {
-    $emptyHtml = sdUiEmpty('Nothing matches “' . $search . '”', 'Try a make or model.', [['Clear search', '/app/exec/inventory' . ($filterStatus ? '?status=' . $filterStatus : ''), 'secondary']], 'fa-solid fa-magnifying-glass', 'no-results');
+    $emptyHtml = sdUiEmpty('Nothing matches “' . $search . '”', 'Try a make or model.', [['Clear search', $viewUrl($filterStatus), 'secondary']], 'fa-solid fa-magnifying-glass', 'no-results');
 } else {
     $emptyHtml = match ($filterStatus) {
         'paused' => sdUiEmpty('No paused cars', 'Every listing is live.', [], 'fa-solid fa-check', 'done'),
@@ -109,14 +118,16 @@ $pageStyles = ['/assets/css/cars.css'];
 ob_start();
 ?>
 
-<?= sdUiPageHeader('Your *cars*', $statusCounts['active'] . ' active · ' . $statusCounts['paused'] . ' paused',
+<?= sdUiPageHeader($filterBy === 'me' ? 'Your *cars*' : 'The dealership’s *cars*',
+    $exec['dealer_name'] . ' · ' . $statusCounts['active'] . ' active · ' . $statusCounts['paused'] . ' paused',
     sdUiButton('List a car', '/app/exec/car-upload', 'primary', 'fa-solid fa-plus')) ?>
 
 <?= sdUiSegmented($segItems, $filterStatus ?: 'all', 'Cars by status') ?>
 <?= sdUiFilterBar([
     'action' => '/app/exec/inventory',
-    'params' => ['status' => $filterStatus, 'q' => $search],
+    'params' => $filters,
     'search' => ['name' => 'q', 'placeholder' => 'Search make, model or colour'],
+    'fields' => [['name' => 'by', 'label' => 'Listed by', 'options' => ['' => 'Anyone at the dealership', 'me' => 'Me']]],
     'keep'   => ['status'],
     'count'  => $list['total'],
     'noun'   => ['car', 'cars'],
@@ -125,13 +136,14 @@ ob_start();
 <?php if (!$cars): ?>
 <?= $emptyHtml ?>
 <?php else:
-  $carActions  = ['edit', 'pause', 'resume'];
-  $carEditPath = '/app/exec/car-edit';   // edit-car: an exec edits the cars they listed
-  $carShowExec = false;
+  $carActions     = ['edit', 'pause', 'resume'];
+  $carActionOwner = $execId;               // B2: only on the cars this exec listed
+  $carEditPath    = '/app/exec/car-edit';   // edit-car: an exec edits the cars they listed
+  $carShowExec    = true;
   $carHoldWho  = 'Ask your dealer principal to contact SalesDesk.';
   require __DIR__ . '/../../views/partials/cars/car-grid.php';
 endif; ?>
-<?= sdUiPager($list['page'], $list['pages'], static fn (int $p): string => sdInventoryUrl('/app/exec/inventory', ['status' => $filterStatus, 'q' => $search], $p)) ?>
+<?= sdUiPager($list['page'], $list['pages'], static fn (int $p): string => sdInventoryUrl('/app/exec/inventory', $filters, $p)) ?>
 
 <?= sdUiFab('List a car', '/app/exec/car-upload') ?>
 

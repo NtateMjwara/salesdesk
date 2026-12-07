@@ -24,7 +24,7 @@ require_once __DIR__ . '/functions.php';
 const SD_CRON_JOBS = [
     'crm_alerts' => [
         'label'  => 'CRM alerts',
-        'what'   => 'Untouched and gone-quiet lead alerts, follow-up reminders, and the 08:00 morning summary on business days.',
+        'what'   => 'Untouched and gone-quiet lead alerts, follow-up reminders, the 08:00 morning summary on business days, and telling a dealership once when a car an importer marked sold still has open leads.',
         'script' => 'cron/crm-alerts.php',
         'cron'   => '0,15,30,45 * * * *',
         'when'   => 'Every 15 minutes',
@@ -44,7 +44,7 @@ const SD_CRON_JOBS = [
     ],
     'nudge_check' => [
         'label'  => 'Lead nudges (daily)',
-        'what'   => 'Flags leads with no progress for 10 days to admins. (Before the CRM is installed it also sends the 48-hour and 5-day dealer nudges.)',
+        'what'   => 'Flags leads with no progress for 10 days to admins, and reminds dealerships once about a sales exec join request waiting 2 days. (Before the CRM is installed it also sends the 48-hour and 5-day dealer nudges.)',
         'script' => 'cron/nudge-check.php',
         'cron'   => '0 8 * * *',
         'when'   => 'Daily at 08:00',
@@ -214,7 +214,8 @@ function sdCronJobWork(string $job, string $operator): array
     switch ($job) {
         case 'crm_alerts':
             require_once $inc . '/crm.php';
-            return array_merge(sdCrmAlertsRun(), sdCrmDigestRun());
+            require_once $inc . '/lead_outcomes.php';   // 0057 audit: cars that sold with open leads
+            return array_merge(sdCrmAlertsRun(), sdCrmDigestRun(), sdSaleSoldCarNotices());
         case 'billing_daily':
             require_once $inc . '/billing.php';
             require_once $inc . '/plan_grace.php';
@@ -229,7 +230,8 @@ function sdCronJobWork(string $job, string $operator): array
                                sdPlanCreditDaily(), sdExecSeatsDaily());
         case 'nudge_check':
             require_once $inc . '/nudges.php';
-            return sdNudgeCheckRun();
+            require_once $inc . '/exec_lifecycle.php';   // 0057 audit (C3): join requests waiting 2 days
+            return array_merge(sdNudgeCheckRun(), sdExecRequestReminders());
         case 'popia_scrub':
             require_once $inc . '/popia.php';
             return sdPopiaWeeklyJob($operator);

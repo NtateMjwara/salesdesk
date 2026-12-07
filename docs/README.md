@@ -11,7 +11,7 @@ Start with `/CLAUDE.md` (stack, conventions, rules). Then read what the task nee
 | `crm/brief.md` | Working on the CRM (the next project) |
 | `ux/public-design-system.md` | Any public page: one header, the vehicle taxonomy, the shared filter fields, components, numbers, contrast, performance |
 | `sa-locator.md` | Editing the South African location dataset (`sa-locator.js`) |
-| `audits/2026-12-roles-alignment.md` | Anything that crosses brokers, dealers and sales execs: the 7 Dec 2026 audit of where the three roles don't line up (the sale, whose car it is, the exec life cycle, hand-offs), with fixes and open questions for Sfiso |
+| `audits/2026-12-roles-alignment.md` | Anything that crosses brokers, dealers and sales execs: the 7 Dec 2026 audit of where the three roles don't line up (the sale, whose car it is, the exec life cycle, hand-offs). Decided and built 7 Dec 2026 (0057); section 6 lists what was built and the one open question (D4) |
 
 ## Decision docs (`decisions/`)
 

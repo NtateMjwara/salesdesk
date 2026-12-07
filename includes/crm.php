@@ -33,7 +33,24 @@ const SD_LEAD_LOST_REASONS = [
     'No longer interested' => 'No longer in the market',
     'Price too high'       => 'Price was too high',
     'Non-responsive'       => 'Buyer stopped responding',
+    'Car sold to another buyer' => 'The car was sold to another buyer',   // 0057: given automatically when the car sells
     'Other'                => 'Other',
+];
+/** Questions a broker can ask about a lead, and the dealership's answers (0057, includes/lead_queries.php). Fixed
+ *  lists, so no contact details pass between broker and dealership. */
+const SD_LEAD_QUESTIONS_TEXT = [
+    'update'    => 'Any news on this buyer?',
+    'available' => 'Is the car still available?',
+    'bought'    => 'I think this buyer bought the car. Can you check?',
+];
+const SD_LEAD_ANSWERS_TEXT = [
+    'working'      => 'We’re still working with this buyer.',
+    'test_drive'   => 'A test drive is booked.',
+    'no_response'  => 'The buyer hasn’t responded to us yet.',
+    'available'    => 'The car is still available.',
+    'sold_theirs'  => 'Yes, this buyer bought it. We’re recording the sale.',
+    'sold_other'   => 'The car sold to another buyer.',
+    'not_buying'   => 'This buyer isn’t buying.',
 ];
 const SD_CRM_TASK_TYPES = [
     'call'       => 'Call',
@@ -487,6 +504,12 @@ function sdCrmActivityTitle(array $a): string
             'deal_confirmed'     => 'Sale confirmed by the principal',
             'deal_disputed'      => 'Sale disputed by the principal',
             'buyer_erased'       => 'Buyer personal data erased',
+            'close_requested_sold'    => 'Asked the dealership to close this as sold',   // 0057 (D2)
+            'close_requested_lost'    => 'Asked the dealership to mark this lost',
+            'close_request_withdrawn' => 'Withdrew the request to close',
+            'car_sold_notice'         => 'The car sold (taken off SalesDesk): this lead needs an outcome',
+            'broker_query'            => 'The broker asked: ' . (SD_LEAD_QUESTIONS_TEXT[$a['meta']['question'] ?? ''] ?? 'a question'),
+            'broker_answer'           => 'Answered the broker: ' . (SD_LEAD_ANSWERS_TEXT[$a['meta']['answer'] ?? ''] ?? 'an answer'),
             default              => 'Update',
         },
         default         => ucfirst($a['type']),
@@ -554,14 +577,22 @@ function sdCrmOnNewLead(int $leadId): ?int
         return null;
     }
     $pdo  = Database::getInstance();
+    // 0057 audit (E3): a lead on a paid listing goes to the sales exec who paid for it, if they still work there.
+    $pushed = sdSchemaHas('leads', 'push_id') && sdSchemaHasTables('car_pushes');
     $stmt = $pdo->prepare("
-        SELECT l.dealer_id, u.id AS user_id
+        SELECT l.dealer_id, u.id AS user_id" . ($pushed ? ', pu.id AS pusher_id' : ', NULL AS pusher_id') . "
         FROM leads l
         LEFT JOIN cars c              ON c.id = l.car_id
         LEFT JOIN sales_executives se ON se.id = c.uploaded_by_exec_id
                                      AND se.dealer_id = l.dealer_id
                                      AND se.verification_status = 'verified'
         LEFT JOIN users u             ON u.id = se.user_id AND u.status = 'active'
+        " . ($pushed ? "
+        LEFT JOIN car_pushes cp        ON cp.id = l.push_id
+        LEFT JOIN sales_executives pse ON pse.user_id = cp.pushed_by
+                                      AND pse.dealer_id = l.dealer_id
+                                      AND pse.verification_status = 'verified'
+        LEFT JOIN users pu             ON pu.id = pse.user_id AND pu.status = 'active' AND pu.role = 'sales_exec'" : '') . "
         WHERE l.id = ?
     ");
     $stmt->execute([$leadId]);
@@ -569,7 +600,7 @@ function sdCrmOnNewLead(int $leadId): ?int
     if (!$row) {
         return null;
     }
-    $assignee = $row['user_id'] !== null ? (int) $row['user_id'] : null;
+    $assignee = $row['pusher_id'] !== null ? (int) $row['pusher_id'] : ($row['user_id'] !== null ? (int) $row['user_id'] : null);
 
     $pdo->prepare("
         UPDATE leads
@@ -608,12 +639,17 @@ function sdCrmReleaseExecLeads(int $execUserId): int
     foreach ($leads as $lead) {
         sdCrmAssign($lead, null);
     }
-    if ($leads && $leads[0]['principal_id']) {
+    if ($leads) {
+        // 0057 audit (D3): everyone who runs the dealership hears, managing admins included (through the workspace).
+        require_once __DIR__ . '/dealer_context.php';
+        $dealerId = (int) $leads[0]['dealer_id'];
         $name = sdCrmUserNames([$execUserId])[$execUserId] ?? 'A sales exec';
         $n    = count($leads);
-        sdNotify((int) $leads[0]['principal_id'], 'lead_unassigned', "{$n} lead" . ($n === 1 ? '' : 's') . ' need a new owner',
-            "{$name} no longer works at the dealership, so their open leads are back in Unassigned.",
-            ['link' => '/app/dealer/leads?view=unassigned']);
+        foreach (getDealerContacts($dealerId) as $ct) {
+            sdNotify((int) $ct['user_id'], 'lead_unassigned', "{$n} lead" . ($n === 1 ? '' : 's') . ' need a new owner',
+                "{$name} is no longer working leads at the dealership, so their open leads are back in Unassigned.",
+                ['dealer_id' => $dealerId, 'link' => !empty($ct['is_admin']) ? sdWorkspaceLink($dealerId, '/app/dealer/leads?view=unassigned') : '/app/dealer/leads?view=unassigned']);
+        }
     }
     return count($leads);
 }

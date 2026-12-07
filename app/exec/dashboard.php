@@ -28,9 +28,9 @@ $carStatsStmt = $pdo->prepare("
         COUNT(CASE WHEN status = 'active' THEN 1 END) AS active_cars,
         COUNT(*)                                      AS total_cars
     FROM cars
-    WHERE uploaded_by_exec_id = ? AND status <> 'sold'   -- sold cars are off SalesDesk (30 Nov 2026)
+    WHERE uploaded_by_exec_id = ? AND dealer_id = ? AND status <> 'sold'   -- sold cars are off SalesDesk (30 Nov 2026); B1: this dealership
 ");
-$carStatsStmt->execute([$execId]);
+$carStatsStmt->execute([$execId, $dealerId]);
 $stats = $carStatsStmt->fetch();
 
 // Leads: once the CRM is live (0027), the leads assigned to this exec, the same scope as their
@@ -45,8 +45,8 @@ $leadStatsSql = "
 ";
 $leadStatsStmt = $pdo->prepare($crmReady
     ? $leadStatsSql . ' WHERE l.dealer_id = ? AND l.assigned_user_id = ?'
-    : $leadStatsSql . ' JOIN cars c ON c.id = l.car_id WHERE c.uploaded_by_exec_id = ?');
-$leadStatsStmt->execute($crmReady ? [$dealerId, $execUserId] : [$execId]);
+    : $leadStatsSql . ' JOIN cars c ON c.id = l.car_id WHERE l.dealer_id = ? AND c.uploaded_by_exec_id = ?');
+$leadStatsStmt->execute($crmReady ? [$dealerId, $execUserId] : [$dealerId, $execId]);
 $stats += $leadStatsStmt->fetch();
 
 $convRate = ($stats['leads_all_time'] > 0)
@@ -65,29 +65,26 @@ $recentLeadsStmt = $pdo->prepare("
     LEFT JOIN users u ON u.id = l.broker_id
     LEFT JOIN profiles p ON p.user_id = l.broker_id
     LEFT JOIN salesdesks sd ON sd.id = l.salesdesk_id
-    WHERE " . ($crmReady ? 'l.dealer_id = ? AND l.assigned_user_id = ?' : 'c.uploaded_by_exec_id = ?') . "
+    WHERE l.dealer_id = ? AND " . ($crmReady ? 'l.assigned_user_id = ?' : 'c.uploaded_by_exec_id = ?') . "
     ORDER BY l.created_at DESC
     LIMIT 8
 ");
 // 0027: once the CRM is live an exec works the leads assigned to them (the same scope as their leads page).
-$recentLeadsStmt->execute($crmReady ? [$dealerId, $execUserId] : [$execId]);
+$recentLeadsStmt->execute($crmReady ? [$dealerId, $execUserId] : [$dealerId, $execId]);
 $recentLeads = $recentLeadsStmt->fetchAll();
 
 // ── My active listings ────────────────────────────────────────
 $carsStmt = $pdo->prepare("
     SELECT c.id, c.make, c.model, c.year, c.price, c.status,
            c.commission_type, c.commission_value,
-           COUNT(DISTINCT l.id) AS lead_count,
-           COUNT(DISTINCT bi.id) AS broker_count
+           (SELECT COUNT(*) FROM leads l WHERE l.car_id = c.id) AS lead_count,
+           (SELECT COUNT(*) FROM broker_inventory bi WHERE bi.car_id = c.id) AS broker_count
     FROM cars c
-    LEFT JOIN leads l ON l.car_id = c.id
-    LEFT JOIN broker_inventory bi ON bi.car_id = c.id
-    WHERE c.uploaded_by_exec_id = ? AND c.status <> 'sold'
-    GROUP BY c.id
+    WHERE c.uploaded_by_exec_id = ? AND c.dealer_id = ? AND c.status <> 'sold'
     ORDER BY c.created_at DESC
     LIMIT 5
 ");
-$carsStmt->execute([$execId]);
+$carsStmt->execute([$execId, $dealerId]);
 $myCars = $carsStmt->fetchAll();
 
 $firstName = trim((string) ($exec['first_name'] ?? '')) ?: 'there';

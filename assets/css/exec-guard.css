@@ -32,3 +32,8 @@ body {
 .guard-btn       { text-decoration: none; }
 .guard-btn--gap  { margin-left: 8px; }
 .guard-invite    { margin-bottom: 12px; }
+/* 0057 audit: withdraw a request or leave the dealership */
+.guard-leave { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--border); font-size: 14px; }
+.guard-leave summary { cursor: pointer; color: var(--muted); min-height: 44px; display: flex; align-items: center; justify-content: center; }
+.guard-leave form { margin-top: 8px; }
+.guard-flash { color: var(--text); }

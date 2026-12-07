@@ -468,6 +468,10 @@ function handleWizardDealership(): never
                 rejection_reason    = NULL,
                 updated_at          = NOW()
         ")->execute([$userId, $dealerId, $jobTitle ?: null]);
+        // 0057 audit: a new request starts fresh (left_at stays as history; the 2-day reminder can go again).
+        if (sdSchemaHas('sales_executives', 'request_reminded_at')) {
+            $pdo->prepare("UPDATE sales_executives SET request_reminded_at = NULL WHERE user_id = ?")->execute([$userId]);
+        }
 
         $pdo->prepare("UPDATE profiles SET onboarding_step = 3 WHERE user_id = ?")
             ->execute([$userId]);
@@ -487,14 +491,14 @@ function handleWizardDealership(): never
                 $execEmail,
                 $contact['is_admin'] ? SITE_URL . '/app/admin/approvals?tab=execs' : null
             );
-            if ($contact['is_admin']) {
-                $notify->execute([
-                    $contact['user_id'],
-                    'Sales exec request — ' . $dealerName,
-                    $execEmail . ' wants to join ' . $dealerName . '.',
-                    json_encode(['dealer_id' => $dealerId, 'exec_user_id' => $userId]),
-                ]);
-            }
+            // 0057 audit (C3): the principal hears in the portal too, not only by email.
+            $notify->execute([
+                $contact['user_id'],
+                'Sales exec request — ' . $dealerName,
+                $execEmail . ' wants to join ' . $dealerName . '. Approve or decline them on ' . ($contact['is_admin'] ? 'Approvals.' : 'Team.'),
+                json_encode(['dealer_id' => $dealerId, 'exec_user_id' => $userId,
+                             'link' => $contact['is_admin'] ? '/app/admin/approvals?tab=execs' : '/app/dealer/team']),
+            ]);
         }
 
         $wz['dealer_id']   = $dealerId;

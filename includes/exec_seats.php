@@ -163,11 +163,14 @@ function sdExecSeatsRecheckDealer(int $dealerId, ?int $principalId, string $deal
                 continue;
             }
             $released = sdCrmReleaseExecLeads((int) $x['user_id']);
+            require_once __DIR__ . '/exec_lifecycle.php';
+            $stopped = sdExecStopCars((int) $x['id'], $dealerId, null);   // 0057 audit (B3): one rule for every exec exit
             writeAuditLog('sales_executive.seat_suspended', 'sales_executive', (int) $x['id'], ['verification_status' => 'verified'],
-                ['verification_status' => 'suspended', 'seats' => $seats, 'leads_unassigned' => $released], null);
+                ['verification_status' => 'suspended', 'seats' => $seats, 'leads_unassigned' => $released,
+                 'cars_paused' => $stopped['paused'], 'listings_ended' => $stopped['ended']], null);
             sdNotify((int) $x['user_id'], 'exec_seat', 'Your access to ' . $dealerName . ' is paused',
-                'The dealership’s plan has fewer sales exec seats, so your access is paused. Your account and history are kept; '
-                . 'you’ll be back as soon as a seat is free.', ['link' => '/app/exec/settings']);
+                'The dealership’s plan has fewer sales exec seats, so your access is paused and your cars are off SalesDesk for now. '
+                . 'Your account and history are kept; you’ll be back, with your cars, as soon as a seat is free.', ['link' => '/app/exec/dashboard']);   // C4: a suspended exec can only open the dashboard
             $out['suspended']++;
         }
     } elseif ($seats === null || $used < $seats) {
@@ -188,8 +191,10 @@ function sdExecSeatsRecheckDealer(int $dealerId, ?int $principalId, string $deal
             if ($up->rowCount() !== 1) {
                 continue;
             }
+            require_once __DIR__ . '/exec_lifecycle.php';
+            $restored = sdExecRestoreCars((int) $x['id'], $dealerId);   // 0057 audit (B4): only the cars the seat change paused
             writeAuditLog('sales_executive.seat_restored', 'sales_executive', (int) $x['id'], ['verification_status' => 'suspended'],
-                ['verification_status' => 'verified', 'seats' => $seats], null);
+                ['verification_status' => 'verified', 'seats' => $seats, 'cars_restored' => $restored], null);
             sdNotify((int) $x['user_id'], 'exec_seat', 'You’re back at ' . $dealerName,
                 'A sales exec seat is free again on the dealership’s plan, so your access is restored.', ['link' => '/app/exec/dashboard']);
             $out['restored']++;
@@ -204,8 +209,8 @@ function sdExecSeatsRecheckDealer(int $dealerId, ?int $principalId, string $deal
         }
         $msg = $out['suspended']
             ? $out['suspended'] . ' sales exec' . ($out['suspended'] === 1 ? ' was' : 's were') . ' paused because the plan has '
-              . $seats . ' exec seat' . ($seats === 1 ? '' : 's') . ' (the most recently added first). Their open leads are in Unassigned.'
-            : $out['restored'] . ' sales exec' . ($out['restored'] === 1 ? ' is' : 's are') . ' back now that the plan has room.';
+              . $seats . ' exec seat' . ($seats === 1 ? '' : 's') . ' (the most recently added first). Their cars are off SalesDesk and their open leads are in Unassigned.'
+            : $out['restored'] . ' sales exec' . ($out['restored'] === 1 ? ' is' : 's are') . ' back now that the plan has room, with their cars.';
         foreach ($who as $uid) {
             sdNotify((int) $uid, 'exec_seat', 'Sales exec seats changed at ' . $dealerName, $msg, ['link' => '/app/dealer/team']);
         }

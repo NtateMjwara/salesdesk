@@ -160,7 +160,7 @@ first out).
 
 - Example: a Pro dealership with 12 execs moves to Free. The first exec added keeps access; the other 11 are suspended.
 - Suspended execs keep their account and history, and are restored in joining order if the dealership upgrades. Their
-  open leads move to the dealership and its dealer principal.
+  open leads move to the dealership and its dealer principal, and their cars are paused until they come back (0057).
 - No existing dealership has execs today, so nobody is affected at launch.
 
 ## What changes from today's build
@@ -282,7 +282,8 @@ code, before and after 0052).
 - **Exec seats** (`includes/exec_seats.php`): Free 1, Pro 15, Elite 30 (`max_execs`). Approving, reinstating or
   accepting a placement needs a free seat (Team page, admin review, exec invitations). Over the limit, the newest
   verified execs are paused (last in, first out): their open leads go back to Unassigned for the dealer principal, they
-  see "Access suspended" with the reason, and they and the principal are notified. When seats free up they come back in
+  see "Access suspended" with the reason, and they and the principal are notified. Since 0057 their cars at that
+  dealership are paused and their paid listings ended (B3, roles audit), and come back with them. When seats free up they come back in
   joining order. An exec a person suspended is never brought back automatically. Runs on every plan or limit change
   and in the daily billing job. The Team page header shows "2 of 15 exec seats in use".
 - **One dealership per business account:** a business plan's Dealerships setting and a custom limit can only be 1
@@ -298,7 +299,10 @@ code, before and after 0052).
 2. **Included credit follows a payment made after go-live.** It lands once per payment: a renewal, or the plan being
    started. Moving a plan's paid-until date by hand in admin adds nothing. An admin-set paid plan with no end date gets
    it once, when it starts.
-3. **A paused exec's cars stay on sale.** They're the dealership's cars; only the exec's access and open leads change.
+3. ~~**A paused exec's cars stay on sale.**~~ **Changed 7 Dec 2026** (roles audit, B3, Sfiso): when an exec stops
+   working for any reason, seat suspension included, their cars at that dealership come off every desk and their paid
+   listings end. When the seat frees up and the exec comes back, the cars come back too
+   (`docs/audits/2026-12-roles-alignment.md`, section 6).
 4. **Top-ups are in whole credits** once live (multiples of R0.50; the smallest is still R100 = 200 credits). People
    still type the amount in Rand; exec monthly spending limits are also still set in Rand.
 5. **Switching the new pricing off again brings paused execs back** (the next daily job), so the switch can be undone.

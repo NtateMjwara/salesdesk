@@ -62,6 +62,7 @@ const SD_MIGRATIONS = [
     '0054_pricing_verified_leads.sql'       => 'New pricing, phase 4: verified leads. Buyers who give an email confirm their enquiry with a code or button from now on; only confirmed leads not linked to the broker count towards tiers',
     '0055_pricing_paid_listings.sql'        => 'New pricing, phase 5: paid listings under broker tiers. Records the tier terms each paid listing runs under, so a broker who moves down keeps their listings to the end of the 30 days without renewing',
     '0056_social_signin.sql'                => 'New pricing, phase 9: brokers sign in to YouTube, TikTok, X, Facebook or Instagram so their follower count is read from the platform (one account counts for one broker only; no tokens kept)',
+    '0057_roles_alignment.sql'              => 'Brokers, dealers and sales execs line up: execs can leave or be removed, cars paused when an exec stops working, execs ask the dealership to close, brokers ask about a lead',
 ];
 
 /**

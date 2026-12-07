@@ -6,6 +6,8 @@
  * that, leads on cars they uploaded. They move pre-close stages, log contact,
  * keep follow-ups and see the timeline. Closing, losing and assigning stay
  * with the dealership (app/dealer/leads.php).
+ * 0057 audit (D2): "Sold" / "Lost: ask the dealership to close" tells the dealership, and the lead shows on its
+ * "Ready to close" list. Stage changes go through sdLeadSetStage() (includes/lead_outcomes.php).
  */
 require_once '../../includes/security.php';
 require_once '../../includes/session.php';
@@ -17,6 +19,8 @@ require_once '../../includes/exec_guard.php';
 require_once '../../includes/crm.php';
 require_once __DIR__ . '/../../includes/enquiry.php';   // 0035: how the buyer enquired
 require_once '../../includes/ui.php';   // UX phase 2: shared components
+require_once '../../includes/lead_outcomes.php';   // 0057 audit: stage changes, asking the dealership to close
+require_once '../../includes/lead_queries.php';    // 0057 audit (E1): answer a broker's question
 
 applyCachePolicy('auth');
 
@@ -31,7 +35,7 @@ $crmReady = sdCrmReady();
 // Which leads are this exec's. (The pre-0027 scope needs cars joined as c.)
 [$scopeSql, $scopeParams] = $crmReady
     ? ['l.dealer_id = ? AND l.assigned_user_id = ?', [$dealerId, $userId]]
-    : ['c.uploaded_by_exec_id = ?', [$execId]];
+    : ['l.dealer_id = ? AND c.uploaded_by_exec_id = ?', [$dealerId, $execId]];   // B1: only at their current dealership
 
 // ── Handle POST ───────────────────────────────────────────────
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -53,39 +57,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect('/app/exec/leads?id=' . $leadId);
     }
 
+    // Execs only move leads through the pre-close stages; sdLeadSetStage() checks the lead is theirs.
     if ($leadId > 0 && $action === 'update_status') {
-        $check = $pdo->prepare("
-            SELECT l.id, l.dealer_id, l.status FROM leads l
-            JOIN cars c ON c.id = l.car_id
-            WHERE l.id = ? AND {$scopeSql}
-        ");
-        $check->execute(array_merge([$leadId], $scopeParams));
-        $leadRow = $check->fetch();
+        [$ok, $msg] = sdLeadSetStage($leadId, $dealerId, (string) ($_POST['new_status'] ?? ''), [
+            'notes' => (string) ($_POST['dealer_notes'] ?? ''), 'exec_id' => $execId,
+        ]);
+        $_SESSION[$ok ? 'flash_ok' : 'flash_error'] = $msg;
+    }
 
-        // Execs only move leads through the pre-close stages.
-        $newStatus = $_POST['new_status'] ?? '';
-        $notes     = mb_substr(trim($_POST['dealer_notes'] ?? ''), 0, SD_CRM_BODY_MAX);
-        if ($leadRow && in_array($newStatus, ['new', 'contacted', 'test_drive', 'negotiation'], true)
-            && $newStatus !== $leadRow['status']) {
-            $pdo->prepare("
-                UPDATE leads
-                SET status = ?,
-                    dealer_notes = COALESCE(NULLIF(?, ''), dealer_notes),
-                    status_updated_at = NOW(), updated_at = NOW()
-                WHERE id = ?
-            ")->execute([$newStatus, $crmReady ? null : ($notes ?: null), $leadId]);
-
-            writeAuditLog('lead.status_changed', 'lead', $leadId,
-                ['status' => $leadRow['status']],
-                // 0027: the note lives on the timeline (cleared by the POPIA scrub); the audit log only notes there was one.
-                $crmReady ? ['status' => $newStatus, 'has_note' => $notes !== '', 'updated_by_exec' => $execId]
-                          : ['status' => $newStatus, 'notes' => $notes ?: null, 'updated_by_exec' => $execId]);
-
-            if ($crmReady) {
-                sdCrmRecordStatusChange($leadRow, $leadRow['status'], $newStatus, $notes ?: null);
-            }
-            $_SESSION['flash_ok'] = 'Lead updated to ' . str_replace('_', ' ', $newStatus) . '.';
-        }
+    // D2: ask the dealership to close the lead as sold or lost, or take the request back.
+    if ($leadId > 0 && $action === 'request_close') {
+        [$ok, $msg] = sdLeadRequestClose($leadId, $dealerId, $userId, (string) ($_POST['kind'] ?? ''), (string) ($_POST['reason'] ?? ''));
+        $_SESSION[$ok ? 'flash_ok' : 'flash_error'] = $msg;
+    }
+    if ($leadId > 0 && $action === 'answer_query') {   // E1: only on a lead assigned to this exec
+        [$ok, $msg] = sdLeadQueryAnswer((int) ($_POST['query_id'] ?? 0), $dealerId, (string) ($_POST['answer'] ?? ''), $userId);
+        $_SESSION[$ok ? 'flash_ok' : 'flash_error'] = $msg;
+    }
+    if ($leadId > 0 && $action === 'cancel_close_request') {
+        [$ok, $msg] = sdLeadCancelCloseRequest($leadId, $dealerId, $userId);
+        $_SESSION[$ok ? 'flash_ok' : 'flash_error'] = $msg;
     }
     redirect('/app/exec/leads' . ($leadId > 0 ? '?id=' . $leadId : ''));
 }
@@ -297,6 +288,34 @@ ob_start();
       <?php endif; ?>
 
       <div class="lead-detail__body">
+        <?php if ($isOpenLead && $crmReady && sdLeadOutcomesReady()): /* D2: closing stays with the dealership; the exec asks */ ?>
+        <div class="lead-confirm lead-outcome">
+          <?php if (!empty($detailLead['close_request'])): ?>
+          <p class="lead-confirm__text"><strong>You asked the dealership to close this as <?= $detailLead['close_request'] === 'sold' ? 'sold' : 'lost' ?>.</strong>
+            It’s on their Ready to close list. <span class="lead-opt">Asked <?= date('d M, H:i', strtotime((string) $detailLead['close_requested_at'])) ?></span></p>
+          <div class="lead-confirm__form">
+            <?= sdUiPostButton('Take the request back', ['csrf_token' => $csrf, 'action' => 'cancel_close_request', 'lead_id' => (int) $detailLead['id']], 'secondary', '', '', $crmPostUrl) ?>
+          </div>
+          <?php else: ?>
+          <p class="lead-confirm__text"><strong>Has the buyer decided?</strong> Tell the dealership, and they close the deal (which raises the
+            broker’s commission) or mark the lead lost.</p>
+          <div class="lead-confirm__form">
+            <?= sdUiReasonSheet('Sold: ask to close', ['csrf_token' => $csrf, 'action' => 'request_close', 'kind' => 'sold', 'lead_id' => (int) $detailLead['id']], [
+                  'action' => $crmPostUrl, 'variant' => 'primary', 'icon' => 'fa-solid fa-check',
+                  'title' => 'This buyer bought the car?', 'detail' => 'The dealership is told straight away and closes the deal.',
+                  'placeholder' => 'e.g. Signed the offer to purchase today, finance approved', 'help' => 'Optional. The dealership sees it on the timeline.',
+                  'ok' => 'Ask the dealership to close']) ?>
+            <?= sdUiReasonSheet('Lost: ask to close', ['csrf_token' => $csrf, 'action' => 'request_close', 'kind' => 'lost', 'lead_id' => (int) $detailLead['id']], [
+                  'action' => $crmPostUrl, 'title' => 'This buyer won’t buy?', 'detail' => 'The dealership is told and marks the lead lost.',
+                  'placeholder' => 'e.g. Bought elsewhere, finance declined', 'help' => 'Optional. The dealership sees it on the timeline.',
+                  'ok' => 'Ask the dealership to mark it lost']) ?>
+          </div>
+          <?php endif; ?>
+        </div>
+        <?php endif; ?>
+
+        <?php if ($crmReady && ($openQuery = sdLeadQueryOpen((int) $detailLead['id']))) { require __DIR__ . '/../../views/partials/crm/broker-question.php'; } ?>
+
         <?php require __DIR__ . '/../../views/partials/crm/contact.php'; ?>
 
         <?php if ($detailLead['commission_id']): ?>

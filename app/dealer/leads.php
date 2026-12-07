@@ -32,6 +32,8 @@ require_once '../../includes/crm.php';
 require_once __DIR__ . '/../../includes/enquiry.php';   // 0035: how the buyer enquired
 require_once '../../includes/car_listing.php';   // 0032: commission locked on the lead
 require_once '../../includes/stitch.php';        // 0043: commission invoice paid online?
+require_once '../../includes/lead_outcomes.php'; // 0057 audit: one moment of sale, close requests, broker questions
+require_once '../../includes/lead_queries.php';  // 0057 audit (E1): answer a broker's question
 require_once '../../includes/ui.php';   // UX phase 2: shared components
 
 applyCachePolicy('auth');
@@ -76,6 +78,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     sdCrmRecordStatusChange($crmLead, 'closed', 'negotiation');
                 }
             }
+            if ($ok && $action === 'dispute_deal') {
+                sdSaleUndo($leadId, $dealerId);   // the car comes back paused; leads the sale ended reopen
+            }
         }
         redirect('/app/dealer/leads?id=' . $leadId);
     }
@@ -95,286 +100,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect('/app/dealer/leads?id=' . $leadId);
     }
 
-    if ($leadId > 0) {
-        $leadCheck = $pdo->prepare("SELECT id, dealer_id, status, car_id, broker_id"
-            . ($crmReady ? ', assigned_user_id' : '') . " FROM leads WHERE id = ? AND dealer_id = ?");
-        $leadCheck->execute([$leadId, $dealerId]);
-        $leadRow = $leadCheck->fetch();
+    // 0057 audit (E1): answer a broker's question from the fixed list. Viewers can't write (requireDealerWorkspace()).
+    if ($leadId > 0 && $action === 'answer_query') {
+        [$ok, $msg] = sdLeadQueryAnswer((int) ($_POST['query_id'] ?? 0), $dealerId, (string) ($_POST['answer'] ?? ''));
+        $_SESSION[$ok ? 'flash_ok' : 'flash_error'] = $msg;
+        redirect('/app/dealer/leads?id=' . $leadId);
+    }
 
-        if ($leadRow && $action === 'update_status') {
-            $validStatuses = ['new','contacted','test_drive','negotiation','closed','lost'];
-            $newStatus     = $_POST['new_status'] ?? '';
-            $notes         = mb_substr(trim($_POST['dealer_notes'] ?? ''), 0, SD_CRM_BODY_MAX);
-            $lostReason    = mb_substr(trim($_POST['lost_reason'] ?? ''), 0, 100);
-
-            if (in_array($newStatus, $validStatuses, true) && $newStatus !== $leadRow['status']) {
-                $pdo->prepare("
-                    UPDATE leads
-                    SET status = ?, dealer_notes = COALESCE(NULLIF(?, ''), dealer_notes),
-                        status_updated_at = NOW(), updated_at = NOW()
-                    WHERE id = ?
-                ")->execute([$newStatus, $crmReady ? null : ($notes ?: null), $leadId]);
-
-                // 0027: the note lives on the timeline (where the POPIA scrub can clear it), so the
-                // append-only audit log only records that there was one.
-                writeAuditLog('lead.status_changed', 'lead', $leadId,
-                    ['status' => $leadRow['status']],
-                    $crmReady ? ['status' => $newStatus, 'has_note' => $notes !== '']
-                              : ['status' => $newStatus, 'notes' => $notes ?: null]);
-
-                // 0027: the change goes on the timeline; the old notes box is read-only.
-                if ($crmReady) {
-                    sdCrmRecordStatusChange($leadRow, $leadRow['status'], $newStatus, $notes ?: null,
-                        $newStatus === 'lost' && $lostReason ? $lostReason : null);
-                    if (in_array($newStatus, ['closed', 'lost'], true) && !empty($_POST['cancel_tasks'])) {
-                        sdCrmCancelOpenTasks($leadRow);
-                    }
-                }
-
-                // On close -- create commission record (d5)
-                if ($newStatus === 'closed') {
-                    // Get car + commission info, including broker contact
-                    // details so we can email them on close (D-03 follow-up).
-                    require_once __DIR__ . '/../../includes/vip_network.php';   // 4a
-                    require_once __DIR__ . '/../../includes/car_listing.php';   // 0032: commission locked on the lead
-                    $carStmt = $pdo->prepare("
-                        SELECT c.price, c.commission_type, c.commission_value,
-                               " . sdLeadCommissionSql('l', 'c') . ",
-                               c.make, c.model, c.year, c.uploaded_by_exec_id,
-                               l.broker_id, l.salesdesk_id, l.organization_id,
-                               " . (sdVipReady() ? 'l.network_bonus_type, l.network_bonus_value,' : 'NULL AS network_bonus_type, NULL AS network_bonus_value,') . "
-                               bu.email      AS broker_email,
-                               bp.first_name AS broker_first,
-                               bp.last_name  AS broker_last
-                        FROM leads l
-                        JOIN cars c        ON c.id = l.car_id
-                        LEFT JOIN users bu ON bu.id = l.broker_id
-                        LEFT JOIN profiles bp ON bp.user_id = l.broker_id
-                        WHERE l.id = ?
-                    ");
-                    $carStmt->execute([$leadId]);
-                    $carData = $carStmt->fetch();
-
-                    if ($carData) {
-                        // Platform sale (no broker): the dealer still pays the full
-                        // commission. The row keeps the usual fee/net split (the DB
-                        // requires net > 0), but with no broker the net is never paid
-                        // out (transitionCommissionStatus), so SalesDesk keeps it all.
-                        $isPlatformSale = $carData['broker_id'] === null;
-                        $feePercent = getPlatformConfigInt('platform_fee_percent', 10);
-                        // 0032: the commission and price locked on the lead when the buyer enquired
-                        // (falls back to the car for leads from before 0032).
-                        $gross      = sdCommissionGross($carData['comm_type'], $carData['comm_value'], $carData['comm_price']);
-                        // 4a: network bonus locked in on the lead, part of the commission
-                        $bonus      = $isPlatformSale ? 0.0 : sdBonusAmount($carData['network_bonus_type'], $carData['network_bonus_value'], $carData['comm_price']);
-                        $gross      = round($gross + $bonus, 2);
-                        $fee        = round($gross * $feePercent / 100, 2);
-                        $net        = round($gross - $fee, 2);
-
-                        if ($gross > 0 && $net > 0) {
-                            // Check if commission already exists
-                            $existsCheck = $pdo->prepare("SELECT id FROM commissions WHERE lead_id = ?");
-                            $existsCheck->execute([$leadId]);
-                            if (!$existsCheck->fetch()) {
-                                $commUuid = generateUuidV4();
-                                // 0016: record who closed the deal (four-eyes on payouts)
-                                [$closedBy, $closedVia] = sdCurrentCloser();
-                                if (sdMoneySchemaReady()) {
-                                    $pdo->prepare("
-                                        INSERT INTO commissions
-                                            (uuid, lead_id, broker_id, organization_id, dealer_id,
-                                             closed_by_user_id, closed_via,
-                                             gross_amount, platform_fee, net_amount, status, created_at, updated_at)
-                                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', NOW(), NOW())
-                                    ")->execute([
-                                        $commUuid, $leadId,
-                                        $carData['broker_id'], $carData['organization_id'], $dealerId,
-                                        $closedBy ?: null, $closedVia,
-                                        $gross, $fee, $net
-                                    ]);
-                                } else {
-                                    $pdo->prepare("
-                                        INSERT INTO commissions
-                                            (uuid, lead_id, broker_id, organization_id, dealer_id,
-                                             gross_amount, platform_fee, net_amount, status, created_at, updated_at)
-                                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', NOW(), NOW())
-                                    ")->execute([
-                                        $commUuid, $leadId,
-                                        $carData['broker_id'], $carData['organization_id'], $dealerId,
-                                        $gross, $fee, $net
-                                    ]);
-                                }
-
-                                $commId = (int) $pdo->lastInsertId();
-                                if ($bonus > 0) {
-                                    $pdo->prepare("UPDATE commissions SET network_bonus = ? WHERE id = ?")->execute([$bonus, $commId]);
-                                }
-                                writeAuditLog('commission.created', 'commission', $commId, null,
-                                    ['status' => 'pending', 'gross' => $gross, 'network_bonus' => $bonus, 'net' => $net,
-                                     'closed_by' => $closedBy, 'closed_via' => $closedVia]);
-
-                                // 0017: SalesDesk staff closed a deal on a principal's
-                                // dealership → the principal confirms it before any
-                                // invoice goes out or money moves.
-                                $needsConfirm = sdDealNeedsConfirmation($dealerId, $closedVia);
-                                if ($needsConfirm) {
-                                    $pdo->prepare("UPDATE commissions SET dealer_confirmation = 'pending' WHERE id = ?")
-                                        ->execute([$commId]);
-                                    $principalId = sdDealerPrincipalId($dealerId);
-                                    $carTitle    = "{$carData['year']} {$carData['make']} {$carData['model']}";
-                                    sdNotify((int) $principalId, 'deal_confirmation', 'Please confirm a sale — ' . $carTitle,
-                                        'SalesDesk marked this lead as sold while helping run your dealership. Nothing is invoiced until you confirm.',
-                                        ['lead_id' => $leadId, 'commission_id' => $commId]);
-                                    $pEmail = $pdo->prepare("SELECT email FROM users WHERE id = ?");
-                                    $pEmail->execute([(int) $principalId]);
-                                    sendDealConfirmationRequest((string) $pEmail->fetchColumn(), $dealer['company_name'], $carTitle, $gross, $leadId);
-                                }
-
-                                // Notify broker (in-app)
-                                if (!$isPlatformSale) {
-                                    $pdo->prepare("
-                                        INSERT INTO notifications (user_id, type, title, body, meta, created_at)
-                                        VALUES (?, 'deal_closed', ?, ?, ?, NOW())
-                                    ")->execute([
-                                        $carData['broker_id'],
-                                        'Deal closed — commission pending',
-                                        "Your lead on {$carData['year']} {$carData['make']} {$carData['model']} has been closed.",
-                                        json_encode(['lead_id' => $leadId, 'commission_id' => $commId]),
-                                    ]);
-                                }
-
-                                // Send invoice to the dealership's contacts: the
-                                // principal, or (0015) for an admin-run dealership
-                                // its active managing admins — not simply whoever
-                                // clicked "closed".
-                                $invoiceTo = array_column(getDealerContacts($dealerId), 'email');
-                                if (!$invoiceTo) {
-                                    $dealerEmailStmt = $pdo->prepare("SELECT email FROM users WHERE id = ?");
-                                    $dealerEmailStmt->execute([$userId]);
-                                    $invoiceTo = [(string) $dealerEmailStmt->fetchColumn()];
-                                }
-
-                                $leadForInvoice = $pdo->prepare("
-                                    SELECT l.uuid, l.buyer_name, l.buyer_email,
-                                           c.make AS car_make, c.model AS car_model,
-                                           c.year AS car_year, c.price AS car_price
-                                    FROM leads l JOIN cars c ON c.id = l.car_id WHERE l.id = ?
-                                ");
-                                $leadForInvoice->execute([$leadId]);
-                                $invoiceLead = $leadForInvoice->fetch();
-
-                                // 0017: held back until the principal confirms (see above).
-                                foreach ($needsConfirm ? [] : array_unique(array_filter($invoiceTo)) as $dealerEmail) {
-                                    sendDealerCommissionInvoice(
-                                        ['email' => $dealerEmail, 'company_name' => $dealer['company_name']],
-                                        $invoiceLead,
-                                        ['id' => $commId, 'gross_amount' => $gross, 'network_bonus' => $bonus,
-                                         'platform_fee' => $fee, 'net_amount' => $net, 'is_platform' => $isPlatformSale]
-                                    );
-                                }
-
-                                // Email broker -- was in-app only until now.
-                                // Lighter-weight than the dealer invoice: no banking
-                                // details, since the broker is not the invoice payee.
-                                if (!$isPlatformSale) sendDealClosedEmail(
-                                    $carData['broker_email'] ?? '',
-                                    trim(($carData['broker_first'] ?? '') . ' ' . ($carData['broker_last'] ?? '')),
-                                    'broker',
-                                    [
-                                        'buyer_name' => $invoiceLead['buyer_name'] ?? '',
-                                        'car_make'   => $carData['make'],
-                                        'car_model'  => $carData['model'],
-                                        'car_year'   => $carData['year'],
-                                        'net_amount' => $net,
-                                    ]
-                                );
-
-                                // Email sales exec -- only if the car was uploaded by a
-                                // verified exec. Scoped inside the commission-creation
-                                // block so it only fires on a successful close, not on
-                                // a duplicate commission attempt.
-                                if (!empty($carData['uploaded_by_exec_id'])) {
-                                    $execEmailStmt = $pdo->prepare("
-                                        SELECT eu.email AS exec_email, ep.first_name AS exec_first
-                                        FROM sales_executives se
-                                        JOIN users eu ON eu.id = se.user_id
-                                        LEFT JOIN profiles ep ON ep.user_id = se.user_id
-                                        WHERE se.id = ? AND se.verification_status = 'verified'
-                                        LIMIT 1
-                                    ");
-                                    $execEmailStmt->execute([$carData['uploaded_by_exec_id']]);
-                                    $execContact = $execEmailStmt->fetch();
-
-                                    if ($execContact && !empty($execContact['exec_email'])) {
-                                        sendDealClosedEmail(
-                                            $execContact['exec_email'],
-                                            $execContact['exec_first'] ?? '',
-                                            'sales_exec',
-                                            [
-                                                'buyer_name' => $invoiceLead['buyer_name'] ?? '',
-                                                'car_make'   => $carData['make'],
-                                                'car_model'  => $carData['model'],
-                                                'car_year'   => $carData['year'],
-                                                // net_amount intentionally omitted for exec:
-                                                // sendDealClosedEmail() only renders the
-                                                // commission figure when roleLabel === 'broker'.
-                                            ]
-                                        );
-                                    }
-                                }
-
-                                $_SESSION['flash_ok'] = $isPlatformSale
-                                    ? "Deal closed. It came in through SalesDesk with no broker, so a commission invoice of R " . number_format($gross, 0) . " goes to your dealership."
-                                    : "Deal closed. Commission of R " . number_format($net, 0) . " created for the broker.";
-                            }
-                        }
-                    }
-                } elseif ($newStatus === 'lost' && $lostReason && !$crmReady) {
-                    $pdo->prepare("
-                        UPDATE leads SET dealer_notes = ?, updated_at = NOW() WHERE id = ?
-                    ")->execute([$lostReason, $leadId]);
-                }
-
-                if (!isset($_SESSION['flash_ok'])) {
-                    $_SESSION['flash_ok'] = "Lead status updated to " . str_replace('_', ' ', $newStatus) . ".";
-                }
-
-                // In-app notification to exec on every status change
-                // (separate from the close-specific email above).
-                // 0027: to whoever works the lead, unless they made the change.
-                if ($crmReady) {
-                    $execUser = $leadRow['assigned_user_id'] && (int) $leadRow['assigned_user_id'] !== $userId
-                        ? ['user_id' => (int) $leadRow['assigned_user_id']] : false;
-                } else {
-                    $execNotifStmt = $pdo->prepare("
-                        SELECT se.user_id FROM sales_executives se
-                        JOIN cars c ON c.uploaded_by_exec_id = se.id
-                        JOIN leads l ON l.car_id = c.id
-                        WHERE l.id = ? AND se.verification_status = 'verified'
-                    ");
-                    $execNotifStmt->execute([$leadId]);
-                    $execUser = $execNotifStmt->fetch();
-                }
-                if ($execUser) {
-                    $pdo->prepare("
-                        INSERT INTO notifications (user_id, type, title, body, meta, created_at)
-                        VALUES (?, 'lead_status_changed', ?, ?, ?, NOW())
-                    ")->execute([
-                        $execUser['user_id'],
-                        'Lead status updated',
-                        "A lead on your listing was updated to: " . str_replace('_', ' ', $newStatus),
-                        json_encode(['lead_id' => $leadId]),
-                    ]);
-                }
-            }
-        }
+    // Every stage change, closing included, goes through sdLeadSetStage() (includes/lead_outcomes.php): the commission
+    // flow, the car coming off SalesDesk when it sells (A1), the car's other leads ending (A3), and no reopening a
+    // closed or lost lead (A5). Viewers can't get here: requireDealerWorkspace() blocks their writes.
+    if ($leadId > 0 && $action === 'update_status') {
+        [$ok, $msg] = sdLeadSetStage($leadId, $dealerId, (string) ($_POST['new_status'] ?? ''), [
+            'notes'        => (string) ($_POST['dealer_notes'] ?? ''),
+            'lost_reason'  => (string) ($_POST['lost_reason'] ?? ''),
+            'cancel_tasks' => !empty($_POST['cancel_tasks']),
+            'dealer_name'  => (string) $dealer['company_name'],
+        ]);
+        $_SESSION[$ok ? 'flash_ok' : 'flash_error'] = $msg;
     }
     redirect('/app/dealer/leads' . ($leadId > 0 ? '?id=' . $leadId : ''));
 }
 
 // Filter state
 $filterStatus   = in_array($_GET['status'] ?? '', SD_LEAD_STATUSES, true) ? $_GET['status'] : '';
-$view           = $crmReady && in_array($_GET['view'] ?? '', ['unassigned', 'untouched', 'stale', 'overdue', 'mine'], true) ? $_GET['view'] : '';
+$outcomesReady  = sdLeadOutcomesReady();   // 0057: close requests from execs
+$viewKeys       = array_merge($crmReady ? ['unassigned', 'untouched', 'stale', 'overdue', 'mine'] : [], ['car_sold'], $outcomesReady ? ['ready'] : [],
+                              sdLeadQueriesReady() ? ['questions'] : []);
+$view           = in_array($_GET['view'] ?? '', $viewKeys, true) ? $_GET['view'] : '';
 $assigneeFilter = $crmReady ? max(0, (int) ($_GET['assignee'] ?? 0)) : 0;
 $search         = trim($_GET['q'] ?? '');
 $detailId       = (int) ($_GET['id'] ?? 0);
@@ -415,6 +168,16 @@ if ($crmReady) {
     $ut->execute([$dealerId]);
     $worklist['untouched'] = count(array_filter($ut->fetchAll(), fn($r) => sdCrmIsUntouched($r, $untouchedHours)));
 }
+// 0057 audit: open leads on cars that have sold (A2), and leads an exec asked to close (D2).
+$sc = $pdo->prepare("SELECT COUNT(*) FROM leads l JOIN cars c ON c.id = l.car_id WHERE l.dealer_id = ? AND " . sdSaleSoldCarWhere());
+$sc->execute([$dealerId]);
+$worklist['car_sold'] = (int) $sc->fetchColumn();
+if ($outcomesReady) {
+    $rc = $pdo->prepare("SELECT COUNT(*) FROM leads l WHERE l.dealer_id = ? AND l.close_request IS NOT NULL AND l.status IN ({$openList})");
+    $rc->execute([$dealerId]);
+    $worklist['ready'] = (int) $rc->fetchColumn();
+}
+$worklist['questions'] = sdLeadQueryOpenCount($dealerId);   // E1
 
 // Load leads list
 $where  = ['l.dealer_id = ?'];
@@ -434,6 +197,9 @@ if ($crmReady) {
         case 'untouched':  $where[] = $crmSql['untouched_pre']; break;
     }
 }
+if ($view === 'car_sold') { $where[] = sdSaleSoldCarWhere(); }
+if ($view === 'ready')    { $where[] = "l.close_request IS NOT NULL AND l.status IN ({$openList})"; }
+if ($view === 'questions') { $where[] = 'EXISTS (SELECT 1 FROM lead_queries q WHERE q.lead_id = l.id AND q.answered_at IS NULL)'; }
 $wc = implode(' AND ', $where);
 
 $leadsStmt = $pdo->prepare("
@@ -475,7 +241,7 @@ if ($detailId > 0) {
             l.*,
             c.make, c.model, c.year, c.price, c.commission_type, c.commission_value,
             " . sdLeadCommissionSql('l', 'c') . ",   -- 0032: what closing this lead pays
-            c.uploaded_by_exec_id,
+            c.uploaded_by_exec_id, c.status AS car_status,
             u.email AS broker_email,
             p.first_name AS broker_first, p.last_name AS broker_last,
             sd.display_name AS desk_name, sd.slug AS desk_slug,
@@ -525,6 +291,9 @@ $stageNames = ['new' => 'New', 'contacted' => 'Contacted', 'test_drive' => 'Test
 
 // Views of the list (segmented control) and the filter panel.
 $segItems = [];
+if (!$crmReady && ($worklist['car_sold'] ?? 0) > 0) {
+    $segItems['all'] = ['label' => 'All', 'href' => $listUrl(['view' => '', 'id' => null]), 'count' => array_sum($statusCounts)];
+}
 if ($crmReady) {
     $segItems['all'] = ['label' => 'All', 'href' => $listUrl(['view' => '', 'id' => null]), 'count' => $totalLeads];
     foreach (['unassigned' => ['Unassigned', false], 'untouched' => ['Untouched', true], 'overdue' => ['Overdue follow-ups', true], 'stale' => ['Gone quiet', false]] as $k => [$label, $alert]) {
@@ -533,6 +302,16 @@ if ($crmReady) {
     if ($ws['mode'] === 'principal') {
         $segItems['mine'] = ['label' => 'Mine', 'href' => $listUrl(['view' => 'mine', 'id' => null]), 'count' => $worklist['mine'] ?? 0];
     }
+}
+// 0057 audit: shown only while there's something in them, so the bar doesn't grow for everyone.
+if (($worklist['ready'] ?? 0) > 0 || $view === 'ready') {
+    $segItems['ready'] = ['label' => 'Ready to close', 'href' => $listUrl(['view' => 'ready', 'id' => null]), 'count' => $worklist['ready'] ?? 0, 'alert' => ($worklist['ready'] ?? 0) > 0];
+}
+if (($worklist['questions'] ?? 0) > 0 || $view === 'questions') {
+    $segItems['questions'] = ['label' => 'Broker questions', 'href' => $listUrl(['view' => 'questions', 'id' => null]), 'count' => $worklist['questions'] ?? 0, 'alert' => ($worklist['questions'] ?? 0) > 0];
+}
+if (($worklist['car_sold'] ?? 0) > 0 || $view === 'car_sold') {
+    $segItems['car_sold'] = ['label' => 'Car sold', 'href' => $listUrl(['view' => 'car_sold', 'id' => null]), 'count' => $worklist['car_sold'] ?? 0, 'alert' => ($worklist['car_sold'] ?? 0) > 0];
 }
 $stageOptions = ['' => 'Any stage'];
 foreach ($stageNames as $k => $label) {
@@ -549,7 +328,7 @@ if ($crmReady && $assignees) {
 
 // Empty list: say why, and what to do next.
 if ($totalLeads === 0) {
-    $emptyHtml = sdUiEmpty('No leads yet', 'Leads land here as soon as a buyer enquires about one of your cars. Cars with photos and a commission get more brokers sharing them.',
+    $emptyHtml = sdUiEmpty('No leads yet', 'Leads land here as soon as a buyer enquires about one of your cars. Brokers share cars with photos and a good commission most, so those get the most enquiries.',
         [['See your cars', '/app/dealer/inventory']], 'fa-solid fa-inbox');
 } elseif ($hasFilter) {
     $emptyHtml = sdUiEmpty('Nothing matches these filters', 'Try fewer filters, or search by phone number.',
@@ -560,6 +339,9 @@ if ($totalLeads === 0) {
         'overdue'    => sdUiEmpty('No overdue follow-ups', 'Every follow-up is on time.', [], 'fa-solid fa-check', 'done'),
         'stale'      => sdUiEmpty('Nothing has gone quiet', 'Every open lead has had something logged in the last few days.', [], 'fa-solid fa-check', 'done'),
         'unassigned' => sdUiEmpty('Every open lead has someone on it', '', [], 'fa-solid fa-check', 'done'),
+        'car_sold'   => sdUiEmpty('Nothing to sort out', 'Every lead on a sold car has an outcome.', [], 'fa-solid fa-check', 'done'),
+        'questions'  => sdUiEmpty('No questions waiting', 'Every broker’s question has an answer.', [], 'fa-solid fa-check', 'done'),
+        'ready'      => sdUiEmpty('Nothing waiting to close', 'When a sales exec says a buyer bought, or won’t buy, the lead shows here.', [], 'fa-solid fa-check', 'done'),
         default      => sdUiEmpty('No leads here', '', [], 'fa-regular fa-folder-open', 'no-results'),
     };
 }
@@ -629,6 +411,35 @@ ob_start();
       <?php endif; ?>
 
       <div class="lead-detail__body">
+        <?php if ($isOpenLead && $canAct && ($detailLead['car_status'] ?? '') === 'sold'): /* A2: the car sold, did this buyer buy it? */ ?>
+        <div class="lead-confirm lead-outcome">
+          <p class="lead-confirm__text"><strong>This car has sold.</strong> Did this buyer buy it? Closing the deal raises the
+            commission; if someone else bought it, the lead ends and the broker is told.</p>
+          <div class="lead-confirm__form">
+            <button class="ui-btn ui-btn--primary" type="button" data-modal-open="closeModal"><i class="fa-solid fa-check" aria-hidden="true"></i><span>Yes, close the deal</span></button>
+            <?= sdUiPostButton('No, someone else bought it', ['csrf_token' => $csrf, 'action' => 'update_status', 'lead_id' => (int) $detailLead['id'],
+                'new_status' => 'lost', 'lost_reason' => SD_LEAD_LOST_SOLD_OTHER, 'cancel_tasks' => '1'], 'secondary', '', '', $crmPostUrl) ?>
+          </div>
+        </div>
+        <?php elseif ($isOpenLead && $canAct && !empty($detailLead['close_request'])): /* D2: an exec asked to close */ ?>
+        <?php $reqBy = sdCrmUserNames([(int) $detailLead['close_requested_by']])[(int) $detailLead['close_requested_by']] ?? 'Your sales exec'; ?>
+        <div class="lead-confirm lead-outcome">
+          <p class="lead-confirm__text"><strong><?= htmlspecialchars($reqBy) ?></strong>
+            <?= $detailLead['close_request'] === 'sold' ? 'says this buyer bought the car. Close the deal to raise the commission and take the car off SalesDesk.'
+                                                         : 'says this buyer won’t buy. Mark the lead lost so the broker sees the outcome.' ?>
+            <span class="lead-opt">Asked <?= date('d M, H:i', strtotime((string) $detailLead['close_requested_at'])) ?></span></p>
+          <div class="lead-confirm__form">
+            <?php if ($detailLead['close_request'] === 'sold'): ?>
+            <button class="ui-btn ui-btn--primary" type="button" data-modal-open="closeModal"><i class="fa-solid fa-check" aria-hidden="true"></i><span>Close the deal</span></button>
+            <?php else: ?>
+            <button class="ui-btn ui-btn--primary" type="button" data-modal-open="lostModal"><span>Mark as lost</span></button>
+            <?php endif; ?>
+          </div>
+        </div>
+        <?php endif; ?>
+
+        <?php if ($canAct && ($openQuery = sdLeadQueryOpen((int) $detailLead['id']))) { require __DIR__ . '/../../views/partials/crm/broker-question.php'; } ?>
+
         <?php require __DIR__ . '/../../views/partials/crm/contact.php'; ?>
 
         <?php if ($detailLead['commission_id']): ?>

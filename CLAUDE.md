@@ -152,8 +152,8 @@ c/                    legacy /c/ redirect shims only
 
 **Database**
 - New migration = `db/00NN_name.sql`, idempotent (safe to re-run). Register it in `SD_MIGRATIONS` in
-  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0056** (new
-  pricing, phase 9: brokers sign in to social accounts). The next new one is 0057.
+  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0057** (roles
+  alignment: exec leave / remove, Ready to close, broker questions). The next new one is 0058.
 - Never drop tables holding real data without Sfiso's say-so. The October 2026 lean-up removed features but kept their tables.
 - Never run anything against production. Use a local copy.
 
@@ -234,5 +234,10 @@ dealer Free / Pro / Elite with listing credit, networks and VIP perks retired) i
 New pricing (`sdNewPricingLive()`; going live and back in `includes/pricing_golive.php`). Not switched on yet.
 Brokers can sign in to YouTube, TikTok, X, Facebook or Instagram to count followers (`includes/social_signin.php`, 0056),
 once each platform's app is in `includes/social.config.php` (server only).
+The **roles alignment** (0057, 7 Dec 2026, `docs/audits/2026-12-roles-alignment.md`) makes brokers, dealers and execs
+line up: one moment of sale (`includes/lead_outcomes.php`: closing a lead sells the car and closes its other leads;
+marking a car sold asks who bought it), an exec's cars come off desks whenever the exec stops working and come back
+with them (`includes/exec_lifecycle.php`), Leave / Remove from team, Ready to close, broker questions on a lead
+(`includes/lead_queries.php`) and the dealer Brokers page. D4 (who owns leads on SalesDesk-run dealerships) is open.
 Before going live, see `docs/open-items.md`. Secrets were purged from git history on 30 Nov 2026; rotating the exposed
 passwords and the PayFast passphrase is still outstanding.

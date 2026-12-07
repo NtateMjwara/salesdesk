@@ -170,7 +170,8 @@ timeline is a trustworthy record of what happened.
 | Create / complete tasks | yes | no | own assigned leads | no | via workspace |
 | Assign / reassign | yes | no | no | no | via workspace |
 | Move stage (pre-close) | yes | no | own assigned | no | via workspace |
-| Close (commission flow) | yes, as today | no | no | no | as today |
+| Close (commission flow) | yes, as today | no | no: "Sold / Lost: ask to close" (0057, Ready to close) | no | as today |
+| Ask about a lead (fixed questions) | answers | no | answers on own assigned | asks (0057) | via workspace |
 | Erase a buyer's personal data | no | no | no | no | **yes** (step-up) |
 
 ## 5. Data model — `db/0027_crm.sql` (idempotent)
@@ -283,6 +284,14 @@ do today.
   alerts not repeating, reminders, the digest, and the dealer not getting the old nudges as well.
 - Broker page and new-lead email show no contact details.
 - `php -l` on every changed file.
+
+## 9a. Roles audit changes (7 Dec 2026, 0057)
+
+See `docs/audits/2026-12-roles-alignment.md`, section 6. Every stage change now goes through `sdLeadSetStage()`
+(`includes/lead_outcomes.php`): a closed or lost lead can't move back; closing marks the car sold and closes the car's
+other open leads as lost ("Car sold to another buyer"). Dealer Leads gains three lists that show only when they have
+something in them: Car sold (who bought it?), Ready to close (exec requests) and Broker questions. A paid-listing lead
+goes to the exec who paid for the listing. Released leads tell every dealership contact.
 
 ## 10. Later phases (not in v1)
 

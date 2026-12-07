@@ -1,7 +1,8 @@
 # Brokers, dealers and sales execs: alignment audit (7 Dec 2026)
 
-**Status:** audit only. Nothing in this document has been built yet. Findings marked **Fix** are bugs that need no
-decision. Findings marked **Decide** need Sfiso's yes or no first (they change who sees or does what, or touch money).
+**Status:** built 7 Dec 2026 (migration 0057, branch `claude/charming-goldberg-t69l1w`), except **D4**, which waits
+for Sfiso to say what "the Platform owns the lead" means in practice (section 6). Sfiso's answers and what was built
+are in section 6. The findings below are kept as written for the record.
 
 **How it was done:** a read of the code on `main` as of 7 Dec 2026 (migration 0056), following one car and one lead
 from listing to payout through every role's screens, emails and notifications, and checked against the decision docs
@@ -294,3 +295,44 @@ Each step ends with the usual handover (files, migration, server steps) and an u
    and should dealers see which brokers carry their cars?
 10. **E2 / E3:** Show brokers the first name of the person working their lead? Give paid-listing leads to the exec who
     paid for the listing?
+
+## 6. Decisions and what was built (7 Dec 2026)
+
+Sfiso's answers to section 5, and how each was built. Migration **0057** (`db/0057_roles_alignment.sql`). Everything
+works before it has run; the parts that need it (Leave / Remove, Ready to close, broker questions, the exit marker on
+cars) appear once it has.
+
+| Item | Sfiso's answer | Built |
+|---|---|---|
+| A1 | Yes: closing a deal takes the car off SalesDesk. | Every stage change goes through `sdLeadSetStage()` (`includes/lead_outcomes.php`). Closing marks the car sold (`sdSaleCarSold()`): off every desk, paid listing ended, broker told. |
+| A2 | Yes, but only when the car has open leads. | Mark as sold on a car with open leads opens "Who bought it?" (`/app/dealer/inventory?sold=ID`). A car an importer marks sold with open leads lands on the dealer's Leads → **Car sold** list (crm_alerts job tells the dealership once; cars sold in the last 14 days only). |
+| A3 | Yes. | The car's other open leads close as lost, "Car sold to another buyer"; each broker is told. |
+| A4, A5 | (Fix) | Broker told when a paid-listing car sells. A closed or lost lead can't be moved back, on the server. |
+| B1 | (Fix) | Exec screens are scoped to the exec's current dealership. |
+| B2 | Yes, the whole dealership's cars, with a "listed by me" filter. | `/app/exec/inventory` shows the dealership's cars, filter "Listed by: Me". Edit / Pause / Resume only on the exec's own cars. |
+| B3 | Take them off every desk and end their listings. | Applied to every way an exec stops working: suspend (dealer, admin, seat), decline, remove, leave. `sdExecStopCars()` (`includes/exec_lifecycle.php`) pauses the exec's cars at that dealership, marks them `exec_paused_at`, ends their paid listings, tells the brokers. |
+| B4 | (Fix) | Reinstating restores only the cars the exit paused (`sdExecRestoreCars()`), never a SalesDesk hold, never another dealership's cars. |
+| B5 | (Fix) | The new-lead email goes to the exec working the lead. |
+| C1, C3, C4 | (Fix) | "Choose a different dealership" works (`/auth/register?reapply=1`); principals get join requests in the app too, and one reminder after 2 days (nudge_check job); the seat notice links to the exec dashboard. |
+| C2 | Yes to both. | Principal (or admin): Team → **Remove from team**; admin: Dealership → Team → Remove. Exec: Settings → **Leave this dealership**, or "Withdraw my request" while pending. New status `left`; their leads go back to the dealership. |
+| D1, D3, D5 | (Fix) | Cross-role notifications carry an Open link (admins through `sdWorkspaceLink()`); released leads tell every dealership contact; wording. |
+| D2 | Yes. | Exec: "Sold: ask to close" / "Lost: ask to close" on a lead. Dealer Leads → **Ready to close**. |
+| D4 | "The leads that don't belong to Brokers belong to the Platform by default. Not necessarily the Admin, the Platform." | **Not built.** Open question below. |
+| E1 | Yes to both. | Broker Leads → **Ask the dealership** (fixed questions, fixed answers, one open question a lead, one a day; `includes/lead_queries.php`). Dealer Leads → **Broker questions**. New dealer page **Brokers** (`/app/dealer/brokers`): which desks carry the dealership's cars, leads and sales per desk over 90 days. |
+| E2, E3 | Yes to both. | Brokers see the first name of whoever works their lead (never an admin's) and the dealership's usual first-response time. A paid-listing lead goes to the exec who paid for the listing. |
+
+**Things to know**
+- An exec's cars are the ones with their `uploaded_by_exec_id`. Importers set it to the exec who ran the import, so
+  suspending or removing that exec pauses every car of that import. Reinstating brings them back.
+- Seat suspension (Dec 2026 pricing) now pauses the exec's cars too (B3 applies to every exit). `pricing-model.md` said
+  "cars stay on sale"; it has been updated.
+- No new cron lines: the crm_alerts job sends the "car sold: who bought it?" notices, nudge_check the join-request
+  reminders.
+
+**Open: D4.** On a dealership SalesDesk runs with no principal and no exec, a lead still has no one to work it. Sfiso's
+answer says such leads belong to the Platform. To build it, he needs to say which of these he means:
+1. Leads with no broker (a buyer who came straight to SalesDesk, not through a desk) are SalesDesk's: no broker
+   commission, and they are worked by SalesDesk staff. This is about **commission and attribution**.
+2. On dealerships SalesDesk runs, unassigned leads show as "SalesDesk" (the Platform) as owner, and any SalesDesk
+   admin can work them, without one named admin owning them. This is about **who works the lead**.
+

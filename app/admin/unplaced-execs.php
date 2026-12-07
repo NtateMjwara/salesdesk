@@ -101,7 +101,10 @@ ob_start();
         </td>
         <td data-label="Location"><?= htmlspecialchars(implode(', ', array_filter([$x['city'], $x['province']])) ?: '—') ?></td>
         <td data-label="Why unplaced">
-          <?php if ($x['verification_status'] === 'rejected'): ?>
+          <?php if ($x['verification_status'] === 'left'): /* 0057 audit */ ?>
+          Left <?= htmlspecialchars($x['declined_by'] ?? 'a dealership') ?>, or was removed from its team
+          <?php if ($x['rejection_reason']): ?><div class="adm-sub">“<?= htmlspecialchars($x['rejection_reason']) ?>”</div><?php endif; ?>
+          <?php elseif ($x['verification_status'] === 'rejected'): ?>
           Declined by <?= htmlspecialchars($x['declined_by'] ?? 'a dealership') ?>
           <?php if ($x['rejection_reason']): ?><div class="adm-sub">“<?= htmlspecialchars($x['rejection_reason']) ?>”</div><?php endif; ?>
           <?php else: ?>

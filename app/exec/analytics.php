@@ -36,33 +36,44 @@ $validRanges = ['30'=>'30 days','90'=>'90 days','180'=>'6 months','365'=>'12 mon
 if (!isset($validRanges[$range])) $range = '90';
 $since = "DATE_SUB(NOW(), INTERVAL {$range} DAY)";
 
-// ── Summary stats — exec-scoped ───────────────────────────────
+// ── Whose numbers (0057 audit, B1 and F) ──────────────────────
+// Leads: once the CRM is live (0027), the leads assigned to this exec at their dealership, the same scope as their
+// Leads page and dashboard. Before that, leads on the cars they listed there. Cars: the cars they listed at their
+// current dealership (never a dealership they moved on from). One query per figure: no cars × leads join.
+require_once '../../includes/crm.php';
+$crmReady    = sdCrmReady();
+$execUserId  = (int) $_SESSION['user_id'];
+$leadFrom    = $crmReady
+    ? 'FROM leads l WHERE l.dealer_id = ? AND l.assigned_user_id = ?'
+    : 'FROM leads l JOIN cars c ON c.id = l.car_id WHERE l.dealer_id = ? AND c.uploaded_by_exec_id = ?';
+$leadParams  = $crmReady ? [$dealerId, $execUserId] : [$dealerId, $execId];
+$respSql     = $crmReady
+    ? 'TIMESTAMPDIFF(HOUR, l.created_at, l.first_contact_at)'
+    : "CASE WHEN l.status != 'new' AND l.status_updated_at IS NOT NULL THEN TIMESTAMPDIFF(HOUR, l.created_at, l.status_updated_at) END";
+
+// ── Summary stats ─────────────────────────────────────────────
+$carStmt = $pdo->prepare("
+    SELECT COUNT(CASE WHEN c.status = 'active' THEN 1 END) AS active_cars, COUNT(*) AS total_cars
+    FROM cars c WHERE c.uploaded_by_exec_id = ? AND c.dealer_id = ?
+");
+$carStmt->execute([$execId, $dealerId]);
 $summaryStmt = $pdo->prepare("
     SELECT
-        COUNT(DISTINCT CASE WHEN c.status = 'active' THEN c.id END) AS active_cars,
-        COUNT(DISTINCT c.id)                                          AS total_cars,
-        COUNT(DISTINCT CASE WHEN l.created_at >= {$since} THEN l.id END) AS leads_period,
-        COUNT(DISTINCT l.id)                                          AS leads_all_time,
-        COUNT(DISTINCT CASE WHEN l.status = 'closed' AND l.created_at >= {$since}
-                            THEN l.id END)                            AS deals_period,
-        COUNT(DISTINCT CASE WHEN l.status = 'closed' THEN l.id END)  AS deals_all_time,
-        AVG(CASE
-            WHEN l.status != 'new' AND l.status_updated_at IS NOT NULL
-            THEN TIMESTAMPDIFF(HOUR, l.created_at, l.status_updated_at)
-        END) AS avg_response_hours
-    FROM sales_executives se
-    LEFT JOIN cars c ON c.uploaded_by_exec_id = se.id
-    LEFT JOIN leads l ON l.car_id = c.id
-    WHERE se.id = ?
+        COUNT(CASE WHEN l.created_at >= {$since} THEN 1 END)                       AS leads_period,
+        COUNT(*)                                                                    AS leads_all_time,
+        COUNT(CASE WHEN l.status = 'closed' AND l.created_at >= {$since} THEN 1 END) AS deals_period,
+        COUNT(CASE WHEN l.status = 'closed' THEN 1 END)                            AS deals_all_time,
+        AVG({$respSql})                                                             AS avg_response_hours
+    {$leadFrom}
 ");
-$summaryStmt->execute([$execId]);
-$summary = $summaryStmt->fetch();
+$summaryStmt->execute($leadParams);
+$summary = ($carStmt->fetch() ?: []) + ($summaryStmt->fetch() ?: []);
 
 $convRate   = $summary['leads_period'] > 0
     ? round($summary['deals_period'] / $summary['leads_period'] * 100, 1)
     : 0;
-$avgH       = $summary['avg_response_hours'] ? round($summary['avg_response_hours']) : null;
-$avgContact = $avgH ? ($avgH < 24 ? $avgH . 'h' : round($avgH / 24) . ' days') : '—';
+$avgH       = $summary['avg_response_hours'] !== null ? round((float) $summary['avg_response_hours']) : null;
+$avgContact = $avgH !== null ? ($avgH < 24 ? max(1, $avgH) . 'h' : round($avgH / 24) . ' days') : '—';
 
 // ── Monthly volume ─────────────────────────────────────────────
 $monthlyStmt = $pdo->prepare("
@@ -71,44 +82,37 @@ $monthlyStmt = $pdo->prepare("
         DATE_FORMAT(l.created_at, '%b')     AS month_short,
         COUNT(*) AS lead_count,
         SUM(CASE WHEN l.status = 'closed' THEN 1 ELSE 0 END) AS deal_count
-    FROM leads l
-    JOIN cars c ON c.id = l.car_id
-    WHERE c.uploaded_by_exec_id = ?
+    {$leadFrom}
       AND l.created_at >= DATE_SUB(NOW(), INTERVAL 12 MONTH)
     GROUP BY month_key, month_short
     ORDER BY month_key ASC
 ");
-$monthlyStmt->execute([$execId]);
+$monthlyStmt->execute($leadParams);
 $monthlyData = $monthlyStmt->fetchAll();
 
-// ── Top performing cars ────────────────────────────────────────
+// ── Top performing cars (the cars they listed here) ────────────
 $topCarsStmt = $pdo->prepare("
     SELECT c.id, c.make, c.model, c.year, c.price, c.status,
-           COUNT(DISTINCT l.id)  AS total_leads,
-           SUM(CASE WHEN l.status = 'closed' THEN 1 ELSE 0 END) AS deals_closed,
-           COUNT(DISTINCT bi.salesdesk_id) AS broker_count
+           (SELECT COUNT(*) FROM leads l WHERE l.car_id = c.id AND l.created_at >= {$since}) AS total_leads,
+           (SELECT COUNT(*) FROM leads l WHERE l.car_id = c.id AND l.created_at >= {$since} AND l.status = 'closed') AS deals_closed,
+           (SELECT COUNT(DISTINCT bi.salesdesk_id) FROM broker_inventory bi WHERE bi.car_id = c.id) AS broker_count
     FROM cars c
-    LEFT JOIN leads l ON l.car_id = c.id AND l.created_at >= {$since}
-    LEFT JOIN broker_inventory bi ON bi.car_id = c.id
-    WHERE c.uploaded_by_exec_id = ?
-    GROUP BY c.id
+    WHERE c.uploaded_by_exec_id = ? AND c.dealer_id = ?
     ORDER BY total_leads DESC, deals_closed DESC
     LIMIT 6
 ");
-$topCarsStmt->execute([$execId]);
+$topCarsStmt->execute([$execId, $dealerId]);
 $topCars = $topCarsStmt->fetchAll();
 
 // ── Pipeline breakdown ─────────────────────────────────────────
 $pipelineStmt = $pdo->prepare("
     SELECT l.status, COUNT(*) AS cnt
-    FROM leads l
-    JOIN cars c ON c.id = l.car_id
-    WHERE c.uploaded_by_exec_id = ?
+    {$leadFrom}
       AND l.created_at >= {$since}
     GROUP BY l.status
     ORDER BY FIELD(l.status,'new','contacted','test_drive','negotiation','closed','lost')
 ");
-$pipelineStmt->execute([$execId]);
+$pipelineStmt->execute($leadParams);
 $pipelineRows = $pipelineStmt->fetchAll();
 
 $pageTitle = 'Analytics';

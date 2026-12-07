@@ -43,3 +43,12 @@
 .bl-facts dt { color: var(--muted); }
 .bl-facts dd { margin: 0; color: var(--text); font-weight: 500; text-align: right; overflow-wrap: anywhere; }
 .bl-mono { font-family: var(--mono); letter-spacing: .04em; }
+
+/* 0057 audit (E1): questions to the dealership */
+.bl-qa { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 10px; }
+.bl-qa__item { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r-md); font-size: 14px; }
+.bl-qa__q { color: var(--text2); }
+.bl-qa__a { color: var(--text); }
+.bl-qa__a--wait { color: var(--muted); }
+.bl-ask { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; margin: 0 0 8px; }
+.bl-ask .ui-field__label { grid-column: 1 / -1; }

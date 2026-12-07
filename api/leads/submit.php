@@ -197,6 +197,7 @@ try {
                 bp.last_name            AS broker_last,
                 se.user_id              AS exec_user_id,
                 se.verification_status  AS exec_verification,
+                se.dealer_id            AS exec_dealer_id,
                 eu.email                AS exec_email,
                 ep.first_name           AS exec_first,
                 " . sdLeadOrgSubquery('sd', 'd') . " AS organization_id   -- 0020: the dealership network, only if the broker is a verified member
@@ -242,6 +243,7 @@ try {
                 bp.last_name            AS broker_last,
                 se.user_id              AS exec_user_id,
                 se.verification_status  AS exec_verification,
+                se.dealer_id            AS exec_dealer_id,
                 eu.email                AS exec_email,
                 ep.first_name           AS exec_first,
                 " . sdLeadOrgSubquery('sd', 'd') . " AS organization_id   -- 0020: the dealership network, only if the broker is a verified member
@@ -297,6 +299,7 @@ try {
                 NULL                    AS broker_last,
                 se.user_id              AS exec_user_id,
                 se.verification_status  AS exec_verification,
+                se.dealer_id            AS exec_dealer_id,
                 eu.email                AS exec_email,
                 ep.first_name           AS exec_first,
                 NULL                    AS organization_id
@@ -492,7 +495,7 @@ try {
             $track['broker_id'],
             'New lead: ' . $track['year'] . ' ' . $track['make'] . ' ' . $track['model'],
             sdBuyerFirstName($buyerName) . ' is interested via your SalesDesk. The dealership will contact them.',   // 0027: status only
-            json_encode(['lead_id' => $leadId, 'car_id' => $track['car_id']]),
+            json_encode(['lead_id' => $leadId, 'car_id' => $track['car_id'], 'link' => '/app/broker/leads?id=' . $leadId]),   // 0057 audit (D1)
         ]);
     }
 
@@ -500,6 +503,11 @@ try {
     // 0012: getDealerContacts() returns the principal, or — for an
     // admin-managed dealership with no principal — its managing admins.
     $dealerContacts = getDealerContacts((int) $track['dealer_id']);
+    require_once __DIR__ . '/../../includes/dealer_context.php';
+    // 0057 audit (D1): straight to the lead; a managing admin opens the dealership's workspace first.
+    $dealerLeadLink = static fn(array $ct): string => !empty($ct['is_admin'])
+        ? sdWorkspaceLink((int) $track['dealer_id'], '/app/dealer/leads?id=' . $leadId)
+        : '/app/dealer/leads?id=' . $leadId;
     $dealerNotify   = $pdo->prepare("
         INSERT INTO notifications (user_id, type, title, body, meta, created_at)
         VALUES (?, 'new_lead', ?, ?, ?, NOW())
@@ -510,7 +518,7 @@ try {
             'New lead on ' . $track['year'] . ' ' . $track['make'] . ' ' . $track['model']
                 . ($contact['is_admin'] ? ' (' . $track['dealer_name'] . ')' : ''),
             $buyerName . ' submitted an enquiry.',
-            json_encode(['lead_id' => $leadId, 'car_id' => $track['car_id'], 'dealer_id' => (int) $track['dealer_id']]),
+            json_encode(['lead_id' => $leadId, 'car_id' => $track['car_id'], 'dealer_id' => (int) $track['dealer_id'], 'link' => $dealerLeadLink($contact)]),
         ]);
     }
 
@@ -543,7 +551,7 @@ try {
             $track['broker_email'] ?? '',
             trim(($track['broker_first'] ?? '') . ' ' . ($track['broker_last'] ?? '')),
             'broker',
-            ['buyer_phone' => null] + $leadEmailContext   // 0027: brokers never get the buyer's number
+            ['buyer_phone' => null, 'link' => '/app/broker/leads?id=' . $leadId] + $leadEmailContext   // 0027: brokers never get the buyer's number
         );
     } else {
         sendNewLeadEmail(
@@ -561,24 +569,31 @@ try {
             $contact['email'],
             $contact['first_name'] ?? '',
             'dealer',
-            $leadEmailContext
+            ['link' => $dealerLeadLink($contact)] + $leadEmailContext
         );
     }
 
-    // Sales exec — only when the car was uploaded by a verified exec.
-    // Mirrors the verification gate used elsewhere (e.g. exec_guard.php),
-    // so an unverified/suspended/rejected exec never gets emailed leads
-    // for a car still attributed to them.
-    if (
-        !empty($track['uploaded_by_exec_id'])
+    // Sales exec: whoever works the lead (0057 audit, B5). With the CRM that's the assignee sdCrmOnNewLead() chose
+    // (a verified exec of this dealership); before it, the verified exec who listed the car, if they're still at this
+    // dealership. An exec who moved on never gets their old dealership's buyers.
+    $execMail = null;
+    if ($assigneeId !== null) {
+        $em = $pdo->prepare("SELECT u.email, p.first_name FROM users u LEFT JOIN profiles p ON p.user_id = u.id WHERE u.id = ? AND u.role = 'sales_exec'");
+        $em->execute([$assigneeId]);
+        $execMail = $em->fetch() ?: null;
+    } elseif (!sdCrmReady()
+        && !empty($track['uploaded_by_exec_id'])
         && ($track['exec_verification'] ?? null) === 'verified'
-        && !empty($track['exec_email'])
-    ) {
+        && (int) ($track['exec_dealer_id'] ?? 0) === (int) $track['dealer_id']
+        && !empty($track['exec_email'])) {
+        $execMail = ['email' => $track['exec_email'], 'first_name' => $track['exec_first'] ?? ''];
+    }
+    if ($execMail) {
         sendNewLeadEmail(
-            $track['exec_email'],
-            $track['exec_first'] ?? '',
+            (string) $execMail['email'],
+            (string) ($execMail['first_name'] ?? ''),
             'sales_exec',
-            $leadEmailContext
+            ['link' => '/app/exec/leads?id=' . $leadId] + $leadEmailContext
         );
     }
 

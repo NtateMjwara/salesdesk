@@ -205,7 +205,7 @@ each other.
 | 2 ✓ | Dealer plans: included credit lands at each renewal; credits shown instead of Rand (ledger stays in cents); top-up fee by plan; exec seats with last-in-first-out suspension and restore, open leads to the dealer principal; credit frozen on Free; one dealership per account; Enterprise invoices move to auto-debit | 0052 | 1 |
 | 3 ✓ | Broker tiers: unique desk visitors (90 days, no bots, not the broker's own visits); monthly re-check on the 1st, promotion the night a broker qualifies, demotion after two missed checks; admin override with reason; the tier replaces the reach badges | 0053 | 1 |
 | 4 ✓ | Verified leads: the enquiry goes through as today; a buyer who gave an email confirms it with a code or link; leads linked to the broker's own phone, email or device don't count | 0054 | — |
-| 5 | Paid listings: Silver = fixed R0.50, can't refuse, up to 25,000, no dealership limit; Gold = accepts each, own price R0.50–R5, up to 100,000, listed first; Bronze none; no 10% cut on periods paid after go-live | 0055 | 2, 3 |
+| 5 ✓ | Paid listings: Silver = fixed R0.50, can't refuse, up to 25,000, no dealership limit; Gold = accepts each, own price R0.50–R5, up to 100,000, listed first; Bronze none; no 10% cut on periods paid after go-live | 0055 | 2, 3 |
 | 6 | Retire networks and VIP perks: menus, pages, limits, emails and lead code; the organisation stays as the business account; network-only cars open to every broker; past records kept | 0056 | — |
 | 7 | Public pages and copy: /pricing, broker and dealer how-it-works and FAQs, earnings calculator, "We earn when you earn", hero toast R0.50, portal Plan pages | — | 1 (built alongside 2–6) |
 | 8 | Go-live: R99 test account to Bronze, Business Pro → Pro, Enterprise → Elite; sweep in each state and role; Sfiso ticks the switch | — | 1–7 |
@@ -301,7 +301,7 @@ code, before and after 0052).
 4. **Top-ups are in whole credits** once live (multiples of R0.50; the smallest is still R100 = 200 credits). People
    still type the amount in Rand; exec monthly spending limits are also still set in Rand.
 5. **Switching the new pricing off again brings paused execs back** (the next daily job), so the switch can be undone.
-6. Running paid listings when a dealer drops to Free are handled with paid listings (phase 5).
+6. Running paid listings when a dealer drops to Free are handled with paid listings (built in phase 5: they run to the end of their 30 days and don't renew).
 
 ## Phase 3 as built (7 Dec 2026, 0053)
 
@@ -363,7 +363,7 @@ as today. Unique desk visitors are counted from the day 0053 runs, so brokers ha
    audit doesn't apply; two missed monthly checks do).
 7. **Until verified leads (phase 4), every desk lead counts.**
 8. **Once live, the tier is the broker's plan** (comped). Brokers still paying R99 / R199 online are moved at go-live.
-9. What happens to running paid listings when a broker moves down is built with paid listings (phase 5).
+9. What happens to running paid listings when a broker moves down is built with paid listings (built in phase 5: see "Phase 5 as built").
 
 ## Phase 4 as built (7 Dec 2026, 0054)
 
@@ -399,7 +399,7 @@ preview in Admin → Broker tiers already counts confirmed leads only.
   resend limits; another browser's code refused; the email link page (opening it confirms nothing, pressing Confirm
   does, a second visit says it was used); tier counts (one per inbox, own leads excluded); switch off and on.
 
-### Choices made while building (Sfiso to confirm)
+### Choices made while building (confirmed by Sfiso, 7 Dec 2026)
 
 1. **Buyers confirm from the day 0054 runs**, before go-live, so confirmed leads build up. Leads from before 0054
    were never confirmed, so they don't count towards tiers. (The alternative: count pre-0054 desk leads not linked
@@ -414,3 +414,52 @@ preview in Admin → Broker tiers already counts confirmed leads only.
    email or phone.
 7. **WhatsApp enquiries count only when the buyer also gave an email** (the email field is on the same form). A buyer
    who leaves it empty is never asked, as agreed.
+
+## Phase 5 as built (7 Dec 2026, 0055)
+
+Paid listings now follow the broker's tier once "New pricing live" is ticked. Before that, paid listings work exactly
+as they did (Pro / Elite, R0.50–R50, 10% fee). Code: `includes/pushes.php`, `includes/push_earnings.php`; screens:
+Paid listings for dealers, execs and brokers, broker Earnings, Admin → Payouts.
+
+- **Who takes what.** The tier is the broker's plan (phase 3 puts them on it), so the plan settings from phase 1 do
+  the work: Silver takes listings at a fixed R0.50 (1 credit) per car per 30 days, straight onto the desk, up to
+  25 000 cars; Gold sets a price from R0.50 to R5 (1 to 10 credits) and accepts each one, up to 100 000 cars; Bronze
+  takes none and isn't shown to dealers. No dealership limit on either.
+- **Gold first.** Dealers see Gold desks first, then the rest by unique visitors and leads (90 days). The "Plan" filter
+  goes; the "Tier" filter stays (it showed no desks once live before this fix).
+- **Credits for dealers.** Dealers and execs see prices, totals and what they can spend in credits ("4 credits"
+  for a R2 desk); car prices stay in Rand. Brokers see Rand (what they earn).
+- **No 10% fee.** A 30-day period paid after go-live earns the broker the full price. Periods paid before go-live keep
+  the fee they were paid with. Payout emails leave the fee line out when there's none.
+- **Gold's maximum R5.** A Gold broker can set at most R5. A price saved before go-live above R5 is used as R5 for new
+  listings.
+- **Each listing records the terms it runs under** (`car_pushes.placed_tier`, 0055): Silver or Gold, when it's placed
+  and each time it renews.
+- **Moving down.** When a broker moves below those terms (Gold → Silver, or to Bronze), their listings stay on the desk
+  to the end of the 30 days already paid and don't renew. Listings still waiting for a Gold broker's answer are
+  cancelled within the hour (or when they try to accept) and the dealer's credit returned. If the broker moves back up
+  before the 30 days end, renewal carries on as before. Both sides see "Won't renew" with the reason and end date.
+- **Dealer drops to Free.** The same: running listings finish their 30 days and don't renew; waiting ones are cancelled
+  and the credit returned (to the frozen balance). The Free dealership still sees its running listings, read-only, with
+  a note, until they end.
+- **The hourly job** (`cron/pushes-hourly.php`) does the cancelling and the ending, and its log line counts listings
+  released because a broker moved down or a dealership's plan changed.
+
+Tested locally: 0055 run twice; every paid listings page (dealer, exec, both brokers, earnings, Admin → Payouts)
+identical to the old code with the switch off, before and after 0055; with the switch on, before and after 0055:
+prices, Gold-first order, Silver straight on / Gold accept, no fee on new periods, a R10 listing from before go-live
+renewing at R5, Gold → Silver, Silver → Bronze and dealer → Free, moving back up.
+
+### Choices made while building (Sfiso to confirm)
+
+1. **Listings placed before go-live carry on under the desk's terms at their next renewal**: on a Silver desk at R0.50,
+   on a Gold desk at their own price up to R5 (a R10 listing renews at R5). Both sides see "Renews at" beforehand.
+   (The alternative: end every listing placed before go-live at its next renewal, so dealers place them again.)
+2. **On Gold → Silver, every Gold listing stops renewing**, even one priced at R0.50. Dealers can place it again on
+   the Silver terms once it ends. (The alternative: listings at exactly R0.50 carry on.)
+3. **A broker who moves back up before the 30 days end** keeps the listings renewing, without anyone doing anything.
+4. **A Silver listing on a desk that moves up to Gold keeps renewing at R0.50**, never at the Gold price, so no dealer
+   pays more without choosing to.
+5. **Waiting listings are cancelled within the hour** of a broker leaving Gold or a dealer dropping to Free, with the
+   credit returned, rather than left to lapse after 3 days.
+6. **Public pages (/pricing, the broker how-it-works page and its FAQ) still say 10%** until phase 7 rewrites them.

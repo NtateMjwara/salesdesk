@@ -689,7 +689,8 @@ ob_start();
      0042: Push fee payouts (monthly)
      ══════════════════════════════════ -->
 <h2 class="ui-section-title" id="push">Listing fee payouts <span class="adm-count"><?= count($pushScheduled) ?></span></h2>
-<p class="adm-sub adm-gap">Brokers earn each listing fee less SalesDesk’s <?= SD_PUSH_FEE_PCT ?>% fee. On the 1st of each month every broker
+<p class="adm-sub adm-gap"><?= sdPushFeePct() > 0 ? 'Brokers earn each listing fee less SalesDesk’s ' . sdPushFeePct() . '% fee.'
+    : 'Brokers keep the full listing fee for periods paid since the new pricing went live (earlier periods carry the ' . SD_PUSH_FEE_PCT . '% fee).' ?> On the 1st of each month every broker
   with <?= htmlspecialchars(sdPushMoney(SD_PUSH_PAYOUT_MIN_CENTS)) ?> or more earned by the end of last month gets one payout here; less carries
   over. Pay it with Stitch, or by EFT into the account shown. Nobody can pay a payout to themselves or one that includes cars they pushed.</p>
 <div class="ui-stats">

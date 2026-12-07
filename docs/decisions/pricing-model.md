@@ -56,6 +56,13 @@ minimum time on Salesdesk. (An earlier draft listed "Time on Salesdesk" as a rou
 Sfiso's view: follower numbers don't necessarily equal outcomes, so desk visitors and leads are the main way to
 qualify. Review the numbers after three months of real data.
 
+**Visitors and leads take precedence over followers** (Sfiso, 7 Dec 2026). Followers can promote a broker, but
+staying in the tier needs results: at the 90-day audit, a broker who reached Silver or Gold on followers must show
+that tier's unique visitors or leads over those 90 days, or is demoted to the tier their visitors and leads support.
+Example: 100,000 followers → Gold; 90 days later, without 5,000+ unique visitors or 50+ leads, they drop. (Claude's
+reading, to confirm in phase 3: the audit is 90 days after a follower-based promotion; a broker demoted at it can't
+go straight back up on followers alone, only on visitors or leads.)
+
 Why these levels: Silver brokers can't refuse paid listings, so dealers need to know a Silver desk has a real
 audience. Gold brokers set their own price and are listed first, so Gold must be clearly earned.
 
@@ -209,18 +216,12 @@ Phase 9 doesn't block go-live.
 
 - Lead codes by email. Networks and VIP perks retired (above). Gold's maximum price R5. Silver's 50-dealership limit
   dropped, 25,000 cap kept. Enterprise moves to auto-debit.
-- **Verified followers stay a route**, with no time rule (Sfiso: "without leads, they will get downgraded anyway").
-  Note from Claude: as the rule stands, followers alone keep a broker qualified each month, so a broker with enough
-  verified followers keeps the tier without leads until a re-check finds fewer followers. If followers should stop
-  counting without leads, that's an extra rule to add in phase 3.
+- **Verified followers stay a route**, with no time rule, but visitors and leads take precedence: see the 90-day
+  audit under "Qualifying for Silver and Gold".
+- **Bronze keeps the short buyer demand report** (top 3 groups); Silver and Gold get the full report.
 - **A buyer's enquiry goes through as it does now.** A buyer who gave an email confirms it; only confirmed leads count
   towards tiers. Email stays optional.
 - **Network-only cars open to every broker** when networks are retired (dealers told beforehand).
-
-## Open questions for Sfiso
-
-1. Full buyer demand report by tier: Bronze top 3 groups, Silver and Gold the full report (as on today's Free and
-   paid plans) is what 0051 sets; change it in Admin → Plans if every tier should get the full report.
 
 ## Phase 1 as built (7 Dec 2026, 0051)
 

@@ -72,7 +72,7 @@ ob_start();
 <?php else: ?>
 
 <div class="ui-stats">
-  <?= sdUiStat((string) count($awaiting), 'Invoices waiting', $awaiting ? sdCreditMoney(array_sum(array_map('intval', array_column($awaiting, 'amount_cents')))) . ' by EFT' : 'None', null, $awaiting ? 'amber' : '') ?>
+  <?= sdUiStat((string) count($awaiting), 'Invoices waiting', $awaiting ? sdCreditMoney(array_sum(array_map('sdCreditTopupTotal', $awaiting))) . ' to collect' : 'None', null, $awaiting ? 'amber' : '') ?>
   <?= sdUiStat(sdCreditMoney($totPaid), 'Bought credit held', 'Owed in paid listings to brokers', null, 'blue') ?>
   <?= sdUiStat(sdCreditMoney($totPromo), 'Promotional credit', 'Paid by SalesDesk when spent') ?>
   <?= sdUiStat(sdCreditMoney($totHeld), 'Set aside', 'Paid listings waiting for a broker') ?>
@@ -85,7 +85,10 @@ ob_start();
   <?php else: foreach ($awaiting as $t):
     $overdue = strtotime((string) $t['due_at']) < time(); ?>
   <section class="ui-card credit-pay" aria-label="<?= htmlspecialchars($t['invoice_number']) ?>">
-    <h3 class="ui-card__title"><?= htmlspecialchars($t['invoice_number']) ?> · <?= htmlspecialchars(sdCreditMoney((int) $t['amount_cents'])) ?></h3>
+    <h3 class="ui-card__title"><?= htmlspecialchars($t['invoice_number']) ?> · <?= htmlspecialchars(sdCreditMoney(sdCreditTopupTotal($t))) ?></h3>
+    <?php if ((int) ($t['fee_cents'] ?? 0) > 0): /* new pricing (0052) */ ?>
+    <p class="credit-fine"><?= htmlspecialchars(sdCreditMoney((int) $t['amount_cents'])) ?> credit (<?= htmlspecialchars(sdCreditsText((int) $t['amount_cents'])) ?>) + <?= htmlspecialchars(sdCreditMoney((int) $t['fee_cents'])) ?> top-up fee (<?= (int) $t['fee_pct'] ?>%). Only the credit is added when it’s paid.</p>
+    <?php endif; ?>
     <p class="credit-fine"><?= htmlspecialchars($t['billed_to']) ?> (<?= $t['owner_type'] === 'organization' ? 'business' : 'exec' ?>)
       · asked <?= htmlspecialchars(date('j M', strtotime((string) $t['requested_at']))) ?>
       · due <?= htmlspecialchars(date('j M Y', strtotime((string) $t['due_at']))) ?><?= $overdue ? ' (overdue)' : '' ?>
@@ -113,8 +116,8 @@ foreach ($orgs as $id => $n) { $orgOpts .= '<option value="' . $id . '">' . html
 <?= sdUiCard('Award *promotional credit*',
     '<form method="post" action="' . $self . '" class="credit-promo">'
     . '<input type="hidden" name="csrf_token" value="' . htmlspecialchars($csrf) . '"><input type="hidden" name="action" value="promo">'
-    . sdUiField('Give it to', '<select class="ui-input" id="cpTarget" name="target"><option value="organization">A business (Business Pro or Enterprise)</option><option value="exec">A sales exec</option></select>', 'cpTarget')
-    . sdUiField('Business', '<select class="ui-input" id="cpOrg" name="org_id">' . $orgOpts . '</select>', 'cpOrg', $orgs ? 'Only businesses that can place paid listings are listed.' : 'No business is on Business Pro or Enterprise yet.')
+    . sdUiField('Give it to', '<select class="ui-input" id="cpTarget" name="target"><option value="organization">A business (' . htmlspecialchars(str_replace(' and ', ' or ', sdCreditPushPlansText())) . ')</option><option value="exec">A sales exec</option></select>', 'cpTarget')
+    . sdUiField('Business', '<select class="ui-input" id="cpOrg" name="org_id">' . $orgOpts . '</select>', 'cpOrg', $orgs ? 'Only businesses that can place paid listings are listed.' : 'No business is on ' . str_replace(' and ', ' or ', sdCreditPushPlansText()) . ' yet.')
     . sdUiField('Or the exec’s email', '<input class="ui-input" id="cpExec" name="exec_email" type="email" maxlength="190" placeholder="exec@dealership.co.za">', 'cpExec', 'Used when “A sales exec” is chosen.')
     . sdUiField('Amount (rand)', '<input class="ui-input" id="cpAmount" name="amount" inputmode="decimal" required maxlength="10" placeholder="100">', 'cpAmount', 'Up to ' . sdCreditMoney(SD_CREDIT_MAX_PROMO_CENTS) . ' at a time. Spent before bought credit; never refunded.')
     . sdUiField('Reason', '<input class="ui-input" id="cpReason" name="reason" required maxlength="200" placeholder="e.g. Launch pilot">', 'cpReason', 'They see it on their statement; it’s in the audit log.')

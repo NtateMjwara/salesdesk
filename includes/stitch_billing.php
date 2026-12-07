@@ -310,6 +310,8 @@ function sdStitchSubPaid(array $sub, ?array $checkout, ?int $amount, string $pay
     if ($sub['status'] === 'past_due') {
         sdBillingNotify((string) $sub['account_type'], (int) $sub['account_id'], 'Payment received', 'Thanks. Your plan is up to date again.');
     }
+    require_once __DIR__ . '/plan_credit.php';   // 0052: the new period's included listing credit
+    sdPlanCreditGrantQuietly((string) $sub['account_type'], (int) $sub['account_id']);
     sdStitchBillingEvent($sub, $checkout, 'COMPLETE', $amount ?? $want, 'renewed', $paymentId);
     return 'renewed';
 }

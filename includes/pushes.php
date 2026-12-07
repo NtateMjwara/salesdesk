@@ -235,7 +235,7 @@ function sdPushPreview(array $ctx, array $deskIds, array $carIds): array
         return $out;
     }
     if (!sdCreditOrgCanPush($ctx['org_id'])) {
-        $out['message'] = 'Placing paid listings on brokers comes with Business Pro and Enterprise.';
+        $out['message'] = 'Placing paid listings on brokers comes with ' . sdCreditPushPlansText() . '.';
         return $out;
     }
     $deskIds = array_values(array_unique(array_filter(array_map('intval', $deskIds))));

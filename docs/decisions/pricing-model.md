@@ -201,7 +201,7 @@ each other.
 | --- | --- | --- | --- |
 | 0 | Record decisions in this doc | — | — |
 | 1 ✓ | Plan catalogue and settings: Bronze / Silver / Gold (free); dealer Free / Pro / Elite (Enterprise becomes Elite); retire broker Pro R99 and Elite R199; settings for exec seats, included credit, top-up fee and tier thresholds; a list of business accounts holding more than one dealership | 0051 | — |
-| 2 | Dealer plans: included credit lands at each renewal; credits shown instead of Rand (ledger stays in cents); top-up fee by plan; exec seats with last-in-first-out suspension and restore, open leads to the dealer principal; credit frozen on Free; one dealership per account; Enterprise invoices move to auto-debit | 0052 | 1 |
+| 2 ✓ | Dealer plans: included credit lands at each renewal; credits shown instead of Rand (ledger stays in cents); top-up fee by plan; exec seats with last-in-first-out suspension and restore, open leads to the dealer principal; credit frozen on Free; one dealership per account; Enterprise invoices move to auto-debit | 0052 | 1 |
 | 3 | Broker tiers: unique desk visitors (90 days, no bots, not the broker's own visits); monthly re-check on the 1st, promotion the night a broker qualifies, demotion after two missed checks; admin override with reason; the tier replaces the reach badges | 0053 | 1 |
 | 4 | Verified leads: the enquiry goes through as today; a buyer who gave an email confirms it with a code or link; leads linked to the broker's own phone, email or device don't count | 0054 | — |
 | 5 | Paid listings: Silver = fixed R0.50, can't refuse, up to 25,000, no dealership limit; Gold = accepts each, own price R0.50–R5, up to 100,000, listed first; Bronze none; no 10% cut on periods paid after go-live | 0055 | 2, 3 |
@@ -257,3 +257,48 @@ outside Admin → Plans until the go-live phase.
   test data for each case) on desktop and phone; every guard refused as expected; /pricing, both how-it-works pages,
   the broker and dealer Plan pages and the admin user page render identically before and after 0051, with the old and
   new code.
+
+## Phase 2 as built (7 Dec 2026, 0052)
+
+Nothing changes for brokers or dealers until the new pricing goes live: every rule below checks `sdNewPricingLive()`.
+Before that, top-ups, the Team page and the credit pages work exactly as today (checked page by page against the old
+code, before and after 0052).
+
+- **Migration** `db/0052_pricing_dealer_plans.sql`: table `plan_credit_grants` (one row per business per paid period),
+  ledger kind `plan`, `credit_topups.fee_cents` / `fee_pct`, `sales_executives.seat_suspended_at`.
+- **Included credit** (`includes/plan_credit.php`): Pro 3 000 credits (R1 500), Elite 5 000 (R2 500), from the plan
+  setting `included_credits`. It lands when a plan payment is recorded (Stitch and PayFast renewals, a plan change in
+  admin) and the daily billing job catches any it missed. It's bought credit: no expiry, no refund. Statement line
+  "Included with your plan"; audited `credit.plan_credit_added`; the business is notified.
+- **Top-up fee** (`includes/credit.php`): the invoice shows the credit and the plan's fee on separate lines (Pro 20%,
+  Elite 10%, from `topup_fee_pct`) and the total; online payment charges the total; only the credit is added when it's
+  paid. An exec pays their dealership's plan's rate.
+- **Credits instead of Rand** on the dealer and exec credit pages (balances, statement, set aside), 1 credit = R0.50.
+  Invoices, amounts to pay and Admin → Listing credit stay in Rand. The ledger stays in cents.
+- **Credit frozen on Free:** spending already needs a plan with paid listings; the credit page now says the balance is
+  kept and works again on Pro or Elite. Top-ups are refused on Free.
+- **Exec seats** (`includes/exec_seats.php`): Free 1, Pro 15, Elite 30 (`max_execs`). Approving, reinstating or
+  accepting a placement needs a free seat (Team page, admin review, exec invitations). Over the limit, the newest
+  verified execs are paused (last in, first out): their open leads go back to Unassigned for the dealer principal, they
+  see "Access suspended" with the reason, and they and the principal are notified. When seats free up they come back in
+  joining order. An exec a person suspended is never brought back automatically. Runs on every plan or limit change
+  and in the daily billing job. The Team page header shows "2 of 15 exec seats in use".
+- **One dealership per business account:** a business plan's Dealerships setting and a custom limit can only be 1
+  once live. Accounts with more are on the go-live checklist (phase 1) and have to be split first.
+- **Elite on auto-debit:** Elite is sold like Pro (Stitch card subscription), never invoiced. Moving today's
+  Enterprise accounts onto it is part of go-live (phase 8), and needs Stitch's recurring payments switched on
+  (`STITCH_SUBSCRIPTIONS`).
+- Wording: "Business Pro and Enterprise" becomes "Pro and Elite" once live (credit pages, paid listings, admin).
+
+### Choices made while building (Sfiso to confirm)
+
+1. **A comped (free) plan gets no included credit.** Give promotional credit instead when it's wanted.
+2. **Included credit follows a payment made after go-live.** It lands once per payment: a renewal, or the plan being
+   started. Moving a plan's paid-until date by hand in admin adds nothing. An admin-set paid plan with no end date gets
+   it once, when it starts.
+3. **A paused exec's cars stay on sale.** They're the dealership's cars; only the exec's access and open leads change.
+4. **Top-ups are in whole credits** once live (multiples of R0.50; the smallest is still R100 = 200 credits). People
+   still type the amount in Rand; exec monthly spending limits are also still set in Rand.
+5. **Switching the new pricing off again brings paused execs back** (the next daily job), so the switch can be undone.
+6. Running paid listings when a dealer drops to Free are handled with paid listings (phase 5).
+

@@ -385,6 +385,13 @@ function adminReviewSalesExec(int $adminId, int $execId, string $action, string 
     if (!isset($allowed[$action]) || !in_array($prev, $allowed[$action], true)) {
         return [false, "Can't {$action} an application that is {$prev}."];
     }
+    if (in_array($action, ['approve', 'reinstate'], true)) {   // 0052 (new pricing): needs a free exec seat
+        require_once __DIR__ . '/exec_seats.php';
+        if ($seatErr = sdExecSeatGuard((int) $exec['dealer_id'], $execId)) {
+            return [false, $seatErr];
+        }
+        sdExecSeatClear($execId);
+    }
 
     switch ($action) {
         case 'approve':

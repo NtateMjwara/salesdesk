@@ -27,6 +27,7 @@ require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/functions.php';
 require_once __DIR__ . '/entitlements.php';
 require_once __DIR__ . '/business.php';
+require_once __DIR__ . '/pricing_model.php';   // new pricing (0051+): credits display, top-up fees
 
 const SD_CREDIT_MIN_TOPUP_CENTS = 10000;       // R100
 const SD_CREDIT_MAX_TOPUP_CENTS = 100000000;   // R1 000 000 per top-up (a guard against typos)
@@ -183,6 +184,7 @@ function sdCreditLedgerLabel(array $row): string
     return match ($row['kind']) {
         'topup'   => 'Top-up' . ($row['invoice_number'] ? ' ' . $row['invoice_number'] : ''),
         'promo'   => 'Promotional credit',
+        'plan'    => 'Included with your plan',   // 0052
         'hold'    => 'Set aside: paid listing pending',
         'release' => 'Returned: not accepted',
         'charge'  => (int) $row['paid_delta'] + (int) $row['promo_delta'] === 0 ? 'Paid listing accepted' : 'Paid listing on a desk',
@@ -208,6 +210,66 @@ function sdCreditTopup(int $id): ?array
     return $st->fetch() ?: null;
 }
 
+// ── New pricing (0052): credits and the top-up fee ──────────
+
+/** Has 0052 added the top-up fee columns? */
+function sdCreditFeeReady(): bool
+{
+    static $ready = null;
+    if ($ready === null) {
+        try {
+            $ready = sdCreditReady() && sdSchemaHas('credit_topups', 'fee_cents');
+        } catch (Throwable) {
+            $ready = false;
+        }
+    }
+    return $ready;
+}
+
+/**
+ * An amount of listing credit as people see it: "3 000 credits" once the new pricing is live (1 credit = R0.50),
+ * "R1 500" before.
+ */
+function sdCreditAmount(int $cents): string
+{
+    return sdNewPricingLive() ? sdCreditsText($cents) : sdCreditMoney($cents);
+}
+
+/**
+ * The top-up fee rate (%) on this owner's plan: Pro 20%, Elite 10% (the plan setting topup_fee_pct). 0 until the new
+ * pricing is live. An exec pays their dealership's business plan's rate.
+ */
+function sdCreditTopupFeePct(string $type, int $ownerId): int
+{
+    if (!sdNewPricingLive() || !sdCreditFeeReady() || !sdPlansReady()) {
+        return 0;
+    }
+    $orgId = $type === 'organization' ? $ownerId : (sdCreditExecContext($ownerId)['org_id'] ?? null);
+    if (!$orgId) {
+        return 0;
+    }
+    $pct = entitlement('organization', (int) $orgId, 'topup_fee_pct');
+    return $pct === null ? 0 : max(0, min(100, (int) $pct));
+}
+
+/** The fee on a top-up of $cents at $pct, rounded to the cent. */
+function sdCreditTopupFeeCents(int $cents, int $pct): int
+{
+    return $pct > 0 ? (int) round($cents * $pct / 100) : 0;
+}
+
+/** The business plans that include paid listings, as people see them. */
+function sdCreditPushPlansText(): string
+{
+    return sdNewPricingLive() ? 'Pro and Elite' : 'Business Pro and Enterprise';
+}
+
+/** What a top-up invoice asks for: the credit bought plus the plan's top-up fee. */
+function sdCreditTopupTotal(array $t): int
+{
+    return (int) $t['amount_cents'] + (int) ($t['fee_cents'] ?? 0);
+}
+
 function sdCreditTopups(int $accountId, int $limit = 24): array
 {
     if (!sdCreditReady()) {
@@ -231,11 +293,14 @@ function sdCreditRequestTopup(string $type, int $ownerId, string $amount, int $u
         return [false, 'Paid listings aren’t live yet, so credit can’t be bought yet.', null];
     }
     if (!sdCreditOwnerCanPush($type, $ownerId)) {
-        return [false, 'Placing paid listings on brokers comes with Business Pro and Enterprise.', null];
+        return [false, 'Placing paid listings on brokers comes with ' . sdCreditPushPlansText() . '.', null];
     }
     $cents = sdCreditParseRand($amount);
     if ($cents === null || $cents < SD_CREDIT_MIN_TOPUP_CENTS) {
         return [false, 'The smallest top-up is ' . sdCreditMoney(SD_CREDIT_MIN_TOPUP_CENTS) . '.', null];
+    }
+    if (sdNewPricingLive() && $cents % SD_CREDIT_UNIT_CENTS !== 0) {   // 0052: credit is bought in whole credits
+        return [false, 'Top up in whole credits: 1 credit is R0.50, so the amount must be a multiple of 50c (for example R500 for 1 000 credits).', null];
     }
     if ($cents > SD_CREDIT_MAX_TOPUP_CENTS) {
         return [false, 'That’s more than one top-up allows. Please split it, or contact SalesDesk.', null];
@@ -243,15 +308,30 @@ function sdCreditRequestTopup(string $type, int $ownerId, string $amount, int $u
     $acct = sdCreditAccount($type, $ownerId, true);
     $pdo  = Database::getInstance();
     $name = sdCreditOwnerName($type, $ownerId);
-    $pdo->prepare("INSERT INTO credit_topups (account_id, billed_to, amount_cents, status, requested_by, requested_at, due_at)
-                   VALUES (?, ?, ?, 'awaiting', ?, NOW(), NOW() + INTERVAL " . SD_CREDIT_TOPUP_DUE_DAYS . " DAY)")
-        ->execute([(int) $acct['id'], mb_substr($name, 0, 190), $cents, $userId]);
+    // New pricing: the plan's top-up fee goes on the invoice, on top of the credit bought (0052).
+    $pct  = sdCreditTopupFeePct($type, $ownerId);
+    $fee  = sdCreditTopupFeeCents($cents, $pct);
+    if (sdCreditFeeReady()) {
+        $pdo->prepare("INSERT INTO credit_topups (account_id, billed_to, amount_cents, fee_cents, fee_pct, status, requested_by, requested_at, due_at)
+                       VALUES (?, ?, ?, ?, ?, 'awaiting', ?, NOW(), NOW() + INTERVAL " . SD_CREDIT_TOPUP_DUE_DAYS . " DAY)")
+            ->execute([(int) $acct['id'], mb_substr($name, 0, 190), $cents, $fee, $pct, $userId]);
+    } else {
+        $pdo->prepare("INSERT INTO credit_topups (account_id, billed_to, amount_cents, status, requested_by, requested_at, due_at)
+                       VALUES (?, ?, ?, 'awaiting', ?, NOW(), NOW() + INTERVAL " . SD_CREDIT_TOPUP_DUE_DAYS . " DAY)")
+            ->execute([(int) $acct['id'], mb_substr($name, 0, 190), $cents, $userId]);
+    }
     $id = (int) $pdo->lastInsertId();
     $pdo->prepare("UPDATE credit_topups SET invoice_number = ? WHERE id = ?")->execute([sdCreditTopupNumber($id), $id]);
-    writeAuditLog('credit.topup_requested', $type === 'organization' ? 'organization' : 'user', $ownerId, null,
-        ['invoice' => sdCreditTopupNumber($id), 'amount_cents' => $cents], $userId);
+    $audit = ['invoice' => sdCreditTopupNumber($id), 'amount_cents' => $cents];
+    if ($fee > 0) {
+        $audit += ['fee_cents' => $fee, 'fee_pct' => $pct];
+    }
+    writeAuditLog('credit.topup_requested', $type === 'organization' ? 'organization' : 'user', $ownerId, null, $audit, $userId);
     sdCreditEmailTopup($id);
-    return [true, 'Invoice ' . sdCreditTopupNumber($id) . ' for ' . sdCreditMoney($cents) . ' is ready. Pay by EFT using the invoice number as the reference; the credit is added when the payment arrives.', $id];
+    $what = $fee > 0
+        ? sdCreditAmount($cents) . ' (' . sdCreditMoney($cents + $fee) . ', with the ' . $pct . '% top-up fee)'
+        : sdCreditMoney($cents);
+    return [true, 'Invoice ' . sdCreditTopupNumber($id) . ' for ' . $what . ' is ready. Pay by EFT using the invoice number as the reference; the credit is added when the payment arrives.', $id];
 }
 
 /** Who hears about an account's money: the business's billing contacts, or the exec. */
@@ -295,7 +375,18 @@ function sdCreditEmailTopup(int $id): int
     $ids = array_unique(array_merge(sdCreditContacts((string) $t['owner_type'], (int) $t['owner_id']), [(int) $t['requested_by']]));
     $e   = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
     $num = $e($t['invoice_number']);
-    $amt = $e('R ' . number_format(((int) $t['amount_cents']) / 100, 2, '.', ','));
+    $rand = static fn(int $c): string => 'R ' . number_format($c / 100, 2, '.', ',');
+    $amt  = $e($rand(sdCreditTopupTotal($t)));
+    $fee  = (int) ($t['fee_cents'] ?? 0);
+    // New pricing: the credit bought and the plan's top-up fee on their own lines, then the total.
+    $line = static fn(string $label, string $value, bool $strong = false): string => '<tr><td style="padding:' . ($strong ? '12px' : '8px') . ' 16px;font-size:14px;'
+        . ($strong ? 'font-weight:700;' : '') . 'color:#1e293b;">' . $label . '</td><td style="padding:' . ($strong ? '12px' : '8px') . ' 16px;font-family:monospace;text-align:right;'
+        . ($strong ? 'font-size:16px;font-weight:800;color:#0f4c9e;' : 'font-size:14px;color:#1e293b;') . '">' . $value . '</td></tr>';
+    $lines = $fee > 0
+        ? $line('Listing credit: ' . $e(sdCreditsText((int) $t['amount_cents'])), $e($rand((int) $t['amount_cents'])))
+          . $line('Top-up fee (' . (int) ($t['fee_pct'] ?? 0) . '% on your plan)', $e($rand($fee)))
+          . $line('Total due', $amt, true)
+        : $line('Listing credit', $amt, true);
     $due = $e(date('j M Y', strtotime((string) $t['due_at'])));
     $url = $e(SITE_URL . '/app/billing/topup?id=' . (int) $t['id']);
     $row = static fn(string $k, string $v, bool $mono = false): string => '<tr><td style="color:#64748b;padding:2px 16px 2px 0;">' . $k
@@ -303,8 +394,7 @@ function sdCreditEmailTopup(int $id): int
     $body = '<h2 style="font-size:20px;font-weight:700;color:#0f4c9e;margin:0 0 4px;">Listing credit invoice ' . $num . '</h2>'
           . '<p style="font-size:13px;color:#94a3b8;margin:0 0 18px;">For ' . $e($t['billed_to']) . ' · due ' . $due . '</p>'
           . '<table cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;background:#f8faff;border:1px solid #e2e8f0;border-radius:10px;margin:0 0 18px;">'
-          . '<tr><td style="padding:12px 16px;font-size:14px;font-weight:700;color:#1e293b;">Listing credit</td>'
-          . '<td style="padding:12px 16px;font-size:16px;font-family:monospace;font-weight:800;text-align:right;color:#0f4c9e;">' . $amt . '</td></tr></table>'
+          . $lines . '</table>'
           . '<p style="font-size:13px;color:#475569;line-height:1.6;margin:0 0 6px;"><strong>Pay by EFT</strong>, using <strong>' . $num . '</strong> as the reference. The credit is added when the payment arrives.</p>'
           . '<table cellpadding="0" cellspacing="0" style="font-size:13px;margin:0 0 18px;">'
           . $row('Bank', $e(getPlatformConfig('salesdesk_bank_name', 'FNB')))
@@ -317,7 +407,7 @@ function sdCreditEmailTopup(int $id): int
     if ($ids) {
         $s = $pdo->query("SELECT email FROM users WHERE status = 'active' AND id IN (" . implode(',', array_map('intval', $ids)) . ")");
         foreach ($s->fetchAll(PDO::FETCH_COLUMN) as $email) {
-            if (sendEmail((string) $email, 'SalesDesk listing credit invoice ' . $t['invoice_number'] . ' — R ' . number_format(((int) $t['amount_cents']) / 100, 2, '.', ','), $body)) {
+            if (sendEmail((string) $email, 'SalesDesk listing credit invoice ' . $t['invoice_number'] . ' — ' . $rand(sdCreditTopupTotal($t)), $body)) {
                 $sent++;
             }
         }
@@ -366,8 +456,8 @@ function sdCreditTopupMarkPaid(int $id, string $reference, int $actorId, string 
     writeAuditLog('credit.topup_paid', $t['owner_type'] === 'organization' ? 'organization' : 'user', (int) $t['owner_id'],
         ['status' => 'awaiting'], ['invoice' => $t['invoice_number'], 'amount_cents' => (int) $t['amount_cents'], 'reference' => $reference, 'via' => $via], $online ? null : $actorId);
     sdCreditNotify((string) $t['owner_type'], (int) $t['owner_id'], 'Listing credit added',
-        sdCreditMoney((int) $t['amount_cents']) . ' from invoice ' . $t['invoice_number'] . ' is now in your credit. Thank you.', sdCreditPagePath((string) $t['owner_type']));
-    return [true, 'Payment recorded: ' . sdCreditMoney((int) $t['amount_cents']) . ' added to ' . $t['billed_to'] . '.'];
+        sdCreditAmount((int) $t['amount_cents']) . ' from invoice ' . $t['invoice_number'] . ' is now in your credit. Thank you.', sdCreditPagePath((string) $t['owner_type']));
+    return [true, 'Payment recorded: ' . sdCreditAmount((int) $t['amount_cents']) . ' added to ' . $t['billed_to'] . '.'];
 }
 
 /** Cancel a top-up nobody will pay (superadmin, the person who asked, or whoever manages the account). Nothing is owed on it. */
@@ -616,7 +706,7 @@ function sdCreditSpend(string $kind, int $accountId, int $cents, int $spender, s
         $a = sdCreditLockAccount($accountId);
         if (!sdCreditOwnerCanPush((string) $a['owner_type'], (int) $a['owner_id'])) {
             $pdo->rollBack();
-            return [false, 'Paid listings come with Business Pro and Enterprise.', null];
+            return [false, 'Paid listings come with ' . sdCreditPushPlansText() . '.', null];
         }
         if (sdCreditSpendable($a, $spender) < $cents) {
             $pdo->rollBack();

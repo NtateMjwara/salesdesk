@@ -152,7 +152,7 @@ function _renderStatusPage(
             'title'   => 'Access suspended',
             'message' => "Your access to <strong>{$dealer}</strong> has been temporarily suspended. "
                        . ($rejectionReason
-                            ? "Reason: <em>" . htmlspecialchars($rejectionReason) . "</em>. "
+                            ? "Reason: <em>" . htmlspecialchars(rtrim((string) $rejectionReason, '. ')) . "</em>. "
                             : '')
                        . "Please contact your dealer principal for details.",
             'actions' => '<a href="/auth/login.php?action=logout" class="btn btn-ghost guard-btn">Sign out</a>',

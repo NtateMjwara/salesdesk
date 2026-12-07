@@ -222,6 +222,10 @@ function sdAcceptExecInvitation(int $invId, int $execUserId): array
     if (in_array($status, ['verified', 'suspended'], true)) {
         return [false, 'You’re already linked to a dealership. Ask SalesDesk if you want to move.'];
     }
+    require_once __DIR__ . '/exec_seats.php';   // 0052 (new pricing): the dealership needs a free exec seat
+    if (sdExecSeatGuard((int) $inv['dealer_id']) !== null) {
+        return [false, 'This dealership has no free sales exec seat on its plan right now. Ask them to make room, then accept again.'];
+    }
 
     $pdo->beginTransaction();
     try {

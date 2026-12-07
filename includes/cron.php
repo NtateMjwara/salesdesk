@@ -34,7 +34,7 @@ const SD_CRON_JOBS = [
     ],
     'billing_daily' => [
         'label'  => 'Billing (daily)',
-        'what'   => 'Checks with Stitch on online payments and payouts whose notification never arrived, issues Enterprise invoices, lapses ended subscriptions, closes plan-downgrade windows and keeps network-only cars in step.',
+        'what'   => 'Checks with Stitch on online payments and payouts whose notification never arrived, issues Enterprise invoices, lapses ended subscriptions, closes plan-downgrade windows and keeps network-only cars in step. Once the new pricing is live: adds any included listing credit a paid plan is due and keeps exec seats in step with each plan.',
         'script' => 'cron/billing-daily.php',
         'cron'   => '15 2 * * *',
         'when'   => 'Daily at 02:15',
@@ -221,9 +221,12 @@ function sdCronJobWork(string $job, string $operator): array
             require_once $inc . '/vip_network.php';
             require_once $inc . '/invoicing.php';
             require_once $inc . '/stitch_payments.php';
+            require_once $inc . '/plan_credit.php';   // 0052 (new pricing)
+            require_once $inc . '/exec_seats.php';
             // Order matters: catch up on Stitch (missed webhooks, failed or cancelled card subscriptions), issue invoices and
-            // flag overdue ones, then the lapse.
-            return array_merge(sdStitchReconcilePayments(), sdStitchReconcileSubscriptions(), sdInvoiceDaily(), sdBillingLapse(), sdGraceDaily(), sdVipDaily());
+            // flag overdue ones, then the lapse; then included credit and exec seats for whatever plans are left.
+            return array_merge(sdStitchReconcilePayments(), sdStitchReconcileSubscriptions(), sdInvoiceDaily(), sdBillingLapse(), sdGraceDaily(), sdVipDaily(),
+                               sdPlanCreditDaily(), sdExecSeatsDaily());
         case 'nudge_check':
             require_once $inc . '/nudges.php';
             return sdNudgeCheckRun();

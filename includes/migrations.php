@@ -1,6 +1,6 @@
 <?php
 /**
- * SalesDesk — In-app migration runner  (0012–0051)
+ * SalesDesk — In-app migration runner  (0012–0052)
  *
  * WHY: pasting a migration into a web SQL tool (app/admin/database.php,
  * or phpMyAdmin on some hosts) sends the SQL in the request body. Hosting
@@ -57,6 +57,7 @@ const SD_MIGRATIONS = [
     '0049_motus_select.sql'                 => 'Motus import moves to Motus Select: a nightly copy of Motus\'s used and demo cars across all brands, picked by dealership',
     '0050_cmh_stock.sql'                    => 'CMH Group import: a nightly copy of CMH\'s used and demo cars (cmh.co.za), picked by dealership',
     '0051_pricing_model_plans.sql'          => 'New pricing, phase 1: Bronze / Silver / Gold broker tiers and the Elite dealer plan (not offered until the new pricing goes live), exec seats, included credit, top-up fees, tier qualifying numbers',
+    '0052_pricing_dealer_plans.sql'         => 'New pricing, phase 2: included plan credit (once per paid period), top-up fees on credit invoices, exec seats (last in, first out); waits for the new pricing to go live',
 ];
 
 /**

@@ -57,6 +57,32 @@ function sdNewPricingLive(): bool
     }
 }
 
+/**
+ * When the new pricing went live (unix time), or 0 if it isn't recorded. The go-live switch stamps
+ * platform_config.new_pricing_live_since; included credit counts only plan payments made from then on.
+ */
+function sdNewPricingLiveSince(): int
+{
+    try {
+        $v = getPlatformConfig('new_pricing_live_since', '');
+        return $v !== '' && strtotime($v) !== false ? (int) strtotime($v) : 0;
+    } catch (Throwable) {
+        return 0;
+    }
+}
+
+/** One credit is R0.50 of listing value (not one listing). */
+const SD_CREDIT_UNIT_CENTS = 50;
+
+/** "3 000 credits", "1 credit", "2.5 credits" for an amount in cents. */
+function sdCreditsText(int $cents): string
+{
+    $units = $cents / SD_CREDIT_UNIT_CENTS;
+    $whole = $cents % SD_CREDIT_UNIT_CENTS === 0;
+    $num   = number_format(abs($units), $whole ? 0 : 1, '.', ' ');
+    return ($units < 0 ? '−' : '') . $num . (abs($units) == 1.0 ? ' credit' : ' credits');
+}
+
 /** Has 0051 run (the new plans are in the catalogue)? */
 function sdNewPricingReady(): bool
 {

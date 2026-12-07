@@ -347,6 +347,10 @@ function sdPushLaunched(): bool
     if (!sdPlansReady()) {
         return false;
     }
+    require_once __DIR__ . '/pricing_model.php';   // 0051: paid listings are part of the new pricing
+    if (sdNewPricingLive()) {
+        return true;
+    }
     $elite = sdPlanByCode(SD_ELITE_PLAN_CODE);
     return $elite !== null && (bool) $elite['is_active'];
 }
@@ -675,6 +679,11 @@ function sdPlanChangedRecheck(string $type, int $accountId): void
         } catch (Throwable $e) {
             error_log('[SalesDesk vip] sync failed: ' . $e->getMessage());
         }
+        // 0052 (new pricing): included listing credit for a newly paid period; exec seats follow the plan.
+        require_once __DIR__ . '/plan_credit.php';
+        require_once __DIR__ . '/exec_seats.php';
+        sdPlanCreditGrantQuietly($type, $accountId);
+        sdExecSeatsRecheckQuietly($accountId);
     }
 }
 
@@ -707,6 +716,10 @@ function sdSetLimitOverride(string $type, int $accountId, string $key, ?int $val
                 ? "Enter a number from 0 to {$max}, or choose Unlimited."
                 : "Enter a number from 0 to {$max}."];
         }
+    }
+    require_once __DIR__ . '/pricing_model.php';
+    if ($key === 'max_dealerships' && $value !== 1 && sdNewPricingLive()) {   // 0052: one dealership per account
+        return [false, 'Every business account holds one dealership in the new pricing. A group runs each dealership as its own account.'];
     }
     if ($key === 'max_dealerships' && ($err = sdDealershipLimitGuard($accountId, $value))) {   // 2d
         return [false, $err];
@@ -823,6 +836,11 @@ function sdUpdatePlan(int $planId, array $in, int $actorId): array
             }
             $limits[$key] = (int) $raw;
         }
+    }
+    // 0052: in the new pricing every business account holds one dealership (Free, Pro and Elite).
+    if (array_key_exists('max_dealerships', $limits) && $limits['max_dealerships'] !== 1 && sdNewPricingLive()
+        && in_array((string) $plan['code'], ['business_free', 'business_pro', 'business_elite'], true)) {
+        return [false, 'Dealerships: every business account holds one dealership in the new pricing, so this stays 1.'];
     }
 
     $pdo = Database::getInstance();

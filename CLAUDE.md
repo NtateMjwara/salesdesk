@@ -238,6 +238,8 @@ The **roles alignment** (0057, 7 Dec 2026, `docs/audits/2026-12-roles-alignment.
 line up: one moment of sale (`includes/lead_outcomes.php`: closing a lead sells the car and closes its other leads;
 marking a car sold asks who bought it), an exec's cars come off desks whenever the exec stops working and come back
 with them (`includes/exec_lifecycle.php`), Leave / Remove from team, Ready to close, broker questions on a lead
-(`includes/lead_queries.php`) and the dealer Brokers page. D4 (who owns leads on SalesDesk-run dealerships) is open.
+(`includes/lead_queries.php`), the dealer Brokers page, and the Platform's leads (D4: an unowned lead on a dealership
+SalesDesk runs is the "SalesDesk team's", never one admin's; buyers with no broker are SalesDesk's; Admin → SalesDesk
+leads, `includes/platform_leads.php`).
 Before going live, see `docs/open-items.md`. Secrets were purged from git history on 30 Nov 2026; rotating the exposed
 passwords and the PayFast passphrase is still outstanding.

@@ -557,7 +557,7 @@ function sdSaleSoldCarNotices(): array
                 ->execute([(int) $lid, (int) $r['dealer_id']]);
         }
         $n = (int) $r['n'];
-        foreach (getDealerContacts((int) $r['dealer_id']) as $ct) {
+        foreach (getLeadContacts((int) $r['dealer_id']) as $ct) {   // D4: the SalesDesk team on a dealership SalesDesk runs
             sdNotify($ct['user_id'], 'car_sold_leads', 'The ' . $car . ' has sold: who bought it?',
                 "It came off SalesDesk with {$n} open lead" . ($n === 1 ? '' : 's') . '. Close the one that bought it, or mark them lost, so the brokers see the outcome.',
                 ['dealer_id' => (int) $r['dealer_id'], 'link' => sdDealerContactLink($ct, (int) $r['dealer_id'], '/app/dealer/leads?view=car_sold')]);
@@ -596,7 +596,7 @@ function sdLeadRequestClose(int $leadId, int $dealerId, int $execUserId, string 
     $car = Database::getInstance()->prepare("SELECT CONCAT_WS(' ', c.year, c.make, c.model) FROM leads l JOIN cars c ON c.id = l.car_id WHERE l.id = ?");
     $car->execute([$leadId]);
     $title = (string) $car->fetchColumn();
-    foreach (getDealerContacts($dealerId) as $ct) {
+    foreach (getLeadContacts($dealerId) as $ct) {
         sdNotify($ct['user_id'], 'lead_close_request', ($kind === 'sold' ? 'Ready to close: ' : 'Close as lost: ') . $title,
             $who . ($kind === 'sold' ? ' says this buyer bought the car. Close the deal to raise the commission.' : ' says this buyer won’t buy. Mark the lead lost.'),
             ['lead_id' => $leadId, 'link' => sdDealerContactLink($ct, $dealerId, '/app/dealer/leads?id=' . $leadId)]);

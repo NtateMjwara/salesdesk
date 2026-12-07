@@ -296,7 +296,8 @@ if (!$crmReady && ($worklist['car_sold'] ?? 0) > 0) {
 }
 if ($crmReady) {
     $segItems['all'] = ['label' => 'All', 'href' => $listUrl(['view' => '', 'id' => null]), 'count' => $totalLeads];
-    foreach (['unassigned' => ['Unassigned', false], 'untouched' => ['Untouched', true], 'overdue' => ['Overdue follow-ups', true], 'stale' => ['Gone quiet', false]] as $k => [$label, $alert]) {
+    // D4: unowned leads are the "SalesDesk team" on a dealership SalesDesk runs
+    foreach (['unassigned' => [sdCrmNobodyLabel($dealerId), false], 'untouched' => ['Untouched', true], 'overdue' => ['Overdue follow-ups', true], 'stale' => ['Gone quiet', false]] as $k => [$label, $alert]) {
         $segItems[$k] = ['label' => $label, 'href' => $listUrl(['view' => $k, 'id' => null]), 'count' => $worklist[$k] ?? 0, 'alert' => $alert && ($worklist[$k] ?? 0) > 0];
     }
     if ($ws['mode'] === 'principal') {
@@ -338,7 +339,9 @@ if ($totalLeads === 0) {
         'untouched'  => sdUiEmpty('Every lead has been contacted', 'Nothing is waiting for a first call or message.', [], 'fa-solid fa-check', 'done'),
         'overdue'    => sdUiEmpty('No overdue follow-ups', 'Every follow-up is on time.', [], 'fa-solid fa-check', 'done'),
         'stale'      => sdUiEmpty('Nothing has gone quiet', 'Every open lead has had something logged in the last few days.', [], 'fa-solid fa-check', 'done'),
-        'unassigned' => sdUiEmpty('Every open lead has someone on it', '', [], 'fa-solid fa-check', 'done'),
+        'unassigned' => sdCrmPlatformRun($dealerId)
+            ? sdUiEmpty('Nothing waiting with the SalesDesk team', 'Every open lead is with one of the dealership’s sales execs.', [], 'fa-solid fa-check', 'done')
+            : sdUiEmpty('Every open lead has someone on it', '', [], 'fa-solid fa-check', 'done'),
         'car_sold'   => sdUiEmpty('Nothing to sort out', 'Every lead on a sold car has an outcome.', [], 'fa-solid fa-check', 'done'),
         'questions'  => sdUiEmpty('No questions waiting', 'Every broker’s question has an answer.', [], 'fa-solid fa-check', 'done'),
         'ready'      => sdUiEmpty('Nothing waiting to close', 'When a sales exec says a buyer bought, or won’t buy, the lead shows here.', [], 'fa-solid fa-check', 'done'),

@@ -293,6 +293,10 @@ other open leads as lost ("Car sold to another buyer"). Dealer Leads gains three
 something in them: Car sold (who bought it?), Ready to close (exec requests) and Broker questions. A paid-listing lead
 goes to the exec who paid for the listing. Released leads tell every dealership contact.
 
+D4: on a dealership SalesDesk runs (no principal), an unowned lead is the **SalesDesk team's** (shown instead of
+"Unassigned"), worked by any admin who can run the dealership; superadmins hear about its leads when no managing admin
+has Operate (`getLeadContacts()`). Admin → SalesDesk leads lists that queue and the direct buyers (no broker).
+
 ## 10. Later phases (not in v1)
 
 - **Phase 2:** buyer record (repeat enquiries joined by phone or email per dealership), kanban board, saved filters,

@@ -502,7 +502,8 @@ try {
     // Notify dealer (in-app).
     // 0012: getDealerContacts() returns the principal, or — for an
     // admin-managed dealership with no principal — its managing admins.
-    $dealerContacts = getDealerContacts((int) $track['dealer_id']);
+    // 0057 audit (D4): getLeadContacts() adds the superadmins when nobody operates that dealership.
+    $dealerContacts = getLeadContacts((int) $track['dealer_id']);
     require_once __DIR__ . '/../../includes/dealer_context.php';
     // 0057 audit (D1): straight to the lead; a managing admin opens the dealership's workspace first.
     $dealerLeadLink = static fn(array $ct): string => !empty($ct['is_admin'])

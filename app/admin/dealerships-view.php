@@ -437,7 +437,7 @@ ob_start();
             <?php endif; ?>
             <?php if (in_array($r['verification_status'], ['verified', 'suspended'], true) && sdExecLifecycleReady()): ?>
               <?= sdUiReasonSheet('Remove from team', [CSRF_TOKEN_NAME => generateCSRFToken(), 'action' => 'remove_exec', 'exec_id' => (int) $r['id']], [
-                    'title' => 'Remove ' . $rName . ' from the team?', 'detail' => 'They can join another dealership. Their cars come off SalesDesk (paused), their paid listings end, and their open leads go back to Unassigned.',
+                    'title' => 'Remove ' . $rName . ' from the team?', 'detail' => 'They can join another dealership. Their cars come off SalesDesk (paused), their paid listings end, and their open leads go ' . sdCrmBackToNobody($dealerId) . '.',
                     'help' => 'If you add a reason, it goes into the notice to them.']) ?>
             <?php endif; ?>
             <?php if (in_array($r['verification_status'], ['suspended', 'rejected'], true)): ?>

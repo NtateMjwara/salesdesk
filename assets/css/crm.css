@@ -141,6 +141,7 @@
 .crm-owner__name { font-size: 15px; font-weight: 600; color: var(--text); margin: 0 0 8px; }
 .crm-owner__name i { color: var(--muted); font-size: 13px; margin-right: 4px; }
 .crm-owner__name--none { color: var(--amber); }
+.crm-owner__note { font-size: 13px; color: var(--muted); margin: -4px 0 8px; line-height: 1.5; }   /* D4: the SalesDesk team owns it */
 .crm-owner__name--none i { color: var(--amber); }
 
 /* Follow-ups */

@@ -102,7 +102,7 @@ function sdExecRestoreCars(int $execId, int $dealerId): int
 }
 
 /** A sentence for a flash message: what happened to the exec's cars, listings and leads. */
-function sdExecExitSummary(array $stopped, int $released): string
+function sdExecExitSummary(array $stopped, int $released, int $dealerId = 0): string
 {
     $s = '';
     if ($stopped['paused'] > 0) {
@@ -112,7 +112,7 @@ function sdExecExitSummary(array $stopped, int $released): string
         $s .= " {$stopped['ended']} paid listing" . ($stopped['ended'] === 1 ? '' : 's') . ' ended.';
     }
     if ($released > 0) {
-        $s .= " {$released} open lead" . ($released === 1 ? '' : 's') . ' went back to Unassigned.';
+        $s .= " {$released} open lead" . ($released === 1 ? ' is ' : 's are ') . sdCrmBackToNobody($dealerId) . '.';   // D4
     }
     return $s;
 }
@@ -171,7 +171,7 @@ function sdExecLeave(int $execId, int $dealerId, int $actorId, string $by, strin
             $link = !empty($ct['is_admin']) ? sdWorkspaceLink($dealerId, '/app/dealer/team') : '/app/dealer/team';
             sdNotify((int) $ct['user_id'], 'exec_left', $prev === 'pending' ? $name . ' withdrew their request' : $name . ' left ' . $dealer,
                 $prev === 'pending' ? 'They no longer want to join the team.'
-                    : 'They’re no longer on the team.' . sdExecExitSummary($stopped, $released),
+                    : 'They’re no longer on the team.' . sdExecExitSummary($stopped, $released, $dealerId),
                 ['dealer_id' => $dealerId, 'link' => $link]);
         }
     } else {
@@ -202,7 +202,7 @@ function sdExecLeave(int $execId, int $dealerId, int $actorId, string $by, strin
         return [true, $prev === 'pending' ? 'Request withdrawn. You can apply to another dealership now.'
                                           : 'You’ve left ' . $dealer . '. You can apply to another dealership, or accept an invitation.'];
     }
-    return [true, $prev === 'pending' ? "{$name}'s request was withdrawn." : "{$name} is no longer on the team." . sdExecExitSummary($stopped, $released)];
+    return [true, $prev === 'pending' ? "{$name}'s request was withdrawn." : "{$name} is no longer on the team." . sdExecExitSummary($stopped, $released, $dealerId)];
 }
 
 /**

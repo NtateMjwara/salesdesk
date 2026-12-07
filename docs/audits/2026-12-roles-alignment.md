@@ -1,8 +1,7 @@
 # Brokers, dealers and sales execs: alignment audit (7 Dec 2026)
 
-**Status:** built 7 Dec 2026 (migration 0057, branch `claude/charming-goldberg-t69l1w`), except **D4**, which waits
-for Sfiso to say what "the Platform owns the lead" means in practice (section 6). Sfiso's answers and what was built
-are in section 6. The findings below are kept as written for the record.
+**Status:** built 7 Dec 2026 (migration 0057, branch `claude/charming-goldberg-t69l1w`), D4 included once Sfiso had
+clarified it the same day. Sfiso's answers and what was built are in section 6. The findings below are kept as written for the record.
 
 **How it was done:** a read of the code on `main` as of 7 Dec 2026 (migration 0056), following one car and one lead
 from listing to payout through every role's screens, emails and notifications, and checked against the decision docs
@@ -317,7 +316,7 @@ cars) appear once it has.
 | C2 | Yes to both. | Principal (or admin): Team → **Remove from team**; admin: Dealership → Team → Remove. Exec: Settings → **Leave this dealership**, or "Withdraw my request" while pending. New status `left`; their leads go back to the dealership. |
 | D1, D3, D5 | (Fix) | Cross-role notifications carry an Open link (admins through `sdWorkspaceLink()`); released leads tell every dealership contact; wording. |
 | D2 | Yes. | Exec: "Sold: ask to close" / "Lost: ask to close" on a lead. Dealer Leads → **Ready to close**. |
-| D4 | "The leads that don't belong to Brokers belong to the Platform by default. Not necessarily the Admin, the Platform." | **Not built.** Open question below. |
+| D4 | "The leads that don't belong to Brokers belong to the Platform by default. Not necessarily the Admin, the Platform." Clarified: both readings below. | Built, see "D4" below. No migration. |
 | E1 | Yes to both. | Broker Leads → **Ask the dealership** (fixed questions, fixed answers, one open question a lead, one a day; `includes/lead_queries.php`). Dealer Leads → **Broker questions**. New dealer page **Brokers** (`/app/dealer/brokers`): which desks carry the dealership's cars, leads and sales per desk over 90 days. |
 | E2, E3 | Yes to both. | Brokers see the first name of whoever works their lead (never an admin's) and the dealership's usual first-response time. A paid-listing lead goes to the exec who paid for the listing. |
 
@@ -329,10 +328,21 @@ cars) appear once it has.
 - No new cron lines: the crm_alerts job sends the "car sold: who bought it?" notices, nudge_check the join-request
   reminders.
 
-**Open: D4.** On a dealership SalesDesk runs with no principal and no exec, a lead still has no one to work it. Sfiso's
-answer says such leads belong to the Platform. To build it, he needs to say which of these he means:
-1. Leads with no broker (a buyer who came straight to SalesDesk, not through a desk) are SalesDesk's: no broker
-   commission, and they are worked by SalesDesk staff. This is about **commission and attribution**.
-2. On dealerships SalesDesk runs, unassigned leads show as "SalesDesk" (the Platform) as owner, and any SalesDesk
-   admin can work them, without one named admin owning them. This is about **who works the lead**.
-
+**D4: the Platform's leads** (Sfiso, 7 Dec 2026: "Yes, that is a correct summation" to 1, and "Any SalesDesk admin
+can work it, without any one admin owning it" to 2)
+1. **A buyer with no broker is SalesDesk's lead.** This was already how commission works (0012): no broker share is
+   paid, the dealership pays the whole commission to SalesDesk. New: SalesDesk staff follow these leads on
+   **Admin → SalesDesk leads → Direct buyers** (stage, who's working it, the commission when it closes). Read-only, no
+   buyer contact details; a row opens the lead in the dealership's workspace.
+2. **On a dealership SalesDesk runs (no principal), a lead nobody owns is the SalesDesk team's**, not any one admin's.
+   It reads "SalesDesk team" instead of "Unassigned" everywhere (lead, list, My day, the Leads view, the morning
+   summary, release messages). Leads are still never assigned to an admin; assigning one to a sales exec hands it over.
+   The shared queue across those dealerships is **Admin → SalesDesk leads → SalesDesk team**. Its alerts and notices go
+   to the dealership's managing admins, and to every superadmin when none of them has Operate
+   (`getLeadContacts()`, `includes/functions.php`), so no lead goes unheard on a dealership nobody has been given.
+   Admin links open the dealership's workspace first.
+   - "Any SalesDesk admin" is built as any admin who can run that dealership: its admins with Operate, and every
+     superadmin (the existing workspace rule, `dealer-workspace.md`). Opening it to admins who don't manage the
+     dealership would mean they see those buyers' contact details too; that's Sfiso's call if he wants it.
+   - Code: `sdCrmPlatformRun()`, `sdCrmNobodyLabel()`, `sdCrmBackToNobody()` (`includes/crm.php`),
+     `includes/platform_leads.php`, `app/admin/leads.php`.

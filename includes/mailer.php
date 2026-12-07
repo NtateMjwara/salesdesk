@@ -355,7 +355,7 @@ HTML;
 }
 
 /** CRM 0027: the morning summary of a dealership's leads that need attention. */
-function sendCrmDigestEmail(string $to, string $firstName, string $companyName, array $counts, string $url): bool
+function sendCrmDigestEmail(string $to, string $firstName, string $companyName, array $counts, string $url, string $unownedLabel = 'Unassigned'): bool
 {
     if ($to === '') {
         return false;
@@ -367,7 +367,7 @@ function sendCrmDigestEmail(string $to, string $firstName, string $companyName, 
         'untouched'  => ['Untouched (no contact yet)', '#dc2626'],
         'overdue'    => ['Overdue follow-ups',         '#dc2626'],
         'stale'      => ['Stale (nothing logged lately)', '#b45309'],
-        'unassigned' => ['Unassigned',                 '#b45309'],
+        'unassigned' => [$e($unownedLabel),          '#b45309'],   // "With the SalesDesk team" on dealerships SalesDesk runs (D4)
     ] as $key => [$label, $colour]) {
         $n = (int) ($counts[$key] ?? 0);
         if ($n > 0) {

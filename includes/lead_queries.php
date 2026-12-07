@@ -105,7 +105,7 @@ function sdLeadQueryAsk(int $leadId, int $brokerUserId, string $question): array
         $uid = (int) $lead['assigned_user_id'];
         sdNotify($uid, 'lead_broker_query', $title, $body, ['lead_id' => $leadId, 'dealer_id' => $dealerId, 'link' => sdLeadLinkFor($uid, $leadId, $dealerId)]);
     } else {
-        foreach (getDealerContacts($dealerId) as $ct) {
+        foreach (getLeadContacts($dealerId) as $ct) {   // D4: the SalesDesk team on a dealership SalesDesk runs
             sdNotify((int) $ct['user_id'], 'lead_broker_query', $title, $body,
                 ['lead_id' => $leadId, 'dealer_id' => $dealerId, 'link' => sdDealerContactLink($ct, $dealerId, '/app/dealer/leads?id=' . $leadId)]);
         }

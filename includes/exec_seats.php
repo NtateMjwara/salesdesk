@@ -9,8 +9,8 @@
  *   - Approving, reinstating or placing an exec needs a free seat (sdExecSeatGuard()).
  *   - When a dealership has more verified execs than seats (a downgrade, or a lower custom limit), the most recently
  *     added execs are suspended first (last in, first out). They keep their account and history; their open leads go
- *     back to Unassigned, where the dealer principal hands them out. Their cars stay on sale: the cars are the
- *     dealership's.
+ *     back to Unassigned, where the dealer principal hands them out. Since 0057 (roles audit, B3) their cars at the
+ *     dealership come off SalesDesk too, and come back with them.
  *   - When seats free up (an upgrade), execs suspended for want of a seat come back in joining order.
  *   - An exec a person suspended by hand is never restored automatically.
  *

@@ -233,7 +233,7 @@ function _doReject(
     $released = sdCrmReleaseExecLeads($execUserId);   // 0027
 
     $_SESSION['flash_ok'] = "{$execName}'s request has been declined."
-        . ($released ? " Their {$released} open lead(s) are back in Unassigned." : '');
+        . ($released ? " Their {$released} open lead(s) are " . sdCrmBackToNobody($dealerId) . '.' : '');
 }
 
 /**
@@ -272,7 +272,7 @@ function _doSuspend(
     );
 
     $released = sdCrmReleaseExecLeads($execUserId);   // 0027
-    $_SESSION['flash_ok'] = "{$execName} has been suspended." . sdExecExitSummary($stopped, $released);
+    $_SESSION['flash_ok'] = "{$execName} has been suspended." . sdExecExitSummary($stopped, $released, $dealerId);
 }
 
 /**
@@ -381,7 +381,7 @@ $canRemove = sdExecLifecycleReady();   // 0057
 $removeSheet = static function (array $exec, string $name) use ($reasonSheet): string {
     return $reasonSheet($exec, $name, 'remove', 'Remove from team', 'fa-solid fa-door-open', 'removal_reason',
         'They leave your team and can join another dealership. Their cars come off SalesDesk (paused) and their paid listings end; '
-        . 'their open leads go back to Unassigned. Their history stays.',
+        . 'their open leads go ' . sdCrmBackToNobody() . '. Their history stays.',
         'Included in the notice to them.', 'e.g. No longer works here');
 };
 $member = static function (array $exec) use ($e, $reasonSheet, $simpleAction, $canRemove, $removeSheet): string {
@@ -412,7 +412,7 @@ $member = static function (array $exec) use ($e, $reasonSheet, $simpleAction, $c
         'verified'  => $reasonSheet($exec, $name, 'suspend', 'Suspend', 'fa-solid fa-pause', 'suspension_reason',
                          'They can’t list or manage cars until you reinstate them. '
                          . ((int) $exec['active_cars'] > 0 ? (int) $exec['active_cars'] . ' live car' . ((int) $exec['active_cars'] === 1 ? '' : 's') . ' will come off SalesDesk (paused) and their paid listings end' : 'They have no live cars')
-                         . ', and their open leads go back to Unassigned.',
+                         . ', and their open leads go ' . sdCrmBackToNobody() . '.',
                          'Only you can see this.', 'e.g. On leave, pending review')
                      . ($canRemove ? $removeSheet($exec, $name) : ''),
         'suspended' => $simpleAction($exec, 'reinstate', 'Reinstate', 'fa-solid fa-rotate-left', 'secondary',

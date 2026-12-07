@@ -35,6 +35,7 @@ require_once '../../includes/entitlements.php';
 require_once '../../includes/billing.php';   // Phase 3
 require_once '../../includes/invoicing.php';  // 0026: business invoices
 require_once '../../includes/pricing_model.php';  // 0051: the new pricing
+require_once '../../includes/pricing_golive.php'; // phase 8: the go-live switch
 
 applyCachePolicy('auth');
 requireSuperadmin();
@@ -52,6 +53,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     if (($_POST['action'] ?? '') === 'update_tiers') {   // 0051
         [$ok, $msg] = sdSaveTierThresholds($_POST, $adminId);
+        $_SESSION[$ok ? 'flash_ok' : 'flash_error'] = $msg;
+        redirect($self . '#new-pricing');
+    }
+    if (in_array($_POST['action'] ?? '', ['go_live', 'switch_off'], true)) {   // phase 8: behind a fresh sign-in
+        sdRequireStepUp($self);
+        if (($_POST['confirm'] ?? '') !== '1') {
+            $_SESSION['flash_error'] = 'Tick the box to confirm. Nothing was changed.';
+            redirect($self . '#new-pricing');
+        }
+        [$ok, $msg] = $_POST['action'] === 'go_live' ? sdGoLive($adminId) : sdGoLiveSwitchOff($adminId);
         $_SESSION[$ok ? 'flash_ok' : 'flash_error'] = $msg;
         redirect($self . '#new-pricing');
     }
@@ -77,7 +88,7 @@ $changes = $ready ? sdRecentPlanChanges(15) : [];
 $npReady = $ready && sdNewPricingReady();   // 0051
 $npLive  = sdNewPricingLive();
 $npTiers = $npReady ? sdTierThresholds() : [];
-$npCheck = $npReady ? sdNewPricingChecklist() : null;
+$npCheck = $npReady ? sdGoLiveChecklist() : null;
 $npRole  = static fn (array $p): ?string => $npReady ? sdNewPricingPlanRole($p['code']) : null;
 $paying  = array_sum(array_column($stats['plans'], 'paid'));
 $comped  = array_sum(array_column($stats['plans'], 'comped'));
@@ -106,6 +117,8 @@ $changeText = static function (array $c) use ($pName, $kName): string {
         'plan.catalogue_updated'      => 'Plan “' . ($after['name'] ?? '') . '” edited',
         'plan.upgrade_requested'      => $who . ' asked for ' . $pName($after['plan'] ?? null),
         'tier.thresholds_updated'     => 'Silver and Gold qualifying numbers changed',   // 0051
+        'pricing.went_live'           => 'The new pricing went live',                    // phase 8
+        'pricing.switched_off'        => 'The new pricing was switched off',
         'plan.cancelled'              => $who . ': online subscription cancelled'
                                          . (!empty($after['until']) ? ', ends ' . date('j M Y', strtotime($after['until'])) : ''),
         default                       => $c['action'],
@@ -252,10 +265,17 @@ ob_start();
 </div>
 <?php endforeach; ?>
 
-<?php if ($npReady && !$npLive): /* 0051 */ ?>
+<?php if ($npReady): /* 0051; phase 8: the switch */
+  $npSince = sdNewPricingLiveSince(); ?>
+<?php if ($npLive): ?>
+<h2 class="ui-section-title" id="new-pricing">New pricing <span class="ui-pill ui-pill--green">Live<?= $npSince ? ' since ' . date('j M Y', $npSince) : '' ?></span></h2>
+<p class="adm-muted adm-gap">Brokers are on Bronze, Silver or Gold (free, earned) and businesses on Free, Pro or Elite. The qualifying numbers are here;
+  every broker’s tier is in <a href="/app/admin/tiers">Broker tiers</a>.</p>
+<?php else: ?>
 <h2 class="ui-section-title" id="new-pricing">New pricing <span class="ui-pill ui-pill--blue">Not live yet</span></h2>
-<p class="adm-muted adm-gap">The Dec 2026 pricing (docs/decisions/pricing-model.md) is being built in phases. Until it goes live, brokers and
-  dealers see today’s plans. Prepare the new plans’ settings above; the qualifying numbers and the go-live checklist are here.</p>
+<p class="adm-muted adm-gap">The Dec 2026 pricing (docs/decisions/pricing-model.md). Until it goes live, brokers and
+  dealers see today’s plans. Prepare the new plans’ settings above; the qualifying numbers, the go-live checklist and the switch are here.</p>
+<?php endif; ?>
 
 <div class="ui-card adm-card adm-card-wide adm-gap">
   <div class="card-body">
@@ -292,6 +312,7 @@ ob_start();
   </div>
 </div>
 
+<?php if (!$npLive): ?>
 <div class="ui-card adm-card adm-card-wide adm-gap">
   <div class="card-body">
     <h3 class="ui-section-title">Go-live checklist</h3>
@@ -328,7 +349,7 @@ ob_start();
       </div></li>
       <li class="adm-list-row"><div>
         <span class="adm-strong">Accounts that move at go-live</span><br>
-        <span class="adm-sub"><?= (int) $npCheck['moving']['broker_paid'] ?> broker<?= $npCheck['moving']['broker_paid'] === 1 ? '' : 's' ?> on Pro or Elite (to Bronze, subscription cancelled) ·
+        <span class="adm-sub"><?= (int) $npCheck['moving']['broker_paid'] ?> broker<?= $npCheck['moving']['broker_paid'] === 1 ? '' : 's' ?> on Pro or Elite (card subscription cancelled, onto their tier) ·
           <?= (int) $npCheck['moving']['enterprise'] ?> Enterprise business<?= $npCheck['moving']['enterprise'] === 1 ? '' : 'es' ?> (to Elite on Stitch auto-debit<?= $npCheck['moving']['invoiced'] ? ', ' . (int) $npCheck['moving']['invoiced'] . ' invoiced today' : '' ?>)</span>
       </div></li>
       <?php $npNet = $npCheck['networks']; /* phase 6 */ ?>
@@ -355,6 +376,53 @@ ob_start();
     </ul>
   </div>
 </div>
+
+<?php $npBlock = sdGoLiveBlockers(); $npWarn = sdGoLiveWarnings(); /* phase 8 */ ?>
+<div class="ui-card adm-card adm-card-wide adm-gap" id="go-live">
+  <div class="card-body">
+    <h3 class="ui-section-title">Go live</h3>
+    <p class="adm-sub">Switching on does all of this at once:</p>
+    <ul class="np-check-list np-golive-steps">
+      <li>Brokers paying for Pro or Elite by card are cancelled (no more charges) and every broker goes onto their tier, Bronze, Silver or Gold, as worked out last night. Each broker with a desk is told.</li>
+      <li>Bronze, Silver, Gold and Elite are offered; broker Free, Pro and Elite and business Enterprise are not. Bronze becomes the default for new brokers.</li>
+      <li>Enterprise businesses move to Elite at the same R4 500. Invoiced ones get no more invoices: their plan runs to the date already paid, and their Plan page offers the monthly auto-debit in its last <?= SD_GOLIVE_AUTODEBIT_DAYS ?> days.</li>
+      <li>/pricing, the how-it-works pages, the Plan pages, paid listings, listing credit, exec seats and the tier pages switch to the new pricing; business networks and VIP perks switch off.</li>
+    </ul>
+    <?php foreach ($npBlock as $b): ?>
+    <div class="adm-viewnote np-golive-note"><i class="fa-solid fa-lock" aria-hidden="true"></i><div><?= htmlspecialchars($b) ?></div></div>
+    <?php endforeach; ?>
+    <?php foreach ($npWarn as $w): ?>
+    <div class="adm-viewnote np-golive-note"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><div><?= htmlspecialchars($w) ?></div></div>
+    <?php endforeach; ?>
+    <form method="POST" action="<?= $self ?>#new-pricing" class="np-golive-form"
+          data-ui-confirm="Switch the new pricing on now? Brokers and dealers see it straight away.">
+      <?= csrf_hidden_field() ?>
+      <input type="hidden" name="action" value="go_live">
+      <label class="np-golive-confirm"><input type="checkbox" name="confirm" value="1" required<?= $npBlock ? ' disabled' : '' ?>>
+        I’ve been through the checklist, and brokers and dealers should see the new pricing now.</label>
+      <button class="ui-btn ui-btn--primary" type="submit"<?= $npBlock ? ' disabled' : '' ?>><i class="fa-solid fa-power-off" aria-hidden="true"></i> Switch the new pricing on</button>
+      <p class="adm-sub">You’ll be asked to confirm it’s you first. It can be switched off again here.</p>
+    </form>
+  </div>
+</div>
+<?php else: ?>
+<div class="ui-card adm-card adm-card-wide adm-gap" id="go-live">
+  <div class="card-body">
+    <details class="plan-edit">
+      <summary>Switch the new pricing off</summary>
+      <p class="adm-sub">Puts the plans back as they were before go-live and turns the switch off: brokers on a tier go back to Free, and
+        business networks and VIP perks come back. Cancelled card subscriptions aren’t restarted, and businesses moved from Enterprise stay on Elite.</p>
+      <form method="POST" action="<?= $self ?>#new-pricing" class="np-golive-form"
+            data-ui-confirm="Switch the new pricing off? Brokers and dealers see today’s old plans again straight away.">
+        <?= csrf_hidden_field() ?>
+        <input type="hidden" name="action" value="switch_off">
+        <label class="np-golive-confirm"><input type="checkbox" name="confirm" value="1" required> Switch it off for everyone.</label>
+        <button class="ui-btn ui-btn--danger" type="submit">Switch the new pricing off</button>
+      </form>
+    </details>
+  </div>
+</div>
+<?php endif; ?>
 <?php endif; ?>
 
 <!-- Phase 3: online billing -->

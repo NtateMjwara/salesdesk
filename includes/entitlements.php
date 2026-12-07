@@ -968,7 +968,7 @@ function sdRecentPlanChanges(int $limit = 15): array
         LEFT JOIN profiles ap ON ap.user_id = a.actor_id
         LEFT JOIN users tu    ON a.entity_type = 'user' AND tu.id = a.entity_id
         LEFT JOIN organizations org ON a.entity_type = 'organization' AND org.id = a.entity_id
-        WHERE (a.action LIKE 'plan.%' OR a.action = 'tier.thresholds_updated')   -- 0051
+        WHERE (a.action LIKE 'plan.%' OR a.action IN ('tier.thresholds_updated', 'pricing.went_live', 'pricing.switched_off'))   -- 0051, phase 8
         ORDER BY a.created_at DESC, a.id DESC
         LIMIT " . max(1, min(100, $limit))
     );

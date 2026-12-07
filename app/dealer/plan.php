@@ -37,6 +37,7 @@ require_once '../../includes/billing.php';
 require_once '../../includes/invoicing.php';
 require_once '../../includes/pricing.php';   // 0038: paid distribution plan lines
 require_once '../../includes/pricing_model.php';   // phase 7: sdNewPricingLive()
+require_once '../../includes/pricing_golive.php';  // phase 8: auto-debit for a plan that was invoiced
 
 applyCachePolicy('auth');
 $ws = requireDealerWorkspace();
@@ -96,6 +97,7 @@ $isInvoiced  = $sub && ($sub['provider'] ?? '') === 'invoice' && sdSubscriptionG
 $cancelling  = $isOnline && (int) ($sub['cancel_at_period_end'] ?? 0);
 $pastDue     = $sub && $sub['status'] === 'past_due' && ($isOnline || $isInvoiced);
 $paidThrough = $isOnline ? date('j M Y', strtotime((string) $sub['current_period_end'] . ' -' . SD_BILLING_GRACE_DAYS . ' days')) : '';
+$autoDebit   = $np ? sdGoLiveAutoDebit($sub) : null;   // phase 8: an invoiced plan that has stopped moves to auto-debit
 $cardUrl     = $isOnline && !$cancelling && ($sub['provider'] ?? '') === 'payfast' ? sdPayfastUpdateCardUrl((string) $sub['provider_ref'], SITE_URL . $self) : null;
 $invoices    = $orgId ? sdOrgInvoices($orgId) : [];
 $openInv     = array_values(array_filter($invoices, static fn ($i) => $i['status'] === 'open'));
@@ -165,6 +167,9 @@ ob_start();
           <span class="plan-billing-warn">This month’s payment didn’t go through.</span> Your plan stays on until <?= htmlspecialchars($paidThrough) ?>.
           <?php elseif ($isOnline): ?>
           Paid monthly <?= htmlspecialchars(sdBillingMethodLabel($sub)) ?> · next payment around <?= htmlspecialchars($paidThrough) ?>.
+          <?php elseif ($autoDebit): ?>
+          Paid until <?= date('j M Y', $autoDebit['until']) ?> · <?= htmlspecialchars($plan['name']) ?> is now paid by monthly auto-debit.
+          <?= $autoDebit['open'] ? 'Set it up now so your plan carries on without a break.' : 'You can set it up from ' . date('j M Y', $autoDebit['from']) . ', so you don’t pay twice.' ?>
           <?php elseif ($isInvoiced && (int) $sub['cancel_at_period_end']): ?>
           Invoicing stopped · stays on until <?= date('j M Y', strtotime((string) $sub['current_period_end'])) ?>, then Free.
           <?php elseif ($isInvoiced): ?>
@@ -190,6 +195,19 @@ ob_start();
         <button class="btn btn-ghost btn-sm" type="submit">Cancel subscription</button>
       </form>
     </div>
+    <?php endif; ?>
+
+    <?php if ($autoDebit && $autoDebit['open'] && $canBill && $billingOn): /* phase 8 */ ?>
+    <div class="plan-billing-actions">
+      <form method="POST" action="<?= $self ?>">
+        <?= csrf_hidden_field() ?>
+        <input type="hidden" name="action" value="checkout">
+        <input type="hidden" name="plan_code" value="<?= htmlspecialchars($plan['code']) ?>">
+        <button class="btn btn-primary btn-sm" type="submit"><i class="fa-solid fa-credit-card" aria-hidden="true"></i> Set up monthly auto-debit</button>
+      </form>
+    </div>
+    <?php elseif ($autoDebit && $autoDebit['open'] && $canBill): ?>
+    <p class="plan-option__fine">Online payment isn’t switched on yet. We’ll contact you to set up the auto-debit.</p>
     <?php endif; ?>
 
     <div class="plan-meters">

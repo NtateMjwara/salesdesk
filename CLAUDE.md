@@ -229,5 +229,8 @@ Admin → Dealerships → Motus dealerships), the **CMH Group importer** (0050, 
 public feeds and car pages, prices refreshed nightly; one dealership per CMH dealership, offline by default; Admin →
 Dealerships → CMH dealerships), and the **weekly broker stock email** (0031, `docs/decisions/broker-stock-emails.md`) on top of that.
 All of these were merged into `main` on 30 Nov 2026 (they were already on the server).
+The **Dec 2026 pricing model** (`docs/decisions/pricing-model.md`, 0051–0055: free broker tiers Bronze / Silver / Gold,
+dealer Free / Pro / Elite with listing credit, networks and VIP perks retired) is built behind one switch, Admin → Plans →
+New pricing (`sdNewPricingLive()`; going live and back in `includes/pricing_golive.php`). Not switched on yet.
 Before going live, see `docs/open-items.md`. Secrets were purged from git history on 30 Nov 2026; rotating the exposed
 passwords and the PayFast passphrase is still outstanding.

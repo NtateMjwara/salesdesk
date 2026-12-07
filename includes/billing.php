@@ -315,7 +315,13 @@ function sdBillingStartCheckout(string $type, int $accountId, string $planCode, 
         return [false, 'That plan isn’t available.', null];
     }
     $sub = sdSubscription($type, $accountId);
-    if ($sub && sdSubscriptionGrants($sub)) {
+    require_once __DIR__ . '/pricing_golive.php';   // phase 8: an invoiced plan that has stopped moves to auto-debit
+    $autoDebit = $type === 'organization' ? sdGoLiveAutoDebit($sub) : null;
+    if ($autoDebit && !$autoDebit['open']) {
+        return [false, 'Your plan is paid until ' . date('j M Y', $autoDebit['until']) . '. You can set up the monthly auto-debit from '
+            . date('j M Y', $autoDebit['from']) . ', so you don’t pay twice.', null];
+    }
+    if ($sub && sdSubscriptionGrants($sub) && !$autoDebit) {
         $online = in_array((string) ($sub['provider'] ?? ''), SD_BILLING_ONLINE_PROVIDERS, true);
         if ($online && !(int) ($sub['cancel_at_period_end'] ?? 0)) {
             return [false, 'You’re already subscribed. Your plan renews automatically.', null];

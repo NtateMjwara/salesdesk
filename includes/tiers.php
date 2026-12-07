@@ -412,8 +412,8 @@ function sdTierNotify(int $userId, string $title, string $body): void
 }
 
 /**
- * Put a broker on their tier's plan (free, provider 'tier'). A broker still paying for a plan online (Pro or Elite
- * before go-live moves them) is left alone: the go-live phase moves those.
+ * Put a broker on their tier's plan (free, provider 'tier'). A broker still paying for a plan online (Pro or Elite)
+ * is left alone until that subscription is cancelled: going live cancels them first (includes/pricing_golive.php).
  */
 function sdTierApplyPlan(int $userId, string $tier): bool
 {
@@ -424,14 +424,15 @@ function sdTierApplyPlan(int $userId, string $tier): bool
     $pdo = Database::getInstance();
     $sub = sdSubscription('broker', $userId);
     if ($sub && !sdIsTierPlan((string) (sdPlans()[(int) $sub['plan_id']]['code'] ?? ''))
-        && in_array((string) $sub['provider'], ['stitch', 'payfast'], true) && in_array((string) $sub['status'], ['active', 'past_due'], true)) {
+        && in_array((string) $sub['provider'], ['stitch', 'payfast'], true) && in_array((string) $sub['status'], ['active', 'past_due'], true)
+        && !(int) ($sub['cancel_at_period_end'] ?? 0)) {   // phase 8: once cancelled (at go-live), the tier takes over
         return false;
     }
     $pdo->prepare("
         INSERT INTO subscriptions (account_type, account_id, plan_id, status, started_at, current_period_end, provider, note, updated_at)
         VALUES ('broker', ?, ?, 'comped', NOW(), NULL, 'tier', ?, NOW())
         ON DUPLICATE KEY UPDATE plan_id = VALUES(plan_id), status = 'comped', started_at = NOW(), current_period_end = NULL,
-            provider = 'tier', provider_ref = NULL, note = VALUES(note), updated_at = NOW()
+            provider = 'tier', provider_ref = NULL, cancel_at_period_end = 0, note = VALUES(note), updated_at = NOW()
     ")->execute([$userId, (int) $plan['id'], 'Broker tier: ' . sdTierLabel($tier)]);
     sdPlanChangedRecheck('broker', $userId);
     return true;

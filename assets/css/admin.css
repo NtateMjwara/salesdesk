@@ -513,3 +513,10 @@ form.adm-head-action { margin: 0 0 0 auto; }
 .np-check-list { margin: 6px 0 0; padding-left: 18px; font-size: 13px; display: grid; gap: 4px; }
 .plan-card-limits li > span:last-child { white-space: nowrap; }
 .plan-card-limits li span.np-golive { font-size: 12px; font-weight: 400; color: var(--muted); white-space: nowrap; }
+
+/* Phase 8: Admin → Plans → New pricing, the go-live switch */
+.np-golive-steps { margin: 4px 0 16px; gap: 6px; font-size: 14px; color: var(--text2); }
+.np-golive-note { margin: 0 0 12px; }
+.np-golive-form { display: grid; gap: 12px; margin-top: 8px; }
+.np-golive-confirm { display: flex; gap: 10px; align-items: flex-start; min-height: 44px; font-size: 14px; color: var(--text); line-height: 1.5; }
+.np-golive-confirm input { margin-top: 4px; width: 18px; height: 18px; flex: none; }

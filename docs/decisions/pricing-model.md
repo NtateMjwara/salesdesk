@@ -1,7 +1,7 @@
 # Salesdesk pricing model — brokers and dealers (Dec 2026)
 
-**Status: decided by Sfiso on 6–7 Dec 2026. Being built in phases (go-ahead 7 Dec 2026); phase 1 built (0051).
-Not live:** brokers and dealers see today's plans until the go-live phase. Build plan at the end of this doc. Once live, this
+**Status: decided by Sfiso on 6–7 Dec 2026. Built in phases 1–8 (7 Dec 2026, 0051–0055). Not live until Sfiso
+switches it on** in Admin → Plans → New pricing (phase 8); until then brokers and dealers see today's plans. Build plan at the end of this doc. Once live, this
 model replaces the broker Free / Pro R99 / Elite R199 plans, the dealer Free / Business Pro / Enterprise plans, the 10%
 Salesdesk cut of listing fees and multi-dealership accounts. Where `plans-and-billing.md` or `paid-distribution.md`
 disagree with this doc, this doc wins. Shared doc (editable): https://claude.ai/artifact/EbVA3GQGGBwYZ1P9Zn5UAE
@@ -208,7 +208,7 @@ each other.
 | 5 ✓ | Paid listings: Silver = fixed R0.50, can't refuse, up to 25,000, no dealership limit; Gold = accepts each, own price R0.50–R5, up to 100,000, listed first; Bronze none; no 10% cut on periods paid after go-live | 0055 | 2, 3 |
 | 6 ✓ | Retire networks and VIP perks: menus, pages, limits, emails and lead code; the organisation stays as the business account; network-only cars open to every broker; past records kept | — (none needed) | — |
 | 7 ✓ | Public pages and copy: /pricing, broker and dealer how-it-works and FAQs, earnings calculator, "We earn when you earn", hero toast R0.50, portal Plan pages | — | 1 (built alongside 2–6) |
-| 8 | Go-live: R99 test account to Bronze, Business Pro → Pro, Enterprise → Elite; sweep in each state and role; Sfiso ticks the switch | — | 1–7 |
+| 8 ✓ | Go-live: R99 test account to Bronze, Business Pro → Pro, Enterprise → Elite; sweep in each state and role; Sfiso ticks the switch | — | 1–7 |
 | 9 | Brokers sign in to their social accounts (admin checks remain meanwhile) | 0056 | Platform app reviews |
 
 Phase 9 doesn't block go-live.
@@ -540,7 +540,7 @@ Tested locally: switch off, every affected page (pricing as guest, broker and de
 sales exec one; both Plan pages; reach; home) identical to the old code; switch on with the new plans offered: all
 pages load with no PHP errors, the texts above checked, the calculator at R0.50 × 3 000 = R1 500.
 
-### Choices made while building (Sfiso to confirm)
+### Choices made while building (confirmed by Sfiso, 7 Dec 2026)
 
 1. **Retired plans disappear once live**, from /pricing and the Plan pages, and can't be bought, even if still ticked
    "Offered". The new plans (Bronze, Silver, Gold, Elite) still need ticking "Offered" at go-live (phase 8 does it).
@@ -554,3 +554,59 @@ pages load with no PHP errors, the texts above checked, the calculator at R0.50 
 6. **Top-up fees are shown publicly**: 20% on Pro, 10% on Elite.
 7. **The kept plans' new taglines are shown by code** ("One dealership and unlimited cars on commission." and
    "R3 000 a month, includes 3 000 listing credits."); phase 8 can store them in the plans instead.
+
+## Phase 8 as built (7 Dec 2026, no migration)
+
+The switch is in **Admin → Plans → New pricing** (superadmins). Code: `includes/pricing_golive.php`.
+
+- **Before going live** the card lists what blocks it and what's worth knowing:
+  - Blocks: a database update from 0051–0055 not run; a business account holding more than one dealership (split it
+    first); an Enterprise business paying by card (cancel it first, so nobody is charged for Enterprise after go-live).
+  - Warns: Stitch card subscriptions not switched on (Pro and Elite are then sold through PayFast or "Request");
+    dealerships with network-only cars (tell them beforehand); dealerships with more execs than their plan allows.
+- **Switching on** needs the tick box and a fresh sign-in (as for payouts). In one step:
+  1. Brokers paying for Pro (R99) or Elite (R199) by card are cancelled at Stitch or PayFast. If one can't be
+     cancelled, nothing else happens and the switch stays off (the message says which broker and why).
+  2. Bronze, Silver, Gold and Elite are offered; broker Free, Pro, Elite and Enterprise are not; Bronze becomes the
+     default broker plan. The Free and Pro business taglines that still mention networks get the new wording.
+  3. The switch goes on (`new_pricing_live`, and `new_pricing_live_since` for included credit).
+  4. **Enterprise → Elite** at the same R4 500. An invoiced business gets no more invoices: the plan runs to the date
+     already paid (open invoices can still be paid), and the Plan page says "Paid until … · Elite is now paid by
+     monthly auto-debit" with **Set up monthly auto-debit** in its last 7 days, so the first card payment starts when
+     the paid month ends and nobody pays twice. Before that week, starting a checkout says from when it can be set up.
+     A comped or hand-set Enterprise account stays as it is, on Elite. The business is told.
+  5. **Every broker goes onto their tier's plan** (the tier worked out each night since 0053; Bronze needs no plan of
+     its own because it's the default). A broker who paid for Pro or Elite moves straight onto their tier. Each broker
+     with a desk gets one notification ("SalesDesk is now free for brokers. Your desk is Silver…", plus "your Pro
+     subscription has been cancelled" where it applies).
+  6. Exec seats follow each business's plan straight away (the newest execs above the limit are paused).
+  Audited `pricing.went_live` with the counts; it shows under Recent plan changes.
+- **Switching off** (in a fold under the switch, same tick box and sign-in) puts the plans back as they were before
+  go-live (offered, default, taglines unless edited since), turns the switch off and puts brokers on a tier back on
+  Free; paused execs come back. Cancelled card subscriptions aren't restarted and Enterprise businesses stay on Elite.
+  Audited `pricing.switched_off`.
+- Once live, the Silver and Gold qualifying numbers stay editable in the same section (they were hidden after go-live
+  before this phase).
+
+Tested locally (Apache, MariaDB): with the switch off every page identical to phase 7 apart from the new card and two
+checklist lines in Admin → Plans; going
+live refused without a fresh sign-in, without the tick, with a business holding two dealerships, and when Stitch
+couldn't cancel the R99 subscription (nothing changed each time); then live: plans, default, taglines, the switch,
+Enterprise → Elite with no more invoices, brokers on Silver and Gold, notifications and audit; the moved business's Plan
+page before and inside its last week; checkout refused before the week, started inside it (PayFast sandbox), and the
+payment replacing the invoiced plan with Elite on auto-debit and adding its 5 000 credits; a retired plan refused; every
+public and portal page loading with no PHP errors; switched off (plans restored, brokers back on Free) and on again.
+
+### Choices made while building (Sfiso to confirm)
+
+1. **No refund for the rest of a cancelled R99 / R199 month.** The broker moves onto their tier straight away (which
+   includes what Pro gave). Only the test account pays R99 today.
+2. **Brokers are told in the portal only** (one notification each), not by email. You can email them yourself.
+3. **Invoiced Enterprise businesses keep their paid month, then move to auto-debit**: the "Set up monthly auto-debit"
+   button shows in the last 7 days of the paid period. If they don't set it up, the plan ends at that date and they
+   move to Free, as with any lapsed plan. They're told at go-live; there's no second reminder.
+4. **Their first included credit (5 000) lands with their first auto-debit payment**, not at go-live (as decided in
+   phase 2: included credit follows a payment made after go-live).
+5. **Going live is blocked** while a business holds more than one dealership or an Enterprise business pays by card;
+   the other checklist items only warn.
+6. **Switching off doesn't restart cancelled subscriptions** or move Elite businesses back to Enterprise.

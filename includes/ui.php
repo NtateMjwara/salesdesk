@@ -77,6 +77,7 @@ const SD_UI_STATES = [
     'unverified'  => ['Unverified', 'grey'],
     'suspended'   => ['Suspended', 'red'],
     'rejected'    => ['Rejected', 'red'],
+    'left'        => ['Left', 'grey'],   // 0057 audit: a sales exec who left a dealership, or was removed
 ];
 
 /**

@@ -33,7 +33,24 @@ const SD_LEAD_LOST_REASONS = [
     'No longer interested' => 'No longer in the market',
     'Price too high'       => 'Price was too high',
     'Non-responsive'       => 'Buyer stopped responding',
+    'Car sold to another buyer' => 'The car was sold to another buyer',   // 0057: given automatically when the car sells
     'Other'                => 'Other',
+];
+/** Questions a broker can ask about a lead, and the dealership's answers (0057, includes/lead_queries.php). Fixed
+ *  lists, so no contact details pass between broker and dealership. */
+const SD_LEAD_QUESTIONS_TEXT = [
+    'update'    => 'Any news on this buyer?',
+    'available' => 'Is the car still available?',
+    'bought'    => 'I think this buyer bought the car. Can you check?',
+];
+const SD_LEAD_ANSWERS_TEXT = [
+    'working'      => 'We’re still working with this buyer.',
+    'test_drive'   => 'A test drive is booked.',
+    'no_response'  => 'The buyer hasn’t responded to us yet.',
+    'available'    => 'The car is still available.',
+    'sold_theirs'  => 'Yes, this buyer bought it. We’re recording the sale.',
+    'sold_other'   => 'The car sold to another buyer.',
+    'not_buying'   => 'This buyer isn’t buying.',
 ];
 const SD_CRM_TASK_TYPES = [
     'call'       => 'Call',
@@ -247,6 +264,43 @@ function sdCrmLeadInScope(int $leadId, int $dealerId, ?int $assigneeUserId = nul
 }
 
 /**
+ * 0057 audit, D4 (Sfiso, 7 Dec 2026): leads that don't belong to a broker belong to the Platform. On a dealership
+ * SalesDesk runs (no principal), a lead nobody owns is the SalesDesk team's, not any one admin's: every admin who
+ * can run the dealership works it (its operators and the superadmins, sdResolveDealerAccess()). Leads are never
+ * assigned to an admin; an unowned lead there reads "SalesDesk team" instead of "Unassigned".
+ * $dealerId 0: the dealership of the current workspace.
+ */
+function sdCrmPlatformRun(int $dealerId = 0): bool
+{
+    static $cache = [];
+    if ($dealerId <= 0 && function_exists('sdCurrentWorkspace')) {
+        $dealerId = (int) (sdCurrentWorkspace()['dealer_id'] ?? 0);
+    }
+    if ($dealerId <= 0) {
+        return false;
+    }
+    if (!array_key_exists($dealerId, $cache)) {
+        $st = Database::getInstance()->prepare("SELECT user_id FROM dealers WHERE id = ?");
+        $st->execute([$dealerId]);
+        $row = $st->fetch();
+        $cache[$dealerId] = $row !== false && $row['user_id'] === null;
+    }
+    return $cache[$dealerId];
+}
+
+/** D4: what an unowned lead is called: "SalesDesk team" on a dealership SalesDesk runs, else "Unassigned". */
+function sdCrmNobodyLabel(int $dealerId = 0): string
+{
+    return sdCrmPlatformRun($dealerId) ? 'SalesDesk team' : 'Unassigned';
+}
+
+/** D4: where a released lead goes, for messages ("… are back in Unassigned"). */
+function sdCrmBackToNobody(int $dealerId = 0): string
+{
+    return sdCrmPlatformRun($dealerId) ? 'back with the SalesDesk team' : 'back in Unassigned';
+}
+
+/**
  * People a lead can be assigned to: the dealership's verified execs with an
  * active account, and its principal.
  *
@@ -406,7 +460,7 @@ function sdCrmRecordStatusChange(array $lead, string $from, string $to, ?string 
 function sdCrmTimeline(int $leadId): array
 {
     $stmt = Database::getInstance()->prepare("
-        SELECT id, type, outcome, body, meta, actor_user_id, actor_mode, created_at
+        SELECT id, dealer_id, type, outcome, body, meta, actor_user_id, actor_mode, created_at
         FROM lead_activities WHERE lead_id = ? ORDER BY created_at DESC, id DESC
     ");
     $stmt->execute([$leadId]);
@@ -472,7 +526,7 @@ function sdCrmActivityTitle(array $a): string
         'status_change' => $stage($a['meta']['from'] ?? null) . ' → ' . $stage($a['meta']['to'] ?? null)
                            . (!empty($a['meta']['lost_reason']) ? ' · ' . $a['meta']['lost_reason'] : ''),
         'assignment'    => match ($a['outcome']) {
-            'unassigned' => 'Unassigned' . ($a['from_name'] ? ' (was ' . $a['from_name'] . ')' : ''),
+            'unassigned' => sdCrmNobodyLabel((int) ($a['dealer_id'] ?? 0)) . ($a['from_name'] ? ' (was ' . $a['from_name'] . ')' : ''),
             'auto'       => 'Assigned to ' . ($a['to_name'] ?? '?') . ' automatically',
             default      => 'Assigned to ' . ($a['to_name'] ?? '?'),
         },
@@ -487,6 +541,12 @@ function sdCrmActivityTitle(array $a): string
             'deal_confirmed'     => 'Sale confirmed by the principal',
             'deal_disputed'      => 'Sale disputed by the principal',
             'buyer_erased'       => 'Buyer personal data erased',
+            'close_requested_sold'    => 'Asked the dealership to close this as sold',   // 0057 (D2)
+            'close_requested_lost'    => 'Asked the dealership to mark this lost',
+            'close_request_withdrawn' => 'Withdrew the request to close',
+            'car_sold_notice'         => 'The car sold (taken off SalesDesk): this lead needs an outcome',
+            'broker_query'            => 'The broker asked: ' . (SD_LEAD_QUESTIONS_TEXT[$a['meta']['question'] ?? ''] ?? 'a question'),
+            'broker_answer'           => 'Answered the broker: ' . (SD_LEAD_ANSWERS_TEXT[$a['meta']['answer'] ?? ''] ?? 'an answer'),
             default              => 'Update',
         },
         default         => ucfirst($a['type']),
@@ -554,14 +614,22 @@ function sdCrmOnNewLead(int $leadId): ?int
         return null;
     }
     $pdo  = Database::getInstance();
+    // 0057 audit (E3): a lead on a paid listing goes to the sales exec who paid for it, if they still work there.
+    $pushed = sdSchemaHas('leads', 'push_id') && sdSchemaHasTables('car_pushes');
     $stmt = $pdo->prepare("
-        SELECT l.dealer_id, u.id AS user_id
+        SELECT l.dealer_id, u.id AS user_id" . ($pushed ? ', pu.id AS pusher_id' : ', NULL AS pusher_id') . "
         FROM leads l
         LEFT JOIN cars c              ON c.id = l.car_id
         LEFT JOIN sales_executives se ON se.id = c.uploaded_by_exec_id
                                      AND se.dealer_id = l.dealer_id
                                      AND se.verification_status = 'verified'
         LEFT JOIN users u             ON u.id = se.user_id AND u.status = 'active'
+        " . ($pushed ? "
+        LEFT JOIN car_pushes cp        ON cp.id = l.push_id
+        LEFT JOIN sales_executives pse ON pse.user_id = cp.pushed_by
+                                      AND pse.dealer_id = l.dealer_id
+                                      AND pse.verification_status = 'verified'
+        LEFT JOIN users pu             ON pu.id = pse.user_id AND pu.status = 'active' AND pu.role = 'sales_exec'" : '') . "
         WHERE l.id = ?
     ");
     $stmt->execute([$leadId]);
@@ -569,7 +637,7 @@ function sdCrmOnNewLead(int $leadId): ?int
     if (!$row) {
         return null;
     }
-    $assignee = $row['user_id'] !== null ? (int) $row['user_id'] : null;
+    $assignee = $row['pusher_id'] !== null ? (int) $row['pusher_id'] : ($row['user_id'] !== null ? (int) $row['user_id'] : null);
 
     $pdo->prepare("
         UPDATE leads
@@ -608,12 +676,18 @@ function sdCrmReleaseExecLeads(int $execUserId): int
     foreach ($leads as $lead) {
         sdCrmAssign($lead, null);
     }
-    if ($leads && $leads[0]['principal_id']) {
+    if ($leads) {
+        // 0057 audit (D3): everyone who runs the dealership hears, managing admins included (through the workspace).
+        $dealerId = (int) $leads[0]['dealer_id'];
         $name = sdCrmUserNames([$execUserId])[$execUserId] ?? 'A sales exec';
         $n    = count($leads);
-        sdNotify((int) $leads[0]['principal_id'], 'lead_unassigned', "{$n} lead" . ($n === 1 ? '' : 's') . ' need a new owner',
-            "{$name} no longer works at the dealership, so their open leads are back in Unassigned.",
-            ['link' => '/app/dealer/leads?view=unassigned']);
+        $platform = sdCrmPlatformRun($dealerId);   // D4: on a dealership SalesDesk runs they're the SalesDesk team's
+        foreach (sdCrmDealerContacts($dealerId, null, '/app/dealer/leads?view=unassigned') as $r) {
+            sdNotify($r['user_id'], 'lead_unassigned',
+                $platform ? "{$n} lead" . ($n === 1 ? ' is' : 's are') . ' back with the SalesDesk team' : "{$n} lead" . ($n === 1 ? '' : 's') . ' need a new owner',
+                "{$name} is no longer working leads at the dealership, so their open leads are " . sdCrmBackToNobody($dealerId) . '.',
+                ['dealer_id' => $dealerId, 'link' => $r['path']]);
+        }
     }
     return count($leads);
 }
@@ -1127,13 +1201,16 @@ function sdCrmLeadRecipients(int $leadId, int $dealerId, ?int $assigneeId): arra
     return sdCrmDealerContacts($dealerId, $leadId);
 }
 
-function sdCrmDealerContacts(int $dealerId, ?int $leadId = null): array
+function sdCrmDealerContacts(int $dealerId, ?int $leadId = null, ?string $path = null): array
 {
-    $path = '/app/dealer/leads' . ($leadId ? '?id=' . $leadId : '');
+    require_once __DIR__ . '/dealer_context.php';   // sdWorkspaceLink()
+    $path ??= '/app/dealer/leads' . ($leadId ? '?id=' . $leadId : '');
+    // 0057 audit: admins open the dealership's workspace first (D1); getLeadContacts() adds the SalesDesk team (D4).
     return array_map(static fn(array $c): array => [
         'user_id' => (int) $c['user_id'], 'email' => (string) $c['email'],
-        'first_name' => (string) ($c['first_name'] ?? ''), 'path' => $path,
-    ], getDealerContacts($dealerId));
+        'first_name' => (string) ($c['first_name'] ?? ''), 'is_admin' => !empty($c['is_admin']),
+        'path' => !empty($c['is_admin']) ? sdWorkspaceLink($dealerId, $path) : $path,
+    ], getLeadContacts($dealerId));
 }
 
 /** Record an alert once per quiet period. True when this run is the first to send it. */
@@ -1186,7 +1263,7 @@ function sdCrmAlertsRun(): array
 
         if (sdCrmClaimAlert((int) $l['id'], 'untouched', (string) $l['created_at'])) {
             $msg = "{$buyer} enquired about the {$car} more than {$hours} business hours ago and hasn't been contacted yet."
-                 . ($owner ? '' : ' It isn’t assigned to anyone yet.');
+                 . ($owner ? '' : (sdCrmPlatformRun((int) $l['dealer_id']) ? ' It’s with the SalesDesk team: anyone on the team can pick it up.' : ' It isn’t assigned to anyone yet.'));
             foreach ($recipients as $r) {
                 sdNotify($r['user_id'], 'lead_untouched', 'Untouched lead — ' . $car, $msg, ['lead_id' => (int) $l['id'], 'link' => $r['path']]);
                 sendCrmAlertEmail($r['email'], $r['first_name'], 'Untouched lead — ' . $car, 'This buyer is still waiting',
@@ -1200,7 +1277,7 @@ function sdCrmAlertsRun(): array
             $already = array_column($recipients, 'user_id');
             $ownerName = $owner ? (sdCrmUserNames([$owner])[$owner] ?? 'a sales exec') : null;
             $msg = "{$buyer}'s enquiry about the {$car} is still untouched after {$escalate} business hours"
-                 . ($ownerName ? " (assigned to {$ownerName})." : ' and nobody is assigned to it.');
+                 . ($ownerName ? " (assigned to {$ownerName})." : (sdCrmPlatformRun((int) $l['dealer_id']) ? ' and it’s with the SalesDesk team.' : ' and nobody is assigned to it.'));
             foreach (sdCrmDealerContacts((int) $l['dealer_id'], (int) $l['id']) as $r) {
                 if (in_array($r['user_id'], $already, true)) {
                     continue;
@@ -1333,10 +1410,11 @@ function sdCrmDigestRun(): array
         if (array_sum($n) === 0) {
             continue;
         }
-        $line = sdCrmDigestLine($n);
+        $platform = sdCrmPlatformRun((int) $d['id']);   // D4
+        $line = sdCrmDigestLine($n, $platform);
         foreach (sdCrmDealerContacts((int) $d['id']) as $r) {
-            sdNotify($r['user_id'], 'lead_digest', 'Your leads this morning', $line, ['link' => $r['path']]);
-            sendCrmDigestEmail($r['email'], $r['first_name'], (string) $d['company_name'], $n, SITE_URL . '/app/dealer/leads');
+            sdNotify($r['user_id'], 'lead_digest', $platform ? 'Leads at ' . $d['company_name'] . ' this morning' : 'Your leads this morning', $line, ['link' => $r['path']]);
+            sendCrmDigestEmail($r['email'], $r['first_name'], (string) $d['company_name'], $n, SITE_URL . $r['path'], $platform ? 'With the SalesDesk team' : 'Unassigned');
             $sentTo++;
         }
     }
@@ -1344,10 +1422,11 @@ function sdCrmDigestRun(): array
 }
 
 /** "2 untouched, 1 overdue follow-up, 3 stale" — only the non-zero ones. */
-function sdCrmDigestLine(array $n): string
+function sdCrmDigestLine(array $n, bool $platformRun = false): string
 {
     $labels = ['untouched' => ['untouched', 'untouched'], 'overdue' => ['overdue follow-up', 'overdue follow-ups'],
-               'stale' => ['stale lead', 'stale leads'], 'unassigned' => ['unassigned lead', 'unassigned leads']];
+               'stale' => ['stale lead', 'stale leads'],
+               'unassigned' => $platformRun ? ['lead with the SalesDesk team', 'leads with the SalesDesk team'] : ['unassigned lead', 'unassigned leads']];
     $parts = [];
     foreach ($labels as $k => [$one, $many]) {
         if (($n[$k] ?? 0) > 0) {

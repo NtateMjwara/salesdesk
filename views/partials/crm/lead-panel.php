@@ -27,14 +27,19 @@ $defaultDue = sdCrmNextBusinessMorning();
   <?php if ($owner): ?>
   <p class="crm-owner__name"><i class="fa-solid fa-user" aria-hidden="true"></i> <?= $e($owner) ?></p>
   <?php else: ?>
+  <?php if (sdCrmPlatformRun((int) ($crmLead['dealer_id'] ?? 0))): /* D4: the Platform's lead, worked by any admin who runs the dealership */ ?>
+  <p class="crm-owner__name"><i class="fa-solid fa-user-group" aria-hidden="true"></i> SalesDesk team</p>
+  <p class="crm-owner__note">Any SalesDesk admin who runs this dealership can work it. Assign it to a sales exec to hand it over.</p>
+  <?php else: ?>
   <p class="crm-owner__name crm-owner__name--none"><i class="fa-solid fa-user-slash" aria-hidden="true"></i> Unassigned</p>
+  <?php endif; ?>
   <?php endif; ?>
   <?php if ($crmCanAssign): ?>
   <form method="POST" action="<?= $e($crmPostUrl) ?>" class="crm-row crm-owner__form">
     <?= $hidden('crm_assign') ?>
     <label class="sr-only" for="crmAssignee">Assign to</label>
     <select class="finput" id="crmAssignee" name="assignee">
-      <option value="">Unassigned</option>
+      <option value=""><?= $e(sdCrmNobodyLabel((int) ($crmLead['dealer_id'] ?? 0))) ?></option>
       <?php foreach ($crmAssignees as $a): ?>
       <option value="<?= (int) $a['user_id'] ?>" <?= (int) $crmLead['assigned_user_id'] === $a['user_id'] ? 'selected' : '' ?>>
         <?= $e($a['name']) ?><?= $a['role'] === 'principal' ? ' (principal)' : '' ?>

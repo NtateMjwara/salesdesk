@@ -40,7 +40,7 @@ $myDayTotal = array_sum(array_map(static fn(array $s): int => $s['count'], $myDa
           <a class="crm-myday__item" href="<?= $e($myDayLeadsPath . '?id=' . (int) $it['lead_id']) ?>">
             <span class="crm-myday__who"><?= $e($it['buyer']) ?> <span class="crm-myday__car">· <?= $e($it['car']) ?></span></span>
             <span class="crm-myday__detail"><?= $e($it['detail']) ?><?php if (!empty($myDayShowAssignee)): ?>
-              · <span class="<?= $it['assignee'] === null ? 'crm-myday__unassigned' : '' ?>"><?= $e($it['assignee'] ?? 'Unassigned') ?></span><?php endif; ?></span>
+              · <span class="<?= $it['assignee'] === null ? 'crm-myday__unassigned' : '' ?>"><?= $e($it['assignee'] ?? sdCrmNobodyLabel()) ?></span><?php endif; ?></span>
           </a>
         </li>
         <?php endforeach; ?>

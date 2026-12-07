@@ -335,3 +335,12 @@ and depends on Stitch onboarding. Steps 1, 2 and 3 can start now; nothing they n
 - Small payouts cost money to send: hence the platform fee and minimum payout.
 - Collecting money from dealers and paying it to brokers may need registration as a third-party payment provider; to
   confirm with Stitch and SalesDesk's bank before launch.
+
+## Changes from the roles audit (7 Dec 2026, 0057)
+- When an exec stops working at a dealership (suspended, seat paused, declined, removed or left), the paid listings
+  they paid for at that dealership end, and the broker is told (`sdExecStopCars()`, `includes/exec_lifecycle.php`).
+  They aren't restarted when the exec comes back.
+- A lead on a paid listing goes to the exec who paid for the listing, if they're still verified at that dealership
+  (E3, `sdCrmOnNewLead()`).
+- When a paid-listing car sells (a lead closes, or the car is marked sold), the paid listing ends and the broker is
+  told (A4).

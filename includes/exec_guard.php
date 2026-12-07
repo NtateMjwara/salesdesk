@@ -30,6 +30,7 @@
  *   pending   — "Awaiting approval" with dealer name
  *   rejected  — "Request declined" with reason + option to re-apply
  *   suspended — "Access suspended" with dealer contact prompt
+ *   left      — "No longer on the team" (0057 audit, C2): apply to another dealership or accept an invitation
  *   no record — "No dealership linked" with link back to dashboard
  */
 
@@ -120,7 +121,7 @@ function _renderStatusPage(
 
     // 0018: unplaced execs may have invitations from dealerships waiting.
     $inviteCount = 0;
-    if (in_array($status, ['no_record', 'rejected', 'pending'], true) && function_exists('sdExecInvitations')) {
+    if (in_array($status, ['no_record', 'rejected', 'pending', 'left'], true) && function_exists('sdExecInvitations')) {
         try { $inviteCount = count(sdExecInvitations((int) ($_SESSION['user_id'] ?? 0))); } catch (Throwable) {}
     }
     $dealer   = $dealerName ? htmlspecialchars($dealerName) : 'your dealership';
@@ -132,7 +133,20 @@ function _renderStatusPage(
             'title'   => 'Awaiting approval',
             'message' => "Your request to join <strong>{$dealer}</strong> is pending. "
                        . "The dealership will review your request and you'll receive an email once approved.",
-            'actions' => '<a href="/app/exec/dashboard.php" class="btn btn-ghost guard-btn">Refresh status</a>',
+            // 0057 audit (C1, C3): change your mind and ask another dealership instead.
+            'actions' => '<a href="/app/exec/dashboard" class="btn btn-ghost guard-btn">Refresh status</a>'
+                       . '<a href="/auth/register?reapply=1" class="btn btn-ghost guard-btn guard-btn--gap">Choose a different dealership</a>',
+        ],
+        'left' => [
+            'icon'    => 'fa-door-open',
+            'iconBg'  => 'is-grey',
+            'title'   => 'Not on a team',
+            'message' => "You're no longer on <strong>{$dealer}</strong>'s team."
+                       . ($rejectionReason ? " Reason: <em>" . htmlspecialchars($rejectionReason) . "</em>" : '')
+                       . " Ask to join another dealership, or accept an invitation from one.",
+            'actions' => '<a href="/auth/register?reapply=1" class="btn btn-primary guard-btn">'
+                       . '<i class="fa-solid fa-arrow-right"></i> Join a dealership</a>'
+                       . '<a href="/auth/login.php?action=logout" class="btn btn-ghost guard-btn guard-btn--gap">Sign out</a>',
         ],
         'rejected' => [
             'icon'    => 'fa-xmark-circle',
@@ -142,7 +156,7 @@ function _renderStatusPage(
                        . ($rejectionReason
                             ? " Reason: <em>" . htmlspecialchars($rejectionReason) . "</em>"
                             : ''),
-            'actions' => '<a href="/auth/register.php?reapply=1" class="btn btn-primary guard-btn">'
+            'actions' => '<a href="/auth/register?reapply=1" class="btn btn-primary guard-btn">'
                        . '<i class="fa-solid fa-rotate-right"></i> Apply to a different dealership</a>'
                        . '<a href="/auth/login.php?action=logout" class="btn btn-ghost guard-btn guard-btn--gap">Sign out</a>',
         ],
@@ -194,12 +208,29 @@ function _renderStatusPage(
   </div>
   <div class="status-title">Hi, <em><?= $greeting ?></em></div>
   <p class="status-message"><?= $config['message'] ?></p>
+  <?php foreach (['flash_ok', 'flash_error'] as $fk): if (!empty($_SESSION[$fk])): ?>
+  <p class="status-message guard-flash"><strong><?= htmlspecialchars((string) $_SESSION[$fk]) ?></strong></p>
+  <?php unset($_SESSION[$fk]); endif; endforeach; ?>
   <?php if ($inviteCount > 0): ?>
   <p class="status-message"><strong><?= $inviteCount ?> dealership<?= $inviteCount === 1 ? ' has' : 's have' ?> invited you to join.</strong></p>
-  <div class="guard-invite"><a href="/app/exec/invitations.php" class="btn btn-primary guard-btn">
+  <div class="guard-invite"><a href="/app/exec/invitations" class="btn btn-primary guard-btn">
     <i class="fa-regular fa-envelope-open"></i> View invitation<?= $inviteCount === 1 ? '' : 's' ?></a></div>
   <?php endif; ?>
   <div><?= $config['actions'] ?></div>
+  <?php if (in_array($status, ['pending', 'suspended'], true) && $dealerName !== '' && sdSchemaHas('sales_executives', 'left_at')):
+      /* 0057 audit (C2, C3): withdraw a request, or leave the dealership, without asking SalesDesk */
+      require_once __DIR__ . '/csrf.php'; ?>
+  <details class="guard-leave">
+    <summary><?= $status === 'pending' ? 'Withdraw my request' : 'Leave ' . $dealer ?></summary>
+    <form method="post" action="/app/exec/leave">
+      <?= csrf_hidden_field() ?>
+      <p class="status-message"><?= $status === 'pending'
+          ? 'The dealership is told you no longer want to join. You can then ask another dealership.'
+          : 'You leave the team and can join another dealership. Your cars stay off SalesDesk and any paid listings on them end. The dealership is told.' ?></p>
+      <button class="btn btn-ghost guard-btn" type="submit"><?= $status === 'pending' ? 'Withdraw request' : 'Leave the dealership' ?></button>
+    </form>
+  </details>
+  <?php endif; ?>
 </div>
 </body>
 </html>

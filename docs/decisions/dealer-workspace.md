@@ -12,6 +12,9 @@ Access comes from a person's relationship to a dealership, not their rank. Super
 
 ## Phase 1 — DONE (branch `claude/dealer-workspace`, migration 0015)
 - `requireDealerWorkspace()` gates every /app/dealer page and the Motus batch API. It re-checks access per request and blocks every viewer write centrally.
+- **The Platform's leads** (0057 audit, D4, 7 Dec 2026): on a dealership with no principal, an unowned lead belongs to
+  the SalesDesk team, not to any one admin, and reads "SalesDesk team". Operators and superadmins work it; lead alerts
+  reach every superadmin when the dealership has no operator. Queue: Admin → SalesDesk leads.
 - Admins enter through /app/admin/workspace. The dealer portal shows a banner, Switch and Exit.
 - The audit log is stamped with `_workspace {dealer_id, mode, admin_user_id}`.
 - Commission invoices go to `getDealerContacts()`.

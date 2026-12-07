@@ -21,6 +21,7 @@ require_once '../../includes/database.php';
 require_once '../../includes/functions.php';
 require_once '../../includes/csrf.php';
 require_once '../../includes/exec_guard.php';
+require_once '../../includes/exec_lifecycle.php';   // 0057 audit: Leave this dealership
 
 applyCachePolicy('auth');
 
@@ -164,7 +165,15 @@ echo sdUiPageHeader('Your *settings*', 'Your profile, as brokers and buyers see 
         '<dl class="set-facts">'
         . '<div><dt>Dealership</dt><dd>' . $e($exec['dealer_name']) . '</dd></div>'
         . '<div><dt>Status</dt><dd>' . sdUiPill('verified', 'Approved') . '</dd></div>'
-        . '</dl><p class="set-note">To move to another dealership, contact SalesDesk.</p>') ?>
+        . '</dl>'
+        // 0057 audit (C2): leave without asking SalesDesk; then join another dealership.
+        . (sdExecLifecycleReady()
+            ? '<div class="ui-card__actions set-gap">' . sdUiReasonSheet('Leave this dealership', [CSRF_TOKEN_NAME => $csrf], [
+                  'action' => '/app/exec/leave', 'icon' => 'fa-solid fa-door-open',
+                  'title'  => 'Leave ' . $exec['dealer_name'] . '?',
+                  'detail' => 'You leave the team and can then ask another dealership to join, or accept an invitation. Your cars come off SalesDesk (paused), any paid listings on them end, and your open leads go back to the dealership. The dealership is told.',
+                  'help'   => 'Optional. The dealership sees it.', 'ok' => 'Leave the dealership']) . '</div>'
+            : '<p class="set-note">To move to another dealership, contact SalesDesk.</p>')) ?>
     <?= sdUiCard('Sign-in',
         sdUiReadonly('Email address', (string) $profile['email'], 'Contact SalesDesk to change your email address.')
         . '<div class="ui-card__actions set-gap">' . sdUiButton('Change password', '/auth/reset_password', 'secondary', 'fa-solid fa-key') . '</div>') ?>

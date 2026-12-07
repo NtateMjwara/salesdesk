@@ -151,7 +151,7 @@ const SD_CRON_JOBS = [
     ],
     'reach_nightly' => [
         'label'  => 'Reach and broker tiers (nightly)',
-        'what'   => 'Works out each broker’s reach (verified followers plus desk views) and leads over 90 days, and their Silver, Gold or Platinum badge. Sends verified accounts back for their 90-day check. Works out each broker’s tier (Bronze, Silver, Gold) from verified followers, unique desk visitors and leads, with the monthly check on the 1st, and forgets desk visitors not seen for 180 days. Once the new pricing is live, tiers replace the badges.',
+        'what'   => 'Works out each broker’s reach (verified followers plus desk views) and leads over 90 days, and their Silver, Gold or Platinum badge. Sends verified accounts back for their 90-day check. Works out each broker’s tier (Bronze, Silver, Gold) from verified followers, unique desk visitors and confirmed leads, with the monthly check on the 1st, and forgets desk visitors not seen for 180 days and expired lead confirmation codes. Once the new pricing is live, tiers replace the badges.',
         'script' => 'cron/reach-nightly.php',
         'cron'   => '20 3 * * *',
         'when'   => 'Daily 03:20',

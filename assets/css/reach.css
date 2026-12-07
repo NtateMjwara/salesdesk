@@ -38,3 +38,4 @@
 .tier-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .tier-table th, .tier-table td { text-align: left; padding: 8px 10px 8px 0; border-bottom: 1px solid var(--border); vertical-align: top; }
 .tier-table th { font-weight: 600; color: var(--text2); }
+.tier-open__leads { margin-bottom: 16px; }

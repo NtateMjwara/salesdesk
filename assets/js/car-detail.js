@@ -17,6 +17,11 @@
   var root    = document.documentElement;
   var REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)');
 
+  /* The click guard (no double submits) is public.js's window.sdBusy. When these scripts moved out of public.js its
+     private lock()/unlock() stayed behind, so "Send enquiry" threw "lock is not defined" (fixed 7 Dec 2026). */
+  function lock(el, opts) { return window.sdBusy ? window.sdBusy.lock(el, opts) : true; }
+  function unlock(el) { if (window.sdBusy) window.sdBusy.unlock(el); }
+
   function esc(s) {
     return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
@@ -249,6 +254,54 @@
       window.location.href = url;                      // phones: opens the WhatsApp app
     }
 
+    /* New pricing phase 4 (0054): the buyer confirms their email with the code we sent (api/leads/confirm.php). */
+    function showConfirm(leadId, maskedEmail) {
+      var box = successEl ? successEl.querySelector('[data-confirm-box]') : null;
+      if (!box || !leadId) return;
+      var cForm = box.querySelector('[data-confirm-form]');
+      var input = box.querySelector('input[name="code"]');
+      var go    = box.querySelector('[data-confirm-go]');
+      var again = box.querySelector('[data-confirm-resend]');
+      var msg   = box.querySelector('[data-confirm-msg]');
+      var mail  = box.querySelector('[data-confirm-email]');
+      var token = (form.querySelector('[name="csrf_token"]') || {}).value || '';
+      if (mail) mail.textContent = maskedEmail || 'your email address';
+      box.hidden = false;
+      function say(text, ok) {
+        msg.textContent = text;
+        msg.classList.toggle('is-ok', !!ok);
+        msg.classList.toggle('is-error', !ok);
+      }
+      function send(action, extra) {
+        var body = new FormData();
+        body.append('csrf_token', token);
+        body.append('action', action);
+        body.append('lead_id', String(leadId));
+        Object.keys(extra || {}).forEach(function (k) { body.append(k, extra[k]); });
+        return fetch('/api/leads/confirm.php', { method: 'POST', body: body, credentials: 'same-origin' })
+          .then(function (r) { return r.json(); })
+          .catch(function () { return { ok: false, message: 'Connection error. Please try again.' }; });
+      }
+      cForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var code = (input.value || '').replace(/\D/g, '');
+        if (code.length !== 6) { say('The code is the 6 numbers in the email.', false); input.focus(); return; }
+        go.disabled = true;
+        send('code', { code: code }).then(function (res) {
+          go.disabled = false;
+          say(res.message || '', res.ok);
+          if (res.ok) { cForm.hidden = true; again.hidden = true; }
+        });
+      });
+      again.addEventListener('click', function () {
+        again.disabled = true;
+        send('resend').then(function (res) {
+          say(res.message || '', res.ok);
+          setTimeout(function () { again.disabled = false; }, 60000);
+        });
+      });
+    }
+
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       if (globalErr) globalErr.hidden = true;
@@ -300,6 +353,7 @@
             var formText = successEl ? successEl.querySelector('[data-success-form]') : null;
             if (res.whatsapp_url && waText) { waText.hidden = false; if (formText) formText.hidden = true; }
             if (successEl) { successEl.hidden = false; successEl.focus(); }
+            if (res.confirm) showConfirm(res.lead_id, res.confirm.email || '');
             document.querySelectorAll('[data-enquiry-hide-on-success]').forEach(function (el) { el.hidden = true; });
             if (res.whatsapp_url) openWhatsApp(res.whatsapp_url, waWin);
             else if (waWin) waWin.close();

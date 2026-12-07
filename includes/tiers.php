@@ -33,6 +33,7 @@ require_once __DIR__ . '/functions.php';
 require_once __DIR__ . '/entitlements.php';
 require_once __DIR__ . '/pricing_model.php';
 require_once __DIR__ . '/desk_visits.php';
+require_once __DIR__ . '/lead_confirm.php';   // 0054: verified leads
 
 const SD_TIERS = [
     'bronze' => ['label' => 'Bronze', 'rank' => 0, 'tone' => 'grey',  'plan' => 'broker_bronze'],
@@ -120,13 +121,21 @@ function sdTierFollowerCounts(?array $userIds = null): array
 }
 
 /**
- * Leads through each broker's desk over the last 90 days. Phase 4 narrows this to leads the buyer confirmed and that
- * aren't linked to the broker's own phone, email or device: change it here only. @return array<int,int>
+ * Verified leads through each broker's desk over the last 90 days (0054, includes/lead_confirm.php): the buyer
+ * confirmed their email, the lead isn't linked to the broker's own phone, email or device, and each buyer (email
+ * inbox) counts once. Before 0054 has run: every desk lead. @return array<int,int>
  */
 function sdTierLeadCounts(?array $userIds = null): array
 {
-    return sdTierGroupedCount("SELECT sd.user_id, COUNT(*) FROM leads l JOIN salesdesks sd ON sd.id = l.salesdesk_id
-                               WHERE l.created_at >= NOW() - INTERVAL " . SD_TIER_WINDOW_DAYS . " DAY", 'sd.user_id', $userIds);
+    if (!sdLeadConfirmReady()) {
+        return sdTierGroupedCount("SELECT sd.user_id, COUNT(*) FROM leads l JOIN salesdesks sd ON sd.id = l.salesdesk_id
+                                   WHERE l.created_at >= NOW() - INTERVAL " . SD_TIER_WINDOW_DAYS . " DAY", 'sd.user_id', $userIds);
+    }
+    return sdTierGroupedCount("SELECT sd.user_id, COUNT(DISTINCT " . sdLeadEmailKeySql('l.buyer_email') . ")
+                               FROM leads l JOIN salesdesks sd ON sd.id = l.salesdesk_id
+                               WHERE l.created_at >= NOW() - INTERVAL " . SD_TIER_WINDOW_DAYS . " DAY
+                                 AND l.buyer_confirmed_at IS NOT NULL AND l.broker_own IS NULL AND l.buyer_email IS NOT NULL",
+                              'sd.user_id', $userIds);
 }
 
 /** Run "SELECT key, n ... WHERE ..." grouped by $col, optionally for some users only. @return array<int,int> */
@@ -341,10 +350,12 @@ function sdTierRunNightly(?string $now = null): array
         }
     }
     $pruned = sdDeskVisitsPrune();
+    $codes  = sdLeadConfirmPrune();
     return [
         'Tiers' . ($live ? '' : ' (not live: superadmins only)') . ': ' . count($ids) . ' brokers worked out, ' . $moved
             . ' changed tier. Gold ' . $count['gold'] . ', Silver ' . $count['silver'] . ', Bronze ' . $count['bronze'] . '.',
         'Desk visitors: ' . $pruned . ' not seen for ' . SD_DESK_VISIT_KEEP_DAYS . ' days forgotten.',
+        'Lead confirmations: ' . $codes . ' expired codes forgotten.',
     ];
 }
 

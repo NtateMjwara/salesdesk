@@ -783,6 +783,28 @@
 
 .cd-success__title { font: 700 var(--fs-xl)/1.2 var(--font-d); color: var(--text); }
 
+/* New pricing phase 4 (0054): confirm the buyer's email with the code from the email. */
+.cd-confirm {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  margin: 8px 0 4px;
+  padding: 14px 0 0;
+  text-align: left;
+  border-top: 1px solid var(--border);
+}
+
+.cd-confirm__text { margin: 0; font-size: var(--fs-sm); color: var(--muted); }
+.cd-confirm__text strong { color: var(--text); }
+.cd-confirm__form { display: grid; gap: 6px; }
+.cd-confirm__row { display: flex; gap: 8px; }
+.cd-confirm__input { flex: 1; min-width: 0; letter-spacing: .2em; font-variant-numeric: tabular-nums; }
+.cd-confirm__msg { margin: 0; font-size: var(--fs-sm); }
+.cd-confirm__msg:empty { display: none; }
+.cd-confirm__msg.is-ok { color: var(--green); font-weight: 600; }
+.cd-confirm__msg.is-error { color: var(--red); }
+.cd-confirm__resend { justify-self: start; }
+
 .cd-trust {
   display: grid;
   gap: 6px;

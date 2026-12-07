@@ -72,12 +72,15 @@ ob_start();
 <?= sdUiEmpty('Reach isn’t on yet', 'You’ll be able to add your social accounts here soon.', [], 'fa-solid fa-bullhorn') ?>
 <?php else: ?>
 
-<?php if ($tierView): ?>
+<?php if ($tierView):
+    // 0054: once verified leads are on, only leads the buyer confirmed count (once per buyer, not your own).
+    $verified = sdLeadConfirmReady();
+    $leadsLbl = $verified ? 'Confirmed leads' : 'Leads'; ?>
 
 <div class="ui-stats">
   <?= sdUiStat(sdTierLabel($tier), 'Your tier', $tierSub, null, $tier === 'gold' ? 'amber' : ($tier === 'silver' ? 'blue' : '')) ?>
   <?= sdUiStat($fmt($tNum['visitors_90']), 'Unique desk visitors', 'Last ' . SD_TIER_WINDOW_DAYS . ' days, not counting you', null, 'green') ?>
-  <?= sdUiStat($fmt($tNum['leads_90']), 'Leads', 'Last ' . SD_TIER_WINDOW_DAYS . ' days', '/app/broker/leads', 'green') ?>
+  <?= sdUiStat($fmt($tNum['leads_90']), $leadsLbl, $verified ? 'Buyers who confirmed, last ' . SD_TIER_WINDOW_DAYS . ' days' : 'Last ' . SD_TIER_WINDOW_DAYS . ' days', '/app/broker/leads', 'green') ?>
   <?= sdUiStat($fmt($tNum['followers']), 'Verified followers', 'Accounts SalesDesk has checked', null, 'blue') ?>
 </div>
 
@@ -108,13 +111,13 @@ if ($next) {
     $body .= '<p class="reach-levels__note reach-plan__text">Reach any one of these:</p><ul class="tier-routes">'
         . ((int) ($tRow['followers_off'] ?? 0) === 1 ? '' : $routeLine('Verified followers', $tNum['followers'], $thr[$next]['followers']))
         . $routeLine('Unique desk visitors, last ' . SD_TIER_WINDOW_DAYS . ' days', $tNum['visitors_90'], $thr[$next]['visitors'])
-        . $routeLine('Leads, last ' . SD_TIER_WINDOW_DAYS . ' days', $tNum['leads_90'], $thr[$next]['leads']) . '</ul>'
+        . $routeLine($leadsLbl . ', last ' . SD_TIER_WINDOW_DAYS . ' days', $tNum['leads_90'], $thr[$next]['leads']) . '</ul>'
         . '<p class="reach-levels__note">You move up the night you reach one.</p>';
 }
 if ($tier !== 'bronze') {
     $body .= '<p class="reach-levels__note reach-plan__text">To keep ' . sdTierLabel($tier) . ' at the monthly check, either of these:</p><ul class="tier-routes">'
         . $routeLine('Unique desk visitors, last ' . SD_TIER_WINDOW_DAYS . ' days', $tNum['visitors_90'], $thr[$tier]['visitors'])
-        . $routeLine('Leads, last ' . SD_TIER_WINDOW_DAYS . ' days', $tNum['leads_90'], $thr[$tier]['leads']) . '</ul>';
+        . $routeLine($leadsLbl . ', last ' . SD_TIER_WINDOW_DAYS . ' days', $tNum['leads_90'], $thr[$tier]['leads']) . '</ul>';
 }
 foreach ($notes as $note) {
     $body .= '<p class="reach-levels__note">' . htmlspecialchars($note) . '</p>';
@@ -196,14 +199,17 @@ foreach (SD_REACH_PLATFORMS as $k => $p) {
 
 <?php if ($tierView):
 $cell = static fn(int $n): string => number_format($n, 0, '.', ' ');
+$verified = sdLeadConfirmReady();
 $howHtml = '<div class="ui-table-wrap"><table class="tier-table"><thead><tr><th scope="col">Any one of</th><th scope="col">Silver</th><th scope="col">Gold</th></tr></thead><tbody>'
     . '<tr><td>Verified followers, all your accounts</td><td>' . $cell($thr['silver']['followers']) . '</td><td>' . $cell($thr['gold']['followers']) . '</td></tr>'
     . '<tr><td>Unique desk visitors, last ' . SD_TIER_WINDOW_DAYS . ' days</td><td>' . $cell($thr['silver']['visitors']) . '</td><td>' . $cell($thr['gold']['visitors']) . '</td></tr>'
-    . '<tr><td>Leads, last ' . SD_TIER_WINDOW_DAYS . ' days</td><td>' . $cell($thr['silver']['leads']) . '</td><td>' . $cell($thr['gold']['leads']) . '</td></tr>'
+    . '<tr><td>' . ($verified ? 'Confirmed leads' : 'Leads') . ', last ' . SD_TIER_WINDOW_DAYS . ' days</td><td>' . $cell($thr['silver']['leads']) . '</td><td>' . $cell($thr['gold']['leads']) . '</td></tr>'
     . '</tbody></table></div>'
     . '<p class="reach-levels__note">You move up the night you reach any one. Visitors and leads keep a tier: on the 1st of each month your '
     . 'desk needs that tier’s visitors or leads, and after two missed checks in a row your tier moves down. A tier reached on followers '
     . 'is yours for ' . SD_TIER_FOLLOWER_AUDIT_DAYS . ' days; after that it needs visitors or leads. Your own visits to your desk don’t count. '
+    . ($verified ? 'A lead counts when the buyer confirms their email with the code we send them, once per buyer; enquiries from your own '
+        . 'phone, email or browser don’t count. ' : '')
     . 'Accounts are checked again every ' . SD_REACH_RECHECK_DAYS . ' days.</p>';
 ?>
 <?= sdUiCard('How *tiers* work', $howHtml, '', 'reach-how') ?>

@@ -61,7 +61,8 @@ staying in the tier needs results: at the 90-day audit, a broker who reached Sil
 that tier's unique visitors or leads over those 90 days, or is demoted to the tier their visitors and leads support.
 Example: 100,000 followers → Gold; 90 days later, without 5,000+ unique visitors or 50+ leads, they drop. (Built in
 phase 3 this way: the audit is 90 days after a follower-based promotion; a broker demoted at it can't go straight back
-up on followers alone, only on visitors or leads, until a superadmin lets followers count again. To confirm.)
+up on followers alone, only on visitors or leads, until a superadmin lets followers count again. Confirmed by Sfiso,
+7 Dec 2026.)
 
 Why these levels: Silver brokers can't refuse paid listings, so dealers need to know a Silver desk has a real
 audience. Gold brokers set their own price and are listed first, so Gold must be clearly earned.
@@ -203,7 +204,7 @@ each other.
 | 1 ✓ | Plan catalogue and settings: Bronze / Silver / Gold (free); dealer Free / Pro / Elite (Enterprise becomes Elite); retire broker Pro R99 and Elite R199; settings for exec seats, included credit, top-up fee and tier thresholds; a list of business accounts holding more than one dealership | 0051 | — |
 | 2 ✓ | Dealer plans: included credit lands at each renewal; credits shown instead of Rand (ledger stays in cents); top-up fee by plan; exec seats with last-in-first-out suspension and restore, open leads to the dealer principal; credit frozen on Free; one dealership per account; Enterprise invoices move to auto-debit | 0052 | 1 |
 | 3 ✓ | Broker tiers: unique desk visitors (90 days, no bots, not the broker's own visits); monthly re-check on the 1st, promotion the night a broker qualifies, demotion after two missed checks; admin override with reason; the tier replaces the reach badges | 0053 | 1 |
-| 4 | Verified leads: the enquiry goes through as today; a buyer who gave an email confirms it with a code or link; leads linked to the broker's own phone, email or device don't count | 0054 | — |
+| 4 ✓ | Verified leads: the enquiry goes through as today; a buyer who gave an email confirms it with a code or link; leads linked to the broker's own phone, email or device don't count | 0054 | — |
 | 5 | Paid listings: Silver = fixed R0.50, can't refuse, up to 25,000, no dealership limit; Gold = accepts each, own price R0.50–R5, up to 100,000, listed first; Bronze none; no 10% cut on periods paid after go-live | 0055 | 2, 3 |
 | 6 | Retire networks and VIP perks: menus, pages, limits, emails and lead code; the organisation stays as the business account; network-only cars open to every broker; past records kept | 0056 | — |
 | 7 | Public pages and copy: /pricing, broker and dealer how-it-works and FAQs, earnings calculator, "We earn when you earn", hero toast R0.50, portal Plan pages | — | 1 (built alongside 2–6) |
@@ -348,7 +349,7 @@ as today. Unique desk visitors are counted from the day 0053 runs, so brokers ha
   re-promotion, admin hold kept overnight, hold ended, paid Pro subscription left alone); a real browser on a desk,
   a desk car page and a platform car page; and 25 unit checks of the tier rules.
 
-### Choices made while building (Sfiso to confirm)
+### Choices made while building (confirmed by Sfiso, 7 Dec 2026)
 
 1. **Counting starts when 0053 runs**, before go-live, so no broker starts at zero. Nobody but superadmins sees the
    numbers until then.
@@ -363,3 +364,53 @@ as today. Unique desk visitors are counted from the day 0053 runs, so brokers ha
 7. **Until verified leads (phase 4), every desk lead counts.**
 8. **Once live, the tier is the broker's plan** (comped). Brokers still paying R99 / R199 online are moved at go-live.
 9. What happens to running paid listings when a broker moves down is built with paid listings (phase 5).
+
+## Phase 4 as built (7 Dec 2026, 0054)
+
+The enquiry itself is unchanged. From the day 0054 runs, a buyer who gives an email is asked to confirm it, so brokers
+have confirmed leads by go-live. Brokers see "confirmed leads" only once the new pricing is live; before that the tier
+preview in Admin → Broker tiers already counts confirmed leads only.
+
+- **Migration** `db/0054_pricing_verified_leads.sql`: `leads.buyer_confirmed_at`, `leads.broker_own` and table
+  `lead_confirmations` (hashes of the code and link only).
+- **The buyer's email** (`includes/lead_confirm.php`): the usual "enquiry received" email now carries a 6-digit code
+  and a "Confirm my enquiry" button. Buyers without an email get nothing new.
+- **Confirming:** on the car page, after "Enquiry sent", a box takes the code (`api/leads/confirm.php`; only the
+  browser that sent the enquiry can use it), with "Send a new code". The button opens `/enquiry/?t=…`
+  (`enquiry/index.php`), where the buyer presses Confirm (a button, so a mail scanner opening the link confirms
+  nothing). Code and link last 7 days; 5 wrong codes and the code stops (the link still works); at most 3 emails per
+  enquiry, a minute apart. Audited `lead.buyer_confirmed` (code or link). Expired codes are deleted nightly.
+- **Linked to the broker** (`leads.broker_own`, at submission, desk leads only): the broker signed in; the browser
+  has been signed in to the broker's account; the buyer's phone is the broker's (last 9 digits, so 082… and +2782…
+  match); or the buyer's email is the broker's (ignoring case, a +tag and, for Gmail, dots). The lead stays a normal
+  lead for the dealer and the broker; it never counts towards a tier.
+- **What counts for a tier** (`sdTierLeadCounts()`): desk leads in the last 90 days that the buyer confirmed and that
+  aren't linked to the broker, **one per buyer email inbox** per broker.
+- **Screens once live:** Your tier says "Confirmed leads" and explains the rule; the broker's Leads list shows "Buyer
+  confirmed", and a lead's detail shows "Buyer confirmed" or "Linked to you · doesn't count for your tier". Admin →
+  Broker tiers shows, per broker, desk leads in all, confirmed, linked to the broker, and how many count.
+- `enquiry` and `car-requests` are reserved desk names.
+- **Fixed on the way:** "Send enquiry" on car pages did nothing since the public phases 4–6 change (2 Dec 2026, on
+  `main`): `assets/js/car-detail.js` called a click-guard helper that stayed behind in `public.js` ("lock is not
+  defined"). It now uses `window.sdBusy`. A hotfix copy of `main`'s file with only that fix was handed over separately.
+- Tested on local MariaDB through Apache: 0054 run twice; pages identical to the old code before 0054 (apart from the
+  new `/enquiry/` page); a real browser sending enquiries on desk and platform car pages (with and without email,
+  signed in as the desk's broker, with the broker's phone and email); wrong, right, expired and locked codes; the
+  resend limits; another browser's code refused; the email link page (opening it confirms nothing, pressing Confirm
+  does, a second visit says it was used); tier counts (one per inbox, own leads excluded); switch off and on.
+
+### Choices made while building (Sfiso to confirm)
+
+1. **Buyers confirm from the day 0054 runs**, before go-live, so confirmed leads build up. Leads from before 0054
+   were never confirmed, so they don't count towards tiers. (The alternative: count pre-0054 desk leads not linked
+   to the broker for their 90 days.)
+2. **Every buyer with an email is asked**, platform car pages included (it tells the dealer the email is real), not
+   only desk leads.
+3. **One buyer counts once per broker** over the 90 days, however many cars they enquire about (one email inbox).
+4. **"Linked to the broker"** = signed in as the broker, a browser that has been signed in to the broker's account,
+   the broker's phone number, or the broker's email. Such a lead is kept as a normal lead; it just never counts.
+5. **Code and link last 7 days; 5 wrong codes stop the code; at most 3 emails per enquiry.**
+6. **Brokers see whether a buyer confirmed** (a "Buyer confirmed" label on the lead) once live, never the buyer's
+   email or phone.
+7. **WhatsApp enquiries count only when the buyer also gave an email** (the email field is on the same form). A buyer
+   who leaves it empty is never asked, as agreed.

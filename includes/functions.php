@@ -942,7 +942,7 @@ const SD_RESERVED_DESK_SLUGS = [
     // .htaccess §7 and planned pages
     'about', 'admin', 'brokers', 'compare', 'contact', 'dashboard', 'dealers', 'guides',
     'help', 'login', 'logout', 'popia', 'privacy', 'register', 'reviews', 'search', 'sell',
-    'terms', 'support', 'plans', 'billing',
+    'terms', 'support', 'plans', 'billing', 'enquiry', 'car-requests',
     // Roles and platform words
     'car', 'dealer', 'exec', 'org', 'platform', 'salesdesk',
 ];

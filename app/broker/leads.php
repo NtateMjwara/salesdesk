@@ -21,6 +21,8 @@ require_once '../../includes/csrf.php';
 require_once '../../includes/vip_network.php';   // 4a: network bonus
 require_once '../../includes/crm.php';           // 0027: stage history, status labels
 require_once '../../includes/ui.php';            // UX phase 3: shared components
+require_once '../../includes/pricing_model.php';  // 0054: verified leads show once the new pricing is live
+require_once '../../includes/lead_confirm.php';
 
 applyCachePolicy('auth');
 requireLogin();
@@ -54,8 +56,11 @@ foreach ($countStmt->fetchAll() as $row) {
 }
 
 // Status-only columns. Buyer contact details, the buyer's message and dealer notes are deliberately absent.
+// 0054: whether the buyer confirmed their email, and whether the lead is linked to the broker (tiers, once live).
+$showVerified = sdLeadConfirmReady() && sdNewPricingLive();
 $leadColumns = "
     l.id, l.uuid, l.buyer_name, l.buyer_intent, l.status, l.status_updated_at,
+    " . ($showVerified ? 'l.buyer_confirmed_at, l.broker_own,' : 'NULL AS buyer_confirmed_at, NULL AS broker_own,') . "
     l.attributed_at, l.created_at, " . (sdBiPushReady() ? 'l.push_id,' : 'NULL AS push_id,') . "
     " . (sdVipReady() ? 'l.network_bonus_type, l.network_bonus_value, cm.network_bonus,' : 'NULL AS network_bonus_type, NULL AS network_bonus_value, 0 AS network_bonus,') . "
     c.make, c.model, c.year, c.price,
@@ -141,6 +146,7 @@ ob_start();
       <?php foreach ($leads as $lead):
         $meta = [$fmtDate($lead['created_at'], 'j M')];
         if ($lead['buyer_intent'] === 'within_30d') { $meta[] = 'Buying within 30 days'; }
+        if ($lead['buyer_confirmed_at'] !== null && $lead['broker_own'] === null) { $meta[] = 'Buyer confirmed'; }   // 0054
         echo sdUiRow([
             'title'  => sdBuyerFirstName($lead['buyer_name']),
             'sub'    => trim("{$lead['year']} {$lead['make']} {$lead['model']}") . ' · ' . $lead['dealer_name'],
@@ -172,6 +178,8 @@ ob_start();
           <?= sdUiPill($ld['status']) ?>
           <?php if ($ld['buyer_intent'] === 'within_30d'): ?><?= sdUiPill('hot', 'Buying within 30 days', 'green') ?><?php endif; ?>
           <?php if (!empty($ld['push_id'])): /* 0041 */ ?><?= sdUiPill('pushed', 'Paid listing · no commission', 'purple') ?><?php endif; ?>
+          <?php if ($ld['broker_own'] !== null): /* 0054 */ ?><?= sdUiPill('own', 'Linked to you · doesn’t count for your tier', 'grey') ?>
+          <?php elseif ($ld['buyer_confirmed_at'] !== null): ?><?= sdUiPill('confirmed', 'Buyer confirmed', 'blue') ?><?php endif; ?>
         </div>
       </header>
 

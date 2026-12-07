@@ -87,7 +87,7 @@ ob_start();
   <div class="reach-check__facts">
     <span><strong><?= $fmt((int) $open['followers']) ?></strong> verified followers</span>
     <span><strong><?= $fmt((int) $open['visitors_90']) ?></strong> unique desk <?= (int) $open['visitors_90'] === 1 ? 'visitor' : 'visitors' ?> (90 days)</span>
-    <span><strong><?= (int) $open['leads_90'] ?></strong> <?= (int) $open['leads_90'] === 1 ? 'lead' : 'leads' ?> (90 days)</span>
+    <span><strong><?= (int) $open['leads_90'] ?></strong> <?= sdLeadConfirmReady() ? 'confirmed ' : '' ?><?= (int) $open['leads_90'] === 1 ? 'lead' : 'leads' ?> (90 days)</span>
     <?php if ($open['desk_slug']): ?><span>Desk: <a href="/<?= htmlspecialchars(rawurlencode((string) $open['desk_slug'])) ?>/" target="_blank" rel="noopener"><?= htmlspecialchars((string) ($open['desk_name'] ?: $open['desk_slug'])) ?></a></span><?php endif; ?>
   </div>
   <p class="reach-levels__note tier-open__how"><?= htmlspecialchars(implode(' · ', array_filter([
@@ -98,6 +98,11 @@ ob_start();
       $held && $open['hold_reason'] ? 'Reason: ' . $open['hold_reason'] : '',
       $open['computed_at'] ? 'Worked out ' . date('j M, H:i', strtotime((string) $open['computed_at'])) : 'Not worked out yet (tonight)',
   ]))) ?></p>
+  <?php if (sdLeadConfirmReady()):   // 0054: what's behind the lead number
+      $lb = sdLeadConfirmBreakdown((int) $open['user_id'], SD_TIER_WINDOW_DAYS); ?>
+  <p class="reach-levels__note tier-open__leads">Desk leads in <?= SD_TIER_WINDOW_DAYS ?> days: <?= $lb['total'] ?> in all, <?= $lb['confirmed'] ?> confirmed by the buyer,
+    <?= $lb['own'] ?> linked to the broker’s own phone, email or browser (never count). <?= $lb['counted'] ?> count today (one per buyer).</p>
+  <?php endif; ?>
   <?php
   $tierOpts = '';
   foreach (SD_TIERS as $k => $t) { $tierOpts .= '<option value="' . $k . '"' . ($k === $open['tier'] ? ' selected' : '') . '>' . $t['label'] . '</option>'; }

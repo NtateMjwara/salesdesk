@@ -1,6 +1,6 @@
 <?php
 /**
- * SalesDesk — In-app migration runner  (0012–0053)
+ * SalesDesk — In-app migration runner  (0012–0054)
  *
  * WHY: pasting a migration into a web SQL tool (app/admin/database.php,
  * or phpMyAdmin on some hosts) sends the SQL in the request body. Hosting
@@ -59,6 +59,7 @@ const SD_MIGRATIONS = [
     '0051_pricing_model_plans.sql'          => 'New pricing, phase 1: Bronze / Silver / Gold broker tiers and the Elite dealer plan (not offered until the new pricing goes live), exec seats, included credit, top-up fees, tier qualifying numbers',
     '0052_pricing_dealer_plans.sql'         => 'New pricing, phase 2: included plan credit (once per paid period), top-up fees on credit invoices, exec seats (last in, first out); waits for the new pricing to go live',
     '0053_pricing_broker_tiers.sql'         => 'New pricing, phase 3: broker tiers (Bronze / Silver / Gold) worked out nightly, and unique desk visitors counted from now on; brokers see tiers once the new pricing goes live',
+    '0054_pricing_verified_leads.sql'       => 'New pricing, phase 4: verified leads. Buyers who give an email confirm their enquiry with a code or button from now on; only confirmed leads not linked to the broker count towards tiers',
 ];
 
 /**

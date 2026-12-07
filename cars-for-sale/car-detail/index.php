@@ -1173,6 +1173,19 @@ ob_start();
             <p data-success-form><?= $e($brokerDisplayName === 'SalesDesk' ? $car['dealer_name'] : $brokerDisplayName) ?> will contact you shortly. If you gave your email, a confirmation is on its way.</p>
             <p data-success-wa hidden>Your enquiry is saved. WhatsApp should open now; if it didn’t,
               <a class="pub-link" href="#" data-success-wa-link target="_blank" rel="noopener">open WhatsApp</a>.</p>
+            <div class="cd-confirm" data-confirm-box hidden>
+              <p class="cd-confirm__text">Please confirm it’s you: type the 6-digit code we emailed to <strong data-confirm-email></strong>, or press the button in that email.</p>
+              <form class="cd-confirm__form" data-confirm-form novalidate>
+                <label class="pub-form-label" for="confirmCode">Code from the email</label>
+                <div class="cd-confirm__row">
+                  <input class="pub-form-input cd-confirm__input" id="confirmCode" name="code" type="text" inputmode="numeric"
+                         autocomplete="one-time-code" maxlength="7" aria-describedby="confirmMsg">
+                  <button class="pub-btn pub-btn-primary" type="submit" data-confirm-go>Confirm</button>
+                </div>
+              </form>
+              <p class="cd-confirm__msg" id="confirmMsg" data-confirm-msg role="status" aria-live="polite"></p>
+              <button class="pub-btn pub-btn-ghost pub-btn-sm cd-confirm__resend" type="button" data-confirm-resend>Send a new code</button>
+            </div>
             <a class="pub-link" href="/cars-for-sale/?make=<?= urlencode($car['make']) ?>">Keep browsing <?= $e($car['make']) ?> <i class="fa-solid fa-arrow-right"></i></a>
           </div>
 

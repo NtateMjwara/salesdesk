@@ -1,7 +1,7 @@
 # Salesdesk pricing model — brokers and dealers (Dec 2026)
 
-**Status: decided by Sfiso on 6–7 Dec 2026. Not built.** Don't build any of it until Sfiso says so (build plan and
-open questions at the end of this doc). Once built, this
+**Status: decided by Sfiso on 6–7 Dec 2026. Being built in phases (go-ahead 7 Dec 2026); phase 1 built (0051).
+Not live:** brokers and dealers see today's plans until the go-live phase. Build plan at the end of this doc. Once live, this
 model replaces the broker Free / Pro R99 / Elite R199 plans, the dealer Free / Business Pro / Enterprise plans, the 10%
 Salesdesk cut of listing fees and multi-dealership accounts. Where `plans-and-billing.md` or `paid-distribution.md`
 disagree with this doc, this doc wins. Shared doc (editable): https://claude.ai/artifact/EbVA3GQGGBwYZ1P9Zn5UAE
@@ -184,7 +184,7 @@ records read correctly. "Elite" from now on means the dealer plan only.
 A single Westvaal Motor Group account over all its town dealerships is parked until a workable solution is found.
 Until then each town dealership is its own account.
 
-## Build plan (proposed 7 Dec 2026, awaiting Sfiso's go-ahead)
+## Build plan (agreed with Sfiso, 7 Dec 2026)
 
 Everything is built behind one switch in Admin → Plans, **"New pricing live"**. Each phase can be uploaded when done
 and nothing changes for brokers or dealers until the switch is ticked, because broker tiers and dealer plans depend on
@@ -193,12 +193,12 @@ each other.
 | # | Phase | Migration | Needs first |
 | --- | --- | --- | --- |
 | 0 | Record decisions in this doc | — | — |
-| 1 | Plan catalogue and settings: Bronze / Silver / Gold (free); dealer Free / Pro / Elite (Enterprise becomes Elite); retire broker Pro R99 and Elite R199; settings for exec seats, included credit, top-up fee and tier thresholds; a list of business accounts holding more than one dealership | 0051 | — |
+| 1 ✓ | Plan catalogue and settings: Bronze / Silver / Gold (free); dealer Free / Pro / Elite (Enterprise becomes Elite); retire broker Pro R99 and Elite R199; settings for exec seats, included credit, top-up fee and tier thresholds; a list of business accounts holding more than one dealership | 0051 | — |
 | 2 | Dealer plans: included credit lands at each renewal; credits shown instead of Rand (ledger stays in cents); top-up fee by plan; exec seats with last-in-first-out suspension and restore, open leads to the dealer principal; credit frozen on Free; one dealership per account; Enterprise invoices move to auto-debit | 0052 | 1 |
 | 3 | Broker tiers: unique desk visitors (90 days, no bots, not the broker's own visits); monthly re-check on the 1st, promotion the night a broker qualifies, demotion after two missed checks; admin override with reason; the tier replaces the reach badges | 0053 | 1 |
-| 4 | Verified leads: the buyer confirms the enquiry with a code sent by email; leads linked to the broker's own phone, email or device don't count | 0054 | Open question 2 |
+| 4 | Verified leads: the enquiry goes through as today; a buyer who gave an email confirms it with a code or link; leads linked to the broker's own phone, email or device don't count | 0054 | — |
 | 5 | Paid listings: Silver = fixed R0.50, can't refuse, up to 25,000, no dealership limit; Gold = accepts each, own price R0.50–R5, up to 100,000, listed first; Bronze none; no 10% cut on periods paid after go-live | 0055 | 2, 3 |
-| 6 | Retire networks and VIP perks: menus, pages, limits, emails and lead code; the organisation stays as the business account; past records kept | 0056 | Open question 3 |
+| 6 | Retire networks and VIP perks: menus, pages, limits, emails and lead code; the organisation stays as the business account; network-only cars open to every broker; past records kept | 0056 | — |
 | 7 | Public pages and copy: /pricing, broker and dealer how-it-works and FAQs, earnings calculator, "We earn when you earn", hero toast R0.50, portal Plan pages | — | 1 (built alongside 2–6) |
 | 8 | Go-live: R99 test account to Bronze, Business Pro → Pro, Enterprise → Elite; sweep in each state and role; Sfiso ticks the switch | — | 1–7 |
 | 9 | Brokers sign in to their social accounts (admin checks remain meanwhile) | 0057 | Platform app reviews |
@@ -209,15 +209,50 @@ Phase 9 doesn't block go-live.
 
 - Lead codes by email. Networks and VIP perks retired (above). Gold's maximum price R5. Silver's 50-dealership limit
   dropped, 25,000 cap kept. Enterprise moves to auto-debit.
+- **Verified followers stay a route**, with no time rule (Sfiso: "without leads, they will get downgraded anyway").
+  Note from Claude: as the rule stands, followers alone keep a broker qualified each month, so a broker with enough
+  verified followers keeps the tier without leads until a re-check finds fewer followers. If followers should stop
+  counting without leads, that's an extra rule to add in phase 3.
+- **A buyer's enquiry goes through as it does now.** A buyer who gave an email confirms it; only confirmed leads count
+  towards tiers. Email stays optional.
+- **Network-only cars open to every broker** when networks are retired (dealers told beforehand).
 
 ## Open questions for Sfiso
 
-Claude's suggestion in brackets.
+1. Full buyer demand report by tier: Bronze top 3 groups, Silver and Gold the full report (as on today's Free and
+   paid plans) is what 0051 sets; change it in Admin → Plans if every tier should get the full report.
 
-1. Do verified followers stay a route? With no time rule, bought followers could reach Gold on day one.
-   (Keep followers, but only as Silver's route, or Gold only with some visitors or leads too.)
-2. Email is optional on an enquiry today, and enquiries are WhatsApp-first. How does the buyer confirm? (The enquiry
-   goes through as today; a buyer who gives an email gets a code or link to confirm it; only confirmed leads count
-   towards tiers. Email stays optional, so buyers aren't put off.)
-3. Cars marked network-only today: when networks go, do they open to every broker or stay off desks?
-   (Open to every broker, the open-marketplace rule; dealers told beforehand.)
+## Phase 1 as built (7 Dec 2026, 0051)
+
+Nothing changes for brokers or dealers: the new plans are not offered and the new settings aren't enforced or shown
+outside Admin → Plans until the go-live phase.
+
+- **New plans** (`db/0051_pricing_model_plans.sql`): broker **Bronze**, **Silver**, **Gold** (`broker_bronze`,
+  `broker_silver`, `broker_gold`, all R0) and dealer **Elite** (`business_elite`, R4 500). Bronze is a new plan rather
+  than a renamed Free, so its settings can be prepared without touching today's Free; it becomes the default at
+  go-live. Business Free and Pro carry over with the same codes.
+- **Retired at go-live, untouched until then:** broker Free, broker Pro (R99), broker Elite (R199,
+  `SD_ELITE_PLAN_CODE`), business Enterprise. They keep working exactly as today.
+- **New business settings** (`SD_LIMIT_KEYS` in `includes/entitlements.php`, `'launch' => 'pricing'`): `max_execs`
+  (Free 1, Pro 15, Elite 30; Enterprise unlimited), `included_credits` (0 / 3 000 / 5 000), `topup_fee_pct`
+  (0 / 20 / 10). A new `percent` setting type (0–100, shown "20%"); included credit and the fee always need a number
+  (no Unlimited). Hidden on /pricing and the Plan pages until `sdNewPricingLive()`.
+- **Broker tier settings:** 150 commission cars each; paid listings Bronze 0, Silver 25 000, Gold 100 000; no
+  dealership limit per desk; Gold chooses and prices; full buyer demand on Silver and Gold.
+- **Guards** (`sdUpdatePlan()`): the new-only plans can't be ticked "Offered" before go-live, and a broker tier's price
+  must stay R0.
+- **Qualifying numbers** in `platform_config` (`tier_silver_followers` … `tier_gold_leads`), edited in
+  **Admin → Plans → New pricing** (Gold must ask for more than Silver on every route; audited as
+  `tier.thresholds_updated`, shown under Recent plan changes).
+- **Go-live checklist** on the same page (`sdNewPricingChecklist()`): business accounts holding more than one
+  dealership (must be split), dealerships with more verified execs than their plan will allow, and the accounts that
+  move at go-live (broker Pro/Elite subscribers, Enterprise businesses and how many are invoiced).
+- Admin → Plans marks each card **New pricing** or **Retired at go-live**, and settings that apply from go-live. The
+  business Limits table (Dealerships → Business tab) notes the same.
+- Module: `includes/pricing_model.php` (`sdNewPricingLive()`, `sdNewPricingPlanRole()`, `sdTierThresholds()`,
+  `sdSaveTierThresholds()`, `sdNewPricingChecklist()`). The switch itself (`platform_config.new_pricing_live`) gets its
+  Admin → Plans control in the go-live phase.
+- Tested on local MariaDB through Apache: 0051 run twice; Admin → Plans (cards, edit forms, tier form, checklist with
+  test data for each case) on desktop and phone; every guard refused as expected; /pricing, both how-it-works pages,
+  the broker and dealer Plan pages and the admin user page render identically before and after 0051, with the old and
+  new code.

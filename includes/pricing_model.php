@@ -1,0 +1,250 @@
+<?php
+/**
+ * SalesDesk — the Dec 2026 pricing model (0051+)
+ * Spec: docs/decisions/pricing-model.md (decided by Sfiso, 6–7 Dec 2026).
+ *
+ * Phase 1 (0051): the plan catalogue and its settings, the broker tier thresholds, and the go-live checklist.
+ * Nothing here changes what brokers or dealers see: the new plans start "not offered" and can't be offered
+ * until the new pricing goes live (the "New pricing live" switch in Admin → Plans, built in the go-live phase).
+ *
+ *   Brokers: Bronze, Silver, Gold — all free, earned by verified audience or results, never bought.
+ *            Bronze replaces Free as the default at go-live; Pro (R99) and Elite (R199) are retired then.
+ *   Dealers: Free, Pro (R3 000), Elite (R4 500, new) — Enterprise is retired at go-live (its accounts move to Elite).
+ */
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/entitlements.php';
+
+/** The broker tiers, lowest first. */
+const SD_TIER_PLAN_CODES = ['broker_bronze', 'broker_silver', 'broker_gold'];
+
+/** Plans that exist only in the new pricing: never offered before go-live. */
+const SD_NEW_PRICING_ONLY_PLANS = ['broker_bronze', 'broker_silver', 'broker_gold', 'business_elite'];
+
+/** Plans that carry over into the new pricing (same code, new settings once live). */
+const SD_NEW_PRICING_KEPT_PLANS = ['business_free', 'business_pro'];
+
+/** Plans retired at go-live: kept so past records still read correctly, never offered again. */
+const SD_RETIRED_AT_GO_LIVE_PLANS = ['broker_free', 'broker_pro', 'broker_elite', 'business_enterprise'];
+
+/**
+ * Qualifying numbers for Silver and Gold. A broker qualifies by meeting ANY one route. Visitors and leads are
+ * counted over the last 90 days (the counting window, not a route; Sfiso, 7 Dec 2026). Stored in platform_config
+ * so Admin → Plans can change them without code.
+ */
+const SD_TIER_ROUTES = [
+    'followers' => 'Verified followers, all platforms combined',
+    'visitors'  => 'Unique desk visitors, last 90 days',
+    'leads'     => 'Verified leads, last 90 days',
+];
+const SD_TIER_THRESHOLD_DEFAULTS = [
+    'silver' => ['followers' => 50000,  'visitors' => 1000, 'leads' => 10],
+    'gold'   => ['followers' => 100000, 'visitors' => 5000, 'leads' => 50],
+];
+const SD_TIER_THRESHOLD_MAX = 100000000;
+
+/**
+ * Is the new pricing live? Off until the go-live phase adds the switch to Admin → Plans
+ * (platform_config new_pricing_live = 1).
+ */
+function sdNewPricingLive(): bool
+{
+    try {
+        return getPlatformConfigInt('new_pricing_live', 0) === 1;
+    } catch (Throwable) {
+        return false;
+    }
+}
+
+/** Has 0051 run (the new plans are in the catalogue)? */
+function sdNewPricingReady(): bool
+{
+    return sdPlansReady() && sdPlanByCode('broker_silver') !== null && sdPlanByCode('business_elite') !== null;
+}
+
+/**
+ * Where a plan stands in the move to the new pricing.
+ * @return 'new'|'kept'|'retiring'|null  null = not part of it
+ */
+function sdNewPricingPlanRole(string $code): ?string
+{
+    return match (true) {
+        in_array($code, SD_NEW_PRICING_ONLY_PLANS, true)    => 'new',
+        in_array($code, SD_NEW_PRICING_KEPT_PLANS, true)    => 'kept',
+        in_array($code, SD_RETIRED_AT_GO_LIVE_PLANS, true)  => 'retiring',
+        default                                             => null,
+    };
+}
+
+/** Is this plan a broker tier (earned, always free)? */
+function sdIsTierPlan(string $code): bool
+{
+    return in_array($code, SD_TIER_PLAN_CODES, true);
+}
+
+
+// ============================================================
+// TIER THRESHOLDS
+// ============================================================
+
+/** @return array{silver: array<string,int>, gold: array<string,int>} */
+function sdTierThresholds(): array
+{
+    $out = [];
+    foreach (SD_TIER_THRESHOLD_DEFAULTS as $tier => $routes) {
+        foreach ($routes as $route => $default) {
+            $out[$tier][$route] = max(0, getPlatformConfigInt("tier_{$tier}_{$route}", $default));
+        }
+    }
+    return $out;
+}
+
+/**
+ * Save the Silver and Gold qualifying numbers (superadmins, Admin → Plans).
+ * $in: threshold[silver|gold][followers|visitors|leads] (whole numbers).
+ *
+ * @return array{0:bool,1:string}
+ */
+function sdSaveTierThresholds(array $in, int $actorId): array
+{
+    if ($err = sdEntGuard($actorId)) {
+        return [false, $err];
+    }
+    $new = [];
+    foreach (SD_TIER_THRESHOLD_DEFAULTS as $tier => $routes) {
+        foreach ($routes as $route => $_) {
+            $raw = str_replace([' ', ','], '', trim((string) ($in['threshold'][$tier][$route] ?? '')));
+            if (!preg_match('/^\d{1,9}$/', $raw) || (int) $raw < 1 || (int) $raw > SD_TIER_THRESHOLD_MAX) {
+                return [false, ucfirst($tier) . ', ' . lcfirst(SD_TIER_ROUTES[$route]) . ': enter a whole number from 1.'];
+            }
+            $new[$tier][$route] = (int) $raw;
+        }
+    }
+    foreach (array_keys(SD_TIER_ROUTES) as $route) {
+        if ($new['gold'][$route] <= $new['silver'][$route]) {
+            return [false, 'Gold must ask for more than Silver on every route (' . lcfirst(SD_TIER_ROUTES[$route]) . ').'];
+        }
+    }
+
+    $before = sdTierThresholds();
+    if ($before === $new) {
+        return [true, 'Nothing changed.'];
+    }
+    $pdo  = Database::getInstance();
+    $stmt = $pdo->prepare("
+        INSERT INTO platform_config (config_key, config_value, updated_by) VALUES (?, ?, ?)
+        ON DUPLICATE KEY UPDATE config_value = VALUES(config_value), updated_by = VALUES(updated_by)
+    ");
+    $pdo->beginTransaction();
+    try {
+        foreach ($new as $tier => $routes) {
+            foreach ($routes as $route => $value) {
+                $stmt->execute(["tier_{$tier}_{$route}", (string) $value, $actorId]);
+            }
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        error_log('[SalesDesk pricing model] tier thresholds not saved: ' . $e->getMessage());
+        return [false, 'The tier numbers couldn’t be saved. Nothing was changed.'];
+    }
+    writeAuditLog('tier.thresholds_updated', 'platform', 0, $before, $new, $actorId);
+    return [true, 'Silver and Gold qualifying numbers saved.'];
+}
+
+
+// ============================================================
+// GO-LIVE CHECKLIST (Admin → Plans)
+// ============================================================
+
+/**
+ * What has to be sorted out, or will move, when the new pricing goes live.
+ *
+ * @return array{
+ *   multi_dealership: list<array{org_id:int, name:string, dealerships:int, dealer_id:int}>,
+ *   over_exec_seats:  list<array{dealer_id:int, name:string, execs:int, seats:?int, plan:string}>,
+ *   moving: array{broker_paid:int, enterprise:int, invoiced:int}
+ * }
+ */
+function sdNewPricingChecklist(): array
+{
+    $out = ['multi_dealership' => [], 'over_exec_seats' => [], 'moving' => ['broker_paid' => 0, 'enterprise' => 0, 'invoiced' => 0]];
+    if (!sdNewPricingReady()) {
+        return $out;
+    }
+    require_once __DIR__ . '/business.php';
+    $pdo = Database::getInstance();
+
+    if (sdBusinessReady()) {
+        // Every account must hold one dealership: these have to be split (or a dealership moved) before go-live.
+        foreach ($pdo->query("
+            SELECT o.id, o.name, COUNT(d.id) AS n, MIN(d.id) AS first_dealer
+            FROM organizations o
+            JOIN dealers d ON d.organization_id = o.id
+            WHERE o.is_active = 1
+            GROUP BY o.id, o.name
+            HAVING COUNT(d.id) > 1
+            ORDER BY n DESC, o.name
+        ")->fetchAll() as $r) {
+            $out['multi_dealership'][] = ['org_id' => (int) $r['id'], 'name' => (string) $r['name'],
+                                          'dealerships' => (int) $r['n'], 'dealer_id' => (int) $r['first_dealer']];
+        }
+
+        // Dealerships with more verified execs than their plan will allow (the newest would be suspended).
+        $execs = $pdo->query("
+            SELECT d.id, d.company_name, d.organization_id,
+                   (SELECT COUNT(*) FROM sales_executives se
+                     WHERE se.dealer_id = d.id AND se.verification_status = 'verified') AS n
+            FROM dealers d
+            WHERE d.organization_id IS NOT NULL
+            HAVING n > 0
+        ")->fetchAll();
+        if ($execs) {
+            sdPrimeAccounts('organization', array_map(static fn ($r) => (int) $r['organization_id'], $execs));
+        }
+        foreach ($execs as $r) {
+            $plan = sdNewPricingPlanAfterGoLive('organization', (int) $r['organization_id']);
+            $seats = $plan ? sdPlanLimit($plan, 'max_execs') : 1;
+            if ($seats !== null && (int) $r['n'] > $seats) {
+                $out['over_exec_seats'][] = ['dealer_id' => (int) $r['id'], 'name' => (string) $r['company_name'],
+                                             'execs' => (int) $r['n'], 'seats' => $seats, 'plan' => $plan['name'] ?? 'Free'];
+            }
+        }
+    }
+
+    // Accounts whose plan changes at go-live.
+    $st = $pdo->prepare("
+        SELECT p.code, s.status, s.current_period_end, s.provider
+        FROM subscriptions s JOIN plans p ON p.id = s.plan_id
+        WHERE p.code IN ('broker_pro', 'broker_elite', 'business_enterprise')
+    ");
+    $st->execute();
+    foreach ($st->fetchAll() as $s) {
+        if (!sdSubscriptionGrants($s)) {
+            continue;
+        }
+        if ($s['code'] === 'business_enterprise') {
+            $out['moving']['enterprise']++;
+            if ((string) $s['provider'] === 'invoice') {
+                $out['moving']['invoiced']++;
+            }
+        } else {
+            $out['moving']['broker_paid']++;
+        }
+    }
+    return $out;
+}
+
+/**
+ * The plan an account will be on once the new pricing is live (for the checklist): Enterprise becomes Elite,
+ * every other business plan carries over. Brokers' tiers are earned, so they aren't predicted here.
+ */
+function sdNewPricingPlanAfterGoLive(string $type, int $accountId): ?array
+{
+    $plan = sdAccountPlan($type, $accountId);
+    if ($type === 'organization' && $plan && $plan['code'] === 'business_enterprise') {
+        return sdPlanByCode('business_elite');
+    }
+    return $plan;
+}

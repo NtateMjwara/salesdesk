@@ -468,7 +468,8 @@ $bizSuper = isSuperadmin($adminId);
             $ov      = $biz['overrides'][$key] ?? null;
             $isBool  = $def['type'] === 'bool'; ?>
             <tr>
-              <td><span class="adm-strong"><?= htmlspecialchars($def['label']) ?></span></td>
+              <td><span class="adm-strong"><?= htmlspecialchars($def['label']) ?></span>
+                <?php if (($def['launch'] ?? '') === 'pricing' && !sdLimitKeyShown($key)): /* 0051 */ ?><div class="adm-sub">Applies from go-live of the new pricing</div><?php endif; ?></td>
               <td class="adm-mono"><?= sdLimitText($planVal, $key) ?></td>
               <td>
                 <?php if ($ov): ?>
@@ -498,10 +499,12 @@ $bizSuper = isSuperadmin($adminId);
                     <option value="0" <?= !$cur ? 'selected' : '' ?>>No</option>
                   </select>
                   <?php else: ?>
-                  <input class="ui-input" type="number" name="limit_value" min="0" max="100000"
+                  <input class="ui-input" type="number" name="limit_value" min="0" max="<?= sdLimitKeyMax($key) ?>"
                          value="<?= $ov && $ov['limit_value'] !== null ? (int) $ov['limit_value'] : ($planVal ?? '') ?>"
-                         aria-label="<?= htmlspecialchars($def['label']) ?>">
+                         aria-label="<?= htmlspecialchars($def['label']) ?>"<?= sdLimitKeyAllowsUnlimited($key) ? '' : ' required' ?>>
+                  <?php if (sdLimitKeyAllowsUnlimited($key)): /* 0051: included credit and the top-up fee always need a number */ ?>
                   <label class="plan-unl"><input type="checkbox" name="limit_unlimited" value="1" <?= $ov && $ov['limit_value'] === null ? 'checked' : '' ?>> Unlimited</label>
+                  <?php endif; ?>
                   <?php endif; ?>
                   <input class="ui-input" name="limit_reason" maxlength="255" placeholder="Reason (required)" required
                          aria-label="Reason for <?= htmlspecialchars($def['label']) ?>">

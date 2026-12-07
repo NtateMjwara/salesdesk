@@ -507,3 +507,9 @@ form.adm-head-action { margin: 0 0 0 auto; }
   .ui-table.adm-users .adm-user__text, .ui-table.adm-users .adm-sub { max-width: 170px; }
 }
 .stitch-detail { word-break: break-word; max-width: 70ch; }   /* 0043: Admin → Stitch connection check */
+
+/* 0051: Admin → Plans → New pricing */
+.tier-form .ui-input { width: 150px; }
+.np-check-list { margin: 6px 0 0; padding-left: 18px; font-size: 13px; display: grid; gap: 4px; }
+.plan-card-limits li > span:last-child { white-space: nowrap; }
+.plan-card-limits li span.np-golive { font-size: 12px; font-weight: 400; color: var(--muted); white-space: nowrap; }

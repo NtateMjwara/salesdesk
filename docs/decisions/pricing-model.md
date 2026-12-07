@@ -1,6 +1,7 @@
 # Salesdesk pricing model — brokers and dealers (Dec 2026)
 
-**Status: decided by Sfiso on 6–7 Dec 2026. Not built.** Don't build any of it until Sfiso says so. Once built, this
+**Status: decided by Sfiso on 6–7 Dec 2026. Not built.** Don't build any of it until Sfiso says so (build plan and
+open questions at the end of this doc). Once built, this
 model replaces the broker Free / Pro R99 / Elite R199 plans, the dealer Free / Business Pro / Enterprise plans, the 10%
 Salesdesk cut of listing fees and multi-dealership accounts. Where `plans-and-billing.md` or `paid-distribution.md`
 disagree with this doc, this doc wins. Shared doc (editable): https://claude.ai/artifact/EbVA3GQGGBwYZ1P9Zn5UAE
@@ -45,14 +46,16 @@ change without code.
 | Verified followers, all platforms combined | 50,000+ | 100,000+ |
 | Unique desk visitors, last 90 days | 1,000+ | 5,000+ |
 | Verified leads delivered, last 90 days | 10+ | 50+ |
-| Time on Salesdesk | Any | At least 90 days |
+
+**90 days is the counting window, not a route** (Sfiso, 7 Dec 2026). Desk visitors and leads are counted over the last
+90 days on Salesdesk: Silver is 1,000+ unique visitors and/or 10+ leads, Gold is 5,000+ and/or 50+. There is no
+minimum time on Salesdesk. (An earlier draft listed "Time on Salesdesk" as a route; it was a misreading.)
 
 Sfiso's view: follower numbers don't necessarily equal outcomes, so desk visitors and leads are the main way to
 qualify. Review the numbers after three months of real data.
 
 Why these levels: Silver brokers can't refuse paid listings, so dealers need to know a Silver desk has a real
-audience. Gold brokers set their own price and are listed first, so Gold must be clearly earned. The 90-day rule stops
-anyone buying followers and reaching Gold on day one.
+audience. Gold brokers set their own price and are listed first, so Gold must be clearly earned.
 
 ### Verification
 
@@ -154,7 +157,45 @@ toast changes from R0.45 to R0.50.
 
 The only R99 subscriber is a test account, so no real broker needs moving across.
 
+**The old broker Elite plan (R199, code `broker_elite`) is retired** (Sfiso, 7 Dec 2026): never offered, kept only so old
+records read correctly. "Elite" from now on means the dealer plan only.
+
 ## Parked
 
 A single Westvaal Motor Group account over all its town dealerships is parked until a workable solution is found.
 Until then each town dealership is its own account.
+
+## Build plan (proposed 7 Dec 2026, awaiting Sfiso's go-ahead)
+
+Everything is built behind one switch in Admin → Plans, **"New pricing live"**. Each phase can be uploaded when done
+and nothing changes for brokers or dealers until the switch is ticked, because broker tiers and dealer plans depend on
+each other.
+
+| # | Phase | Migration | Needs first |
+| --- | --- | --- | --- |
+| 0 | Record decisions in this doc | — | — |
+| 1 | Plan catalogue and settings: Bronze / Silver / Gold (free); dealer Free / Pro / Elite (Enterprise becomes Elite); retire broker Pro R99 and Elite R199; settings for exec seats, included credit, top-up fee and tier thresholds; a list of business accounts holding more than one dealership | 0051 | — |
+| 2 | Dealer plans: included credit lands at each renewal; credits shown instead of Rand (ledger stays in cents); top-up fee by plan; exec seats with last-in-first-out suspension and restore, open leads to the dealer principal; credit frozen on Free; one dealership per account | 0052 | 1 |
+| 3 | Broker tiers: unique desk visitors (90 days, no bots, not the broker's own visits); monthly re-check on the 1st, promotion the night a broker qualifies, demotion after two missed checks; admin override with reason; the tier replaces the reach badges | 0053 | 1 |
+| 4 | Paid listings: Silver = fixed R0.50, can't refuse, up to 25,000; Gold = accepts each, own price, up to 100,000, listed first; Bronze none; no 10% cut on periods paid after go-live | 0054 | 2, 3 |
+| 5 | Public pages and copy: /pricing, broker and dealer how-it-works and FAQs, earnings calculator, "We earn when you earn", hero toast R0.50, portal Plan pages | — | 1 (built alongside 2–4) |
+| 6 | Go-live: R99 test account to Bronze, Business Pro → Pro, Enterprise → Elite; sweep in each state and role; Sfiso ticks the switch | — | 1–5 |
+| 7 | Verified leads: buyer confirms an enquiry with a one-time code; leads linked to the broker's own phone, email or device don't count | 0055 | Open question 2 |
+| 8 | Brokers sign in to their social accounts (admin checks remain meanwhile) | 0056 | Platform app reviews |
+
+Phases 7 and 8 don't block go-live. Until phase 7, the leads route counts nothing.
+
+## Open questions for Sfiso (7 Dec 2026)
+
+Claude's suggestion in brackets.
+
+1. Do verified followers stay a route? With no time rule, bought followers could reach Gold on day one.
+   (Keep followers, but only as Silver's route, or Gold only with some visitors or leads too.)
+2. Verification codes for leads: SMS, WhatsApp or email? SMS and WhatsApp cost per code and need a provider.
+   (Email first, then WhatsApp.)
+3. Broker networks and the full buyer demand report per tier (today Free: 3 networks, top 3 groups).
+   (All tiers: unlimited networks, full report.)
+4. Dealer "invite brokers" and VIP perks: paid plans only? (Yes, Pro and Elite.)
+5. Gold's maximum price: keep R50 per car per 30 days? (Yes.)
+6. Silver's limit of 50 dealerships per desk: keep or drop? (Drop; the 25,000 cap is enough.)
+7. Enterprise accounts invoiced today: move to Elite on Stitch auto-debit at their next renewal? (Yes, with notice.)

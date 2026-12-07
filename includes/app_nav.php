@@ -27,6 +27,7 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
     // preview until then) as soon as the database update has run.
     require_once __DIR__ . '/pricing_model.php';
     $tiersLive  = sdNewPricingLive();
+    $netsLive   = !sdNetworksRetired();   // phase 6: business networks go when the new pricing goes live
     $tiersAdmin = $superadmin && sdSchemaHasTables('broker_tiers');
 
     return match ($navRole) {
@@ -42,7 +43,7 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
                 ]],
                 ['label' => 'Dealership', 'items' => [
                     $i('/app/dealer/team', 'Team', 'fa-solid fa-users', true),
-                    $i('/app/dealer/network', 'Network', 'fa-solid fa-people-group'),
+                    ...($netsLive ? [$i('/app/dealer/network', 'Network', 'fa-solid fa-people-group')] : []),
                     $i('/app/dealer/analytics', 'Analytics', 'fa-solid fa-chart-column'),
                     $i('/app/dealer/demand', 'Buyer demand', 'fa-solid fa-chart-line'),
                     ...($pushLive ? [$i('/app/dealer/credit', 'Listing credit', 'fa-solid fa-wallet')] : []),
@@ -82,7 +83,7 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
                     $i('/app/broker/earnings', 'Earnings', 'fa-solid fa-wallet'),
                     $i('/app/broker/demand', 'Buyer demand', 'fa-solid fa-chart-line'),
                     $tiersLive ? $i('/app/broker/reach', 'Your tier', 'fa-solid fa-trophy') : $i('/app/broker/reach', 'Reach', 'fa-solid fa-bullhorn'),
-                    $i('/app/broker/networks', 'Networks', 'fa-solid fa-people-group'),
+                    ...($netsLive ? [$i('/app/broker/networks', 'Networks', 'fa-solid fa-people-group')] : []),
                     $i('/app/broker/plan', 'Plan', 'fa-solid fa-gem'),
                     $i('/app/settings', 'Settings', 'fa-solid fa-gear'),
                 ]],

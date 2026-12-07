@@ -30,6 +30,7 @@ require_once __DIR__ . '/schema.php';   // sdSchemaHas(): remembered readiness c
 
 require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/functions.php';
+require_once __DIR__ . '/pricing_model.php';   // phase 6: sdNetworksRetired()
 
 const SD_STOCK_DIGEST_PER_RUN     = 150;   // emails per run; the rest go in the next hourly run
 const SD_STOCK_DIGEST_CARS_SHOWN  = 20;    // cars listed in one email
@@ -145,7 +146,7 @@ function sdStockDigestDealerIds(int $userId, int $deskId): array
     // Businesses whose network the broker is in (0020/0021).
     try {
         require_once __DIR__ . '/vip_network.php';
-        $orgs = function_exists('sdBrokerVerifiedOrgIdsFresh') ? sdBrokerVerifiedOrgIdsFresh($userId) : [];
+        $orgs = function_exists('sdBrokerVerifiedOrgIdsFresh') && !sdNetworksRetired() ? sdBrokerVerifiedOrgIdsFresh($userId) : [];   // phase 6
         if ($orgs) {
             $q = $pdo->prepare("SELECT id FROM dealers WHERE organization_id IN (" . implode(',', array_fill(0, count($orgs), '?')) . ")");
             $q->execute($orgs);

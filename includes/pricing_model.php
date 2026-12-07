@@ -71,6 +71,17 @@ function sdNewPricingLiveSince(): int
     }
 }
 
+/**
+ * Are business networks and VIP perks retired? (New pricing, phase 6: Sfiso, 7 Dec 2026.) They go when the new pricing
+ * goes live: brokers no longer join networks, businesses no longer run them, network-only cars open to every broker,
+ * and no new lead carries a network or a network bonus. The organisation stays as the business account; tables and
+ * past records are kept, so ticking the switch off brings everything back.
+ */
+function sdNetworksRetired(): bool
+{
+    return sdNewPricingLive();
+}
+
 /** One credit is R0.50 of listing value (not one listing). */
 const SD_CREDIT_UNIT_CENTS = 50;
 
@@ -190,12 +201,14 @@ function sdSaveTierThresholds(array $in, int $actorId): array
  * @return array{
  *   multi_dealership: list<array{org_id:int, name:string, dealerships:int, dealer_id:int}>,
  *   over_exec_seats:  list<array{dealer_id:int, name:string, execs:int, seats:?int, plan:string}>,
- *   moving: array{broker_paid:int, enterprise:int, invoiced:int}
+ *   moving: array{broker_paid:int, enterprise:int, invoiced:int},
+ *   networks: array{network_only: list<array{dealer_id:int, name:string, cars:int}>, parked:int, members:int, waiting:int}
  * }
  */
 function sdNewPricingChecklist(): array
 {
-    $out = ['multi_dealership' => [], 'over_exec_seats' => [], 'moving' => ['broker_paid' => 0, 'enterprise' => 0, 'invoiced' => 0]];
+    $out = ['multi_dealership' => [], 'over_exec_seats' => [], 'moving' => ['broker_paid' => 0, 'enterprise' => 0, 'invoiced' => 0],
+            'networks' => ['network_only' => [], 'parked' => 0, 'members' => 0, 'waiting' => 0]];
     if (!sdNewPricingReady()) {
         return $out;
     }
@@ -235,6 +248,32 @@ function sdNewPricingChecklist(): array
             if ($seats !== null && (int) $r['n'] > $seats) {
                 $out['over_exec_seats'][] = ['dealer_id' => (int) $r['id'], 'name' => (string) $r['company_name'],
                                              'execs' => (int) $r['n'], 'seats' => $seats, 'plan' => $plan['name'] ?? 'Free'];
+            }
+        }
+    }
+
+    // Phase 6: business networks retire at go-live. Network-only cars open to every broker (tell these businesses
+    // beforehand); desk cars paused for being network-only come back; memberships and applications stay as records.
+    require_once __DIR__ . '/vip_network.php';
+    require_once __DIR__ . '/org_membership.php';
+    if (sdVipReady()) {
+        foreach ($pdo->query("
+            SELECT d.id, d.company_name, COUNT(*) AS n
+            FROM cars c JOIN dealers d ON d.id = c.dealer_id
+            WHERE c.network_only = 1 AND c.status <> 'sold'
+            GROUP BY d.id, d.company_name
+            ORDER BY n DESC, d.company_name
+        ")->fetchAll() as $r) {
+            $out['networks']['network_only'][] = ['dealer_id' => (int) $r['id'], 'name' => (string) $r['company_name'], 'cars' => (int) $r['n']];
+        }
+        $out['networks']['parked'] = (int) $pdo->query("SELECT COUNT(*) FROM broker_inventory_parked WHERE reason = 'network'")->fetchColumn();
+    }
+    if (sdNetworksReady()) {
+        foreach ($pdo->query("SELECT status, COUNT(*) AS n FROM organization_members WHERE role = 'agent' GROUP BY status")->fetchAll() as $r) {
+            if ($r['status'] === 'verified') {
+                $out['networks']['members'] += (int) $r['n'];
+            } elseif ($r['status'] === 'pending' || $r['status'] === 'invited') {
+                $out['networks']['waiting'] += (int) $r['n'];
             }
         }
     }

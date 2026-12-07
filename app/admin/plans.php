@@ -331,6 +331,27 @@ ob_start();
         <span class="adm-sub"><?= (int) $npCheck['moving']['broker_paid'] ?> broker<?= $npCheck['moving']['broker_paid'] === 1 ? '' : 's' ?> on Pro or Elite (to Bronze, subscription cancelled) ·
           <?= (int) $npCheck['moving']['enterprise'] ?> Enterprise business<?= $npCheck['moving']['enterprise'] === 1 ? '' : 'es' ?> (to Elite on Stitch auto-debit<?= $npCheck['moving']['invoiced'] ? ', ' . (int) $npCheck['moving']['invoiced'] . ' invoiced today' : '' ?>)</span>
       </div></li>
+      <?php $npNet = $npCheck['networks']; /* phase 6 */ ?>
+      <li class="adm-list-row"><div>
+        <span class="adm-strong">Dealerships with network-only cars: <?= count($npNet['network_only']) ?></span><br>
+        <span class="adm-sub"><?= $npNet['network_only']
+            ? 'Business networks retire at go-live, so these cars open to every broker. Tell these businesses beforehand.'
+            : 'None. No car is limited to a network.' ?>
+          <?= $npNet['parked'] ? (int) $npNet['parked'] . ' desk car' . ($npNet['parked'] === 1 ? ' paused for being network-only comes' : 's paused for being network-only come') . ' back the night after go-live.' : '' ?></span>
+        <?php if ($npNet['network_only']): ?>
+        <ul class="np-check-list">
+          <?php foreach ($npNet['network_only'] as $n): ?>
+          <li><a href="/app/admin/dealerships-view?id=<?= (int) $n['dealer_id'] ?>&amp;tab=business"><?= htmlspecialchars($n['name']) ?></a>
+            <span class="adm-sub">· <?= (int) $n['cars'] ?> network-only car<?= $n['cars'] === 1 ? '' : 's' ?></span></li>
+          <?php endforeach; ?>
+        </ul>
+        <?php endif; ?>
+      </div></li>
+      <li class="adm-list-row"><div>
+        <span class="adm-strong">Broker networks</span><br>
+        <span class="adm-sub"><?= (int) $npNet['members'] ?> broker membership<?= $npNet['members'] === 1 ? '' : 's' ?> and <?= (int) $npNet['waiting'] ?> waiting application<?= $npNet['waiting'] === 1 ? '' : 's' ?> or invitation<?= $npNet['waiting'] === 1 ? '' : 's' ?>.
+          Networks, network bonuses and VIP perks switch off at go-live; the records are kept, and leads that already carry a network bonus keep it.</span>
+      </div></li>
     </ul>
   </div>
 </div>

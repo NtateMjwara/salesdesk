@@ -69,7 +69,8 @@ $ready   = sdPlansReady() && $orgId;
 $plan    = $ready ? sdAccountPlan('organization', $orgId) : null;
 $sub     = $plan['subscription'] ?? null;
 $plans   = $ready ? array_values(array_filter(sdPlans('organization'), static fn ($p) => $p['is_active'] || ($plan && $p['id'] === $plan['id']))) : [];
-$sum     = $orgId ? sdNetworkSummary($orgId) : null;
+$netsOn  = !sdNetworksRetired();   // phase 6: network lines go once business networks are retired
+$sum     = $orgId && $netsOn ? sdNetworkSummary($orgId) : null;
 $dealers = $orgId ? sdOrgDealerCount($orgId) : 1;
 $dLimit  = $orgId ? entitlement('organization', $orgId, 'max_dealerships') : 1;
 $vip     = $orgId && canDo('organization', $orgId, 'vip_perks');
@@ -192,10 +193,12 @@ ob_start();
       </div>
       <?php endif; ?>
     </div>
+    <?php if ($netsOn): ?>
     <ul class="plan-flags">
       <li class="<?= ($sum['can_invite'] ?? false) ? 'is-on' : '' ?>"><i class="fa-solid <?= ($sum['can_invite'] ?? false) ? 'fa-check' : 'fa-xmark' ?>" aria-hidden="true"></i> Invite brokers</li>
       <li class="<?= $vip ? 'is-on' : '' ?>"><i class="fa-solid <?= $vip ? 'fa-check' : 'fa-xmark' ?>" aria-hidden="true"></i> VIP perks — network bonus, network-only stock, dashboard, announcements, badge</li>
     </ul>
+    <?php endif; ?>
   </div>
 </div>
 
@@ -239,9 +242,11 @@ ob_start();
     <?php if ($p['tagline']): ?><p class="plan-option__tagline"><?= htmlspecialchars($p['tagline']) ?></p><?php endif; ?>
     <ul class="plan-option__list">
       <li><i class="fa-solid fa-store" aria-hidden="true"></i> <?= $pd === null ? 'Several dealerships' : ($pd === 1 ? '1 dealership' : $pd . ' dealerships') ?></li>
+      <?php if ($netsOn): ?>
       <li><i class="fa-solid fa-people-group" aria-hidden="true"></i> <?= $pb === null ? 'Unlimited network brokers' : 'Up to ' . $pb . ' network brokers' ?></li>
       <li><i class="fa-solid <?= ($pi === null || $pi > 0) ? 'fa-envelope-open-text' : 'fa-xmark' ?>" aria-hidden="true"></i> <?= ($pi === null || $pi > 0) ? 'Invite brokers' : 'Brokers apply to join' ?></li>
       <li><i class="fa-solid <?= ($pv === null || $pv > 0) ? 'fa-crown' : 'fa-xmark' ?>" aria-hidden="true"></i> <?= ($pv === null || $pv > 0) ? 'VIP perks' : 'No VIP perks' ?></li>
+      <?php endif; ?>
       <?php $pdm = sdPlanLimit($p, 'biz_demand_detail'); ?>
       <li><i class="fa-solid fa-chart-line" aria-hidden="true"></i> <?= ($pdm === null || $pdm > 0) ? 'Full buyer demand: by province, make and budget' : 'Buyer demand: the top 3 searches' ?></li>
       <?php foreach (sdPlanPushFeatures($p) as $pf): /* 0038: paid distribution, once launched */ ?>

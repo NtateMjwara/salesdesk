@@ -1,6 +1,6 @@
 # Plans & billing — spec (Nov 2026)
 
-> **7 Dec 2026:** the broker and dealer plans and listing-fee split in this doc are being replaced by `pricing-model.md` (decided, not built). Where they differ, `pricing-model.md` wins.
+> **7 Dec 2026:** the broker and dealer plans and listing-fee split in this doc are being replaced by `pricing-model.md` (decided, not built). Where they differ, `pricing-model.md` wins. Business networks and VIP perks (below) retire when the new pricing goes live (built in phase 6: switched off in code, records kept).
 
 ## Decided
 - **Two paying account types: Broker and Business.** Sales execs work under their dealership and have no plan. SalesDesk is the platform and owns no org.

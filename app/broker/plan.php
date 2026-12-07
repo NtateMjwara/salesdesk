@@ -171,6 +171,7 @@ ob_start();
         <?php endif; ?>
       </div>
 
+      <?php if (sdLimitKeyShown('max_networks')): /* phase 6: gone once networks are retired */ ?>
       <div class="plan-meter">
         <div class="plan-meter__label">
           <span>Business networks</span>
@@ -181,6 +182,7 @@ ob_start();
                   aria-label="Business networks: <?= $netUsed ?> of <?= sdLimitText($netLimit, 'max_networks') ?>"></progress>
         <p class="plan-meter__note">Applications waiting for review count too. <a href="/app/broker/networks">My networks</a></p>
       </div>
+      <?php endif; ?>
     </div>
   </div>
 </div>
@@ -207,8 +209,10 @@ ob_start();
       <?php $pc = sdPlanLimit($p, 'max_desk_cars'); $pn = sdPlanLimit($p, 'max_networks'); ?>
       <li><i class="fa-solid fa-car-side" aria-hidden="true"></i>
         <?= $pc === null ? 'Unlimited cars on your desk' : sdLimitText($pc) . ' cars on your desk' ?></li>
+      <?php if (sdLimitKeyShown('max_networks')): ?>
       <li><i class="fa-solid fa-building" aria-hidden="true"></i>
         <?= $pn === null ? 'Join unlimited business networks' : 'Join up to ' . sdLimitText($pn, 'max_networks') . ' business networks' ?></li>
+      <?php endif; ?>
       <?php $pdm = sdPlanLimit($p, 'demand_detail'); ?>
       <li><i class="fa-solid fa-chart-line" aria-hidden="true"></i>
         <?= ($pdm === null || $pdm > 0) ? 'Full buyer demand: by province, make and budget' : 'Buyer demand: the top 3 searches' ?></li>

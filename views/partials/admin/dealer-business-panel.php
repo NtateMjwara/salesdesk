@@ -178,6 +178,7 @@ $bizSuper = isSuperadmin($adminId);
     </div>
   </div>
 
+  <?php if (!sdNetworksRetired()): ?>
   <!-- 2b: the business's broker network -->
   <div class="ui-card adm-card adm-card-wide" id="network">
     <div class="card-body">
@@ -263,6 +264,15 @@ $bizSuper = isSuperadmin($adminId);
       <?php endif; ?>
     </div>
   </div>
+  <?php else: /* new pricing, phase 6: business networks are retired; the members stay on record */ ?>
+  <div class="ui-card adm-card adm-card-wide" id="network">
+    <div class="card-body">
+      <h2 class="ui-card__title">Broker network</h2>
+      <p class="adm-muted">Business networks were retired with the new pricing: every broker can list this business’s cars, and it
+        places paid listings on the desks it chooses. <?= (int) $biz['brokers'] ?> broker<?= (int) $biz['brokers'] === 1 ? ' was' : 's were' ?> in its network; their records are kept.</p>
+    </div>
+  </div>
+  <?php endif; ?>
 
   <div class="ui-card adm-card adm-card-wide" id="plan">
     <div class="card-body">
@@ -281,7 +291,7 @@ $bizSuper = isSuperadmin($adminId);
         Business Pro can pay online from the dealer portal (Plan page); Enterprise is invoiced monthly (below).
         <em>Paid</em> set by hand means they pay outside SalesDesk billing, <em>Comped</em> means free of charge.
       </p>
-      <?php if (!empty($biz['perks'])): $pk = $biz['perks']; /* 4a */ ?>
+      <?php if (!empty($biz['perks']) && !sdNetworksRetired()): $pk = $biz['perks']; /* 4a; off once networks are retired */ ?>
       <p class="adm-muted adm-gap">
         <strong>VIP perks</strong> <?= $pk['vip'] ? '(on)' : '(not on this plan)' ?> —
         network bonus: <?= $pk['raw_bonus'] ? htmlspecialchars(sdBonusText($pk['raw_bonus']['type'], $pk['raw_bonus']['value'])) . ($pk['vip'] ? '' : ' (saved, off)') : 'none' ?>;
@@ -469,7 +479,7 @@ $bizSuper = isSuperadmin($adminId);
             $isBool  = $def['type'] === 'bool'; ?>
             <tr>
               <td><span class="adm-strong"><?= htmlspecialchars($def['label']) ?></span>
-                <?php if (($def['launch'] ?? '') === 'pricing' && !sdLimitKeyShown($key)): /* 0051 */ ?><div class="adm-sub">Applies from go-live of the new pricing</div><?php endif; ?></td>
+                <?php if (sdLimitKeyRetired($key)): /* phase 6 */ ?><div class="adm-sub">Retired with business networks</div><?php elseif (($def['launch'] ?? '') === 'pricing' && !sdLimitKeyShown($key)): /* 0051 */ ?><div class="adm-sub">Applies from go-live of the new pricing</div><?php endif; ?></td>
               <td class="adm-mono"><?= sdLimitText($planVal, $key) ?></td>
               <td>
                 <?php if ($ov): ?>

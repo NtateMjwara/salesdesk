@@ -40,11 +40,13 @@ require_once __DIR__ . '/functions.php';
  */
 const SD_LIMIT_KEYS = [
     'max_desk_cars'       => ['audience' => 'broker',       'label' => 'Desk cars',               'type' => 'count', 'fallback' => 150],
-    'max_networks'        => ['audience' => 'broker',       'label' => 'Networks they can join',  'type' => 'count', 'fallback' => 3],
+    // 'retired' => 'pricing' (new pricing, phase 6): business networks and VIP perks go when the new pricing goes live;
+    // from then on the setting is off for everyone (entitlement() 0) and hidden on /pricing and the Plan pages.
+    'max_networks'        => ['audience' => 'broker',       'label' => 'Networks they can join',  'type' => 'count', 'fallback' => 3, 'retired' => 'pricing'],
     'max_dealerships'     => ['audience' => 'organization', 'label' => 'Dealerships',             'type' => 'count', 'fallback' => 1],
-    'max_network_brokers' => ['audience' => 'organization', 'label' => 'Brokers in network',      'type' => 'count', 'fallback' => 5],
-    'can_invite_brokers'  => ['audience' => 'organization', 'label' => 'Invite brokers',          'type' => 'bool',  'fallback' => 0],
-    'vip_perks'           => ['audience' => 'organization', 'label' => 'VIP network perks',       'type' => 'bool',  'fallback' => 0],
+    'max_network_brokers' => ['audience' => 'organization', 'label' => 'Brokers in network',      'type' => 'count', 'fallback' => 5, 'retired' => 'pricing'],
+    'can_invite_brokers'  => ['audience' => 'organization', 'label' => 'Invite brokers',          'type' => 'bool',  'fallback' => 0, 'retired' => 'pricing'],
+    'vip_perks'           => ['audience' => 'organization', 'label' => 'VIP network perks',       'type' => 'bool',  'fallback' => 0, 'retired' => 'pricing'],
     // 0037: buyer demand (includes/buyer_demand.php). Off = the top 3 groups only; on = the full report.
     'demand_detail'       => ['audience' => 'broker',       'label' => 'Full buyer demand',       'type' => 'bool',  'fallback' => 0],
     'biz_demand_detail'   => ['audience' => 'organization', 'label' => 'Full buyer demand',       'type' => 'bool',  'fallback' => 0],
@@ -355,9 +357,22 @@ function sdPushLaunched(): bool
     return $elite !== null && (bool) $elite['is_active'];
 }
 
+/** Phase 6: is this plan setting retired (business networks and VIP perks, once the new pricing is live)? */
+function sdLimitKeyRetired(string $key): bool
+{
+    if ((SD_LIMIT_KEYS[$key]['retired'] ?? '') !== 'pricing') {
+        return false;
+    }
+    require_once __DIR__ . '/pricing_model.php';
+    return sdNetworksRetired();
+}
+
 /** Should this plan setting show on public and account pages yet? */
 function sdLimitKeyShown(string $key): bool
 {
+    if (sdLimitKeyRetired($key)) {
+        return false;
+    }
     return match (SD_LIMIT_KEYS[$key]['launch'] ?? '') {
         'push'    => sdPushLaunched(),
         'pricing' => (static function (): bool {   // 0051
@@ -389,6 +404,9 @@ function entitlement(string $type, int $accountId, string $key): ?int
 {
     if (!isset(SD_LIMIT_KEYS[$key])) {
         error_log("[SalesDesk entitlements] unknown limit key '{$key}'");
+        return 0;
+    }
+    if (sdLimitKeyRetired($key)) {   // phase 6: retired with business networks, for every account
         return 0;
     }
     if (!sdPlansReady()) {

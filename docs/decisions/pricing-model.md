@@ -206,10 +206,10 @@ each other.
 | 3 ✓ | Broker tiers: unique desk visitors (90 days, no bots, not the broker's own visits); monthly re-check on the 1st, promotion the night a broker qualifies, demotion after two missed checks; admin override with reason; the tier replaces the reach badges | 0053 | 1 |
 | 4 ✓ | Verified leads: the enquiry goes through as today; a buyer who gave an email confirms it with a code or link; leads linked to the broker's own phone, email or device don't count | 0054 | — |
 | 5 ✓ | Paid listings: Silver = fixed R0.50, can't refuse, up to 25,000, no dealership limit; Gold = accepts each, own price R0.50–R5, up to 100,000, listed first; Bronze none; no 10% cut on periods paid after go-live | 0055 | 2, 3 |
-| 6 | Retire networks and VIP perks: menus, pages, limits, emails and lead code; the organisation stays as the business account; network-only cars open to every broker; past records kept | 0056 | — |
+| 6 ✓ | Retire networks and VIP perks: menus, pages, limits, emails and lead code; the organisation stays as the business account; network-only cars open to every broker; past records kept | — (none needed) | — |
 | 7 | Public pages and copy: /pricing, broker and dealer how-it-works and FAQs, earnings calculator, "We earn when you earn", hero toast R0.50, portal Plan pages | — | 1 (built alongside 2–6) |
 | 8 | Go-live: R99 test account to Bronze, Business Pro → Pro, Enterprise → Elite; sweep in each state and role; Sfiso ticks the switch | — | 1–7 |
-| 9 | Brokers sign in to their social accounts (admin checks remain meanwhile) | 0057 | Platform app reviews |
+| 9 | Brokers sign in to their social accounts (admin checks remain meanwhile) | 0056 | Platform app reviews |
 
 Phase 9 doesn't block go-live.
 
@@ -450,7 +450,7 @@ identical to the old code with the switch off, before and after 0055; with the s
 prices, Gold-first order, Silver straight on / Gold accept, no fee on new periods, a R10 listing from before go-live
 renewing at R5, Gold → Silver, Silver → Bronze and dealer → Free, moving back up.
 
-### Choices made while building (Sfiso to confirm)
+### Choices made while building (confirmed by Sfiso, 7 Dec 2026)
 
 1. **Listings placed before go-live carry on under the desk's terms at their next renewal**: on a Silver desk at R0.50,
    on a Gold desk at their own price up to R5 (a R10 listing renews at R5). Both sides see "Renews at" beforehand.
@@ -463,3 +463,50 @@ renewing at R5, Gold → Silver, Silver → Bronze and dealer → Free, moving b
 5. **Waiting listings are cancelled within the hour** of a broker leaving Gold or a dealer dropping to Free, with the
    credit returned, rather than left to lapse after 3 days.
 6. **Public pages (/pricing, the broker how-it-works page and its FAQ) still say 10%** until phase 7 rewrites them.
+
+## Phase 6 as built (7 Dec 2026, no migration)
+
+Business networks and VIP perks switch off when "New pricing live" is ticked, and come back if it's ever unticked.
+Nothing is deleted and no migration is needed: the tables, memberships, applications, announcements and the dealer's
+network-only marks all stay as records. One check, `sdNetworksRetired()` (`includes/pricing_model.php`), decides it.
+
+- **Limits.** The four network limits (networks a broker may join, brokers in a network, inviting brokers, VIP perks)
+  count as 0 for everyone once live and are hidden on the Plan pages. Admin's limit tables mark them "Retired with
+  business networks".
+- **Menus and pages.** "Network" (dealer) and "My networks" (broker) leave the menus. Old links and bookmarks show a
+  short "Business networks have been retired" page pointing to Paid listings, Marketplace or Your cars; anything
+  posted to them is turned away with that message. Dashboard network nudges, the network meters on the Plan pages,
+  the network picker at registration and the "your networks' dealerships" part of the weekly stock email go.
+- **Every car open.** Network-only cars open to every broker straight away: on the Marketplace, on desks and on public
+  pages. The nightly job (billing-daily, VIP step) then clears the "in force" mark and brings back desk cars that were
+  paused for being network-only, with the same link (no notification is sent). The dealer's own "network only" tick
+  is kept but no longer offered on the car form.
+- **New leads carry no network.** A lead submitted after go-live has no business network and no network bonus. Leads
+  that already carry a bonus keep it (commission is locked on the lead).
+- **Actions refused.** Applying, inviting, answering an invite, reviewing members, opening or closing a network,
+  setting the bonus, marking cars network-only and posting announcements all return "Business networks have been
+  retired…", from the dealer portal, the broker portal and admin alike.
+- **Admin.** Approvals keeps only the Sales execs queue. A dealership's Business tab shows "Broker network: retired,
+  N brokers were in it; their records are kept" instead of the network controls, and drops the VIP perks line.
+  Past announcements stay listed.
+- **Go-live checklist** (Admin → Plans) adds: dealerships with network-only cars (to tell beforehand), how many desk
+  cars come back, and how many memberships and waiting applications or invitations switch off.
+
+Tested locally: every network-related page (both portals, dashboards, Marketplace and My desk, Plan pages, settings,
+car form, admin Approvals, Business tab, user limits, public browse, desks and registration) identical to the old code
+with the switch off; with the switch on: menus gone, retired pages shown, posts refused (records unchanged), a
+network-only car visible to a broker outside the network, the nightly job opening it and restoring the paused desk
+car, a lead on a network member's desk carrying no network or bonus; switched off again: the bonus and the network-only
+pause came back.
+
+### Choices made while building (Sfiso to confirm)
+
+1. **No migration.** Everything is switched off in code, so going back is possible. The tables stay (nothing dropped).
+   Phase 9 now takes migration 0056.
+2. **Waiting applications and invitations are left as they are**, not withdrawn or emailed. They simply can't be
+   answered. (The alternative: withdraw them at go-live and tell the brokers.)
+3. **No email to network brokers or businesses at go-live.** The retired page explains it to anyone who looks; the
+   go-live checklist lists the businesses with network-only cars so you can tell them yourself beforehand.
+4. **Old links keep working** and show the retired page, rather than a "page not found".
+5. **The dealer's network-only tick is kept in the database**, so unticking "New pricing live" puts it back. It's no
+   longer shown on the car form.

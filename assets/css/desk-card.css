@@ -44,7 +44,7 @@
   flex-shrink: 0;
   font: 700 var(--fs-lg)/1 var(--font-d);
   color: #fff;
-  background: linear-gradient(135deg, var(--p-bright), var(--p-dark));
+  background: linear-gradient(180deg, var(--p-bright), var(--p-dark));
   border-radius: 50%;
   overflow: hidden;
 }
@@ -98,7 +98,7 @@
   aspect-ratio: 4 / 3;
   border-radius: var(--r-sm);
   overflow: hidden;
-  background: linear-gradient(160deg, var(--ph-a), var(--ph-b));
+  background: linear-gradient(180deg, var(--ph-a), var(--ph-b));
 }
 
 .dk-card__thumb img { width: 100%; height: 100%; object-fit: cover; }

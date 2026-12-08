@@ -5,6 +5,17 @@ These rules govern every public page (everything on `views/layout-public.php`). 
 system (`docs/ux/brief.md`, `/app/admin/ui-kit`); both share the tokens in `assets/css/global.css`.
 Where this file and older notes disagree, this file wins. Branch `claude/public-refine`.
 
+## 0. Colour: charcoal and pure white (Sfiso, 8 Dec 2026)
+- The public site is **charcoal and pure white**. `body.sd-public` (public and auth layouts) overrides the shared
+  tokens in `public-shell.css` §1: `--ink` is charcoal `#222222` (`--ink-2` `#2b2b2b`, `--ink-3` `#383838`), `--on-ink`
+  is pure white, text and greys are neutral (no blue tint), and the page background is `#ffffff`. The portal keeps
+  `global.css`'s navy values.
+- **Blue buttons stay blue** (`--p*`), orange stays the accent. The phone menu's "Browse all cars" button is charcoal.
+- **Every colour gradient is `linear-gradient(180deg, …)`**: no radial glows, no angled washes. The hero, the /desks/
+  hero, dark promo cards and CTA bands are charcoal top to bottom; the footer is flat charcoal. Left as they are:
+  the range sliders' fill and the car page's price scale (they show a value left to right) and the loading shimmer.
+- Overlays and scrims use `rgba(20, 20, 20, …)`, not the old navy.
+
 ## 1. One header, everywhere
 - Every public page uses the same header: the one on the homepage, Cars for sale and car pages
   (Buy a car · Finance & tools · For brokers & dealers · search · saved cars · Sign in · account menu).
@@ -53,6 +64,8 @@ condition, price, make, body type tiles, year, mileage, fuel, transmission, driv
   or bottom the scroll passes on to the page. Closed, scrolling over the card scrolls the page. The button and
   Clear stay in place. On phones (stacked hero) the card simply grows: no scrolling box inside the page.
 - The keyword field stays above the scrolling area so its suggestions list isn't cut off.
+- **Phones** (≤640px, and phones on their side): the hero is the "live" pill, the headline and the search card.
+  The description, the budget pills and the trust line are hidden (Sfiso, 8 Dec 2026). The background is charcoal.
 
 ## 4. Components (use these, don't make new ones)
 - Buttons: `.pub-btn` + `-primary` (blue) / `-accent` (orange, ink text) / `-ghost` / `-soft` / `-dark` /
@@ -115,6 +128,12 @@ Every control is at least 44px to a finger. On touch screens (`@media (pointer: 
 chips, the finance calculator's chips, tabs, toggles and sliders, and the how-it-works calculator grow to 44px;
 desktop looks the same. Where growing would change the look, an invisible ring takes the tap: the save heart on car
 cards (38px drawn, 44px to tap), the desk storefront's network tags. The show-password eye is a 44px button.
+
+## 5c. Site name in Google (8 Dec 2026)
+Google showed "salesdesk.co.za" above our results instead of the name. Every public page now names the site
+"SalesDesk" the same way: the `WebSite` JSON-LD (`@id` `/#website`, `url` from `SITE_URL`, never the request's own
+host or scheme, alternate names "Sales Desk" and "SalesDesk South Africa"), `og:site_name` and `application-name`.
+Google picks it up on its next crawl of the homepage (Search Console → URL inspection → Request indexing speeds that up).
 
 ## 6. Accessibility (WCAG 2.1 AA)
 - Text contrast at least 4.5:1. `--faint` is now `#5f6e85` (was `#7d8ba1`, 3.4:1); WhatsApp buttons are

@@ -132,8 +132,11 @@ if ($deskVisitId > 0) {
 
 // Site root (scheme://host, no path) — used by the Organization and
 // BreadcrumbList JSON-LD below.
-$siteBaseUrl = (!empty($_SERVER['HTTPS']) ? 'https' : 'http')
-             . '://' . ($_SERVER['HTTP_HOST'] ?? 'salesdesk.co.za');
+// Site name in Google (Sfiso, 8 Dec 2026): Google showed "salesdesk.co.za" above the results instead of "SalesDesk".
+// Google only trusts the WebSite name when its url is exactly the homepage's canonical address, so the base is
+// SITE_URL (https://salesdesk.co.za), never the request's own scheme and host (http behind a proxy, www., a local copy).
+$siteBaseUrl = defined('SITE_URL') ? rtrim((string) SITE_URL, '/')
+             : ((!empty($_SERVER['HTTPS']) ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'salesdesk.co.za'));
 
 require __DIR__ . '/partials/public-nav-state.php';   // visitor, signed-in state, saved-cars count (shared with layout-auth.php)
 
@@ -171,7 +174,9 @@ if ($includeBrowseCss) {
   <!-- Open Graph -->
   <meta property="og:type"        content="website">
   <meta property="og:locale"      content="en_ZA">
-  <meta property="og:site_name"   content="<?= htmlspecialchars($siteName) ?>">
+  <meta property="og:site_name"   content="SalesDesk">
+  <meta name="application-name"   content="SalesDesk">
+  <meta name="apple-mobile-web-app-title" content="SalesDesk">
   <meta property="og:title"       content="<?= htmlspecialchars($ogTitle) ?>">
   <meta property="og:description" content="<?= htmlspecialchars($ogDescription) ?>">
   <meta property="og:url"         content="<?= htmlspecialchars($canonicalUrl) ?>">
@@ -195,8 +200,9 @@ if ($includeBrowseCss) {
   {
       "@context": "https://schema.org",
       "@type": "WebSite",
-      "name": "<?= htmlspecialchars($siteName, ENT_QUOTES) ?>",
-      "alternateName": "Sales Desk",
+      "@id": "<?= htmlspecialchars($siteBaseUrl) ?>/#website",
+      "name": "SalesDesk",
+      "alternateName": ["Sales Desk", "SalesDesk South Africa"],
       "url": "<?= htmlspecialchars($siteBaseUrl) ?>/",
       "potentialAction": {
           "@type": "SearchAction",

@@ -45,8 +45,35 @@
 /* ══════════════════════════════════════
    1. PUBLIC BODY + SKIP LINK
    ══════════════════════════════════════ */
+
+/* Charcoal and pure white (Sfiso, 8 Dec 2026). The public site (layout-public and layout-auth, both <body class="sd-public">)
+   swaps the navy ink and the blue-tinted greys of global.css for charcoal and neutral greys on a pure white page.
+   Blue (--p*) and orange (--accent*) stay as they are, and the portal keeps global.css's values.
+   Every colour gradient on a public page is linear, 180° (top to bottom). */
 .sd-public {
-  background: var(--bg);
+  --ink:        #222222;   /* charcoal: hero, footer, dark bands and cards */
+  --ink-2:      #2b2b2b;
+  --ink-3:      #383838;
+  --ink-0:      #141414;   /* deepest (lightbox) */
+  --on-ink:     #ffffff;   /* pure white on charcoal */
+  --on-ink-2:   rgba(255, 255, 255, .72);
+  --on-ink-3:   rgba(255, 255, 255, .14);
+  --on-accent:  #222222;   /* charcoal text on orange buttons (≈6.4:1) */
+
+  --text:       #1f1f1f;
+  --text2:      #3d3d3d;
+  --muted:      #5c5c5c;   /* ≥6:1 on white */
+  --faint:      #666666;   /* ≥5.2:1 on white and --bg */
+
+  --bg:         #f5f5f5;   /* neutral fills: hovers, soft sections */
+  --bg2:        #fafafa;
+  --border:     #e5e5e5;
+  --border2:    #d4d4d4;
+  --border3:    #bdbdbd;
+  --ph-a:       #efefef;   /* photo placeholder */
+  --ph-b:       #e3e3e3;
+
+  background: var(--white);
   color: var(--text);
   font-size: var(--fs-md);
   line-height: 1.6;
@@ -356,9 +383,7 @@
   padding: 18px;
   border-radius: var(--r-lg);
   color: var(--on-ink);
-  background:
-    radial-gradient(120% 90% at 100% 0%, rgba(242, 107, 29, .45) 0%, transparent 55%),
-    linear-gradient(160deg, var(--ink-3) 0%, var(--ink) 100%);
+  background: linear-gradient(180deg, var(--ink-3) 0%, var(--ink) 100%);
 }
 
 .pub-mega-promo__eyebrow,
@@ -542,7 +567,7 @@
   border-radius: 50%;
   font: 700 var(--fs-xs)/1 var(--font-d);
   color: #fff;
-  background: linear-gradient(135deg, var(--p-mid), var(--p-dark));
+  background: linear-gradient(180deg, var(--p-mid), var(--p-dark));
 }
 
 .pub-nav__avatar--guest {
@@ -758,7 +783,7 @@
   inset: 0;
   overflow: hidden;
   z-index: var(--z-modal);
-  background: rgba(10, 22, 40, .48);
+  background: rgba(20, 20, 20, .48);
   -webkit-backdrop-filter: blur(2px);
   backdrop-filter: blur(2px);
   opacity: 0;
@@ -817,9 +842,8 @@
   font-family: var(--font-d);
   font-size: var(--fs-lg);
   font-weight: 700;
-  background:
-    radial-gradient(120% 120% at 100% 0%, rgba(242, 107, 29, .5) 0%, transparent 55%),
-    linear-gradient(160deg, var(--ink-3), var(--ink));
+  /* Charcoal (Sfiso, 8 Dec 2026: was navy with an orange glow) */
+  background: linear-gradient(180deg, var(--ink-3) 0%, var(--ink) 100%);
 }
 
 
@@ -1029,9 +1053,7 @@
 .sd-footer {
   margin-top: var(--section-y);
   color: var(--on-ink-2);
-  background:
-    radial-gradient(900px 320px at 10% 0%, rgba(47, 124, 246, .10), transparent 70%),
-    var(--ink);
+  background: var(--ink);
   border-top: 1px solid var(--on-ink-3);
   font-size: var(--fs-md);
 }

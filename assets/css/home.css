@@ -38,21 +38,8 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  background:
-    radial-gradient(42% 60% at 88% 18%, rgba(242, 107, 29, .32) 0%, transparent 70%),
-    radial-gradient(46% 70% at 8% 100%, rgba(47, 124, 246, .38) 0%, transparent 70%),
-    linear-gradient(180deg, var(--ink-2) 0%, var(--ink) 100%);
-}
-
-/* Speed lines — a quiet nod to the logo's motion trail */
-.home-hero__glow::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background:
-    repeating-linear-gradient(-12deg, transparent 0 46px, rgba(255, 255, 255, .025) 46px 47px);
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 45%, transparent 100%);
-  mask-image: linear-gradient(90deg, transparent 0%, #000 45%, transparent 100%);
+  /* Charcoal (Sfiso, 8 Dec 2026): one linear 180° wash, no coloured glows or speed lines */
+  background: linear-gradient(180deg, var(--ink-2) 0%, var(--ink) 100%);
 }
 
 .home-hero__inner {
@@ -117,7 +104,7 @@
 }
 
 .home-hero__accent {
-  background: linear-gradient(95deg, var(--accent-2) 0%, var(--accent) 60%);
+  background: linear-gradient(180deg, var(--accent-2) 0%, var(--accent) 60%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -178,20 +165,21 @@
 
 @media (max-width: 640px) {
   .home-hero__inner { padding-block: 10px 20px; gap: 20px; }
-  .home-hero__title { margin: 16px 0 12px; }
-  .home-hero__popular { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 20px calc(var(--page-gutter) * -1) 0; padding-inline: var(--page-gutter); }
-  .home-hero__popular::-webkit-scrollbar { display: none; }
-  .home-hero__popular-label { display: none; }   /* Sfiso, 2 Dec 2026: "Budget:" hidden on phones */
+  .home-hero__title { margin: 16px 0 0; }
+  /* Sfiso, 8 Dec 2026: on phones the hero is the headline and the search card; the description and the budget
+     pills are hidden (the "Shop by budget" section further down still has the budgets). */
+  .home-hero__sub,
+  .home-hero__popular,
   .home-hero__trust { display: none; }
 }
 
 /* Landscape phones: the hero must not eat the whole screen */
 @media (orientation: landscape) and (max-height: 520px) {
   .home-hero__inner { padding-block: 18px 22px; gap: 18px; }
-  .home-hero__title { margin: 10px 0 8px; font-size: calc(clamp(24px, 4.2vw, 34px) * .8); }
-  .home-hero__sub { font-size: var(--fs-md); }
-  .home-hero__popular { margin-top: 14px; }
-  .home-hero__trust { display: none; }
+  .home-hero__title { margin: 10px 0 0; font-size: calc(clamp(24px, 4.2vw, 34px) * .8); }
+  .home-hero__sub,
+  .home-hero__popular,
+  .home-hero__trust { display: none; }   /* phones on their side: same as upright (Sfiso, 8 Dec 2026) */
 }
 
 /* Wide-but-short (phones on their side): side-by-side puts the search
@@ -203,8 +191,6 @@
     gap: 28px;
   }
   .home-hero__search { max-width: none; }
-  .home-hero__sub { font-size: var(--fs-md); }
-  .home-hero__popular { display: none; }
 }
 
 

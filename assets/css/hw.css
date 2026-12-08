@@ -38,7 +38,7 @@
 .hw-note--center { text-align: center; margin-top: var(--sp-6); }
 
 /* ───────── Hero and strip ───────── */
-.hw-hero { background: linear-gradient(120deg, var(--bg2), var(--bg)); padding: var(--section-y) 0; overflow: hidden; }
+.hw-hero { background: linear-gradient(180deg, var(--bg), var(--white)); padding: var(--section-y) 0; overflow: hidden; }
 .hw-hero__grid { display: grid; grid-template-columns: 1.05fr 1fr; gap: 58px; align-items: center; }
 .hw-hero__grid > * { min-width: 0; }
 .hw-hero__sub { font-size: var(--fs-lg); max-width: 570px; margin: var(--sp-6) 0; }

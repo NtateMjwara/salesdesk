@@ -58,7 +58,7 @@ condition, price, make, body type tiles, year, mileage, fuel, transmission, driv
 ## 3b. The homepage hero (Sfiso, 8 Dec 2026: compact, after the Cars.co.za layout)
 Replaces the 1 Dec 2026 hero (copy on the left, a fixed-height card with inner scrolling on the right).
 - **One group:** the heading "New & used cars for sale" (`calc(var(--fs-4xl) * .56)`, 30% smaller than before,
-  same weight and white/orange) sits just above the search card, left-aligned with it (12px gap). On desktop the
+  same weight and white/orange) sits just above the search card, left-aligned with it (16px gap, 14px on phones). On desktop the
   group is on the right, up to 144px (1.5in) in from the content's right edge: `margin-inline-end:
   clamp(0px, (100vw - 1000px) * .4, 144px)`, so it shrinks on smaller laptops. The card stays 480px wide.
 - **The left of the hero is empty on purpose**, kept for a future visual or promotion. No live-count pill, no
@@ -67,6 +67,9 @@ Replaces the 1 Dec 2026 hero (copy on the left, a fixed-height card with inner s
   Min Year / Max Year, Make / Province on two equal columns (no titles above them; placeholders "Min Price", "Max Price", "Make",
   "Province", "Min Year", "Max Year"; screen readers still get each field's name), then "More filters" on the left and Clear on the right
   of one row, then the orange button. No Condition control, no "Verified dealers only". All fields 44px.
+- **Spacing** (Sfiso, 8 Dec 2026): hero 36px above and below; card padding 24px; 16px between field rows, 12px
+  between the two fields of a pair; 12px from the fields to the "More filters" row and from it to the button.
+  Phones: hero 24px / 28px, card 20px, rows 14px, pairs 10px.
 - **Height follows the content:** no fixed or locked height, no scrolling inside the card. Opening "More filters"
   makes the card and the hero taller.
 - **Tablets and phones (≤1000px):** the group is centred and takes the available width (at most 640px on tablets,

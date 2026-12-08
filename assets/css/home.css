@@ -42,64 +42,33 @@
   background: linear-gradient(180deg, var(--ink-2) 0%, var(--ink) 100%);
 }
 
+/* v6 (Sfiso, 8 Dec 2026, compact hero after the Cars.co.za layout): one group, the heading and the search card,
+   sits on the right; the left of the hero is empty on purpose (room for a future visual). The hero is as tall as
+   the group plus a little padding. On desktop the group sits up to 144px (1.5in) in from the right edge of the
+   content: the margin grows with the screen (0 at 1000px wide, the full 144px from 1360px), so it never squeezes
+   the card. No transforms or absolute positioning. */
 .home-hero__inner {
   display: grid;
-  /* minmax(0, …) on BOTH tracks: a <select>'s min-content width is the
-     width of its widest option, so an `auto`/`1fr` track would refuse to
-     shrink and push the hero wider than the phone. */
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 480px);
-  /* HERO-TOP-1 (Dec 2026, Sfiso): content starts at the top, a small responsive gap under the header,
-     so the whole hero (copy and search card) fits on the first screen. */
-  align-items: start;
-  gap: clamp(32px, 5vw, 80px);
-  padding-block: clamp(8px, .8vw, 14px) clamp(18px, 2vw, 28px);   /* ≈10px under the header on a laptop */
+  grid-template-columns: minmax(0, 1fr);   /* minmax(0, …): a <select>'s widest option must not widen the hero */
+  padding-block: clamp(16px, 1.8vw, 24px) clamp(20px, 2.2vw, 32px);
 }
 
-.home-hero__live {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  height: 32px;
-  padding: 0 14px 0 12px;
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  color: var(--on-ink);
-  background: rgba(255, 255, 255, .07);
-  border: 1px solid rgba(255, 255, 255, .12);
-  border-radius: var(--r-full);
-}
-
-.home-hero__pulse {
-  position: relative;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--green-bright);
-}
-
-.home-hero__pulse::after {
-  content: '';
-  position: absolute;
-  inset: -4px;
-  border-radius: 50%;
-  border: 2px solid var(--green-bright);
-  opacity: 0;
-  animation: home-pulse 2s var(--ease) infinite;
-}
-
-@keyframes home-pulse {
-  0%   { transform: scale(.6); opacity: .8; }
-  100% { transform: scale(1.8); opacity: 0; }
+.home-hero__group {
+  justify-self: end;
+  width: min(100%, 480px);                                   /* the card's width, unchanged */
+  min-width: 0;
+  margin-inline-end: clamp(0px, (100vw - 1000px) * .4, 144px);
 }
 
 .home-hero__title {
-  margin: 18px 0 16px;
+  margin: 0 0 12px;
   font-family: var(--font-d);
-  font-size: calc(var(--fs-4xl) * .8);   /* Sfiso, 2 Dec 2026: 20% smaller */
+  font-size: calc(var(--fs-4xl) * .56);   /* Sfiso, 8 Dec 2026: 30% smaller again (was × .8) */
   font-weight: 700;
   line-height: 1.04;
   letter-spacing: -.045em;
   color: #fff;
+  text-align: left;                       /* lines up with the card's left edge */
   text-wrap: balance;
 }
 
@@ -110,87 +79,27 @@
   color: transparent;
 }
 
-.home-hero__sub {
-  max-width: 560px;
-  font-size: clamp(16px, 1.2vw + 10px, 19px);
-  line-height: 1.6;
-  color: var(--on-ink-2);
-  text-wrap: pretty;
-}
-
-.home-hero__popular {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-top: 28px;
-}
-
-.home-hero__popular-label {
-  margin-right: 4px;
-  font-size: var(--fs-sm);
-  color: var(--on-ink-2);
-}
-
-.home-hero__popular .pub-chip { height: 34px; font-size: var(--fs-sm); }
-
-.home-hero__trust {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 28px;
-  margin-top: 36px;
-  padding: 0;
-  list-style: none;
-  font-size: var(--fs-md);
-  color: var(--on-ink-2);
-}
-
-.home-hero__trust li { display: inline-flex; align-items: center; gap: 10px; }
-.home-hero__trust i { color: var(--accent-2); }
-.home-hero__trust strong { color: #fff; font-weight: 600; }
-
-.home-hero__copy,
 .home-hero__search { min-width: 0; }
 
-/* Two-column hero needs ~420 copy + 480 card + gap; below that it stacks.
-   1000px keeps the split layout on iPad landscape (1024). */
+/* Tablets and phones: the group is centred and takes the width it has; no empty side. */
 @media (max-width: 1000px) {
-  .home-hero__inner { grid-template-columns: minmax(0, 1fr); }
-  .home-hero__search { max-width: 760px; }   /* fills the tablet container, no dead gutter */
-}
-
-@media (max-width: 640px) {
-  .home-hero__search { max-width: none; }
-}
-
-@media (max-width: 640px) {
-  .home-hero__inner { padding-block: 10px 20px; gap: 20px; }
-  .home-hero__title { margin: 16px 0 0; }
-  /* Sfiso, 8 Dec 2026: on phones the hero is the headline and the search card; the description and the budget
-     pills are hidden (the "Shop by budget" section further down still has the budgets). */
-  .home-hero__sub,
-  .home-hero__popular,
-  .home-hero__trust { display: none; }
-}
-
-/* Landscape phones: the hero must not eat the whole screen */
-@media (orientation: landscape) and (max-height: 520px) {
-  .home-hero__inner { padding-block: 18px 22px; gap: 18px; }
-  .home-hero__title { margin: 10px 0 0; font-size: calc(clamp(24px, 4.2vw, 34px) * .8); }
-  .home-hero__sub,
-  .home-hero__popular,
-  .home-hero__trust { display: none; }   /* phones on their side: same as upright (Sfiso, 8 Dec 2026) */
-}
-
-/* Wide-but-short (phones on their side): side-by-side puts the search
-   card on the first screen instead of two scrolls down. */
-@media (min-width: 720px) and (orientation: landscape) and (max-height: 520px) {
-  .home-hero__inner {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 360px);
-    align-items: start;
-    gap: 28px;
+  .home-hero__group {
+    justify-self: center;
+    width: 100%;
+    max-width: 640px;
+    margin-inline-end: 0;
   }
-  .home-hero__search { max-width: none; }
+  .home-hero__title { text-align: center; }
+}
+
+@media (max-width: 640px) {
+  .home-hero__inner { padding-block: 14px 20px; }
+  .home-hero__group { max-width: none; }
+}
+
+/* Landscape phones: keep the hero short */
+@media (orientation: landscape) and (max-height: 520px) {
+  .home-hero__inner { padding-block: 12px 16px; }
 }
 
 

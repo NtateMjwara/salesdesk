@@ -6,69 +6,61 @@
  * fields (views/partials/filter-fields.php, styled in public.css §19), exactly as on /cars-for-sale/.
  * v1's own inputs, selects, labels and chips were removed so the two can't drift apart again.
  * Behaviour: assets/js/home.js.
+ *
+ * v3 (Sfiso, 8 Dec 2026): compact card. No field titles above Keyword / Price / Make / Province, no Condition, no
+ * "Verified dealers only"; Clear sits on the "More filters" row; the height follows the content.
  */
 
 .hs {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: clamp(16px, 1.8vw, 24px);
+  gap: 12px;
+  padding: clamp(16px, 1.8vw, 22px);
   color: var(--text);
   background: var(--white);
   border-radius: var(--r-2xl);
   box-shadow: 0 40px 80px -24px rgba(0, 0, 0, .5), 0 0 0 1px rgba(255, 255, 255, .06);
 }
 
-/* The fields. Closed, they are a normal part of the card: scrolling over the card scrolls the page.
-   Only while "More filters" is open (.is-more-open, set by home.js) and only on the two-column desktop
-   hero, they keep their closed height (--hs-lock) and scroll inside the card, so the hero doesn't grow.
-   At either end the scroll passes on to the page (no "stuck" feeling). Phones let the card grow: a
-   scrolling box inside a scrolling page is hard to use with a thumb. */
-.hs__scroll {
+/* v6 (Sfiso, 8 Dec 2026): the card is as tall as its fields: no fixed or locked height, no scrolling inside.
+   "More filters" opens below and the card grows with it. */
+.hs__fields {
   display: grid;
-  gap: 14px;
-  flex: 1 1 auto;
-  min-height: 0;
-  margin-inline: -4px;           /* room for focus rings and the scrollbar */
-  padding: 2px 4px;
-  scrollbar-width: thin;
-  /* Scroll shadows: a soft edge appears at the bottom (or top) only while there is more to scroll. */
-  background:
-    linear-gradient(180deg, var(--white) 30%, rgba(255, 255, 255, 0)) top / 100% 24px no-repeat local,
-    linear-gradient(180deg, rgba(255, 255, 255, 0), var(--white) 70%) bottom / 100% 24px no-repeat local,
-    linear-gradient(180deg, rgba(20, 20, 20, .12), transparent) top / 100% 10px no-repeat scroll,
-    linear-gradient(180deg, transparent, rgba(20, 20, 20, .12)) bottom / 100% 10px no-repeat scroll;
-}
-
-@media (min-width: 1001px) {
-  .hs.is-more-open { max-height: max(460px, calc(100svh - var(--nav-h) - 36px)); }
-  .hs.is-more-open .hs__scroll {
-    max-height: var(--hs-lock, none);
-    overflow-y: auto;
-    overscroll-behavior: auto;   /* at the top or bottom, the page scrolls on */
-  }
+  gap: 10px;
 }
 
 /* The shared fields sit straight on the card: no sidebar frame. */
 .hs .filter-section { padding: 0; border: 0; }
-.hs > .filter-section { position: relative; z-index: 2; }   /* keyword: its suggestions overlay the fields */
+.hs__fields > .filter-section:first-child { position: relative; z-index: 3; }   /* keyword: its suggestions overlay the fields */
 .hs .filter-section-label { margin-bottom: 8px; }
+
+/* Price on the same two columns as Make / Province; "Min Price" / "Max Price" say what the dash said. */
+.hs__fields .filter-section--bare .min-max-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.hs__fields .filter-section--bare .min-max-sep { display: none; }
 
 .hs__grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 10px;
 }
 
-/* More filters */
-.hs__more { border-top: 1px dashed var(--border); padding-top: 4px; }
+/* "More filters" (left) and Clear (right) on one row. Both sit in the same grid row: the <details> spans the
+   whole width, so its filters open full width underneath, and Clear lies over the row's right end. */
+.hs__tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  border-top: 1px dashed var(--border);
+  padding-top: 2px;
+}
+.hs__more  { grid-column: 1 / -1; grid-row: 1; min-width: 0; }
 
 .hs__more-toggle {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 2px;
+  min-height: 34px;
+  padding: 0 2px;
   font: 600 var(--fs-sm)/1 var(--sans);
   color: var(--p);
   list-style: none;
@@ -99,24 +91,20 @@
   animation: pub-fade-up var(--dur-3) var(--ease) both;
 }
 
-.hs__submit { margin-top: 2px; }
 .hs__submit.is-loading span { opacity: .75; }
 
-.hs__foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  font-size: var(--fs-xs);
-  color: var(--muted);
-}
-
 .hs__reset {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: start;
+  position: relative;            /* above the <details> it overlaps */
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 0;
-  font: 500 var(--fs-xs)/1 var(--sans);
+  min-height: 34px;              /* the same row height as "More filters" */
+  padding: 0 2px;
+  font: 500 var(--fs-sm)/1 var(--sans);
   color: var(--muted);
   background: none;
   border: 0;
@@ -124,20 +112,12 @@
 }
 .hs__reset:hover { color: var(--text); }
 
-.hs__note i { color: var(--green); margin-right: 4px; }
-
 @media (max-width: 420px) {
-  .hs { border-radius: var(--r-xl); gap: 14px; }
-  .hs__grid { gap: 10px; }
+  .hs { border-radius: var(--r-xl); }
 }
 
-/* Touch: the two text-only controls in the card are 21-30px tall */
+/* Touch: the two text-only controls are 44px to a finger */
 @media (pointer: coarse) {
-  .hs__more-toggle { padding-block: 11px; }
-  .hs__reset { padding-block: 11px; }
-}
-
-/* Landscape phones / short viewports: the card must not push the fold two screens down. */
-@media (max-height: 520px) and (orientation: landscape) {
-  .hs { gap: 10px; padding: 16px; }
+  .hs__more-toggle,
+  .hs__reset { min-height: 44px; }
 }

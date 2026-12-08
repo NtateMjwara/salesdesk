@@ -16,6 +16,10 @@
  *   autosubmit  bool   add data-autosubmit (the sidebars submit on change; the hero doesn't)
  *   id          string id for the control (lets the section label point at it)
  *   label       string override the section title
+ *   bare        bool   static sections only: no visible title (the homepage hero, Sfiso 8 Dec 2026). Every control
+ *                      still has its name for screen readers (aria-label).
+ *   empty       string Make / Province: the first option's text (default "All makes" / "All provinces")
+ *   empty_min, empty_max  string Price: the first options' text (default "No min" / "No max")
  */
 
 declare(strict_types=1);
@@ -46,6 +50,9 @@ function sdFfSection(string $title, string $body, array $o = [], int $count = 0)
     $title = $o['label'] ?? $title;
     $badge = $count > 0 ? ' <span class="filter-section__count">' . $count . '</span>' : '';
     if (!empty($o['static'])) {
+        if (!empty($o['bare'])) {
+            return '<div class="filter-section filter-section--static filter-section--bare">' . $body . '</div>';
+        }
         $head = !empty($o['for'])
             ? '<label class="filter-section-label" for="' . sdFfE($o['for']) . '">' . sdFfE($title) . $badge . '</label>'
             : '<span class="filter-section-label">' . sdFfE($title) . $badge . '</span>';
@@ -83,6 +90,7 @@ function sdFfKeyword(string $value, array $o = []): string
     $body = '<div class="search-input-wrap">'
           . '<i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>'
           . '<input class="search-input-sidebar" type="search" name="q" id="' . sdFfE($id) . '"'
+          . (!empty($o['bare']) ? ' aria-label="Keyword"' : '')
           . ' placeholder="e.g. Hilux 4x4 auto" value="' . sdFfE($value) . '"'
           . ' autocomplete="off" enterkeyhint="search" data-typeahead-box="' . sdFfE($box) . '"' . $tp . '>'
           . '<div id="' . sdFfE($box) . '" class="typeahead-box" role="listbox" aria-label="Search suggestions"></div>'
@@ -107,8 +115,8 @@ function sdFfPrice(?int $min, ?int $max, array $o = []): string
     $steps = sdTaxStepsWith(SD_TAX_PRICE_STEPS, [$min, $max]);
     $opts  = array_combine($steps, array_map('sdTaxPriceLabel', $steps));
     return sdFfSection('Price', sdFfMinMax(
-        sdFfSelect('price_min', 'Minimum price', 'No min', $opts, $min, $o),
-        sdFfSelect('price_max', 'Maximum price', 'No max', $opts, $max, $o)
+        sdFfSelect('price_min', 'Minimum price', $o['empty_min'] ?? 'No min', $opts, $min, $o),
+        sdFfSelect('price_max', 'Maximum price', $o['empty_max'] ?? 'No max', $opts, $max, $o)
     ), $o);
 }
 
@@ -143,7 +151,7 @@ function sdFfMake(array $makes, string $value, array $o = []): string
     foreach ($makes as $k => $v) {
         is_int($k) ? $opts[(string) $v] = (string) $v : $opts[(string) $k] = $k . ' (' . (int) $v . ')';
     }
-    return sdFfSection('Make', sdFfSelect('make', 'Make', 'All makes', $opts, $value, $o), ['for' => $o['id'] ?? null] + $o);
+    return sdFfSection('Make', sdFfSelect('make', 'Make', $o['empty'] ?? 'All makes', $opts, $value, $o), ['for' => $o['id'] ?? null] + $o);
 }
 
 /** Body type tiles (icon + label), in the taxonomy's order. $values: body types as stored on cars. */
@@ -197,7 +205,7 @@ function sdFfProvince(?array $provinces, string $value, array $o = []): string
     $list = $provinces === null
         ? SD_TAX_PROVINCES
         : array_values(array_merge(array_intersect(SD_TAX_PROVINCES, $provinces), array_diff($provinces, SD_TAX_PROVINCES)));
-    return sdFfSection('Province', sdFfSelect('province', 'Province', 'All provinces', array_combine($list, $list), $value, $o), ['for' => $o['id'] ?? null] + $o);
+    return sdFfSection('Province', sdFfSelect('province', 'Province', $o['empty'] ?? 'All provinces', array_combine($list, $list), $value, $o), ['for' => $o['id'] ?? null] + $o);
 }
 
 } // function_exists

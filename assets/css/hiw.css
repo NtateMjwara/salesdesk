@@ -189,7 +189,7 @@
 
 /* ───────── Closing call to action ───────── */
 .hiw-cta-band { background: var(--hiw-ink); color: #fff; padding: 3.4rem 0; }
-.hiw-cta-inner { background: linear-gradient(135deg, var(--hiw-ink-soft) 0%, var(--hiw-ink) 100%); border: 1px solid var(--hiw-ink-line); border-radius: var(--r-xl); padding: 2.4rem; }
+.hiw-cta-inner { background: linear-gradient(180deg, var(--hiw-ink-soft) 0%, var(--hiw-ink) 100%); border: 1px solid var(--hiw-ink-line); border-radius: var(--r-xl); padding: 2.4rem; }
 .hiw-cta-inner .hiw-kicker-light { color: var(--hiw-on-ink-2); }
 .hiw-cta-title { font-size: var(--fs-2xl); font-weight: 600; color: #fff; margin-bottom: .7rem; letter-spacing: -.01em; font-family: var(--font-d); }
 .hiw-cta-body { font-size: var(--fs-md); color: rgba(255, 255, 255, .68); line-height: 1.75; margin-bottom: 1.6rem; max-width: 520px; }

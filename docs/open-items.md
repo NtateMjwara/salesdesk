@@ -54,6 +54,10 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
       the privacy policy wording.
 
 ## Cleanup
+- [ ] One address for the site (8 Dec 2026, from the Google site-name fix): the https and "drop www." redirects in
+      `.htaccess` §2 are still commented out. If the hosting panel doesn't already force `https://salesdesk.co.za`,
+      Google can see several copies of the homepage, which also weakens the site name. Check
+      `http://salesdesk.co.za` and `https://www.salesdesk.co.za` both 301 to `https://salesdesk.co.za/`.
 - [ ] `sendEmail()` in `includes/mailer.php` uses `PHPMailer::ENCRYPTION_SMIME`, which doesn't exist: with
       `SMTP_SECURE = 'ssl'` every email would fail. Fine while the server uses `'tls'`. Should be `ENCRYPTION_SMTPS`
       (the weekly stock email already uses that).

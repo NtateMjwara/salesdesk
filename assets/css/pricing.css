@@ -20,9 +20,7 @@
    ══════════════════════════════════════ */
 .pr-hero {
   padding: clamp(40px, 6vw, 80px) 0 clamp(28px, 4vw, 48px);
-  background:
-    radial-gradient(1100px 380px at 50% -120px, var(--p-light), transparent 70%),
-    var(--bg2);
+  background: linear-gradient(180deg, var(--bg) 0%, var(--white) 100%);
   border-bottom: 1px solid var(--border);
   text-align: center;
 }
@@ -249,7 +247,7 @@
   max-width: 1180px;
   margin: var(--sp-8) auto 0;
   padding: var(--sp-8) var(--sp-6);
-  background: linear-gradient(135deg, var(--ink) 0%, var(--ink-3) 100%);
+  background: linear-gradient(180deg, var(--ink-3) 0%, var(--ink) 100%);
   border-radius: var(--r-xl);
   color: var(--on-ink);
   scroll-margin-top: calc(var(--nav-h) + 16px);

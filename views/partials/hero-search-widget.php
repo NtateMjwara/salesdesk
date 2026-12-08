@@ -25,6 +25,8 @@
  *   the card, in index.php. The fields are still the shared ones, so /cars-for-sale/ is unchanged.
  * v6.1 (Sfiso, 8 Dec 2026): Min Year / Max Year under Price; on phones "More filters" opens a full-screen dialog
  *   (.hs__sheet: "Filters" header with X, scrolling fields, the search button fixed at the bottom).
+ * v6.2 (Sfiso, 8 Dec 2026): the Filters screen holds every filter (the card's own fields first, then the "More
+ *   filters" ones) and opens on every screen: full screen on phones, a panel from the right on tablets and desktop.
  *
  * Expects from index.php scope:
  *   int   $totalCars
@@ -41,7 +43,7 @@ $bare = $hs + ['bare' => true];             // v6: no titles above Keyword, Pric
 <form class="hs" id="heroSearch" action="/cars-for-sale/" method="get" role="search"
       aria-label="Find your next car" data-total="<?= (int) $totalCars ?>">
 
-  <div class="hs__fields">
+  <div class="hs__fields" data-hs-fields>
     <?php /* Keyword first, above the other fields, so its suggestions list overlays them. */ ?>
     <?= sdFfKeyword('', $bare + ['id' => 'hq']) ?>
     <?= sdFfPrice(null, null, $bare + ['empty_min' => 'Min Price', 'empty_max' => 'Max Price']) ?>
@@ -80,9 +82,10 @@ $bare = $hs + ['bare' => true];             // v6: no titles above Keyword, Pric
     <span data-hs-label><?= $totalCars > 0 ? 'Show ' . number_format($totalCars, 0, '.', ' ') . ' cars' : 'Search cars' ?></span>
   </button>
 
-  <?php /* Phones (≤640px): "More filters" opens this full-screen dialog instead of opening inline (Sfiso, 8 Dec 2026).
-          home.js moves the "More filters" fields in while it's open and back when it closes, so each field exists
-          once and stays part of this form. Desktop and tablets never open it. */ ?>
+  <?php /* "More filters" opens this Filters screen (Sfiso, 8 Dec 2026): full screen on phones, a panel from the right
+          on tablets and desktop. home.js moves the card's fields and the "More filters" fields in while it's open and
+          back when it closes, so each field exists once and stays part of this form. Without JavaScript, "More
+          filters" simply opens inside the card. */ ?>
   <dialog class="hs__sheet" id="hsSheet" aria-labelledby="hsSheetTitle">
     <div class="hs__sheet-head">
       <h2 class="hs__sheet-title" id="hsSheetTitle">Filters</h2>
@@ -90,7 +93,10 @@ $bare = $hs + ['bare' => true];             // v6: no titles above Keyword, Pric
         <i class="fa-solid fa-xmark" aria-hidden="true"></i>
       </button>
     </div>
-    <div class="hs__sheet-body" data-hs-sheet-body></div>
+    <div class="hs__sheet-body">
+      <div class="hs__sheet-main" data-hs-sheet-main></div>
+      <div class="hs__sheet-more" data-hs-sheet-more></div>
+    </div>
     <div class="hs__sheet-foot">
       <button class="pub-btn pub-btn-accent pub-btn-lg pub-btn-full hs__submit" type="submit">
         <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>

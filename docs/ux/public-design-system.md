@@ -71,12 +71,14 @@ Replaces the 1 Dec 2026 hero (copy on the left, a fixed-height card with inner s
   makes the card and the hero taller.
 - **Tablets and phones (≤1000px):** the group is centred and takes the available width (at most 640px on tablets,
   full width on phones); the heading stays left-aligned with the card.
-- **Phones (≤640px): "More filters" opens a full-screen dialog** (`.hs__sheet`, a `<dialog>` opened with
-  `showModal()` by `home.js`): fixed, `inset: 0`, `100dvh`, safe areas padded. A "Filters" header with X and the
-  search button at the bottom stay put; only the fields between them scroll. The page behind is locked. X (or
-  Escape) closes without searching and puts the page back where it was; the button searches. The dialog holds the
-  card's own "More filters" fields (moved in while open, back on close), so nothing is duplicated. Tablets and
-  desktop keep the inline "More filters".
+- **"More filters" opens the Filters screen** (`.hs__sheet`, a `<dialog>` opened with `showModal()` by `home.js`),
+  on every screen size: **full screen on phones** (fixed, `inset: 0`, `100dvh`, safe areas padded) and **a 520px
+  panel from the right on tablets and desktop**, over the dimmed page. It holds every filter: the card's fields
+  first, then (under a line) body type, mileage, fuel and transmission. A "Filters" header with X and the search
+  button at the bottom stay put; only the fields between them scroll, with roomy spacing (24-28px around, 28px
+  between groups). The page behind is locked. X, Escape or a click beside the panel closes it without searching
+  and puts the page back where it was; the button searches. The fields are the card's own, moved in while it's open
+  and back on close (values kept), so nothing is duplicated. Without JavaScript, "More filters" opens inside the card.
 - The fields are still the shared ones (`views/partials/filter-fields.php`): the hero passes `bare` (no titles) and
   its own first-option text (`empty`, `empty_min`, `empty_max`). /cars-for-sale/ and desk sidebars are unchanged.
 

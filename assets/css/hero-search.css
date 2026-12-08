@@ -9,7 +9,8 @@
  *
  * v3 (Sfiso, 8 Dec 2026): compact card. No field titles above Keyword / Price / Make / Province, no Condition, no
  * "Verified dealers only"; Clear sits on the "More filters" row; the height follows the content.
- * v3.1: Min Year / Max Year under Price; phones open "More filters" as a full-screen dialog (.hs__sheet, at the end).
+ * v3.1: Min Year / Max Year under Price; "More filters" opens the Filters screen (.hs__sheet, at the end): every
+ * filter, full screen on phones, a panel from the right on tablets and desktop.
  */
 
 .hs {
@@ -125,12 +126,15 @@
 
 
 /* ══════════════════════════════════════
-   Phones: "More filters" as a full-screen dialog (Sfiso, 8 Dec 2026)
-   A <dialog> opened with showModal() by home.js, only at ≤640px. It sits in the browser's top layer, so nothing on
-   the page (header, hero) can cover it. Header and footer stay put; only the fields between them scroll. Safe areas
-   (notch, home bar) are padded; 100dvh follows the browser's bars as they show and hide (100vh where dvh isn't known).
+   The Filters screen (Sfiso, 8 Dec 2026)
+   A <dialog> opened with showModal() by home.js when "More filters" is clicked. It sits in the browser's top layer,
+   so nothing on the page (header, hero) can cover it. It holds every filter: the card's fields (.hs__sheet-main),
+   then the "More filters" ones (.hs__sheet-more). The header and the search button stay put; only the fields between
+   them scroll. Phones: the whole screen (100dvh follows the browser's bars; safe areas padded). Tablets and desktop:
+   a full-height panel from the right over the dimmed page.
    ══════════════════════════════════════ */
 .hs__sheet {
+  --sheet-pad: max(20px, var(--page-gutter));
   position: fixed;
   inset: 0;
   width: 100%;
@@ -151,8 +155,8 @@
 .hs__sheet-head,
 .hs__sheet-foot {
   flex: none;
-  padding-left: max(var(--page-gutter), env(safe-area-inset-left));
-  padding-right: max(var(--page-gutter), env(safe-area-inset-right));
+  padding-left: max(var(--sheet-pad), env(safe-area-inset-left));
+  padding-right: max(var(--sheet-pad), env(safe-area-inset-right));
   background: var(--white);
 }
 
@@ -160,15 +164,16 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding-top: max(8px, env(safe-area-inset-top));
-  padding-bottom: 8px;
+  gap: 16px;
+  min-height: 64px;
+  padding-top: max(10px, env(safe-area-inset-top));
+  padding-bottom: 10px;
   border-bottom: 1px solid var(--border);
 }
 
 .hs__sheet-title {
   margin: 0;
-  font: 700 var(--fs-lg)/1.2 var(--font-d);
+  font: 700 var(--fs-xl)/1.2 var(--font-d);
   color: var(--text);
 }
 
@@ -188,19 +193,50 @@
 .hs__sheet-close:hover,
 .hs__sheet-close:focus-visible { background: var(--bg); }
 
+/* Room to breathe: 24px around the content, 28px between groups, 12px between rows of fields. */
 .hs__sheet-body {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;  /* scrolling the fields never moves the page behind */
   -webkit-overflow-scrolling: touch;
-  padding: 16px max(var(--page-gutter), env(safe-area-inset-right)) 24px max(var(--page-gutter), env(safe-area-inset-left));
+  padding: 24px max(var(--sheet-pad), env(safe-area-inset-right)) 32px max(var(--sheet-pad), env(safe-area-inset-left));
 }
-.hs__sheet-body .hs__more-body { padding: 0; animation: none; }
+.hs__sheet .hs__fields { gap: 12px; }
+.hs__sheet .hs__grid,
+.hs__sheet .filter-section--bare .min-max-row { gap: 12px; }
+
+.hs__sheet-more {
+  margin-top: 28px;
+  padding-top: 28px;
+  border-top: 1px solid var(--border);
+}
+.hs__sheet .hs__more-body { gap: 28px; padding: 0; animation: none; }
+.hs__sheet .filter-section-label { margin-bottom: 12px; }
+.hs__sheet .chip-row { gap: 10px; }
 
 .hs__sheet-foot {
-  padding-top: 12px;
-  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  padding-top: 16px;
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
   border-top: 1px solid var(--border);
   box-shadow: 0 -8px 24px rgba(20, 20, 20, .06);
+}
+
+/* Tablets and desktop: a panel from the right, the page dimmed behind it. */
+@media (min-width: 641px) {
+  .hs__sheet {
+    --sheet-pad: 28px;
+    inset: 0 0 0 auto;
+    width: min(520px, 100vw);
+    box-shadow: var(--shadow-xl);
+  }
+  .hs__sheet::backdrop { background: rgba(20, 20, 20, .5); }
+  .hs__sheet[open] { animation: hs-sheet-in var(--dur-2) var(--ease); }
+}
+@keyframes hs-sheet-in {
+  from { transform: translateX(32px); opacity: 0; }
+  to   { transform: none; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hs__sheet[open] { animation: none; }
 }

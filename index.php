@@ -351,7 +351,9 @@ $includeHowItWorksCss = false;
 $assetVersion = $assetVersion ?? date('Ymd');
 require_once __DIR__ . '/includes/assets.php';   // CACHE-2: content-hash URLs, never a date
 // The homepage's own stylesheets as one file (sdCssBundle(), Dec 2026 audit); finance-estimator.css: phase 6, out of public.css
-$extraCss     = sdCssBundle('home', ['/assets/css/hero-search.css', '/assets/css/finance-estimator.css', '/assets/css/home.css']) . "\n";
+$extraCss     = sdCssBundle('home', ['/assets/css/hero-search.css', '/assets/css/finance-estimator.css', '/assets/css/home.css']) . "\n"
+              // Desktop hero photo (home.css §1): fetched early, and only on screens that show it
+              . '<link rel="preload" as="image" type="image/webp" href="/assets/img/hero-desktop-rocket.webp" media="(min-width: 1001px)" fetchpriority="high">' . "\n";
 $extraJs      = ['/assets/js/home.js'];
 
 ob_start();
@@ -371,6 +373,7 @@ ob_start();
       <h1 class="home-hero__title" id="homeHeroTitle">
         New &amp; used cars <span class="home-hero__accent">for&nbsp;sale</span>
       </h1>
+      <p class="home-hero__tag">You can always find something.</p>
 
       <div class="home-hero__search">
         <?php include __DIR__ . '/views/partials/hero-search-widget.php'; ?>

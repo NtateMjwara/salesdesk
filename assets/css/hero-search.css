@@ -17,8 +17,8 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: clamp(16px, 1.8vw, 22px);
+  gap: 12px;                 /* fields → "More filters" row → button: unchanged */
+  padding: 24px;
   color: var(--text);
   background: var(--white);
   border-radius: var(--r-2xl);
@@ -29,7 +29,7 @@
    "More filters" opens below and the card grows with it. */
 .hs__fields {
   display: grid;
-  gap: 10px;
+  gap: 16px;                 /* between the rows: keyword, price, year, make / province (Sfiso, 8 Dec 2026) */
 }
 
 /* The shared fields sit straight on the card: no sidebar frame. */
@@ -38,13 +38,21 @@
 .hs .filter-section-label { margin-bottom: 8px; }
 
 /* Price on the same two columns as Make / Province; "Min Price" / "Max Price" say what the dash said. */
-.hs__fields .filter-section--bare .min-max-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.hs__fields .filter-section--bare .min-max-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .hs__fields .filter-section--bare .min-max-sep { display: none; }   /* price and year */
 
 .hs__grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: 12px;                 /* between the two fields of a pair */
+}
+
+/* Phones: the same balance with a little less room, so the card doesn't grow tall */
+@media (max-width: 640px) {
+  .hs { padding: 20px; }
+  .hs__fields { gap: 14px; }
+  .hs__grid,
+  .hs__fields .filter-section--bare .min-max-row { gap: 10px; }
 }
 
 /* "More filters" (left) and Clear (right) on one row. Both sit in the same grid row: the <details> spans the

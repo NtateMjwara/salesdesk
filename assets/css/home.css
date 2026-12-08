@@ -50,7 +50,7 @@
 .home-hero__inner {
   display: grid;
   grid-template-columns: minmax(0, 1fr);   /* minmax(0, …): a <select>'s widest option must not widen the hero */
-  padding-block: clamp(16px, 1.8vw, 24px) clamp(20px, 2.2vw, 32px);
+  padding-block: 36px;   /* Sfiso, 8 Dec 2026 spacing pass: room above the heading and below the card */
 }
 
 .home-hero__group {
@@ -61,7 +61,7 @@
 }
 
 .home-hero__title {
-  margin: 0 0 12px;
+  margin: 0 0 6px;       /* heading to tagline */
   font-family: var(--font-d);
   font-size: calc(var(--fs-4xl) * .56);   /* Sfiso, 8 Dec 2026: 30% smaller again (was × .8) */
   font-weight: 700;
@@ -79,7 +79,25 @@
   color: transparent;
 }
 
+/* The tagline under the heading (Sfiso, 8 Dec 2026) */
+.home-hero__tag {
+  margin: 0 0 16px;      /* tagline to card */
+  font-size: var(--fs-lg);
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--on-ink-2);
+}
+
 .home-hero__search { min-width: 0; }
+
+/* Desktop only: the photo behind the hero (Sfiso, 8 Dec 2026). The boy and his rocket sit in the empty left half;
+   the heading and card sit over the dark sky on the right. Charcoal shows until it loads. Phones and tablets keep
+   the plain charcoal hero. Preloaded from index.php for the same screens. */
+@media (min-width: 1001px) {
+  .home-hero__glow {
+    background: var(--ink) url("/assets/img/hero-desktop-rocket.webp") center 18% / cover no-repeat;
+  }
+}
 
 /* Tablets and phones: the group is centred and takes the width it has; no empty side. The heading stays
    left-aligned with the card (Sfiso, 8 Dec 2026). */
@@ -93,7 +111,8 @@
 }
 
 @media (max-width: 640px) {
-  .home-hero__inner { padding-block: 14px 20px; }
+  .home-hero__inner { padding-block: 24px 28px; }   /* the same balance, less height */
+  .home-hero__tag { margin-bottom: 14px; font-size: var(--fs-md); }
   .home-hero__group { max-width: none; }
 }
 

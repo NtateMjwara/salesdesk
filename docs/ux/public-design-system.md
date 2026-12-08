@@ -130,9 +130,10 @@ desktop looks the same. Where growing would change the look, an invisible ring t
 cards (38px drawn, 44px to tap), the desk storefront's network tags. The show-password eye is a 44px button.
 
 ## 5c. Site name in Google (8 Dec 2026)
-Google showed "salesdesk.co.za" above our results instead of the name. Every public page now names the site
-"SalesDesk" the same way: the `WebSite` JSON-LD (`@id` `/#website`, `url` from `SITE_URL`, never the request's own
-host or scheme, alternate names "Sales Desk" and "SalesDesk South Africa"), `og:site_name` and `application-name`.
+Google showed "salesdesk.co.za" above our results instead of the name. Sfiso wants **"Salesdesk"** there (one capital,
+8 Dec 2026). Every public page names the site that way: the `WebSite` JSON-LD (`@id` `/#website`, `url` from `SITE_URL`,
+never the request's own host or scheme, alternate names "SalesDesk", "Sales Desk" and "Salesdesk South Africa"),
+`og:site_name` and `application-name`. The brand in page text, titles and the Organization schema stays "SalesDesk".
 Google picks it up on its next crawl of the homepage (Search Console → URL inspection → Request indexing speeds that up).
 
 ## 6. Accessibility (WCAG 2.1 AA)

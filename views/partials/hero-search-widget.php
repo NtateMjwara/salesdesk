@@ -23,6 +23,8 @@
  *   "Verified dealers only" note, Clear on the "More filters" row, and no inner scrolling: the card is as tall
  *   as its fields (it grows when "More filters" opens). The heading "New & used cars for sale" sits just above
  *   the card, in index.php. The fields are still the shared ones, so /cars-for-sale/ is unchanged.
+ * v6.1 (Sfiso, 8 Dec 2026): Min Year / Max Year under Price; on phones "More filters" opens a full-screen dialog
+ *   (.hs__sheet: "Filters" header with X, scrolling fields, the search button fixed at the bottom).
  *
  * Expects from index.php scope:
  *   int   $totalCars
@@ -43,6 +45,7 @@ $bare = $hs + ['bare' => true];             // v6: no titles above Keyword, Pric
     <?php /* Keyword first, above the other fields, so its suggestions list overlays them. */ ?>
     <?= sdFfKeyword('', $bare + ['id' => 'hq']) ?>
     <?= sdFfPrice(null, null, $bare + ['empty_min' => 'Min Price', 'empty_max' => 'Max Price']) ?>
+    <?= sdFfYear(null, null, (int) ($yearFloor ?? 2000), (int) ($yearCeiling ?? date('Y')), $bare + ['empty_min' => 'Min Year', 'empty_max' => 'Max Year']) ?>
 
     <div class="hs__grid">
       <?= sdFfMake($makeCounts ?? [], '', $bare + ['id' => 'hMake', 'empty' => 'Make']) ?>
@@ -61,9 +64,8 @@ $bare = $hs + ['bare' => true];             // v6: no titles above Keyword, Pric
         <i class="fa-solid fa-chevron-down hs__more-chev" aria-hidden="true"></i>
       </summary>
 
-      <div class="hs__more-body">
+      <div class="hs__more-body" data-hs-more-body>
         <?= sdFfBodyTypes(array_keys($bodyCounts ?? []), [], $hs) ?>
-        <?= sdFfYear(null, null, (int) ($yearFloor ?? 2000), (int) ($yearCeiling ?? date('Y')), $hs) ?>
         <?= sdFfMileage(null, null, $hs) ?>
         <?= sdFfFuel([], $hs) ?>
         <?= sdFfTransmission([], $hs) ?>
@@ -77,4 +79,23 @@ $bare = $hs + ['bare' => true];             // v6: no titles above Keyword, Pric
     <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
     <span data-hs-label><?= $totalCars > 0 ? 'Show ' . number_format($totalCars, 0, '.', ' ') . ' cars' : 'Search cars' ?></span>
   </button>
+
+  <?php /* Phones (≤640px): "More filters" opens this full-screen dialog instead of opening inline (Sfiso, 8 Dec 2026).
+          home.js moves the "More filters" fields in while it's open and back when it closes, so each field exists
+          once and stays part of this form. Desktop and tablets never open it. */ ?>
+  <dialog class="hs__sheet" id="hsSheet" aria-labelledby="hsSheetTitle">
+    <div class="hs__sheet-head">
+      <h2 class="hs__sheet-title" id="hsSheetTitle">Filters</h2>
+      <button class="hs__sheet-close" type="button" data-hs-sheet-close aria-label="Close filters">
+        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+      </button>
+    </div>
+    <div class="hs__sheet-body" data-hs-sheet-body></div>
+    <div class="hs__sheet-foot">
+      <button class="pub-btn pub-btn-accent pub-btn-lg pub-btn-full hs__submit" type="submit">
+        <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+        <span data-hs-label><?= $totalCars > 0 ? 'Show ' . number_format($totalCars, 0, '.', ' ') . ' cars' : 'Search cars' ?></span>
+      </button>
+    </div>
+  </dialog>
 </form>

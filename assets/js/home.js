@@ -19,6 +19,8 @@
  *
  * v3 (Sfiso, 8 Dec 2026): the card no longer locks its height or scrolls inside when "More filters" opens;
  * it simply grows (the old module 5 was removed).
+ * v3.1 (Sfiso, 8 Dec 2026): 5. on phones "More filters" opens a full-screen dialog (#hsSheet). The card has
+ * two search buttons now (the card's and the dialog's); both show the live count.
  */
 (function () {
   'use strict';
@@ -26,8 +28,8 @@
   var form = document.getElementById('heroSearch');
   if (!form) return;
 
-  var label    = form.querySelector('[data-hs-label]');
-  var submit   = form.querySelector('.hs__submit');
+  var labels   = form.querySelectorAll('[data-hs-label]');   // the card's button and the phone dialog's
+  var submits  = form.querySelectorAll('.hs__submit');
   var moreCnt  = form.querySelector('[data-hs-more-count]');
   var total    = parseInt(form.getAttribute('data-total') || '0', 10);
   var fmt      = new Intl.NumberFormat('en-ZA');
@@ -51,12 +53,17 @@
 
   /* 1. Live count */
   function setLabel(n, filtered) {
-    if (!label) return;
-    if (n === null) { label.textContent = 'Search cars'; return; }
-    if (n === 0)    { label.textContent = 'No exact matches — search anyway'; return; }
-    label.textContent = 'Show ' + (window.sdFmt ? window.sdFmt.num(n) : fmt.format(n)) + ' ' + (n === 1 ? 'car' : 'cars');
-    submit.setAttribute('aria-label', label.textContent + (filtered ? ' matching your filters' : ''));
+    var text;
+    if (n === null)     text = 'Search cars';
+    else if (n === 0)   text = 'No exact matches — search anyway';
+    else                text = 'Show ' + (window.sdFmt ? window.sdFmt.num(n) : fmt.format(n)) + ' ' + (n === 1 ? 'car' : 'cars');
+    labels.forEach(function (l) { l.textContent = text; });
+    submits.forEach(function (b) {
+      if (n === null || n === 0) b.removeAttribute('aria-label');
+      else b.setAttribute('aria-label', text + (filtered ? ' matching your filters' : ''));
+    });
   }
+  function setLoading(on) { submits.forEach(function (b) { b.classList.toggle('is-loading', on); }); }
 
   function fetchCount() {
     var p = params();
@@ -66,13 +73,13 @@
     ctrl = window.AbortController ? new AbortController() : null;
     p.set('per_page', '1');
     p.set('count_only', '1');   // perf: the API stops after the (cached) count
-    submit.classList.add('is-loading');
+    setLoading(true);
 
     fetch('/api/cars/search.php?' + p.toString(), ctrl ? { signal: ctrl.signal } : {})
       .then(function (r) { return r.json(); })
       .then(function (d) { setLabel(typeof d.total === 'number' ? d.total : null, true); })
       .catch(function (e) { if (!e || e.name !== 'AbortError') setLabel(null); })
-      .finally(function () { submit.classList.remove('is-loading'); });
+      .finally(function () { setLoading(false); });
   }
 
   function schedule() {
@@ -137,4 +144,73 @@
 
   window.addEventListener('pageshow', syncState);
   syncState();
+
+  /* 5. Phones: "More filters" as a full-screen dialog (Sfiso, 8 Dec 2026). The dialog is a <dialog> inside the
+        form, opened with showModal(), so it sits above everything (header included), Escape closes it and the page
+        behind can't be reached. Its fields are the "More filters" fields themselves, moved in while it's open and
+        back into the card when it closes, so nothing is duplicated and everything still submits with the form.
+        X / Escape: close without searching, and put the page back where it was. The dialog's button: search. */
+  var sheet     = document.getElementById('hsSheet');
+  var sheetBody = sheet && sheet.querySelector('[data-hs-sheet-body]');
+  var details   = form.querySelector('.hs__more');
+  var phone     = window.matchMedia('(max-width: 640px)');
+  var savedY    = 0;
+  var searching = false;
+
+  function lockPage() {
+    savedY = window.scrollY || window.pageYOffset || 0;
+    document.documentElement.classList.add('pub-scroll-lock');
+    // iOS ignores overflow:hidden on its own: pin the body where it is (inline styles set from script are allowed)
+    document.body.style.position = 'fixed';
+    document.body.style.top = (-savedY) + 'px';
+    document.body.style.left = '0';
+    document.body.style.right = '0';
+  }
+  function unlockPage(restore) {
+    document.documentElement.classList.remove('pub-scroll-lock');
+    document.body.style.position = '';
+    document.body.style.top = '';
+    document.body.style.left = '';
+    document.body.style.right = '';
+    if (restore) window.scrollTo(0, savedY);
+  }
+
+  function openSheet() {
+    if (!moreBody || !sheetBody) return;
+    details.open = false;                     // never open inline as well
+    sheetBody.appendChild(moreBody);          // the fields move in (still inside the form)
+    searching = false;
+    lockPage();
+    sheet.showModal();
+    sheetBody.scrollTop = 0;
+  }
+  function closeSheet() { if (sheet.open) sheet.close(); }
+
+  if (sheet && sheetBody && details && moreBody && typeof sheet.showModal === 'function') {
+    details.querySelector('summary').addEventListener('click', function (e) {
+      if (!phone.matches) return;             // tablets and desktop: the inline "More filters" as before
+      e.preventDefault();
+      openSheet();
+    });
+
+    sheet.addEventListener('close', function () {
+      details.appendChild(moreBody);          // back into the card, values kept
+      unlockPage(!searching);                 // a search leaves the page anyway; X / Escape put it back as it was
+      syncState();
+    });
+
+    sheet.querySelector('[data-hs-sheet-close]').addEventListener('click', closeSheet);
+
+    // The dialog's button submits the form; the dialog closes first (the fields go back into the form's card
+    // before the browser collects them, so the search gets every filter).
+    form.addEventListener('submit', function () {
+      if (!sheet.open) return;
+      searching = true;
+      closeSheet();
+    }, true);
+
+    // Rotating or resizing past the phone width closes the dialog without searching.
+    var onChange = function () { if (!phone.matches) closeSheet(); };
+    if (phone.addEventListener) phone.addEventListener('change', onChange); else if (phone.addListener) phone.addListener(onChange);
+  }
 })();

@@ -19,7 +19,7 @@
  *   bare        bool   static sections only: no visible title (the homepage hero, Sfiso 8 Dec 2026). Every control
  *                      still has its name for screen readers (aria-label).
  *   empty       string Make / Province: the first option's text (default "All makes" / "All provinces")
- *   empty_min, empty_max  string Price: the first options' text (default "No min" / "No max")
+ *   empty_min, empty_max  string Price / Year: the first options' text (default "No min" / "No max", "From" / "To")
  */
 
 declare(strict_types=1);
@@ -128,8 +128,8 @@ function sdFfYear(?int $min, ?int $max, int $floor, int $ceiling, array $o = [])
         $years[$y] = (string) $y;
     }
     return sdFfSection('Year', sdFfMinMax(
-        sdFfSelect('year_min', 'Year from', 'From', $years, $min, $o),
-        sdFfSelect('year_max', 'Year to', 'To', $years, $max, $o)
+        sdFfSelect('year_min', 'Year from', $o['empty_min'] ?? 'From', $years, $min, $o),
+        sdFfSelect('year_max', 'Year to', $o['empty_max'] ?? 'To', $years, $max, $o)
     ), $o);
 }
 

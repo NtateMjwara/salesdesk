@@ -64,13 +64,19 @@ Replaces the 1 Dec 2026 hero (copy on the left, a fixed-height card with inner s
 - **The left of the hero is empty on purpose**, kept for a future visual or promotion. No live-count pill, no
   dealership count, no POPIA line, no budget pills, no description.
 - **The card** (`views/partials/hero-search-widget.php`, `hero-search.css`): keyword, Min Price / Max Price,
-  Make / Province on two equal columns (no titles above them; placeholders "Min Price", "Max Price", "Make",
-  "Province"; screen readers still get each field's name), then "More filters" on the left and Clear on the right
+  Min Year / Max Year, Make / Province on two equal columns (no titles above them; placeholders "Min Price", "Max Price", "Make",
+  "Province", "Min Year", "Max Year"; screen readers still get each field's name), then "More filters" on the left and Clear on the right
   of one row, then the orange button. No Condition control, no "Verified dealers only". All fields 44px.
 - **Height follows the content:** no fixed or locked height, no scrolling inside the card. Opening "More filters"
   makes the card and the hero taller.
 - **Tablets and phones (≤1000px):** the group is centred and takes the available width (at most 640px on tablets,
-  full width on phones); the heading is centred.
+  full width on phones); the heading stays left-aligned with the card.
+- **Phones (≤640px): "More filters" opens a full-screen dialog** (`.hs__sheet`, a `<dialog>` opened with
+  `showModal()` by `home.js`): fixed, `inset: 0`, `100dvh`, safe areas padded. A "Filters" header with X and the
+  search button at the bottom stay put; only the fields between them scroll. The page behind is locked. X (or
+  Escape) closes without searching and puts the page back where it was; the button searches. The dialog holds the
+  card's own "More filters" fields (moved in while open, back on close), so nothing is duplicated. Tablets and
+  desktop keep the inline "More filters".
 - The fields are still the shared ones (`views/partials/filter-fields.php`): the hero passes `bare` (no titles) and
   its own first-option text (`empty`, `empty_min`, `empty_max`). /cars-for-sale/ and desk sidebars are unchanged.
 

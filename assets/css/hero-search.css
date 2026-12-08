@@ -9,6 +9,7 @@
  *
  * v3 (Sfiso, 8 Dec 2026): compact card. No field titles above Keyword / Price / Make / Province, no Condition, no
  * "Verified dealers only"; Clear sits on the "More filters" row; the height follows the content.
+ * v3.1: Min Year / Max Year under Price; phones open "More filters" as a full-screen dialog (.hs__sheet, at the end).
  */
 
 .hs {
@@ -37,7 +38,7 @@
 
 /* Price on the same two columns as Make / Province; "Min Price" / "Max Price" say what the dash said. */
 .hs__fields .filter-section--bare .min-max-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.hs__fields .filter-section--bare .min-max-sep { display: none; }
+.hs__fields .filter-section--bare .min-max-sep { display: none; }   /* price and year */
 
 .hs__grid {
   display: grid;
@@ -120,4 +121,86 @@
 @media (pointer: coarse) {
   .hs__more-toggle,
   .hs__reset { min-height: 44px; }
+}
+
+
+/* ══════════════════════════════════════
+   Phones: "More filters" as a full-screen dialog (Sfiso, 8 Dec 2026)
+   A <dialog> opened with showModal() by home.js, only at ≤640px. It sits in the browser's top layer, so nothing on
+   the page (header, hero) can cover it. Header and footer stay put; only the fields between them scroll. Safe areas
+   (notch, home bar) are padded; 100dvh follows the browser's bars as they show and hide (100vh where dvh isn't known).
+   ══════════════════════════════════════ */
+.hs__sheet {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100vh;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--text);
+  background: var(--white);
+  overflow: hidden;
+}
+.hs__sheet[open] { display: flex; flex-direction: column; }
+.hs__sheet::backdrop { background: var(--white); }
+
+.hs__sheet-head,
+.hs__sheet-foot {
+  flex: none;
+  padding-left: max(var(--page-gutter), env(safe-area-inset-left));
+  padding-right: max(var(--page-gutter), env(safe-area-inset-right));
+  background: var(--white);
+}
+
+.hs__sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: max(8px, env(safe-area-inset-top));
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.hs__sheet-title {
+  margin: 0;
+  font: 700 var(--fs-lg)/1.2 var(--font-d);
+  color: var(--text);
+}
+
+.hs__sheet-close {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -10px;           /* the icon lines up with the content edge; the tap area stays 44px */
+  font-size: 20px;
+  color: var(--text);
+  background: none;
+  border: 0;
+  border-radius: var(--r-full);
+  cursor: pointer;
+}
+.hs__sheet-close:hover,
+.hs__sheet-close:focus-visible { background: var(--bg); }
+
+.hs__sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;  /* scrolling the fields never moves the page behind */
+  -webkit-overflow-scrolling: touch;
+  padding: 16px max(var(--page-gutter), env(safe-area-inset-right)) 24px max(var(--page-gutter), env(safe-area-inset-left));
+}
+.hs__sheet-body .hs__more-body { padding: 0; animation: none; }
+
+.hs__sheet-foot {
+  padding-top: 12px;
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+  box-shadow: 0 -8px 24px rgba(20, 20, 20, .06);
 }

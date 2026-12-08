@@ -160,6 +160,12 @@ never the request's own host or scheme, alternate names "SalesDesk", "Sales Desk
 `og:site_name` and `application-name`. The brand in page text, titles and the Organization schema stays "SalesDesk".
 Google picks it up on its next crawl of the homepage (Search Console → URL inspection → Request indexing speeds that up).
 
+The homepage's own Google result (Sfiso, 8 Dec 2026), set in `index.php`: title **"New & used cars for sale | South
+Africa"** (also `og:title`), description **"We are building South Africa's largest automotive distribution network,
+transforming how people explore, discover and shop for cars."** (also `og:description`). No car count in either: the
+title is short so Google shows it as written rather than rewriting it. Google still chooses the final wording, so a
+change can take a few days to a few weeks to show.
+
 ## 6. Accessibility (WCAG 2.1 AA)
 - Text contrast at least 4.5:1. `--faint` is now `#5f6e85` (was `#7d8ba1`, 3.4:1); WhatsApp buttons are
   `#117a3b` with white text (was `#1fb855`, 2.6:1). Orange buttons use ink text.

@@ -23,7 +23,7 @@ Route shapes:
 /cars-for-sale/{desk-slug}/{car-slug}/  desk-attributed car detail (?ref= kept)
 /desks/  /desks/{org-slug}/  /desks/independent/   directory + business hubs
 /{desk-slug}/                           broker storefront (catch-all, last)
-/pricing                                dynamic pricing page
+/pricing                                retired 9 Dec 2026: redirects to /how-it-works/brokers or /dealers
 /sitemap.xml, /sitemap-*.xml            sitemap/*.php
 ```
 

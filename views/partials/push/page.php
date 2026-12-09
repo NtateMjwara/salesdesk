@@ -141,6 +141,9 @@ echo sdUiFilterBar([
           <?= $d['elite'] ? '<span class="push-pick__elite"><i class="fa-solid fa-crown" aria-hidden="true"></i> Chooses what to accept</span>' : '<span>Cars go straight on</span>' ?>
           <span><?= number_format((int) $d['visitors_90'], 0, '.', ' ') ?> unique <?= (int) $d['visitors_90'] === 1 ? 'visitor' : 'visitors' ?></span>
           <span><?= (int) $d['tier_leads_90'] ?> <?= (int) $d['tier_leads_90'] === 1 ? 'lead' : 'leads' ?> in 90 days</span>
+          <?php if ((int) $d['followers'] > 0): /* 9 Dec 2026: information only, optional for the broker */ ?>
+          <span><?= number_format((int) $d['followers'], 0, '.', ' ') ?> verified social <?= (int) $d['followers'] === 1 ? 'follower' : 'followers' ?></span>
+          <?php endif; ?>
           <?php else: ?>
           <?= $d['elite'] ? '<span class="push-pick__elite"><i class="fa-solid fa-crown" aria-hidden="true"></i> Elite · chooses what to accept</span>' : '<span>Pro · cars go straight on</span>' ?>
           <span>Reach <?= number_format((int) $d['reach'], 0, '.', ' ') ?></span>

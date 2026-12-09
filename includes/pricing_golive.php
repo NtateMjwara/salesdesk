@@ -304,8 +304,8 @@ function sdGoLiveMoveBrokers(int $actorId): array
                 $label = sdTierLabel($tier);
                 sdTierNotify($uid, 'SalesDesk is now free for brokers',
                     'Your desk is ' . $label . '. Every tier is free: Bronze earns commission on the cars you choose, and on Silver and Gold '
-                    . 'dealerships also pay to list cars on your desk, and you keep the full fee. Your tier follows your desk’s unique visitors, '
-                    . 'confirmed leads and verified followers.'
+                    . 'dealerships also pay to list cars on your desk, and you keep the full fee. Your tier follows your desk’s unique visitors '
+                    . 'and confirmed leads.'
                     . ($code === 'broker_pro' || $code === 'broker_elite' ? ' Your ' . ($plans[(int) $sub['plan_id']]['name'] ?? 'paid') . ' subscription has been cancelled: you won’t be charged again.' : ''));
                 $out['told']++;
             }

@@ -322,9 +322,7 @@ foreach (array_slice(array_keys($GLOBALS['sdPreconnectOrigins'] ?? []), 0, 3) as
         <div class="sd-footer__col-title">For brokers &amp; dealers</div>
         <div class="sd-footer__links">
           <a href="/how-it-works/brokers"     class="sd-footer__link">Brokers</a>
-          <a href="/how-it-works/sales-exec"  class="sd-footer__link">Sales executives</a>
           <a href="/how-it-works/dealers"     class="sd-footer__link">Dealers</a>
-          <a href="/pricing"                  class="sd-footer__link">Pricing</a>
           <a href="/auth/register"            class="sd-footer__link">Create your desk</a>
         </div>
       </div>

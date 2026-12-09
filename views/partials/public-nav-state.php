@@ -13,11 +13,10 @@ $hideNavSearch = $hideNavSearch ?? false;
 $navMode       = 'buyer';   // one header for the whole public site (Dec 2026)
 
 // The professional pages, for the pro navigation (also the buyer site's "For brokers & dealers" menu).
+// Brokers and dealers only (Sfiso, 9 Dec 2026): the sales exec and pricing pages are gone and redirect.
 $proLinks = [
     ['/how-it-works/brokers',    'fa-solid fa-id-card',       'For brokers',      'Run an online showroom of dealer stock'],
     ['/how-it-works/dealers',    'fa-solid fa-store',         'For dealerships',  'Put your stock in front of brokers'],
-    ['/how-it-works/sales-exec', 'fa-solid fa-user-tie',      'For sales executives', 'Bring your network to your dealership'],
-    ['/pricing',                 'fa-solid fa-tags',          'Pricing',          'Free to start, plans for brokers and businesses'],
 ];
 $navPath = $navPath ?? parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 

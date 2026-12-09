@@ -3,20 +3,23 @@
  * SalesDesk — Broker tiers: Bronze, Silver, Gold (new pricing, phase 3, 0053).
  * Spec: docs/decisions/pricing-model.md §Qualifying for Silver and Gold, §Re-checks and demotion.
  *
- * A broker qualifies for Silver or Gold by meeting ANY one route (numbers in Admin → Plans → New pricing):
- *   - verified followers, all platforms combined (includes/reach.php: accounts a superadmin has checked);
+ * Every broker starts on Bronze. A broker qualifies for Silver or Gold by meeting ANY one route (numbers in
+ * Admin → Plans → New pricing):
  *   - unique desk visitors over the last 90 days (includes/desk_visits.php);
  *   - leads through their desk over the last 90 days (from phase 4: only leads the buyer confirmed by email).
  *
+ * Followers are no longer a route (Sfiso, 9 Dec 2026). Verified followers are still counted and stored on the row,
+ * but only as extra information for dealerships and sales execs choosing desks for paid listings; they never move
+ * a tier.
+ *
  * Rules (Sfiso, 7 Dec 2026):
- *   - Promotion: the night a broker qualifies (nightly job).
- *   - Visitors and leads take precedence over followers. A broker promoted on followers alone has 90 days
- *     (followers_audit_at) to show that tier's visitors or leads. If they don't, they move straight down to the tier
- *     their visitors and leads support, and followers no longer promote them (followers_off) unless a superadmin
- *     turns them back on.
+ *   - Promotion: the night a broker qualifies (nightly job), with no admin check.
+ *   - A broker promoted on followers before 9 Dec 2026 keeps their 90-day follower audit (followers_audit_at): if
+ *     visitors or leads don't back the tier by then, they move straight down to the tier those support. No new
+ *     follower audits start.
  *   - Monthly check on the 1st: a broker whose visitors and leads don't support their tier misses the check; after two
- *     misses in a row they move down to the tier their numbers support (one month's grace). A broker inside their
- *     90 follower days passes.
+ *     misses in a row they move down to the tier their numbers support (one month's grace). A broker still inside an
+ *     old follower audit passes.
  *   - A superadmin can set a broker's tier by hand, with a reason, and optionally hold it until a date (no automatic
  *     change until then).
  *
@@ -41,10 +44,10 @@ const SD_TIERS = [
     'gold'   => ['label' => 'Gold',   'rank' => 2, 'tone' => 'amber', 'plan' => 'broker_gold'],
 ];
 const SD_TIER_WINDOW_DAYS         = 90;   // visitors and leads are counted over this window
-const SD_TIER_FOLLOWER_AUDIT_DAYS = 90;   // a follower promotion must be backed by visitors or leads within this
+const SD_TIER_FOLLOWER_AUDIT_DAYS = 90;   // follower promotions before 9 Dec 2026 had this long to be backed by results
 const SD_TIER_MISSES_TO_DEMOTE    = 2;    // monthly checks missed in a row
 const SD_TIER_ROUTE_LABELS = [
-    'followers' => 'verified followers',
+    'followers' => 'verified followers',   // only on tiers reached before 9 Dec 2026
     'visitors'  => 'unique desk visitors',
     'leads'     => 'leads',
     'admin'     => 'a SalesDesk decision',
@@ -84,13 +87,12 @@ function sdTierBadgeHtml(string $tier): string
 }
 
 /**
- * The highest tier a broker's numbers reach, and the route. Visitors and leads are preferred as the route when they
- * reach the same tier as followers. $useFollowers false = visitors and leads only.
+ * The highest tier a broker's visitors and leads reach, and the route. Followers never count (Sfiso, 9 Dec 2026).
  *
- * @param array{followers:int, visitors_90:int, leads_90:int} $n
+ * @param array{visitors_90:int, leads_90:int} $n
  * @return array{0:string, 1:?string}  [tier, route]
  */
-function sdTierFor(array $n, bool $useFollowers = true, ?array $thresholds = null): array
+function sdTierFor(array $n, ?array $thresholds = null): array
 {
     $t = $thresholds ?? sdTierThresholds();
     foreach (['gold', 'silver'] as $tier) {
@@ -100,16 +102,13 @@ function sdTierFor(array $n, bool $useFollowers = true, ?array $thresholds = nul
         if ((int) $n['visitors_90'] >= $t[$tier]['visitors']) {
             return [$tier, 'visitors'];
         }
-        if ($useFollowers && (int) $n['followers'] >= $t[$tier]['followers']) {
-            return [$tier, 'followers'];
-        }
     }
     return ['bronze', null];
 }
 
 // ── Numbers ──────────────────────────────────────────────────
 
-/** Verified followers per broker (accounts a superadmin has checked). @return array<int,int> */
+/** Verified followers per broker (signed in, or checked by a superadmin). Information only: never moves a tier. @return array<int,int> */
 function sdTierFollowerCounts(?array $userIds = null): array
 {
     require_once __DIR__ . '/reach.php';
@@ -223,7 +222,7 @@ function sdTierEvaluate(array $row, array $n, string $now, ?array $thresholds = 
         $events[] = ['type' => 'hold_ended', 'from' => $cur, 'to' => $cur, 'why' => 'hold'];
     }
 
-    [$results, $resultsRoute] = sdTierFor($n, false, $thresholds);
+    [$results, $resultsRoute] = sdTierFor($n, $thresholds);
     $setTier = static function (string $to, ?string $route) use (&$row, &$cur, $now): void {
         $row['tier'] = $to;
         $row['route'] = $to === 'bronze' ? null : $route;
@@ -232,7 +231,7 @@ function sdTierEvaluate(array $row, array $n, string $now, ?array $thresholds = 
         $cur = $to;
     };
 
-    // 1. Reached on followers: visitors or leads must back the tier within 90 days.
+    // 1. Reached on followers before 9 Dec 2026: visitors or leads must back the tier by the audit date.
     if (!empty($row['followers_audit_at'])) {
         if (sdTierRank($results) >= sdTierRank($cur)) {
             $row['followers_audit_at'] = null;   // backed by results now
@@ -268,15 +267,12 @@ function sdTierEvaluate(array $row, array $n, string $now, ?array $thresholds = 
         }
     }
 
-    // 3. Promotion, the night a broker qualifies. Followers count unless a follower audit was failed.
-    [$earned, $route] = sdTierFor($n, empty($row['followers_off']), $thresholds);
-    if (sdTierRank($earned) > sdTierRank($cur)) {
+    // 3. Promotion, the night a broker qualifies on visitors or leads.
+    if (sdTierRank($results) > sdTierRank($cur)) {
         $from = $cur;
-        $setTier($earned, $route);
-        $row['followers_audit_at'] = $route === 'followers'
-            ? date('Y-m-d H:i:s', strtotime($now . ' +' . SD_TIER_FOLLOWER_AUDIT_DAYS . ' days'))
-            : null;
-        $events[] = ['type' => 'promoted', 'from' => $from, 'to' => $earned, 'why' => (string) $route];
+        $setTier($results, $resultsRoute);
+        $row['followers_audit_at'] = null;
+        $events[] = ['type' => 'promoted', 'from' => $from, 'to' => $results, 'why' => (string) $resultsRoute];
     }
     return ['row' => $row, 'events' => $events];
 }
@@ -380,9 +376,6 @@ function sdTierAfterEvent(int $userId, array $ev, array $row, bool $live, ?int $
     $need  = static fn(string $tier): string => number_format($t[$tier]['visitors'], 0, '.', ' ') . ' unique desk visitors or '
         . $t[$tier]['leads'] . ' leads';
     [$title, $body] = match (true) {
-        $ev['type'] === 'promoted' && $ev['why'] === 'followers' => ["You’re now {$label}",
-            "Your verified followers took your desk to {$label}. To keep it, your desk needs " . $need($to) . ' in the next '
-            . SD_TIER_FOLLOWER_AUDIT_DAYS . ' days: followers alone keep a tier for ' . SD_TIER_FOLLOWER_AUDIT_DAYS . ' days.'],
         $ev['type'] === 'promoted' => ["You’re now {$label}",
             'Your desk reached ' . $label . ' on ' . SD_TIER_ROUTE_LABELS[$ev['why']] . '. Tiers are checked on the 1st of every month.'],
         $ev['type'] === 'missed' => ["Your {$label} tier needs attention",
@@ -442,11 +435,10 @@ function sdTierApplyPlan(int $userId, string $tier): bool
 
 /**
  * A superadmin sets a broker's tier by hand. $holdUntil 'Y-m-d' (or ''): no automatic change until then.
- * $followersOn: followers count again for a broker who failed a follower audit.
  *
  * @return array{0:bool,1:string}
  */
-function sdTierSetByAdmin(int $userId, string $tier, string $reason, string $holdUntil, bool $followersOn, int $actorId): array
+function sdTierSetByAdmin(int $userId, string $tier, string $reason, string $holdUntil, int $actorId): array
 {
     if ($err = sdEntGuard($actorId)) {
         return [false, $err];
@@ -485,13 +477,10 @@ function sdTierSetByAdmin(int $userId, string $tier, string $reason, string $hol
     $row['hold_until']         = $hold;
     $row['hold_reason']        = $reason;
     $row['held_by']            = $actorId;
-    if ($followersOn) {
-        $row['followers_off'] = 0;
-    }
     sdTierSave($row);
     writeAuditLog('tier.set_by_admin', 'user', $userId,
-        ['tier' => $before['tier'], 'hold_until' => $before['hold_until'], 'followers_off' => (int) $before['followers_off']],
-        ['tier' => $tier, 'hold_until' => $hold, 'followers_off' => (int) $row['followers_off'], 'reason' => $reason], $actorId);
+        ['tier' => $before['tier'], 'hold_until' => $before['hold_until']],
+        ['tier' => $tier, 'hold_until' => $hold, 'reason' => $reason], $actorId);
     $live = sdNewPricingLive();
     if ($live && $before['tier'] !== $tier) {
         sdTierApplyPlan($userId, $tier);

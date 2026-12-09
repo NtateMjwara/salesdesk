@@ -2,10 +2,11 @@
 /**
  * SalesDesk — Admin: Broker tiers (new pricing, phase 3, 0053; includes/tiers.php). Superadmins only.
  *
- * Every broker's tier (Bronze / Silver / Gold) and the numbers behind it: verified followers, unique desk visitors and
- * leads over 90 days. Worked out every night. Until the new pricing is live this is a preview: brokers don't see tiers
- * and their plan doesn't change. A superadmin can set a broker's tier by hand (with a reason, optionally held until a
- * date), end a hold, and let followers count again for a broker who failed a follower audit. Everything is audited.
+ * Every broker's tier (Bronze / Silver / Gold) and the numbers behind it: unique desk visitors and confirmed leads over
+ * 90 days (verified followers are shown for information only: they never move a tier, Sfiso 9 Dec 2026). Worked out
+ * every night. Until the new pricing is live this is a preview: brokers don't see tiers and their plan doesn't change.
+ * A superadmin can set a broker's tier by hand (with a reason, optionally held until a date) and end a hold.
+ * Everything is audited.
  */
 require_once '../../includes/security.php';
 require_once '../../includes/session.php';
@@ -28,7 +29,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = (string) ($_POST['action'] ?? '');
     [$ok, $msg] = match ($action) {
         'set'     => sdTierSetByAdmin($uid, (string) ($_POST['tier'] ?? ''), (string) ($_POST['reason'] ?? ''),
-                         (string) ($_POST['hold_until'] ?? ''), !empty($_POST['followers_on']), $actorId),
+                         (string) ($_POST['hold_until'] ?? ''), $actorId),
         'release' => sdTierReleaseHold($uid, $actorId),
         default   => [false, 'Something went wrong. Please try again.'],
     };
@@ -75,7 +76,7 @@ ob_start();
 <div class="ui-stats">
   <?php foreach (['gold', 'silver', 'bronze'] as $k): ?>
   <?= sdUiStat($fmt($counts[$k]), SD_TIERS[$k]['label'] . ($live ? '' : ' (preview)'),
-      $k === 'bronze' ? 'Everyone else' : $fmt($thr[$k]['followers']) . ' followers, ' . $fmt($thr[$k]['visitors']) . ' visitors or ' . $thr[$k]['leads'] . ' leads',
+      $k === 'bronze' ? 'Everyone else' : $fmt($thr[$k]['visitors']) . ' visitors or ' . $thr[$k]['leads'] . ' leads',
       $self . '?tier=' . $k, $k === 'gold' ? 'amber' : ($k === 'silver' ? 'blue' : '')) ?>
   <?php endforeach; ?>
 </div>
@@ -85,7 +86,7 @@ ob_start();
 <section class="ui-card tier-open" id="tierSet" aria-labelledby="tierOpenTitle">
   <h2 class="ui-card__title" id="tierOpenTitle"><?= htmlspecialchars($who($open)) ?> <?= sdTierBadgeHtml((string) $open['tier']) ?></h2>
   <div class="reach-check__facts">
-    <span><strong><?= $fmt((int) $open['followers']) ?></strong> verified followers</span>
+    <span><strong><?= $fmt((int) $open['followers']) ?></strong> verified followers (information only, never moves a tier)</span>
     <span><strong><?= $fmt((int) $open['visitors_90']) ?></strong> unique desk <?= (int) $open['visitors_90'] === 1 ? 'visitor' : 'visitors' ?> (90 days)</span>
     <span><strong><?= (int) $open['leads_90'] ?></strong> <?= sdLeadConfirmReady() ? 'confirmed ' : '' ?><?= (int) $open['leads_90'] === 1 ? 'lead' : 'leads' ?> (90 days)</span>
     <?php if ($open['desk_slug']): ?><span>Desk: <a href="/<?= htmlspecialchars(rawurlencode((string) $open['desk_slug'])) ?>/" target="_blank" rel="noopener"><?= htmlspecialchars((string) ($open['desk_name'] ?: $open['desk_slug'])) ?></a></span><?php endif; ?>
@@ -94,7 +95,6 @@ ob_start();
       $how($open),
       $open['tier_since'] ? 'Since ' . $date($open['tier_since']) : '',
       (int) $open['missed_checks'] > 0 ? 'Missed ' . (int) $open['missed_checks'] . ' monthly check' . ((int) $open['missed_checks'] === 1 ? '' : 's') : '',
-      (int) $open['followers_off'] === 1 ? 'Followers no longer promote (failed a follower audit)' : '',
       $held && $open['hold_reason'] ? 'Reason: ' . $open['hold_reason'] : '',
       $open['computed_at'] ? 'Worked out ' . date('j M, H:i', strtotime((string) $open['computed_at'])) : 'Not worked out yet (tonight)',
   ]))) ?></p>
@@ -115,9 +115,6 @@ ob_start();
     <?= sdUiField('Hold until (optional)', '<input class="ui-input" id="tsHold" name="hold_until" type="date" min="' . date('Y-m-d', strtotime('+1 day')) . '">', 'tsHold',
         'No automatic change until then. Empty: the nightly and monthly checks carry on as usual.') ?>
     <?= sdUiField('Reason', '<input class="ui-input" id="tsReason" name="reason" required maxlength="255" placeholder="e.g. Launch partner, agreed with Sfiso">', 'tsReason', 'Kept in the audit log.') ?>
-    <?php if ((int) $open['followers_off'] === 1): ?>
-    <label class="tier-form-set__check"><input type="checkbox" name="followers_on" value="1"> Let followers count again</label>
-    <?php endif; ?>
     <div class="tier-form-set__go"><?= sdUiButton('Set tier', null, 'primary', 'fa-solid fa-check', ['type' => 'submit']) ?></div>
   </form>
   <?php if ($held): ?>

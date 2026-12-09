@@ -216,7 +216,7 @@ function sdPushDirectory(array $f = [], int $limit = 200): array
         require_once __DIR__ . '/tiers.php';
         if (sdTiersReady() && $rows) {
             $ids = array_map(static fn($d) => (int) $d['user_id'], $rows);
-            $tq  = Database::getInstance()->prepare("SELECT user_id, tier, visitors_90, leads_90 FROM broker_tiers WHERE user_id IN (" . implode(',', array_fill(0, count($ids), '?')) . ")");
+            $tq  = Database::getInstance()->prepare("SELECT user_id, tier, visitors_90, leads_90, followers FROM broker_tiers WHERE user_id IN (" . implode(',', array_fill(0, count($ids), '?')) . ")");
             $tq->execute($ids);
             $tiers = $tq->fetchAll(PDO::FETCH_UNIQUE);
         }
@@ -227,6 +227,9 @@ function sdPushDirectory(array $f = [], int $limit = 200): array
             $d['tier']          = (string) ($tiers[$uid]['tier'] ?? 'bronze');
             $d['visitors_90']   = (int) ($tiers[$uid]['visitors_90'] ?? 0);
             $d['tier_leads_90'] = (int) ($tiers[$uid]['leads_90'] ?? 0);
+            // Verified followers (signed in, or checked by SalesDesk): extra information for the dealership or exec
+            // choosing desks. They never move a tier (Sfiso, 9 Dec 2026). Only this list shows them, never buyers.
+            $d['followers']     = (int) ($tiers[$uid]['followers'] ?? 0);
             $d['level'] = 'none';
             if ($minRank > 0 && sdTierRank($d['tier']) < min($minRank, 2)) {
                 continue;

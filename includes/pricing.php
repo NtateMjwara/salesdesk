@@ -3,8 +3,9 @@
  * SalesDesk — Public pricing catalogue  (pricing page)
  *
  * One place that turns the live plan catalogue (plans + plan_limits, edited
- * in Admin → Plans) into what the public sees: /pricing, and the "what it
- * costs" copy on /how-it-works/brokers and /how-it-works/dealers.
+ * in Admin → Plans) into what the public sees: the "what it costs" copy on
+ * /how-it-works/brokers and /how-it-works/dealers, and the portal Plan pages.
+ * (/pricing itself was retired on 9 Dec 2026 and now redirects.)
  *
  * Nothing here is hard-coded per plan. Names, taglines, prices, limits and
  * "Offered" (is_active) all come from the database on every request, so an
@@ -378,120 +379,4 @@ function sdPricingPushFacts(array $cat): array
 function sdPricingCents(int $cents): string
 {
     return $cents < 100 ? $cents . 'c' : sdPriceText($cents);
-}
-
-/**
- * schema.org Offers for /pricing (one Service per audience).
- *
- * @return array<int, array>
- */
-function sdPricingSchema(array $cat, string $baseUrl): array
-{
-    $services = [];
-    foreach (SD_PRICING_AUDIENCES as $audience => $meta) {
-        $plans = $cat['audiences'][$audience]['plans'] ?? [];
-        if (!$plans) {
-            continue;
-        }
-        $offers = [];
-        foreach ($plans as $p) {
-            $offers[] = [
-                '@type'              => 'Offer',
-                'name'               => $p['name'],
-                'description'        => (string) ($p['tagline'] ?? ''),
-                'price'              => $p['price_amount'],
-                'priceCurrency'      => 'ZAR',
-                'url'                => $baseUrl . '/pricing#' . $meta['anchor'],
-                'priceSpecification' => [
-                    '@type'                 => 'UnitPriceSpecification',
-                    'price'                 => $p['price_amount'],
-                    'priceCurrency'         => 'ZAR',
-                    'unitCode'              => $p['billing_interval'] === 'year' ? 'ANN' : 'MON',
-                    'valueAddedTaxIncluded' => false,
-                ],
-            ];
-        }
-        $services[] = [
-            '@context'   => 'https://schema.org',
-            '@type'      => 'Service',
-            'name'       => 'SalesDesk for ' . strtolower($meta['label']),
-            'serviceType'=> 'Car sales platform',
-            'areaServed' => ['@type' => 'Country', 'name' => 'South Africa'],
-            'provider'   => ['@type' => 'Organization', 'name' => 'SalesDesk', 'url' => $baseUrl . '/'],
-            'offers'     => $offers,
-        ];
-    }
-    return $services;
-}
-
-/**
- * Phase 7: the /pricing FAQ once the new pricing is live (plain text: the page escapes it, and the same answers go
- * into the FAQPage JSON-LD). Numbers come from the live settings: tier routes (Admin → Plans → New pricing), plan
- * prices, included credit and top-up fees (the dealer plans' limits), the platform fee and the payout minimum.
- *
- * @return list<array{0: string, 1: string}>
- */
-function sdPricingNewFaqs(array $cat): array
-{
-    require_once __DIR__ . '/credit.php';    // SD_CREDIT_MIN_TOPUP_CENTS
-    require_once __DIR__ . '/pushes.php';    // SD_PUSH_MAX_PRICE_NEW, SD_PUSH_ANSWER_DAYS
-    $fee    = (int) $cat['fee_percent'];
-    $nf     = static fn (int $n): string => number_format($n, 0, '.', ' ');
-    $tiers  = sdTierThresholds();
-    $price  = sdPriceText(SD_PUSH_FEE_CENTS);
-    $max    = sdPriceText(SD_PUSH_MAX_PRICE_NEW);
-    $payout = sdPriceText(SD_PUSH_PAYOUT_MIN_CENTS);
-    $topup  = sdPriceText(SD_CREDIT_MIN_TOPUP_CENTS);
-    $silver    = sdPlanByCode('broker_silver');
-    $silverMax = $silver ? sdPlanLimit($silver, 'max_pushed_cars') : 25000;   // null = no cap
-
-    // The paying dealer plans, as "Pro (R3 000 a month, 3 000 credits, 20% top-up fee)".
-    $paid = [];
-    foreach ($cat['audiences']['organization']['plans'] ?? [] as $p) {
-        if ($p['is_free']) {
-            continue;
-        }
-        $credits = sdPlanLimit($p, 'included_credits');
-        $topFee  = sdPlanLimit($p, 'topup_fee_pct');
-        $paid[]  = $p['name'] . ' (' . $p['price_text'] . ' a month, ' . $nf((int) $credits) . ' listing credits included, '
-                 . (int) $topFee . '% fee on top-ups)';
-    }
-    $paidTxt  = $paid ? implode(' and ', $paid) : 'Pro and Elite';
-    $paidName = implode(' and ', array_map(static fn ($p) => $p['name'],
-        array_filter($cat['audiences']['organization']['plans'] ?? [], static fn ($p) => !$p['is_free']))) ?: 'Pro and Elite';
-
-    $faqs = [];
-    $faqs[] = ['Is SalesDesk free to use?',
-        'For brokers, always: Bronze, Silver and Gold are all free. Dealerships list unlimited cars on commission on the Free plan, with no card and no contract. '
-        . $paidName . ' are optional monthly plans that add sales execs and listing credit for paid listings.'];
-    $faqs[] = ['How does SalesDesk make money?',
-        'From three places: ' . $fee . '% of a broker’s commission when a sale pays out, the dealer plans, and a fee on extra listing credit. '
-        . 'Brokers pay SalesDesk nothing and keep the full listing fee. Dealerships pay no fee on top of commission.'];
-    $faqs[] = ['How do brokers move up to Silver and Gold?',
-        'Every desk starts on Bronze. A broker reaches Silver with any one of: ' . $nf($tiers['silver']['visitors']) . '+ unique desk visitors or '
-        . $nf($tiers['silver']['leads']) . '+ verified leads in the last 90 days, or ' . $nf($tiers['silver']['followers']) . '+ verified followers. Gold needs '
-        . $nf($tiers['gold']['visitors']) . '+ visitors, ' . $nf($tiers['gold']['leads']) . '+ leads or ' . $nf($tiers['gold']['followers']) . '+ followers. '
-        . 'A desk moves up the night it qualifies. Tiers are checked on the 1st of every month, and a desk moves down only after missing two checks in a row. '
-        . 'Visitors and leads count most: a tier reached on followers needs the visitors or leads within 90 days to stay.'];
-    $faqs[] = ['What counts as a visitor, a lead and a follower?',
-        'Visitors are unique people on the desk over 90 days, not counting bots or the broker. A lead counts once the buyer confirms it with a code sent by email, '
-        . 'and not if it’s linked to the broker’s own phone, email or device. Followers count from YouTube, TikTok, X, Facebook, Instagram and LinkedIn accounts SalesDesk has checked.'];
-    $faqs[] = ['What are paid listings?',
-        'Dealerships on ' . $paidName . ', and their sales executives, pay to put cars on brokers’ desks for 30 days at a time. '
-        . 'On a Silver desk a paid listing is ' . $price . ' a car per 30 days and goes straight on' . ($silverMax !== null ? ', up to ' . $nf($silverMax) . ' cars' : '') . '. '
-        . 'Gold brokers set their own price, from ' . $price . ' to ' . $max . ', accept each listing within ' . (int) SD_PUSH_ANSWER_DAYS . ' days, and are listed first. Bronze desks earn on commission. '
-        . 'The broker keeps the full listing fee, paid monthly to their own bank account once ' . $payout . ' or more is due. A paid listing earns no commission on the desk it’s listed on.'];
-    $faqs[] = ['What are listing credits?',
-        'Paid listings are paid with listing credit. One credit is ' . $price . ' of listing value: a Silver listing takes 1 credit per car per 30 days, '
-        . 'and a Gold broker charging R2 takes 4. ' . $paidTxt . '. Included credit lands each month the plan renews. '
-        . 'Top up any time from ' . $topup . ' of credit, plus your plan’s fee, online or by EFT. Credit never expires and isn’t refunded.'];
-    $faqs[] = ['Do prices include VAT?', 'No. All prices are shown excluding VAT.'];
-    $faqs[] = ['How do I pay for a dealer plan?',
-        'Choose the plan from the Plan page in your dealer portal. It’s paid monthly by auto-debit through Stitch, and you can cancel any time: the plan stays on until the end of the month you’ve paid for.'];
-    $faqs[] = ['What happens if a dealership goes back to Free?',
-        'Nothing is deleted. Leftover listing credit is frozen and works again if you upgrade. Paid listings already running finish their 30 days and don’t renew. '
-        . 'Sales execs above the Free plan’s seats are paused, most recently added first, and their open leads move to the dealer principal; they come back if you upgrade.'];
-    $faqs[] = ['Can a dealership run several branches on one account?',
-        'Each account covers one dealership. A group runs each dealership as its own account, with its own plan.'];
-    return $faqs;
 }

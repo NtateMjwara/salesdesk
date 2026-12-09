@@ -53,9 +53,13 @@ const SD_RETIRED_AT_GO_LIVE_PLANS = ['broker_free', 'broker_pro', 'broker_elite'
  * Qualifying numbers for Silver and Gold. A broker qualifies by meeting ANY one route. Visitors and leads are
  * counted over the last 90 days (the counting window, not a route; Sfiso, 7 Dec 2026). Stored in platform_config
  * so Admin → Plans can change them without code.
+ *
+ * Followers are no longer a route (Sfiso, 9 Dec 2026): tiers follow unique desk visitors and confirmed leads only,
+ * and verified followers are extra information for dealerships and sales execs. The followers numbers stay in
+ * SD_TIER_THRESHOLD_DEFAULTS (and platform_config) only because the Brokers how-it-works page still reads them;
+ * nothing promotes on them and Admin → Plans no longer shows them.
  */
 const SD_TIER_ROUTES = [
-    'followers' => 'Verified followers, all platforms combined',
     'visitors'  => 'Unique desk visitors, last 90 days',
     'leads'     => 'Verified leads, last 90 days',
 ];
@@ -160,7 +164,7 @@ function sdTierThresholds(): array
 
 /**
  * Save the Silver and Gold qualifying numbers (superadmins, Admin → Plans).
- * $in: threshold[silver|gold][followers|visitors|leads] (whole numbers).
+ * $in: threshold[silver|gold][visitors|leads] (whole numbers).
  *
  * @return array{0:bool,1:string}
  */
@@ -169,9 +173,9 @@ function sdSaveTierThresholds(array $in, int $actorId): array
     if ($err = sdEntGuard($actorId)) {
         return [false, $err];
     }
-    $new = [];
-    foreach (SD_TIER_THRESHOLD_DEFAULTS as $tier => $routes) {
-        foreach ($routes as $route => $_) {
+    $new = sdTierThresholds();   // keeps the stored followers numbers (no longer a route, not on the form)
+    foreach (array_keys(SD_TIER_THRESHOLD_DEFAULTS) as $tier) {
+        foreach (array_keys(SD_TIER_ROUTES) as $route) {
             $raw = str_replace([' ', ','], '', trim((string) ($in['threshold'][$tier][$route] ?? '')));
             if (!preg_match('/^\d{1,9}$/', $raw) || (int) $raw < 1 || (int) $raw > SD_TIER_THRESHOLD_MAX) {
                 return [false, ucfirst($tier) . ', ' . lcfirst(SD_TIER_ROUTES[$route]) . ': enter a whole number from 1.'];

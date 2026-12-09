@@ -222,7 +222,7 @@ ob_start();
       <?php endforeach; ?>
     </ul>
     <?php if (isset($thr[$t])): ?>
-    <p class="plan-option__fine">Reach it with <?= $nf($thr[$t]['visitors']) ?>+ unique visitors or <?= $nf($thr[$t]['leads']) ?>+ verified leads in 90 days, or <?= $nf($thr[$t]['followers']) ?>+ verified followers.</p>
+    <p class="plan-option__fine">Reach it with <?= $nf($thr[$t]['visitors']) ?>+ unique visitors or <?= $nf($thr[$t]['leads']) ?>+ verified leads in 90 days.</p>
     <?php else: ?>
     <p class="plan-option__fine">Every desk starts here.</p>
     <?php endif; ?>

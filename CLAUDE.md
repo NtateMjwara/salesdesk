@@ -139,7 +139,8 @@ c/                    legacy /c/ redirect shims only
   car-search controls only from `views/partials/filter-fields.php`, section "see all" links as the ghost pill,
   thousands separated by a space, WCAG AA contrast. Every font size, colour and radius is a token (Admin → Public
   UI kit shows them all); FAQs through `views/partials/faq.php`; how-it-works pages are built from the shared `sdHw*` components
-  (`includes/hiw_ui.php`, `hw.css`, `how-it-works.js`; the sales exec page still uses the dark `hiw.css`); code one page uses lives in that page's file, not `public.js` / `public.css`; `browse.css` is opt-in
+  (`includes/hiw_ui.php`, `hw.css`, `how-it-works.js`); only the Brokers and Dealers pages exist (9 Dec 2026: `/pricing`
+  and the sales exec page were removed and redirect); code one page uses lives in that page's file, not `public.js` / `public.css`; `browse.css` is opt-in
   (`$includeBrowseCss`).
 - **What buyers see** (Sfiso, 2 Dec 2026): no commission on any public page or public API response (trade accounts
   only in `api/cars/search.php`); no broker phone or WhatsApp on desks (buyers enquire on a car, which makes the lead);
@@ -231,7 +232,8 @@ Dealerships → CMH dealerships), and the **weekly broker stock email** (0031, `
 All of these were merged into `main` on 30 Nov 2026 (they were already on the server).
 The **Dec 2026 pricing model** (`docs/decisions/pricing-model.md`, 0051–0056: free broker tiers Bronze / Silver / Gold,
 dealer Free / Pro / Elite with listing credit, networks and VIP perks retired) is built behind one switch, Admin → Plans →
-New pricing (`sdNewPricingLive()`; going live and back in `includes/pricing_golive.php`). Not switched on yet.
+New pricing (`sdNewPricingLive()`; going live and back in `includes/pricing_golive.php`). Switched on (live) by 9 Dec 2026. Since 9 Dec 2026 tiers follow unique desk visitors and confirmed leads
+only: followers never move a tier and are shown only to dealers and execs (paid listings desk picker, dealer Brokers page).
 Brokers can sign in to YouTube, TikTok, X, Facebook or Instagram to count followers (`includes/social_signin.php`, 0056),
 once each platform's app is in `includes/social.config.php` (server only).
 The **roles alignment** (0057, 7 Dec 2026, `docs/audits/2026-12-roles-alignment.md`) makes brokers, dealers and execs

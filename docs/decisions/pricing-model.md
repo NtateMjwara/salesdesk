@@ -40,6 +40,10 @@ Rules carried over from earlier decisions:
 
 ## Qualifying for Silver and Gold
 
+> **Changed 9 Dec 2026 (Sfiso): followers no longer qualify.** Tiers follow unique desk visitors and confirmed leads
+> only; see "Followers are information, not a route" below. The followers row and the 90-day follower audit in this
+> section describe the rules from 7 to 9 Dec 2026.
+
 A broker qualifies for a tier by meeting any one of its routes. The numbers are set in Admin → Plans so they can
 change without code.
 
@@ -66,6 +70,28 @@ up on followers alone, only on visitors or leads, until a superadmin lets follow
 
 Why these levels: Silver brokers can't refuse paid listings, so dealers need to know a Silver desk has a real
 audience. Gold brokers set their own price and are listed first, so Gold must be clearly earned.
+
+### Followers are information, not a route (9 Dec 2026)
+
+Decided by Sfiso on 9 Dec 2026, with the new pricing live:
+
+- Every broker starts on Bronze and **graduates automatically** on the numbers: unique desk visitors and/or confirmed
+  leads over the last 90 days (Silver 1 000 / 10, Gold 5 000 / 50; edited in Admin → Plans → New pricing). Promotion is
+  the night a broker qualifies; nobody has to check or approve it. The monthly check and the two-miss demotion stay.
+- **Followers never move a tier.** Connecting social accounts (signing in, or a link SalesDesk checks) is optional.
+- **Only dealerships and sales execs see followers**: "N verified social followers" on a desk in the paid listings
+  desk picker (dealer and exec Push cars) and on the dealer Brokers page, shown only when the broker has verified
+  accounts. Buyers never see them. The broker's Your tier page no longer shows followers as a tier number; it keeps
+  the optional accounts section and says what followers are for. Superadmins still see them in Admin → Broker tiers.
+- Built (no migration): `sdTierFor()` takes visitors and leads only (`includes/tiers.php`); no new follower audits start;
+  a broker who reached a tier on followers before 9 Dec keeps their running 90-day audit, which then moves them to the
+  tier their visitors and leads support. "Let followers count again" is gone from Admin → Broker tiers, and the
+  followers row from Admin → Plans. The stored follower thresholds (`tier_*_followers`) are kept only because the
+  Brokers how-it-works page still reads them.
+- Tested on local MariaDB through Apache: 10 unit checks of the rules (250 000 followers alone stays Bronze; 1 000
+  visitors → Silver; old follower audits run out as before; monthly checks ignore followers); the nightly job; Your
+  tier, Admin → Broker tiers, Admin → Plans (saving the numbers keeps the follower values), dealer Push cars and
+  Brokers pages; no follower count on public pages.
 
 ### Verification
 

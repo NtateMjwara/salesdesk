@@ -354,8 +354,9 @@ function sdReachReview(int $accountId, string $decision, string $verifiedFollowe
             ['platform' => $a['platform'], 'claimed' => (int) $a['followers_claimed'], 'verified' => $a['followers_verified']],
             ['platform' => $a['platform'], 'verified' => $count], $actorId);
         sdReachNotify((int) $a['user_id'], $label . ' verified',
-            number_format($count, 0, '.', ' ') . ' followers now count towards your '
-            . (sdNewPricingLiveQuiet() ? 'tier. Your tier updates tonight.' : 'reach. Your badge updates tonight.'));
+            number_format($count, 0, '.', ' ') . ' followers '
+            . (sdNewPricingLiveQuiet() ? 'now show to dealerships and sales executives choosing desks for paid listings.'   // 9 Dec 2026: not a tier route
+                                       : 'now count towards your reach. Your badge updates tonight.'));
         return [true, $label . ' verified at ' . number_format($count, 0, '.', ' ') . ' followers.'];
     }
     if ($decision === 'reject') {
@@ -400,7 +401,7 @@ function sdReachRunNightly(): array
     foreach ($signinDue as $a) {
         $label = SD_REACH_PLATFORMS[$a['platform']]['label'] ?? $a['platform'];
         sdReachNotify((int) $a['user_id'], 'Sign in to ' . $label . ' again',
-            'It’s been ' . SD_REACH_RECHECK_DAYS . ' days since SalesDesk read your ' . $label . ' followers. Sign in again on the ' . (sdNewPricingLiveQuiet() ? 'Your tier' : 'Your reach') . ' page to refresh the count; your last count keeps counting meanwhile.');
+            'It’s been ' . SD_REACH_RECHECK_DAYS . ' days since SalesDesk read your ' . $label . ' followers. Sign in again on the ' . (sdNewPricingLiveQuiet() ? 'Your tier' : 'Your reach') . ' page to refresh the count; your last count keeps showing meanwhile.');
     }
 
     $users = $pdo->query("

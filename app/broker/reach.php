@@ -8,6 +8,10 @@
  *
  * Phase 9 of the new pricing (0056): where SalesDesk has an app with the platform, the broker can sign in instead and
  * the follower count is read from the platform (includes/social_signin.php, back through /app/broker/social-callback).
+ *
+ * Sfiso, 9 Dec 2026: once the new pricing is live ("Your tier"), the tier follows unique desk visitors and confirmed
+ * leads only. Adding social accounts is optional: their verified followers are shown to dealerships and sales execs
+ * choosing desks for paid listings, never counted towards a tier.
  */
 require_once '../../includes/security.php';
 require_once '../../includes/session.php';
@@ -82,7 +86,7 @@ if ($tierView) {
 ob_start();
 ?>
 <?= $tierView
-    ? sdUiPageHeader('Your *tier*', 'Bronze, Silver and Gold are all free. Your verified followers, unique desk visitors or leads move you up.')
+    ? sdUiPageHeader('Your *tier*', 'Bronze, Silver and Gold are all free. Your unique desk visitors or confirmed leads move you up, automatically.')
     : sdUiPageHeader('Your *reach*', 'Show dealerships how many people your desk reaches. Only accounts SalesDesk has checked count.') ?>
 
 <?php if (!$ready): ?>
@@ -98,7 +102,6 @@ ob_start();
   <?= sdUiStat(sdTierLabel($tier), 'Your tier', $tierSub, null, $tier === 'gold' ? 'amber' : ($tier === 'silver' ? 'blue' : '')) ?>
   <?= sdUiStat($fmt($tNum['visitors_90']), 'Unique desk visitors', 'Last ' . SD_TIER_WINDOW_DAYS . ' days, not counting you', null, 'green') ?>
   <?= sdUiStat($fmt($tNum['leads_90']), $leadsLbl, $verified ? 'Buyers who confirmed, last ' . SD_TIER_WINDOW_DAYS . ' days' : 'Last ' . SD_TIER_WINDOW_DAYS . ' days', '/app/broker/leads', 'green') ?>
-  <?= sdUiStat($fmt($tNum['followers']), 'Verified followers', $signins ? 'Signed in, or checked by SalesDesk' : 'Accounts SalesDesk has checked', null, 'blue') ?>
 </div>
 
 <?php
@@ -120,13 +123,9 @@ if ((int) ($tRow['missed_checks'] ?? 0) > 0 && !$held) {
 if ($held) {
     $notes[] = 'SalesDesk has set your tier until ' . $date($tRow['hold_until']) . '. After that it follows your numbers again.';
 }
-if ((int) ($tRow['followers_off'] ?? 0) === 1) {
-    $notes[] = 'Followers no longer move you up, because a tier you reached on followers wasn’t backed by visitors or leads in time.';
-}
 $body = '';
 if ($next) {
     $body .= '<p class="reach-levels__note reach-plan__text">Reach any one of these:</p><ul class="tier-routes">'
-        . ((int) ($tRow['followers_off'] ?? 0) === 1 ? '' : $routeLine('Verified followers', $tNum['followers'], $thr[$next]['followers']))
         . $routeLine('Unique desk visitors, last ' . SD_TIER_WINDOW_DAYS . ' days', $tNum['visitors_90'], $thr[$next]['visitors'])
         . $routeLine($leadsLbl . ', last ' . SD_TIER_WINDOW_DAYS . ' days', $tNum['leads_90'], $thr[$next]['leads']) . '</ul>'
         . '<p class="reach-levels__note">You move up the night you reach one.</p>';
@@ -203,7 +202,11 @@ if ($next !== null):
 <?php endif; ?>
 
 <section aria-labelledby="reachAccounts">
-  <h2 class="ui-section-title" id="reachAccounts">Your accounts</h2>
+  <h2 class="ui-section-title" id="reachAccounts"><?= $tierView ? 'Your social accounts (optional)' : 'Your accounts' ?></h2>
+  <?php if ($tierView): ?>
+  <p class="reach-levels__note">Dealerships and sales executives see your verified followers when they choose desks for paid listings.
+    Followers don’t change your tier.</p>
+  <?php endif; ?>
   <?php if (!$accounts): ?>
   <?= sdUiEmpty('No accounts yet', 'Add your YouTube, TikTok, X, Facebook, Instagram or LinkedIn. We check each one against the profile, usually within two working days.', [], 'fa-solid fa-share-nodes') ?>
   <?php else: ?>
@@ -250,25 +253,24 @@ foreach (SD_REACH_PLATFORMS as $k => $p) {
     . '<div class="reach-form__actions">' . sdUiButton($editRow ? 'Save changes' : 'Add account', null, 'primary', 'fa-solid fa-check', ['type' => 'submit']) . '</div>'
     . '</form>'
     . ($editRow ? '<div class="reach-form__remove">' . sdUiPostButton('Remove ' . SD_REACH_PLATFORMS[$edit]['label'], ['csrf_token' => $csrf, 'action' => 'remove', 'platform' => $edit], 'ghost', 'fa-solid fa-xmark',
-        sdUiConfirmAttrs('Remove ' . SD_REACH_PLATFORMS[$edit]['label'] . '?', 'Its followers stop counting towards your reach tonight.', 'Remove'), $self) . '</div>' : ''),
-    $signins ? 'Or add a link and SalesDesk checks it against the profile before its followers count. LinkedIn, and accounts '
+        sdUiConfirmAttrs('Remove ' . SD_REACH_PLATFORMS[$edit]['label'] . '?', ($tierView ? 'Dealerships stop seeing its followers tonight.' : 'Its followers stop counting towards your reach tonight.'), 'Remove'), $self) . '</div>' : ''),
+    $signins ? 'Or add a link and SalesDesk checks it against the profile before its followers ' . ($tierView ? 'show to dealerships' : 'count') . '. LinkedIn, and accounts '
         . 'a platform won’t share a count for, are checked this way.'
-             : 'Each account is checked against the profile before its followers count.', 'reach-form') ?>
+             : 'Each account is checked against the profile before its followers ' . ($tierView ? 'show to dealerships.' : 'count.'), 'reach-form') ?>
 
 <?php if ($tierView):
 $cell = static fn(int $n): string => number_format($n, 0, '.', ' ');
 $verified = sdLeadConfirmReady();
 $howHtml = '<div class="ui-table-wrap"><table class="tier-table"><thead><tr><th scope="col">Any one of</th><th scope="col">Silver</th><th scope="col">Gold</th></tr></thead><tbody>'
-    . '<tr><td>Verified followers, all your accounts</td><td>' . $cell($thr['silver']['followers']) . '</td><td>' . $cell($thr['gold']['followers']) . '</td></tr>'
     . '<tr><td>Unique desk visitors, last ' . SD_TIER_WINDOW_DAYS . ' days</td><td>' . $cell($thr['silver']['visitors']) . '</td><td>' . $cell($thr['gold']['visitors']) . '</td></tr>'
     . '<tr><td>' . ($verified ? 'Confirmed leads' : 'Leads') . ', last ' . SD_TIER_WINDOW_DAYS . ' days</td><td>' . $cell($thr['silver']['leads']) . '</td><td>' . $cell($thr['gold']['leads']) . '</td></tr>'
     . '</tbody></table></div>'
     . '<p class="reach-levels__note">You move up the night you reach any one. Visitors and leads keep a tier: on the 1st of each month your '
-    . 'desk needs that tier’s visitors or leads, and after two missed checks in a row your tier moves down. A tier reached on followers '
-    . 'is yours for ' . SD_TIER_FOLLOWER_AUDIT_DAYS . ' days; after that it needs visitors or leads. Your own visits to your desk don’t count. '
+    . 'desk needs that tier’s visitors or leads, and after two missed checks in a row your tier moves down. '
+    . 'Your own visits to your desk don’t count. '
     . ($verified ? 'A lead counts when the buyer confirms their email with the code we send them, once per buyer; enquiries from your own '
         . 'phone, email or browser don’t count. ' : '')
-    . 'Accounts are checked again every ' . SD_REACH_RECHECK_DAYS . ' days.</p>';
+    . 'Followers on your social accounts don’t count towards a tier.</p>';
 ?>
 <?= sdUiCard('How *tiers* work', $howHtml, '', 'reach-how') ?>
 <?php else: ?>

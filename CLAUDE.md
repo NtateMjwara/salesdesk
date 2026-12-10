@@ -234,7 +234,8 @@ Dealerships → NMI dealerships), the **Alpine Motor Group importer** (0059, 10 
 for Alpine's iX account, new, used and demo cars, cars with no photos not listed; one dealership per Alpine dealership,
 offline by default; Admin → Dealerships → Alpine dealerships), the **BB Motor Group importer** (0060, 10 Dec 2026: used
 cars read from the sitemaps and car pages of BB's dealership sites; one dealership per BB branch, each car listed once,
-one commission, cars with no photos not listed, offline by default; Admin → Dealerships → BB dealerships), and the **weekly broker stock email** (0031, `docs/decisions/broker-stock-emails.md`) on top of that.
+one commission, cars with no photos not listed, offline by default; Admin → Dealerships → BB dealerships; **Sfiso, 10 Dec 2026: never use BB as a reference or copy it
+for another dealership integration**), and the **weekly broker stock email** (0031, `docs/decisions/broker-stock-emails.md`) on top of that.
 All of these were merged into `main` on 30 Nov 2026 (they were already on the server).
 The **Dec 2026 pricing model** (`docs/decisions/pricing-model.md`, 0051–0056: free broker tiers Bronze / Silver / Gold,
 dealer Free / Pro / Elite with listing credit, networks and VIP perks retired) is built behind one switch, Admin → Plans →

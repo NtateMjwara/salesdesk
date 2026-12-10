@@ -537,6 +537,10 @@ offline by default with a "Live straight away" choice.
 
 Sfiso: "Let's move on to integrate BB Motor group" (website: bbgroup.co.za).
 
+**Not a template (Sfiso, 10 Dec 2026):** BB is not to be used as a reference for any future dealership integration, and
+its code (`includes/bb.php`, `BbImporter`, `bb_dealerships.php`, the BB pages) is not to be copied for another group.
+Start a new integration from the other importers (Hatfield, Alpine, CMH and the rest), not from BB.
+
 How the sites work (checked 10 Dec 2026): BB Motor Group (Gauteng, Limpopo, the Free State and the Northern Cape) has no
 group-wide stock list. Its branches page (bbgroup.co.za/branches/) links to **~76 dealership websites**
 (bbsinoville.co.za, bbgwmmontana.co.za, …; hyundai.co.za is left out). **58 have a used-car section** under `/used/`

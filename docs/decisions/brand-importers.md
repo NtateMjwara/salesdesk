@@ -434,3 +434,13 @@ and demo) with no default; offline by default with a "Live straight away" choice
 - Ask CMH for a CarShopHub stock feed once they're a customer, and switch the nightly job to it.
 - New cars: only on CMH's brand websites; a later step if Sfiso wants them.
 - Some CMH dealerships list other brands' used cars (e.g. Mitsubishis at CMH Honda The Glen); that's how CMH lists them.
+
+## McCarthy Motor Group (not built, 10 Dec 2026)
+
+Looked at on 10 Dec 2026 and **skipped** (Sfiso: move to a different dealership group). Why: McCarthy's website
+(www.mccarthy.co.za, which now sends visitors to ai.mccarthy.co.za) is a single-page app. Every address returns the same
+empty page, and the cars, specs, photos and dealerships are all loaded from one data address, `/api2016/api.cfm`. Their
+robots.txt shuts `/api2016/` to every crawler it names (Google, Bing, OpenAI and others) and asks every reader for a
+10-second pause between requests. So there are no ordinary car pages to read, and the only source is the data address
+McCarthy keeps crawlers off. No request was made to it. If McCarthy is wanted later, ask them for permission or a stock
+feed first.

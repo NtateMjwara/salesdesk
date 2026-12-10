@@ -106,6 +106,16 @@ const SD_IMPORTERS = [
         'source'       => 'Your dealership’s stock on cmh.co.za (CMH Group pre-owned cars)',
         'source_label' => 'the CMH Group website',
     ],
+    'nmi' => [
+        'label'        => 'NMI',
+        'short'        => 'Bring in your dealership’s used cars from MyWheels and new cars from NMI’s brand sites. Kept up to date every night.',
+        'icon'         => 'fa-solid fa-car-side',
+        'page'         => '/app/dealer/import-nmi',
+        'exec_page'    => '/app/exec/import-nmi',
+        'scope'        => 'brand',
+        'source'       => 'Your dealership’s stock on MyWheels (mywheels.co.za) and NMI’s brand sites (NMI Durban South Motors)',
+        'source_label' => 'NMI’s MyWheels and brand websites',
+    ],
 ];
 
 /** Does dealer_importers exist (0029)? */

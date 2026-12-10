@@ -162,6 +162,14 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
       type both commissions for each and Add (offline by default); add the address on the dealership for the three not
       on CMH's dealer list. Bring them online once there's an agreement with CMH. The server must reach `cmh.co.za` and
       `www.carshophub.co.za`.
+- [ ] **NMI import go-live (0051, 10 Dec 2026):** upload the files, run **0051** in Admin → Database updates, add the
+      `nmi-nightly.php` cron line from Admin → Scheduled jobs (daily 20:50). The first complete read of ~1 500 car pages
+      takes a night or two (Run now on "NMI stock" speeds it up). Then Admin → Dealerships → NMI dealerships: type both
+      commissions for each and Add (offline by default). Bring them online once there's an agreement with NMI. The server
+      must reach `mywheels.co.za`, `content.nmi.co.za`, `nmi.co.za` and NMI's brand sites (audicity.co.za,
+      audicenturycity.co.za, nmitoyota.co.za, nmiford.co.za, baronsvw.co.za, nmigwm.co.za, nmichery.co.za,
+      nmigeely.co.za, nmimg.co.za, nmiomodajaecoo.co.za, www.nmihino.co.za, www.lexuscenturion.co.za, nmicommercial.co.za).
+- [ ] **NMI: ask for a stock feed** once they're a customer. See `decisions/brand-importers.md`.
 - [ ] **CMH: ask for a CarShopHub stock feed** once they're a customer. See `decisions/brand-importers.md`.
 - [ ] **CFAO: speak to CFAO** about listing their stock, or ask for a feed. See `decisions/brand-importers.md`.
 - [ ] **Westvaal: ask for a stock feed** once they're a customer (Keyloop already feeds cars.co.za / AutoTrader). Today

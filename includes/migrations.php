@@ -56,6 +56,7 @@ const SD_MIGRATIONS = [
     '0048_ntt_stock.sql'                    => 'NTT import: the nightly copy of NTT Motor Group\'s new, used and demo cars, and their dealerships\' addresses',
     '0049_motus_select.sql'                 => 'Motus import moves to Motus Select: a nightly copy of Motus\'s used and demo cars across all brands, picked by dealership',
     '0050_cmh_stock.sql'                    => 'CMH Group import: a nightly copy of CMH\'s used and demo cars (cmh.co.za), picked by dealership',
+    '0051_nmi_stock.sql'                    => 'NMI import: a nightly copy of NMI\'s used cars (MyWheels) and new cars (NMI\'s brand sites), picked by dealership',
 ];
 
 /**

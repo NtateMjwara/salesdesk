@@ -1,4 +1,4 @@
-# Brand importers (Motus Select, Westvaal, Hatfield, CFAO, NTT, CMH)
+# Brand importers (Motus Select, Westvaal, Hatfield, CFAO, NTT, CMH, NMI)
 
 Decided with Sfiso, 29 Nov 2026. Code: `includes/imports.php` (the list and the switches), one importer class each in
 `includes/importers/`, one page each in `app/dealer/import-<key>.php` and `app/exec/import-<key>.php`.
@@ -444,3 +444,50 @@ robots.txt shuts `/api2016/` to every crawler it names (Google, Bing, OpenAI and
 10-second pause between requests. So there are no ordinary car pages to read, and the only source is the data address
 McCarthy keeps crawlers off. No request was made to it. If McCarthy is wanted later, ask them for permission or a stock
 feed first.
+
+## NMI (0051, 10 Dec 2026)
+
+Sfiso: "Let's move on to NMI."
+
+How the sites work (checked 10 Dec 2026): NMI (NMI Durban South Motors, nmi.co.za) lists 64 sites: car dealerships in
+South Africa and Botswana, plus parts and service-only sites. Its **used cars are on MyWheels** (mywheels.co.za, NMI's
+used-car site): **~1 444 cars** at NMI dealerships (Barons VW, NMI Ford, NMI Toyota, NMI MG, NMI GWM, NMI Chery, the
+Audi dealerships, Mercedes-Benz Umhlanga, Garden City Motors and others), mostly in the Western Cape, KwaZulu-Natal and
+Gauteng. NMI's **brand dealership websites** (audicity.co.za, audicenturycity.co.za, nmitoyota.co.za, nmiford.co.za,
+baronsvw.co.za, nmigwm.co.za, nmichery.co.za, nmigeely.co.za, nmimg.co.za, nmiomodajaecoo.co.za, nmihino.co.za,
+lexuscenturion.co.za, nmicommercial.co.za) run the same WordPress system as MyWheels, with a "new vehicle listing" for new
+stock. On 10 Dec 2026 only the two Audi dealerships use it (26 new Audis, shared by both sites); the other brand sites
+show catalogue models (no VIN or stock), not cars. The Mercedes-Benz dealerships' new cars are on Mercedes-Benz's
+national site, not NMI's. All the sites' robots.txt files allow the car pages and ask for no pause. Each car page has a
+schema.org Vehicle with the VIN, make, model, year, price, mileage, colour, gearbox, fuel, body, doors, **the selling
+dealership with its address**, and its photos (on content.nmi.co.za, filed by VIN). The feeds carry no dealership,
+and they touch every car every night, so their change dates can't say which cars changed.
+
+**Decided with Sfiso (10 Dec 2026):** build it now from the public sites (ask NMI for a feed once they're a customer);
+MyWheels **and new cars**; **every MyWheels car labelled used**, as MyWheels does (even 2026 cars with a few hundred km);
+same as CMH and NTT: one SalesDesk dealership per NMI dealership, each with its own business account; two commissions
+typed in per dealership (new; used and demo) with no default; offline by default with a "Live straight away" choice.
+
+**How it's built (0051):**
+
+- `cron/nmi-nightly.php` (job `nmi_nightly`, daily 20:50, `includes/nmi.php`). Each run reads MyWheels' car list
+  (~15 requests) and each brand site's new-car list (one request each: a brand that starts listing new stock comes in by
+  itself), then the car pages never read first (new cars before used) and each again after 3 days (`SD_NMI_RECHECK_DAYS`), one at a time with a
+  1-second pause, until its time is up (the first complete read of ~1 500 takes a night or two), and the provinces from
+  NMI's dealership list (one request). A car is gone after two complete reads of its site's list without it.
+- `nmi_stock` holds one row per site entry (`mw:77694`, `audicity:4071`); `nmi_dealers` the selling dealerships as the
+  car pages name them, matched ignoring "VW" and "Centre" ("Barons Woodmead" = "Barons VW Woodmead"; "Audi Century City"
+  on new cars = "Audi Centre Century City" on MyWheels), with the first name and address seen.
+- `cars.source_external_id = '<vin>:<nmi dealer id>'` (the site entry when a page has no VIN), so the same car on two
+  sites is listed once; `dealer_stock_no` = NMI's vehicle id. Condition: new-car listings are new, MyWheels cars used.
+  Service history "Full" is kept.
+- **Admin → Dealerships → NMI dealerships** (`app/admin/nmi-dealerships.php`, `includes/nmi_dealerships.php`): as for
+  CMH and NTT. Dealer and exec Import page: `/app/dealer/import-nmi`, `/app/exec/import-nmi`.
+- Prices can lag NMI's sites by up to ~3 days (each page is re-read every 3 days).
+
+**Open:**
+
+- Ask NMI for a stock feed once they're a customer.
+- New cars beyond Audi: only once NMI's brand sites list new stock (picked up automatically). Mercedes-Benz new cars
+  would need Mercedes-Benz's own site.
+- Botswana dealerships: their used cars aren't on MyWheels; not imported.

@@ -128,6 +128,17 @@ const SD_CRON_JOBS = [
         'log'    => 'cmh-nightly.log',
         'long'   => true,
     ],
+    'nmi_nightly' => [
+        'label'  => 'NMI stock (nightly)',
+        'what'   => 'Reads the car lists of MyWheels (NMI\'s used cars) and NMI\'s brand sites (new cars) from WordPress\'s public feeds, then the car pages never read and those not read for 3 days (one at a time, up to about 55 minutes; the first complete read of ~1 500 pages takes a night or two), then refreshes every dealership with NMI import switched on: new cars added, prices updated, cars gone from the sites marked sold.',
+        'script' => 'cron/nmi-nightly.php',
+        'cron'   => '50 20 * * *',
+        'when'   => 'Daily at 20:50',
+        'every'  => 1440,
+        'lock'   => 'sd_cron_nmi_nightly',
+        'log'    => 'nmi-nightly.log',
+        'long'   => true,
+    ],
     'broker_stock_weekly' => [
         'label'  => 'Broker stock email (weekly)',
         'what'   => 'Emails each broker the new cars of the past week at the dealerships they work with, and how many desk cars sold. Hourly on Mondays from 07:00: waits while an import is still running, sends up to 150 per run, and never emails a broker twice in a week.',
@@ -256,6 +267,9 @@ function sdCronJobWork(string $job, string $operator): array
         case 'cmh_nightly':
             require_once $inc . '/cmh.php';
             return sdCmhNightlyRun($operator);
+        case 'nmi_nightly':
+            require_once $inc . '/nmi.php';
+            return sdNmiNightlyRun($operator);
         case 'broker_stock_weekly':
             require_once $inc . '/stock_digest.php';
             return sdStockDigestRun($operator);

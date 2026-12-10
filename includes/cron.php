@@ -139,6 +139,17 @@ const SD_CRON_JOBS = [
         'log'    => 'nmi-nightly.log',
         'long'   => true,
     ],
+    'alpine_nightly' => [
+        'label'  => 'Alpine stock (nightly)',
+        'what'   => 'Reads Alpine Motor Group\'s new, used and demo stock (about 3 requests to the iX stock service their website uses), then refreshes every dealership with Alpine import switched on: new cars added, prices updated, cars gone from the site marked sold, cars with no photos left out.',
+        'script' => 'cron/alpine-nightly.php',
+        'cron'   => '20 0 * * *',
+        'when'   => 'Daily at 00:20',
+        'every'  => 1440,
+        'lock'   => 'sd_cron_alpine_nightly',
+        'log'    => 'alpine-nightly.log',
+        'long'   => true,
+    ],
     'broker_stock_weekly' => [
         'label'  => 'Broker stock email (weekly)',
         'what'   => 'Emails each broker the new cars of the past week at the dealerships they work with, and how many desk cars sold. Hourly on Mondays from 07:00: waits while an import is still running, sends up to 150 per run, and never emails a broker twice in a week.',
@@ -275,6 +286,9 @@ function sdCronJobWork(string $job, string $operator): array
         case 'nmi_nightly':
             require_once $inc . '/nmi.php';
             return sdNmiNightlyRun($operator);
+        case 'alpine_nightly':
+            require_once $inc . '/alpine.php';
+            return sdAlpineNightlyRun($operator);
         case 'broker_stock_weekly':
             require_once $inc . '/stock_digest.php';
             return sdStockDigestRun($operator);

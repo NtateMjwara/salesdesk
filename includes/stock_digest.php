@@ -35,7 +35,7 @@ require_once __DIR__ . '/pricing_model.php';   // phase 6: sdNetworksRetired()
 const SD_STOCK_DIGEST_PER_RUN     = 150;   // emails per run; the rest go in the next hourly run
 const SD_STOCK_DIGEST_CARS_SHOWN  = 20;    // cars listed in one email
 const SD_STOCK_DIGEST_PER_DEALER  = 5;     // cars listed per dealership
-const SD_STOCK_DIGEST_IMPORT_LOCKS = ['sd_cron_motus_nightly', 'sd_cron_westvaal_nightly', 'sd_cron_hatfield_nightly', 'sd_cron_cfao_nightly', 'sd_cron_ntt_nightly', 'sd_cron_cmh_nightly', 'sd_cron_nmi_nightly'];
+const SD_STOCK_DIGEST_IMPORT_LOCKS = ['sd_cron_motus_nightly', 'sd_cron_westvaal_nightly', 'sd_cron_hatfield_nightly', 'sd_cron_cfao_nightly', 'sd_cron_ntt_nightly', 'sd_cron_cmh_nightly', 'sd_cron_nmi_nightly', 'sd_cron_alpine_nightly'];
 
 /** The broker_stock_emails table (0031) is there. */
 function sdStockDigestReady(): bool

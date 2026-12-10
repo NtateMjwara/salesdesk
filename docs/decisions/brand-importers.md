@@ -1,4 +1,4 @@
-# Brand importers (Motus Select, Westvaal, Hatfield, CFAO, NTT, CMH, NMI)
+# Brand importers (Motus Select, Westvaal, Hatfield, CFAO, NTT, CMH, NMI, Alpine)
 
 Decided with Sfiso, 29 Nov 2026. Code: `includes/imports.php` (the list and the switches), one importer class each in
 `includes/importers/`, one page each in `app/dealer/import-<key>.php` and `app/exec/import-<key>.php`.
@@ -16,6 +16,9 @@ Decided with Sfiso, 29 Nov 2026. Code: `includes/imports.php` (the list and the 
   photos are the source's own addresses (not copied to our server). **Imported cars keep up to 30 photos** (Sfiso,
   5 Dec 2026; `SD_IMPORT_MAX_PHOTOS`): brands often have 15–30 a car and they cost SalesDesk no storage. Hand uploads
   stay at the platform's 10 (`max_images_per_car`).
+- **Long colour names are shortened** for every importer (10 Dec 2026, `fitColour()` in `NormalizesVehicleFields`):
+  SalesDesk keeps 40 characters, and two-tone names ("Chronos Grey Metallic/Mythos Black Metallic Roof") made those
+  cars fail to import (e.g. ~65 Hatfield cars). The body colour before the "/" is kept, else the name is cut at a word.
 - **Website import is retired** (hidden; delete later, see `open-items.md`).
 
 ## Motus (0029; replaced by Motus Select in 0049, below)
@@ -491,3 +494,41 @@ typed in per dealership (new; used and demo) with no default; offline by default
 - New cars beyond Audi: only once NMI's brand sites list new stock (picked up automatically). Mercedes-Benz new cars
   would need Mercedes-Benz's own site.
 - Botswana dealerships: their used cars aren't on MyWheels; not imported.
+
+## Alpine Motor Group (0059, 10 Dec 2026)
+
+Sfiso: "Let's move on to integrate Alpine Motor Group" (website: alpinemotors.co.za).
+
+How the site works (checked 10 Dec 2026): Alpine Motor Group's website (www.alpinemotors.co.za) is built by **iX**, like
+Hatfield's, and its stock pages load the group's cars from the same iX stock service (account 11546). Its robots.txt
+allows everything. **509 cars at 13 Alpine dealerships, all in KwaZulu-Natal** (Alpine Volkswagen Pinetown and
+Hillcrest, Audi Centre Pinetown and Umhlanga, BYD Hillcrest and Pietermaritzburg, Chery Pinetown and Durban, Alpine GWM
+Haval Hillcrest, Alpine Renault Hillcrest, Alpine JAC Pinetown, BAIC Ballito, Alpine Cars Ballito): 259 used, 172 demo,
+78 new; every car with its dealership, price, specs, description and ~20 photos; 384 with a VIN; 27 with no photos.
+iX gives each dealership's town, province and map position, but no street address. Some brands linked from Alpine's
+site (Jetour, Omoda, Lepas, iCaur, BAIC Pinetown and Umhlanga, BYD Ballito) aren't in this iX account.
+
+**Decided with Sfiso (10 Dec 2026):** build it now (ask Alpine for a feed once they're a customer); new, used and demo;
+**cars with no photos aren't listed** (as for Motus); same as Hatfield: one SalesDesk dealership per Alpine dealership,
+each with its own business account; two commissions typed in per dealership (new; used and demo) with no default;
+offline by default with a "Live straight away" choice.
+
+**How it's built (0059):** a copy of the Hatfield importer pointed at Alpine's iX account.
+
+- `cron/alpine-nightly.php` (job `alpine_nightly`, daily 00:20, `includes/alpine.php`): ~3 requests of 200 cars, then
+  every dealership with Alpine switched on is refreshed. A car is gone after two complete reads without it.
+- `alpine_stock` (keyed by iX's stock id, with the dealership's town), `alpine_crawls`, `alpine_dealer_branches`.
+  `cars.source_external_id = '<stock id>:<iX dealership id>'`; car pages on alpinemotors.co.za use iX's usual address.
+- **No photos:** the importer skips them (counted as "not listed" on the Import page and in the job's log), and deletes
+  an Alpine car already listed without photos unless it has a lead or a paid listing (Motus's rule, `deletePhotolessCar`).
+- **Admin → Dealerships → Alpine dealerships** (`app/admin/alpine-dealerships.php`, `includes/alpine_dealerships.php`):
+  as for Hatfield. New dealerships get the town, province and map position from the stock; add the street address on
+  each dealership. Suggested names put "Alpine" in front when it's missing ("Alpine Audi Centre Umhlanga").
+  Dealer and exec Import page: `/app/dealer/import-alpine`, `/app/exec/import-alpine`.
+
+**Open:**
+
+- Ask Alpine for a stock feed once they're a customer.
+- Street addresses for the 13 dealerships (iX gives only the town).
+- The brands not in Alpine's iX account (Jetour, Omoda, Lepas, iCaur, BAIC Pinetown and Umhlanga, BYD Ballito): only if
+  Sfiso wants them; each would need its own account or site checked.

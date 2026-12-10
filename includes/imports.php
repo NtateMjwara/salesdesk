@@ -116,6 +116,16 @@ const SD_IMPORTERS = [
         'source'       => 'Your dealership’s stock on MyWheels (mywheels.co.za) and NMI’s brand sites (NMI Durban South Motors)',
         'source_label' => 'NMI’s MyWheels and brand websites',
     ],
+    'alpine' => [
+        'label'        => 'Alpine',
+        'short'        => 'Bring in your dealership’s new, used and demo cars from alpinemotors.co.za. Kept up to date every night.',
+        'icon'         => 'fa-solid fa-car-side',
+        'page'         => '/app/dealer/import-alpine',
+        'exec_page'    => '/app/exec/import-alpine',
+        'scope'        => 'brand',
+        'source'       => 'Your dealership’s stock on alpinemotors.co.za (Alpine Motor Group)',
+        'source_label' => 'the Alpine Motor Group website',
+    ],
 ];
 
 /** Does dealer_importers exist (0029)? */

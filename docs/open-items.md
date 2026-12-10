@@ -181,6 +181,13 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
       must reach `mywheels.co.za`, `content.nmi.co.za`, `nmi.co.za` and NMI's brand sites (audicity.co.za,
       audicenturycity.co.za, nmitoyota.co.za, nmiford.co.za, baronsvw.co.za, nmigwm.co.za, nmichery.co.za,
       nmigeely.co.za, nmimg.co.za, nmiomodajaecoo.co.za, www.nmihino.co.za, www.lexuscenturion.co.za, nmicommercial.co.za).
+- [ ] **Alpine import go-live (0059, 10 Dec 2026):** upload the files, run **0059** in Admin → Database updates, add the
+      `alpine-nightly.php` cron line from Admin → Scheduled jobs (daily 00:20); Run now on "Alpine stock" fills the copy
+      in under a minute. Then Admin → Dealerships → Alpine dealerships: type both commissions and Add (offline by
+      default); add each dealership's street address. The server must reach `engineapi.e5.ix.co.za` and
+      `image.blob.ix.co.za` (already used by Hatfield).
+- [ ] **Hatfield: run the Hatfield refresh once** after uploading the colour fix (`NormalizesVehicleFields.php`): ~65 cars
+      with long two-tone colour names failed to import before and come in then.
 - [ ] **NMI: ask for a stock feed** once they're a customer. See `decisions/brand-importers.md`.
 - [ ] **CMH: ask for a CarShopHub stock feed** once they're a customer. See `decisions/brand-importers.md`.
 - [ ] **CFAO: speak to CFAO** about listing their stock, or ask for a feed. See `decisions/brand-importers.md`.

@@ -55,7 +55,31 @@ trait NormalizesVehicleFields
         } elseif ($n['variant'] === '') {
             $v['model'] = $n['model'];
         }
+        if (isset($v['colour'])) {
+            $v['colour'] = self::fitColour((string) $v['colour']);
+        }
         return $v;
+    }
+
+    /**
+     * A colour that fits cars.colour (40 characters). Two-tone names are often longer ("Chronos Grey Metallic/Mythos
+     * Black Metallic Roof"): the body colour before the "/" is kept, else the name is cut at a word (10 Dec 2026: such
+     * cars failed to import).
+     */
+    private static function fitColour(string $colour): ?string
+    {
+        $c = trim((string) preg_replace('/\s+/u', ' ', $colour));
+        if ($c === '') {
+            return null;
+        }
+        if (mb_strlen($c) > 40 && str_contains($c, '/')) {
+            $c = trim(explode('/', $c, 2)[0]);
+        }
+        if (mb_strlen($c) > 40) {
+            $c = mb_substr($c, 0, 40);
+            $c = str_contains($c, ' ') ? rtrim(mb_substr($c, 0, (int) mb_strrpos($c, ' ')), ' -,') : $c;
+        }
+        return $c;
     }
 
     private function normalizeCondition(string $raw): string

@@ -64,6 +64,7 @@ const SD_MIGRATIONS = [
     '0056_social_signin.sql'                => 'New pricing, phase 9: brokers sign in to YouTube, TikTok, X, Facebook or Instagram so their follower count is read from the platform (one account counts for one broker only; no tokens kept)',
     '0057_roles_alignment.sql'              => 'Brokers, dealers and sales execs line up: execs can leave or be removed, cars paused when an exec stops working, execs ask the dealership to close, brokers ask about a lead',
     '0058_nmi_stock.sql'                    => 'NMI import: a nightly copy of NMI\'s used cars (MyWheels) and new cars (NMI\'s brand sites), picked by dealership',
+    '0059_alpine_stock.sql'                 => 'Alpine import: the nightly copy of Alpine Motor Group\'s new, used and demo cars (iX stock service), picked by dealership',
 ];
 
 /**

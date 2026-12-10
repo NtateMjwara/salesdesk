@@ -114,6 +114,7 @@ widening the page.
 | `imports.php` | Which importers exist and who may use them: `SD_IMPORTERS`, brand importers per dealership (0029), exec access |
 | `westvaal.php` | Westvaal Motor Group: the nightly stock copy (0030), the branch list, the nightly refresh job |
 | `motus_select.php` | Motus Select: the nightly copy from Motus Select's vehicle sitemap and car pages (0049), the photo-token swap, linking old Motus dealerships by name, the nightly refresh job; `motus_select_dealerships.php` adds them as dealerships. `motus_weekly.php` is the old weekly showroom refresh, used only before 0049 |
+| `alpine.php` | Alpine Motor Group: the nightly copy from iX's stock service (account 11546, like Hatfield's) (0059), the dealership list, the nightly refresh job; `alpine_dealerships.php` adds them as dealerships; cars with no photos aren't listed |
 | `nmi.php` | NMI: the nightly copy from MyWheels (used) and NMI's brand sites (new), read from WordPress's public feeds and the car pages (0058), the nightly refresh job; `nmi_dealerships.php` adds them as dealerships |
 | `cmh.php` | CMH Group: the nightly copy from WordPress's and WooCommerce's public feeds and the car pages (0050), the dealer list's addresses, the nightly refresh job; `cmh_dealerships.php` adds them as dealerships |
 | `ntt.php` | NTT Motor Group: the nightly copy from WordPress's public feed and NTT's car pages (0048), dealership addresses, the nightly refresh job; `ntt_dealerships.php` adds them as dealerships |
@@ -165,7 +166,7 @@ audited `cron.run_now`). Each job takes a MySQL `GET_LOCK` so runs never overlap
 skipped), and every run is recorded in `cron_runs` (0028; pruned after 90 days). The page shows the crontab lines for
 this server and warns when a job hasn't been started by cron within 2.5× its schedule.
 
-**Long jobs run in the background** (`'long' => true`: the Motus, Westvaal, Hatfield, CFAO, NTT, CMH and NMI nightly jobs; 30 Nov 2026). The host cuts web
+**Long jobs run in the background** (`'long' => true`: the Motus, Westvaal, Hatfield, CFAO, NTT, CMH, NMI and Alpine nightly jobs; 30 Nov 2026). The host cuts web
 requests off after about a minute, so "Run now" for these doesn't run them inside the request. `sdCronStartBackground()`
 first starts the job's own `cron/` script as a separate command-line process (`exec`, `--run-now=<user id>`, recorded as
 that superadmin's Run now). If `exec` or a command-line PHP isn't available, `sdCronRunDetached()` answers the browser
@@ -237,6 +238,11 @@ its two commissions. A car counts as gone after two complete car-list reads with
 not read for 3 days, into `nmi_stock` and `nmi_dealers` (0058; logged in `nmi_crawls`; each car page names its selling
 dealership), then re-imports every dealership with NMI switched on from its NMI dealership (`nmi_dealer_branches`) and its
 two commissions. A car counts as gone after two complete reads of its site's list without it.
+
+`cron/alpine-nightly.php` (daily 00:20): `sdAlpineNightlyRun()` in `includes/alpine.php`, a copy of the Hatfield job
+pointed at Alpine Motor Group's iX account: ~3 requests into `alpine_stock` (0059; logged in `alpine_crawls`), then every
+dealership with Alpine switched on is refreshed from its Alpine dealership (`alpine_dealer_branches`) and two commissions.
+Cars with no photos aren't listed, and a listed one that lost its photos is deleted unless it has a lead or a paid listing.
 
 `cron/car-thumbs.php` (daily 03:50, job `photo_thumbs`, Dec 2026): `sdCarThumbsBackfill()` in `includes/car_thumbs.php`
 makes the 640 px WebP card copy (`/uploads/cars/thumbs/<name>.webp`) of every hand-uploaded photo that hasn't one yet.

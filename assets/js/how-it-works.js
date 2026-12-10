@@ -3,7 +3,8 @@
  * The page renders the default figures, so it reads correctly without JavaScript.
  *
  * <div data-hw-calc="earnings" data-fee="10" data-listing-net="45">   brokers: paid listings + commission
- *   modes [data-mode="listing|commission|both"], inputs [data-hw-in="cars|plan|deals|comm"],
+ *   modes [data-mode="listing|commission|both"], inputs [data-hw-in="cars|plan|deals|comm"] (new pricing: no "plan",
+ *   and an optional [data-hw-in="price"] in rand per listing, shown in [data-hw-out="price"]),
  *   outputs [data-hw-out="cars|deals|comm|total|listing|sales|plan"], bars [data-hw-bar="a|b"],
  *   groups [data-hw-group="listing|commission"] hide with the mode.
  * <div data-hw-calc="distribution" data-price="50">                    dealerships: paid listing cost
@@ -35,8 +36,11 @@
       var groups  = card.querySelectorAll('[data-hw-group]');
       update = function () {
         var c = +input('cars').value, d = +input('deals').value, k = +input('comm').value;
-        var p = Math.max(0, +input('plan').value || 0);
-        var l = mode === 'commission' ? 0 : c * net;
+        var pi = input('plan'), pr = input('price');   // new pricing: no membership cost, and a price per listing (Gold)
+        var p = pi ? Math.max(0, +pi.value || 0) : 0;
+        var each = pr ? (+pr.value || 0) : net;
+        if (pr) out('price', randc(each));
+        var l = mode === 'commission' ? 0 : c * each;
         var s = mode === 'listing' ? 0 : d * k * (100 - fee) / 100;
         var m = mode === 'commission' ? 0 : p;
         var total = l + s - m;

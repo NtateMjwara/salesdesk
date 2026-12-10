@@ -3,8 +3,9 @@
  * SalesDesk — Public pricing catalogue  (pricing page)
  *
  * One place that turns the live plan catalogue (plans + plan_limits, edited
- * in Admin → Plans) into what the public sees: /pricing, and the "what it
- * costs" copy on /how-it-works/brokers and /how-it-works/dealers.
+ * in Admin → Plans) into what the public sees: the "what it costs" copy on
+ * /how-it-works/brokers and /how-it-works/dealers, and the portal Plan pages.
+ * (/pricing itself was retired on 9 Dec 2026 and now redirects.)
  *
  * Nothing here is hard-coded per plan. Names, taglines, prices, limits and
  * "Offered" (is_active) all come from the database on every request, so an
@@ -30,6 +31,7 @@ require_once __DIR__ . '/billing.php';      // SD_INVOICED_PLAN_CODES, sdBilling
 require_once __DIR__ . '/plan_grace.php';   // SD_GRACE_DAYS
 require_once __DIR__ . '/invoicing.php';    // SD_INVOICE_DUE_DAYS
 require_once __DIR__ . '/push_earnings.php'; // SD_PUSH_FEE_PCT, SD_PUSH_PAYOUT_MIN_CENTS (launch copy)
+require_once __DIR__ . '/pricing_model.php';  // phase 7: the new pricing's public copy once it's live
 
 /** Where the public "Talk to us" buttons send people. */
 const SD_PRICING_SALES_EMAIL_DEFAULT = 'sales@salesdesk.co.za';
@@ -45,7 +47,7 @@ const SD_PRICING_AUDIENCES = [
  *
  * @return array{
  *   ready: bool, fee_percent: int, online_billing: bool, sales_email: string,
- *   grace_days: int, invoice_due_days: int, billing_grace_days: int,
+ *   grace_days: int, invoice_due_days: int, billing_grace_days: int, new_pricing: bool,
  *   audiences: array<string, array{plans: array<int, array>, free: ?array, from_paid: ?array}>
  * }
  */
@@ -59,6 +61,7 @@ function sdPricingCatalogue(): array
         'grace_days'         => SD_GRACE_DAYS,
         'invoice_due_days'   => SD_INVOICE_DUE_DAYS,
         'billing_grace_days' => SD_BILLING_GRACE_DAYS,
+        'new_pricing'        => false,   // phase 7: the new pricing is live (tiers for brokers, Free / Pro / Elite with credit)
         'audiences'          => [],
     ];
     try {
@@ -75,11 +78,14 @@ function sdPricingCatalogue(): array
     if (!sdPlansReady()) {
         return $out;
     }
+    // Phase 7: once the new pricing is live, plans retired at go-live are never shown, even if still ticked "Offered".
+    $live = sdNewPricingLive();
+    $out['new_pricing'] = $live;
 
     foreach (array_keys(SD_PRICING_AUDIENCES) as $audience) {
         $plans = array_values(array_filter(
             sdPlans($audience),
-            static fn ($p) => $p['is_active']
+            static fn ($p) => $p['is_active'] && !($live && sdNewPricingPlanRole((string) $p['code']) === 'retiring')
         ));
         usort($plans, static fn ($a, $b) => [$a['sort_order'], $a['price_cents'], $a['id']] <=> [$b['sort_order'], $b['price_cents'], $b['id']]);
 
@@ -126,6 +132,8 @@ function sdPricingDecorate(array $plan, bool $featured): array
     $plan['price_amount'] = number_format($cents / 100, 2, '.', '');
     $plan['features']     = [];
     $plan['cells']        = [];
+    $plan['tagline']      = sdNewPricingTagline($plan);   // phase 7: no network taglines once networks are retired
+    $live                 = sdNewPricingLive();
     // 0038: brokers who can't receive pushes get no push lines (Free shows "commission-based" once instead).
     $receives = $plan['audience'] !== 'broker' || (sdPlanLimit($plan, 'max_pushed_cars') ?? 1) !== 0;
     foreach (SD_LIMIT_KEYS as $key => $meta) {
@@ -134,7 +142,9 @@ function sdPricingDecorate(array $plan, bool $featured): array
         }
         $value = sdPlanLimit($plan, $key);
         $quiet = (!$receives && in_array($key, ['max_push_dealers', 'push_control'], true))
-              || ($key === 'can_push' && $value === 0);
+              || ($key === 'can_push' && $value === 0)
+              // phase 7: a plan without included credit or a top-up fee (Free) can't place paid listings at all
+              || ($live && in_array($key, ['included_credits', 'topup_fee_pct'], true) && $value === 0);
         if (!$quiet) {
             $plan['features'][] = sdPricingFeature($key, $value);
         }
@@ -175,6 +185,9 @@ function sdPricingFeature(string $key, ?int $value): array
 {
     $on = $value === null || $value > 0;
     $n  = $value === null ? '' : number_format($value, 0, '.', ' ');
+    if (sdNewPricingLive() && ($live = sdPricingFeatureNew($key, $value, $on, $n)) !== null) {
+        return $live;   // phase 7: the new pricing's wording
+    }
     [$text, $icon] = match ($key) {
         'max_desk_cars'       => [$value === null ? 'Unlimited cars on your desk' : 'Up to ' . $n . ' cars on your desk', 'fa-car'],
         'max_networks'        => [$value === null ? 'Join unlimited dealer networks'
@@ -210,6 +223,37 @@ function sdPricingFeature(string $key, ?int $value): array
         $icon = 'fa-user-check';
     }
     return ['text' => $text, 'on' => $on, 'icon' => $icon, 'key' => $key];
+}
+
+/**
+ * Phase 7: a feature line in the new pricing's words (broker tiers; dealer plans with sales execs and listing credit),
+ * or null to use today's wording.
+ *
+ * @return array{text: string, on: bool, icon: string, key: string}|null
+ */
+function sdPricingFeatureNew(string $key, ?int $value, bool $on, string $n): ?array
+{
+    require_once __DIR__ . '/pushes.php';   // SD_PUSH_MAX_PRICE_NEW (Gold's most, R5)
+    $price = sdPriceText(SD_PUSH_FEE_CENTS);
+    $max   = sdPriceText(SD_PUSH_MAX_PRICE_NEW);
+    $line  = match ($key) {
+        'max_desk_cars'   => [$value === null ? 'Commission on any number of cars you choose' : 'Commission on up to ' . $n . ' cars you choose', 'fa-car', true],
+        'max_pushed_cars' => $value === 0
+                             ? ['Commission-based: earn when a car on your desk sells', 'fa-bullhorn', true]
+                             : [$value === null ? 'Dealers pay to list any number of cars on your desk' : 'Dealers pay to list up to ' . $n . ' cars on your desk', 'fa-bullhorn', true],
+        'push_control'    => $on
+                             ? ['Set your own price (' . $price . ' to ' . $max . '), accept each listing, listed first', 'fa-sliders', true]
+                             : [$price . ' a car per 30 days: paid listings go straight on your desk', 'fa-sliders', true],
+        'max_execs'       => [$value === null ? 'Unlimited sales execs' : ($value === 1 ? '1 sales exec' : 'Up to ' . $n . ' sales execs'), 'fa-user-tie', true],
+        'included_credits'=> [$n . ' listing credits included every month', 'fa-wallet', true],
+        'topup_fee_pct'   => ['Top up listing credit any time (' . $n . '% fee)', 'fa-coins', true],
+        'can_push'        => [$on ? 'Place paid listings on the desks you choose' : 'No paid listings', 'fa-paper-plane', $on],
+        default           => null,
+    };
+    if ($line === null) {
+        return null;
+    }
+    return ['text' => $line[0], 'on' => $line[2], 'icon' => $line[1], 'key' => $key];
 }
 
 /**
@@ -250,6 +294,16 @@ function sdPricingCta(array $plan, string $role, array $cat): array
     $page     = sdBillingPlanPage($audience);
     $mine     = ($audience === 'broker' && $role === 'broker')
              || ($audience === 'organization' && $role === 'dealer');
+
+    // Phase 7: broker tiers are free and earned, never bought: everyone starts on Bronze and moves up on results.
+    if (!empty($cat['new_pricing']) && sdIsTierPlan((string) $plan['code'])) {
+        if ($mine) {
+            return ['href' => '/app/broker/reach', 'label' => 'See your tier', 'note' => '', 'mailto' => false];
+        }
+        $first = $plan['code'] === 'broker_bronze';
+        return ['href' => '/auth/register', 'label' => $role === '' ? 'Join free' : 'Get started',
+                'note' => $first ? 'No card needed.' : 'Every desk starts on Bronze and moves up when it qualifies.', 'mailto' => false];
+    }
 
     if ($plan['is_invoiced']) {
         if ($mine) {
@@ -325,48 +379,4 @@ function sdPricingPushFacts(array $cat): array
 function sdPricingCents(int $cents): string
 {
     return $cents < 100 ? $cents . 'c' : sdPriceText($cents);
-}
-
-/**
- * schema.org Offers for /pricing (one Service per audience).
- *
- * @return array<int, array>
- */
-function sdPricingSchema(array $cat, string $baseUrl): array
-{
-    $services = [];
-    foreach (SD_PRICING_AUDIENCES as $audience => $meta) {
-        $plans = $cat['audiences'][$audience]['plans'] ?? [];
-        if (!$plans) {
-            continue;
-        }
-        $offers = [];
-        foreach ($plans as $p) {
-            $offers[] = [
-                '@type'              => 'Offer',
-                'name'               => $p['name'],
-                'description'        => (string) ($p['tagline'] ?? ''),
-                'price'              => $p['price_amount'],
-                'priceCurrency'      => 'ZAR',
-                'url'                => $baseUrl . '/pricing#' . $meta['anchor'],
-                'priceSpecification' => [
-                    '@type'                 => 'UnitPriceSpecification',
-                    'price'                 => $p['price_amount'],
-                    'priceCurrency'         => 'ZAR',
-                    'unitCode'              => $p['billing_interval'] === 'year' ? 'ANN' : 'MON',
-                    'valueAddedTaxIncluded' => false,
-                ],
-            ];
-        }
-        $services[] = [
-            '@context'   => 'https://schema.org',
-            '@type'      => 'Service',
-            'name'       => 'SalesDesk for ' . strtolower($meta['label']),
-            'serviceType'=> 'Car sales platform',
-            'areaServed' => ['@type' => 'Country', 'name' => 'South Africa'],
-            'provider'   => ['@type' => 'Organization', 'name' => 'SalesDesk', 'url' => $baseUrl . '/'],
-            'offers'     => $offers,
-        ];
-    }
-    return $services;
 }

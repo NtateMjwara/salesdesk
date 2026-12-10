@@ -15,6 +15,7 @@ require_once '../../includes/vip_network.php';   // 4a: network-only badge
 require_once '../../includes/csrf.php';
 require_once '../../includes/ui.php';   // UX phase 2: shared components
 require_once '../../includes/inventory_list.php';   // pages of 48 cars, one menu form (Dec 2026 audit)
+require_once '../../includes/lead_outcomes.php';    // 0057 audit: "Who bought it?" when a car with open leads sells
 
 applyCachePolicy('auth');
 require_once __DIR__ . '/../../includes/dealer_context.php';
@@ -39,6 +40,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
     $carId  = (int) ($_POST['car_id'] ?? 0);
 
+    // A2 (Sfiso, 7 Dec 2026): the dealership said who bought a car that had open leads.
+    if ($action === 'sold_outcome' && $carId > 0) {
+        [$ok, $msg] = sdSaleRecordOutcome($carId, $dealerId, max(0, (int) ($_POST['lead_id'] ?? 0)), (string) $dealer['company_name']);
+        $_SESSION[$ok ? 'flash_ok' : 'flash_error'] = $msg;
+        redirect($ok ? '/app/dealer/inventory' : '/app/dealer/inventory?sold=' . $carId);
+    }
+
     // Verify car belongs to this dealer.
     if ($carId > 0) {
         $carCheck = $pdo->prepare("SELECT id, status FROM cars WHERE id = ? AND dealer_id = ?");
@@ -55,13 +63,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $_SESSION['flash_error'] = 'SalesDesk has put this listing on hold: “' . $hold . '”. Contact SalesDesk to release it.';
             }
             if ($action === 'sold'   && in_array($carRow['status'], ['active','paused'], true)) {
-                $newStatus = 'sold';
+                // A2: a car with open leads asks who bought it first. Without leads it's sold straight away (A1).
+                if (sdSaleOpenLeads($carId, $dealerId)) {
+                    redirect('/app/dealer/inventory?sold=' . $carId);
+                }
+                sdSaleCarSold($carId, $dealerId, null);
+                $_SESSION['flash_ok'] = 'Marked as sold. The car has come off SalesDesk and your Cars list.';
             }
 
             if ($newStatus) {
                 $pdo->prepare("
                     UPDATE cars
-                    SET status = ?, sold_at = " . ($newStatus === 'sold' ? 'NOW()' : 'sold_at') . ", updated_at = NOW()
+                    SET status = ?, sold_at = " . ($newStatus === 'sold' ? 'NOW()' : 'sold_at') . (sdSchemaHas('cars', 'exec_paused_at') ? ', exec_paused_at = NULL' : '') . ", updated_at = NOW()
                     WHERE id = ?
                 ")->execute([$newStatus, $carId]);   // sold_at decided in PHP: avoids collation error 1267
 
@@ -163,6 +176,55 @@ if ($totalCars === 0) {
 
 $pageTitle  = 'Cars';
 $pageStyles = ['/assets/css/cars.css'];
+
+// ── A2: "Who bought it?" for a car with open leads that's being marked sold ──
+$soldCar = null;
+if ($ws['can_write'] && ($soldId = (int) ($_GET['sold'] ?? 0)) > 0) {
+    $sc = $pdo->prepare("SELECT id, year, make, model, price FROM cars WHERE id = ? AND dealer_id = ? AND status IN ('active', 'paused')");
+    $sc->execute([$soldId, $dealerId]);
+    $soldCar   = $sc->fetch() ?: null;
+    $soldLeads = $soldCar ? sdSaleOpenLeads($soldId, $dealerId) : [];
+    if ($soldCar && !$soldLeads) {
+        $soldCar = null;   // its leads were sorted out meanwhile: the normal menu's "Mark as sold" does the rest
+    }
+}
+if ($soldCar) {
+    $stageNames = ['new' => 'New', 'contacted' => 'Contacted', 'test_drive' => 'Test drive', 'negotiation' => 'Negotiating'];
+    $pageTitle  = 'Who bought it? · Cars';
+    $pageStyles[] = '/assets/css/crm.css';
+    ob_start();
+    ?>
+<?= sdUiPageHeader('Who *bought it*?', trim("{$soldCar['year']} {$soldCar['make']} {$soldCar['model']}") . ' · R ' . number_format((float) $soldCar['price'], 0, '.', ' '), '', '/app/dealer/inventory', 'Cars') ?>
+<form method="POST" action="/app/dealer/inventory" class="ui-card sold-who">
+  <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf) ?>">
+  <input type="hidden" name="action" value="sold_outcome">
+  <input type="hidden" name="car_id" value="<?= (int) $soldCar['id'] ?>">
+  <fieldset class="lead-stages">
+    <legend class="sold-who__legend">This car has <?= count($soldLeads) ?> open lead<?= count($soldLeads) === 1 ? '' : 's' ?>. Choose the buyer who bought it, so the
+      right broker is paid and the others are told it has sold.</legend>
+    <?php foreach ($soldLeads as $i => $sl): ?>
+    <label class="lead-stage">
+      <input type="radio" name="lead_id" value="<?= (int) $sl['id'] ?>" required<?= $i === 0 ? ' checked' : '' ?>>
+      <span class="lead-stage__label"><?= htmlspecialchars($sl['buyer_name'] ?? 'Buyer details removed') ?>
+        <span class="lead-opt"><?= $stageNames[$sl['status']] ?? $sl['status'] ?> · <?= htmlspecialchars($sl['desk_name'] ?? 'No broker') ?> · enquired <?= date('d M', strtotime((string) $sl['created_at'])) ?></span></span>
+    </label>
+    <?php endforeach; ?>
+    <label class="lead-stage">
+      <input type="radio" name="lead_id" value="0" required>
+      <span class="lead-stage__label">Someone else <span class="lead-opt">These leads end as “the car was sold to another buyer”, and their brokers are told.</span></span>
+    </label>
+  </fieldset>
+  <p class="ui-field__help">Choosing a buyer closes their deal: it raises the commission invoice, exactly as closing it on Leads does.</p>
+  <div class="lead-modal__actions">
+    <?= sdUiButton('Cancel', '/app/dealer/inventory', 'secondary') ?>
+    <?= sdUiButton('Mark as sold', null, 'primary', 'fa-solid fa-check', ['type' => 'submit']) ?>
+  </div>
+</form>
+<?php
+    $pageContent = ob_get_clean();
+    require_once '../../views/layout-app.php';
+    exit;
+}
 
 ob_start();
 ?>

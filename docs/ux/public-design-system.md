@@ -5,6 +5,17 @@ These rules govern every public page (everything on `views/layout-public.php`). 
 system (`docs/ux/brief.md`, `/app/admin/ui-kit`); both share the tokens in `assets/css/global.css`.
 Where this file and older notes disagree, this file wins. Branch `claude/public-refine`.
 
+## 0. Colour: charcoal and pure white (Sfiso, 8 Dec 2026)
+- The public site is **charcoal and pure white**. `body.sd-public` (public and auth layouts) overrides the shared
+  tokens in `public-shell.css` §1: `--ink` is charcoal `#222222` (`--ink-2` `#2b2b2b`, `--ink-3` `#383838`), `--on-ink`
+  is pure white, text and greys are neutral (no blue tint), and the page background is `#ffffff`. The portal keeps
+  `global.css`'s navy values.
+- **Blue buttons stay blue** (`--p*`), orange stays the accent. The phone menu's "Browse all cars" button is charcoal.
+- **Every colour gradient is `linear-gradient(180deg, …)`**: no radial glows, no angled washes. The hero, the /desks/
+  hero, dark promo cards and CTA bands are charcoal top to bottom; the footer is flat charcoal. Left as they are:
+  the range sliders' fill and the car page's price scale (they show a value left to right) and the loading shimmer.
+- Overlays and scrims use `rgba(20, 20, 20, …)`, not the old navy.
+
 ## 1. One header, everywhere
 - Every public page uses the same header: the one on the homepage, Cars for sale and car pages
   (Buy a car · Finance & tools · For brokers & dealers · search · saved cars · Sign in · account menu).
@@ -44,15 +55,41 @@ condition, price, make, body type tiles, year, mileage, fuel, transmission, driv
   `browse.css`, the hero card's layout in `hero-search.css`.
 - Fields are 44 px tall (tap target) and use 16 px text on touch screens (no iOS zoom).
 
-## 3b. The homepage hero (Sfiso, 1 Dec 2026)
-- The whole hero (copy and search card) fits on the first screen: content starts at the top, about 10px under the
-  header (`clamp(8px, .8vw, 14px)`), not vertically centred; the search card has no title.
-- The hero never changes height on desktop. Scrolling inside the card switches on **only while "More filters" is
-  open** (`.is-more-open`, set by `home.js`): the fields (all but the keyword) keep their closed height
-  (`--hs-lock`) and scroll inside the card, with soft shadows at the edges while there's more to see; at the top
-  or bottom the scroll passes on to the page. Closed, scrolling over the card scrolls the page. The button and
-  Clear stay in place. On phones (stacked hero) the card simply grows: no scrolling box inside the page.
-- The keyword field stays above the scrolling area so its suggestions list isn't cut off.
+## 3b. The homepage hero (Sfiso, 8 Dec 2026: compact, after the Cars.co.za layout)
+Replaces the 1 Dec 2026 hero (copy on the left, a fixed-height card with inner scrolling on the right).
+- **One group:** the heading "New & used cars for sale" (`calc(var(--fs-4xl) * .56)`, 30% smaller than before,
+  same weight and white/orange), then the tagline "You can always find something." (`--fs-lg`, `--on-ink-2`;
+  `--fs-md` on phones; 6px under the heading) sit just above the search card, left-aligned with it (16px from the
+  tagline, 14px on phones). On desktop the
+  group is on the right, up to 144px (1.5in) in from the content's right edge: `margin-inline-end:
+  clamp(0px, (100vw - 1000px) * .4, 144px)`, so it shrinks on smaller laptops. The card stays 480px wide.
+- **Desktop photo** (Sfiso, 8 Dec 2026, screens wider than 1000px only): `assets/img/hero-desktop-rocket.webp`
+  (a boy painting a cardboard rocket at sunset) covers the hero, `center 18% / cover`, so the boy and the rocket
+  fill the left and the heading and card sit over the dark sky on the right. Charcoal shows until it loads; it's
+  preloaded from `index.php` for the same screens only. Tablets and phones keep the plain charcoal hero and never
+  download it. To change the photo, upload one under a new file name and change both the CSS and the preload.
+- No live-count pill, no dealership count, no POPIA line, no budget pills, no description.
+- **The card** (`views/partials/hero-search-widget.php`, `hero-search.css`): keyword, Min Price / Max Price,
+  Min Year / Max Year, Make / Province on two equal columns (no titles above them; placeholders "Min Price", "Max Price", "Make",
+  "Province", "Min Year", "Max Year"; screen readers still get each field's name), then "More filters" on the left and Clear on the right
+  of one row, then the orange button. No Condition control, no "Verified dealers only". All fields 44px.
+- **Spacing** (Sfiso, 8 Dec 2026): hero 36px above and below; card padding 24px; 16px between field rows, 12px
+  between the two fields of a pair; 12px from the fields to the "More filters" row and from it to the button.
+  Phones: hero 24px / 28px, card 20px, rows 14px, pairs 10px.
+- **Height follows the content:** no fixed or locked height, no scrolling inside the card. Opening "More filters"
+  makes the card and the hero taller.
+- **Tablets and phones (≤1000px):** the group is centred and takes the available width (at most 640px on tablets,
+  full width on phones); the heading stays left-aligned with the card.
+- **"More filters" opens the Filters screen** (`.hs__sheet`, a `<dialog>` opened with `showModal()` by `home.js`),
+  on every screen size: **full screen on phones** (fixed, `inset: 0`, `100dvh`, safe areas padded) and **a 520px
+  panel from the right on tablets and desktop**, over the dimmed page. It holds every filter: the card's fields
+  first, then (under a line) body type, mileage, fuel and transmission. A "Filters" header with X and the search
+  button at the bottom stay put; only the fields between them scroll, with roomy spacing (24-28px around, 28px
+  between groups). The page behind is locked. X, Escape or a click beside the panel closes it without searching
+  and puts the page back where it was; the button searches. The fields are the card's own, moved in while it's open
+  and back on close (values kept), so nothing is duplicated. Without JavaScript, "More filters" opens inside the card.
+- The fields are still the shared ones (`views/partials/filter-fields.php`): the hero passes `bare` (no titles) and
+  its own first-option text (`empty`, `empty_min`, `empty_max`). /cars-for-sale/ and desk sidebars are unchanged.
 
 ## 4. Components (use these, don't make new ones)
 - Buttons: `.pub-btn` + `-primary` (blue) / `-accent` (orange, ink text) / `-ghost` / `-soft` / `-dark` /
@@ -115,6 +152,13 @@ Every control is at least 44px to a finger. On touch screens (`@media (pointer: 
 chips, the finance calculator's chips, tabs, toggles and sliders, and the how-it-works calculator grow to 44px;
 desktop looks the same. Where growing would change the look, an invisible ring takes the tap: the save heart on car
 cards (38px drawn, 44px to tap), the desk storefront's network tags. The show-password eye is a 44px button.
+
+## 5c. Site name in Google (8 Dec 2026)
+Google showed "salesdesk.co.za" above our results instead of the name. Sfiso wants **"Salesdesk"** there (one capital,
+8 Dec 2026). Every public page names the site that way: the `WebSite` JSON-LD (`@id` `/#website`, `url` from `SITE_URL`,
+never the request's own host or scheme, alternate names "SalesDesk", "Sales Desk" and "Salesdesk South Africa"),
+`og:site_name` and `application-name`. The brand in page text, titles and the Organization schema stays "SalesDesk".
+Google picks it up on its next crawl of the homepage (Search Console → URL inspection → Request indexing speeds that up).
 
 ## 6. Accessibility (WCAG 2.1 AA)
 - Text contrast at least 4.5:1. `--faint` is now `#5f6e85` (was `#7d8ba1`, 3.4:1); WhatsApp buttons are

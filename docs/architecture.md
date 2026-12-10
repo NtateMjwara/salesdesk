@@ -23,7 +23,7 @@ Route shapes:
 /cars-for-sale/{desk-slug}/{car-slug}/  desk-attributed car detail (?ref= kept)
 /desks/  /desks/{org-slug}/  /desks/independent/   directory + business hubs
 /{desk-slug}/                           broker storefront (catch-all, last)
-/pricing                                dynamic pricing page
+/pricing                                retired 9 Dec 2026: redirects to /how-it-works/brokers or /dealers
 /sitemap.xml, /sitemap-*.xml            sitemap/*.php
 ```
 
@@ -114,7 +114,7 @@ widening the page.
 | `imports.php` | Which importers exist and who may use them: `SD_IMPORTERS`, brand importers per dealership (0029), exec access |
 | `westvaal.php` | Westvaal Motor Group: the nightly stock copy (0030), the branch list, the nightly refresh job |
 | `motus_select.php` | Motus Select: the nightly copy from Motus Select's vehicle sitemap and car pages (0049), the photo-token swap, linking old Motus dealerships by name, the nightly refresh job; `motus_select_dealerships.php` adds them as dealerships. `motus_weekly.php` is the old weekly showroom refresh, used only before 0049 |
-| `nmi.php` | NMI: the nightly copy from MyWheels (used) and NMI's brand sites (new), read from WordPress's public feeds and the car pages (0051), the nightly refresh job; `nmi_dealerships.php` adds them as dealerships |
+| `nmi.php` | NMI: the nightly copy from MyWheels (used) and NMI's brand sites (new), read from WordPress's public feeds and the car pages (0058), the nightly refresh job; `nmi_dealerships.php` adds them as dealerships |
 | `cmh.php` | CMH Group: the nightly copy from WordPress's and WooCommerce's public feeds and the car pages (0050), the dealer list's addresses, the nightly refresh job; `cmh_dealerships.php` adds them as dealerships |
 | `ntt.php` | NTT Motor Group: the nightly copy from WordPress's public feed and NTT's car pages (0048), dealership addresses, the nightly refresh job; `ntt_dealerships.php` adds them as dealerships |
 | `cfao.php` | CFAO Mobility: the nightly copy read from CFAO's vehicle sitemaps and car pages (0047), the branch list, the nightly refresh job; `cfao_dealerships.php` adds them as dealerships (always offline) |
@@ -234,7 +234,7 @@ its two commissions. A car counts as gone after two complete car-list reads with
 
 `cron/nmi-nightly.php` (daily 20:50): `sdNmiNightlyRun()` in `includes/nmi.php`. It reads the car lists of MyWheels
 (NMI's used cars) and NMI's brand sites (new cars) from WordPress's public feeds, then the car pages never read and those
-not read for 3 days, into `nmi_stock` and `nmi_dealers` (0051; logged in `nmi_crawls`; each car page names its selling
+not read for 3 days, into `nmi_stock` and `nmi_dealers` (0058; logged in `nmi_crawls`; each car page names its selling
 dealership), then re-imports every dealership with NMI switched on from its NMI dealership (`nmi_dealer_branches`) and its
 two commissions. A car counts as gone after two complete reads of its site's list without it.
 

@@ -194,7 +194,7 @@
   place-items: center;
   font: 600 var(--fs-lg)/1 var(--font-d);
   color: #fff;
-  background: rgba(10, 22, 40, .5);
+  background: rgba(20, 20, 20, .5);
 }
 
 .cd-gallery__all {
@@ -212,7 +212,7 @@
   padding: 6px 10px;
   font: 600 var(--fs-xs)/1 var(--sans);
   color: #fff;
-  background: rgba(10, 22, 40, .6);
+  background: rgba(20, 20, 20, .6);
   border-radius: var(--r-full);
   pointer-events: none;
 }
@@ -300,7 +300,7 @@
   padding: 8px 0;
   overflow-x: auto;
   scrollbar-width: none;
-  background: rgba(244, 246, 250, .92);
+  background: rgba(255, 255, 255, .92);   /* the white page, see-through (charcoal & white, Dec 2026) */
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
 }
@@ -593,7 +593,7 @@
   flex-shrink: 0;
   font: 700 var(--fs-lg)/1 var(--font-d);
   color: #fff;
-  background: linear-gradient(135deg, var(--p-bright), var(--p-dark));
+  background: linear-gradient(180deg, var(--p-bright), var(--p-dark));
   border-radius: 50%;
   overflow: hidden;
 }
@@ -782,6 +782,28 @@
 @keyframes cd-pop { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
 
 .cd-success__title { font: 700 var(--fs-xl)/1.2 var(--font-d); color: var(--text); }
+
+/* New pricing phase 4 (0054): confirm the buyer's email with the code from the email. */
+.cd-confirm {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  margin: 8px 0 4px;
+  padding: 14px 0 0;
+  text-align: left;
+  border-top: 1px solid var(--border);
+}
+
+.cd-confirm__text { margin: 0; font-size: var(--fs-sm); color: var(--muted); }
+.cd-confirm__text strong { color: var(--text); }
+.cd-confirm__form { display: grid; gap: 6px; }
+.cd-confirm__row { display: flex; gap: 8px; }
+.cd-confirm__input { flex: 1; min-width: 0; letter-spacing: .2em; font-variant-numeric: tabular-nums; }
+.cd-confirm__msg { margin: 0; font-size: var(--fs-sm); }
+.cd-confirm__msg:empty { display: none; }
+.cd-confirm__msg.is-ok { color: var(--green); font-weight: 600; }
+.cd-confirm__msg.is-error { color: var(--red); }
+.cd-confirm__resend { justify-self: start; }
 
 .cd-trust {
   display: grid;

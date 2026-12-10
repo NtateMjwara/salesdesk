@@ -1,6 +1,6 @@
 <?php
 /**
- * SalesDesk — NMI stock  (0051, brand importer "nmi")
+ * SalesDesk — NMI stock  (0058, brand importer "nmi")
  *
  * NMI (NMI Durban South Motors, nmi.co.za) lists its used cars on MyWheels (mywheels.co.za) and runs its brand
  * dealership websites (audicity.co.za, nmitoyota.co.za, baronsvw.co.za, …) on the same WordPress system, which has a
@@ -20,7 +20,7 @@
  * The dealership comes from each car page (there's no dealership in the feeds). Photos are NMI's own
  * (content.nmi.co.za, filed by VIN). Mercedes-Benz dealerships' new cars are on Mercedes-Benz's national site, not
  * NMI's, so only their used cars (on MyWheels) come in. Never stored: the dealerships' phone numbers and email
- * addresses. A car is gone after two complete reads of its site's list without it. Guard: sdNmiReady() (0051).
+ * addresses. A car is gone after two complete reads of its site's list without it. Guard: sdNmiReady() (0058).
  */
 
 declare(strict_types=1);
@@ -56,7 +56,7 @@ const SD_NMI_GONE_AFTER   = 2;
 const SD_NMI_FRESH_HOURS  = 72;
 const SD_NMI_REF_PREFIX   = 'nmi:';      // vehicle_imports.source_ref = 'nmi:<nmi dealer id>'
 
-/** The 0051 tables and the two commission columns exist. */
+/** The 0058 tables and the two commission columns exist. */
 function sdNmiReady(): bool
 {
     static $ready = null;
@@ -649,7 +649,7 @@ function sdNmiRefreshTargets(): array
 function sdNmiNightlyRun(string $operator = 'cron', ?int $budgetSeconds = null): array
 {
     if (!sdNmiReady()) {
-        return ['NMI stock isn’t installed yet: run 0051 in Admin → Database updates. Nothing to do.'];
+        return ['NMI stock isn’t installed yet: run 0058 in Admin → Database updates. Nothing to do.'];
     }
     require_once __DIR__ . '/importers/NmiImporter.php';
     $commandLine = function_exists('sdCronIsCommandLine') ? sdCronIsCommandLine() : PHP_SAPI === 'cli';

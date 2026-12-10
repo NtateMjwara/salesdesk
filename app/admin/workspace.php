@@ -8,6 +8,8 @@
  *   POST enter     open one: stores the dealership in the session and
  *                  sends the admin to the normal dealer portal
  *   POST exit      leave the workspace, back to the admin area
+ *   GET ?open=ID&next=/app/dealer/…   (0057 audit, D1) a notification or email about one dealership's lead: one
+ *                  button opens that dealership and goes straight to the page (already open: straight there)
  *
  * Access is re-checked on every dealer-portal request by
  * requireDealerWorkspace() (includes/dealer_context.php) — this page
@@ -52,7 +54,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'delegate' => 'The principal has let SalesDesk help run ' . $ctx['company_name'] . ' — they see every change.',
             default    => 'You’re viewing ' . $ctx['company_name'] . ' (read-only).',
         };
-        redirect('/app/dealer/dashboard.php');
+        redirect(sdWorkspaceNext((string) ($_POST['next'] ?? '')) ?? '/app/dealer/dashboard.php');
     }
 
     if ($action === 'exit') {
@@ -70,6 +72,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $choices = sdWorkspaceChoices($adminId);
 $current = (int) ($_SESSION[SD_WORKSPACE_SESSION_KEY] ?? 0);
 
+// D1: a link to one dealership's page (a lead, Team…). Already open: go straight there.
+$openId   = (int) ($_GET['open'] ?? 0);
+$openNext = sdWorkspaceNext((string) ($_GET['next'] ?? '')) ?? '/app/dealer/dashboard';
+$openOne  = null;
+foreach ($choices as $c) {
+    if ((int) $c['id'] === $openId) {
+        $openOne = $c;
+    }
+}
+if ($openOne && $current === $openId) {
+    redirect($openNext);
+}
+
 ob_start();
 ?>
 <div class="adm-detail-head">
@@ -82,6 +97,21 @@ ob_start();
   <strong>Operate</strong> lets you make changes; <strong>View</strong> is read-only. Dealerships with their own
   principal are always view-only for SalesDesk staff. Everything you do is recorded against your name.
 </p>
+
+<?php if ($openOne): ?>
+<div class="ui-card adm-gap">
+  <p>This is at <strong><?= htmlspecialchars($openOne['company_name']) ?></strong>. Open its workspace to see it.</p>
+  <form method="POST" class="adm-inline">
+    <?= csrf_hidden_field() ?>
+    <input type="hidden" name="action" value="enter">
+    <input type="hidden" name="dealer_id" value="<?= (int) $openOne['id'] ?>">
+    <input type="hidden" name="next" value="<?= htmlspecialchars($openNext) ?>">
+    <button class="ui-btn ui-btn--primary" type="submit">Open <?= htmlspecialchars($openOne['company_name']) ?> <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
+  </form>
+</div>
+<?php elseif ($openId): ?>
+<p class="ui-field__error adm-gap">You don’t manage that dealership, so you can’t open it.</p>
+<?php endif; ?>
 
 <?php if (!$choices): ?>
 <?= sdUiEmpty('You don’t manage any dealerships yet.', '', [], 'fa-solid fa-circle-check', 'first-use') ?>

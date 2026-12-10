@@ -286,9 +286,6 @@ try {
 } catch (Throwable) { $yearRange = []; }
 $yearFloor   = (int) ($yearRange['min_year'] ?? (int) date('Y') - 10);
 $yearCeiling = (int) ($yearRange['max_year'] ?? (int) date('Y'));
-try {
-    $verifiedDealers = (int) sdCache('home_verified_dealers', 120, static fn() => (int) $pdo->query("SELECT COUNT(*) FROM dealers WHERE is_active = 1 AND verification_status = 'verified'")->fetchColumn());
-} catch (Throwable) { $verifiedDealers = 0; }
 
 // ── Live: Saved Searches ────────────────────────────────────────
 try {
@@ -354,7 +351,9 @@ $includeHowItWorksCss = false;
 $assetVersion = $assetVersion ?? date('Ymd');
 require_once __DIR__ . '/includes/assets.php';   // CACHE-2: content-hash URLs, never a date
 // The homepage's own stylesheets as one file (sdCssBundle(), Dec 2026 audit); finance-estimator.css: phase 6, out of public.css
-$extraCss     = sdCssBundle('home', ['/assets/css/hero-search.css', '/assets/css/finance-estimator.css', '/assets/css/home.css']) . "\n";
+$extraCss     = sdCssBundle('home', ['/assets/css/hero-search.css', '/assets/css/finance-estimator.css', '/assets/css/home.css']) . "\n"
+              // Desktop hero photo (home.css §1): fetched early, and only on screens that show it
+              . '<link rel="preload" as="image" type="image/webp" href="/assets/img/hero-desktop-rocket.webp" media="(min-width: 1001px)" fetchpriority="high">' . "\n";
 $extraJs      = ['/assets/js/home.js'];
 
 ob_start();
@@ -367,40 +366,18 @@ ob_start();
   <div class="home-hero__glow" aria-hidden="true"></div>
   <div class="sd-container home-hero__inner">
 
-    <div class="home-hero__copy pub-anim">
-      <span class="home-hero__live">
-        <span class="home-hero__pulse" aria-hidden="true"></span>
-        <?= $totalCars > 0 ? $fmtTotal . ' cars live right now' : 'Live listings' ?>
-      </span>
-
+    <?php /* v6 (Sfiso, 8 Dec 2026): compact hero. The heading and the search card are one group; the left of the
+            hero is left empty on purpose (room for a future visual). No live count, trust line, budget pills or
+            description. Layout: home.css §1. */ ?>
+    <div class="home-hero__group pub-anim">
       <h1 class="home-hero__title" id="homeHeroTitle">
         New &amp; used cars <span class="home-hero__accent">for&nbsp;sale</span>
       </h1>
+      <p class="home-hero__tag">You can always find something.</p>
 
-      <p class="home-hero__sub">
-        SalesDesk is a premium automotive community where car buyers discover,
-        connect with, and shop the best car brands in South Africa.
-      </p>
-
-      <div class="home-hero__popular">
-        <span class="home-hero__popular-label">Budget:</span>
-        <?php foreach ([100000, 200000, 300000, 400000] as $budget): /* Sfiso, 2 Dec 2026: budgets up to … */ ?>
-        <a class="pub-chip pub-chip--on-ink" href="/cars-for-sale/?price_max=<?= $budget ?>" aria-label="Cars up to <?= htmlspecialchars(sdRand($budget)) ?>"><?= htmlspecialchars(sdRand($budget)) ?></a>
-        <?php endforeach; ?>
+      <div class="home-hero__search">
+        <?php include __DIR__ . '/views/partials/hero-search-widget.php'; ?>
       </div>
-
-      <ul class="home-hero__trust">
-        <li><i class="fa-solid fa-circle-check" aria-hidden="true"></i>
-          <span><strong><?= $verifiedDealers > 0 ? number_format($verifiedDealers, 0, '.', ' ') . ' verified' : 'Verified' ?></strong> dealerships</span></li>
-        <li><i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
-          <span><strong>POPIA</strong> compliant enquiries</span></li>
-        <!--<li><i class="fa-solid fa-hand-holding-dollar" aria-hidden="true"></i>
-          <span><strong>No fees</strong> for buyers</span></li>-->
-      </ul>
-    </div>
-
-    <div class="home-hero__search pub-anim pub-d2">
-      <?php include __DIR__ . '/views/partials/hero-search-widget.php'; ?>
     </div>
 
   </div>

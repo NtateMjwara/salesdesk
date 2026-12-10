@@ -5,6 +5,10 @@
  * Brokers' social accounts waiting for a check, oldest first: new ones, changed ones, and ones due for their 90-day
  * check. Open the profile, compare the follower count, then verify (with the count you saw) or say why it's not
  * accepted. Every decision is audited and the broker is notified.
+ *
+ * Phase 9 of the new pricing (0056): brokers can sign in to YouTube, TikTok, X, Facebook or Instagram instead, and the
+ * count is read from the platform with no check here. "Sign-in apps" shows which platforms have a SalesDesk app
+ * (includes/social.config.php) and the address to register with each.
  */
 require_once '../../includes/security.php';
 require_once '../../includes/session.php';
@@ -12,6 +16,7 @@ require_once '../../includes/database.php';
 require_once '../../includes/functions.php';
 require_once '../../includes/csrf.php';
 require_once '../../includes/reach.php';
+require_once '../../includes/social_signin.php';
 require_once '../../includes/ui.php';
 
 applyCachePolicy('auth');
@@ -35,6 +40,7 @@ $total   = $ready ? sdReachPendingCount() : 0;
 $badges  = $ready ? Database::getInstance()->query("SELECT level, COUNT(*) FROM broker_reach WHERE level <> 'none' GROUP BY level")->fetchAll(PDO::FETCH_KEY_PAIR) : [];
 $csrf    = generateCSRFToken();
 $fmt     = static fn(int $n): string => number_format($n, 0, '.', ' ');
+$social  = $ready && sdSocialReady();
 
 ob_start();
 ?>
@@ -65,6 +71,7 @@ ob_start();
     <?php if ($a['followers_verified'] !== null): ?><span>Last checked <strong><?= $fmt((int) $a['followers_verified']) ?></strong><?= $a['verified_at'] ? ' on ' . date('j M Y', strtotime((string) $a['verified_at'])) : '' ?></span><?php endif; ?>
     <span>Sent <?= htmlspecialchars(date('j M, H:i', strtotime((string) $a['submitted_at']))) ?></span>
     <?php if ($a['review_note']): ?><span><?= htmlspecialchars((string) $a['review_note']) ?></span><?php endif; ?>
+    <?php if (($a['verify_method'] ?? 'admin') === 'signin'): ?><span>Signed in<?= $a['platform_handle'] ? ' as <strong>' . htmlspecialchars((string) $a['platform_handle']) . '</strong>' : '' ?>; the broker has been asked to sign in again</span><?php endif; ?>
     <?php if ($a['desk_slug']): ?><span>Desk: <a href="/<?= htmlspecialchars(rawurlencode((string) $a['desk_slug'])) ?>/" target="_blank" rel="noopener"><?= htmlspecialchars((string) ($a['desk_name'] ?: $a['desk_slug'])) ?></a></span><?php endif; ?>
   </div>
   <div class="reach-check__row">
@@ -83,6 +90,26 @@ ob_start();
 </section>
 <?php endforeach; endif; ?>
 <?php if ($total > count($pending)): ?><p class="reach-levels__note">Showing the oldest <?= count($pending) ?> of <?= $total ?>.</p><?php endif; ?>
+
+<?php if ($social):
+    $signedIn = (int) Database::getInstance()->query("SELECT COUNT(*) FROM broker_social_accounts WHERE verify_method = 'signin' AND status = 'verified'")->fetchColumn();
+    $rows = '';
+    foreach (SD_SOCIAL_PROVIDERS as $pf => $p) {
+        $on = sdSocialConfigured($pf);
+        $rows .= '<li><span><strong>' . htmlspecialchars($p['label']) . '</strong><span class="ui-field__help">' . htmlspecialchars($p['console']) . '</span></span>'
+            . sdUiPill($on ? 'on' : 'off', $on ? 'Brokers can sign in' : 'No app yet', $on ? 'green' : 'grey') . '</li>';
+    }
+    $rows .= '<li><span><strong>LinkedIn</strong><span class="ui-field__help">LinkedIn doesn’t share a person’s follower count with apps, so LinkedIn accounts are always checked here.</span></span>'
+        . sdUiPill('admin', 'Checked here', 'grey') . '</li>'; ?>
+<?= sdUiCard('Sign-in *apps*',
+    '<ul class="social-apps">' . $rows . '</ul>'
+    . '<p class="reach-levels__note">Register this address as the redirect (callback) address in every platform’s app:'
+    . '<span class="social-apps__uri">' . htmlspecialchars(sdSocialRedirectUri()) . '</span></p>'
+    . '<p class="reach-levels__note">Each app’s client id and secret go in includes/social.config.php on the server (copy includes/social.config.example.php). '
+    . 'A platform without an app shows no sign-in button; brokers add a link for a check here, as before. '
+    . $fmt($signedIn) . ' signed-in account' . ($signedIn === 1 ? '' : 's') . ' counting now.</p>',
+    'Brokers who sign in are counted straight from the platform, with no check here.', 'reach-note') ?>
+<?php endif; ?>
 
 <?php endif; ?>
 <?php

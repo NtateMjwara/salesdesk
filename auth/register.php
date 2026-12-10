@@ -87,11 +87,16 @@ if (!empty($_SESSION['user_id'])) {
 
         $hasExecRecord = $execRow && !empty($execRow['id']);
 
-        if ($hasExecRecord) {
+        // 0057 audit (C1): "Apply to a different dealership" (?reapply=1) re-opens the dealership step for an exec who
+        // was declined, left or was removed, or whose request is still waiting. The step's upsert moves the request.
+        $canReapply = ($_GET['reapply'] ?? '') === '1'
+            && in_array($execRow['verification_status'] ?? '', ['rejected', 'left', 'pending'], true);
+
+        if ($hasExecRecord && !$canReapply) {
             // Already has a sales_executives row — nothing to fix here.
             // Send them to the dashboard and let exec_guard handle the
             // pending / rejected / suspended states.
-            redirect('/app/exec/dashboard.php');
+            redirect('/app/exec/dashboard');
         }
 
         // No sales_executives row — bootstrap a relink wizard session

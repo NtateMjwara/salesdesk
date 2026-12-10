@@ -304,6 +304,42 @@ function getDealerContacts(int $dealerId): array
     ], $stmt->fetchAll());
 }
 
+/**
+ * 0057 audit, D4 (Sfiso, 7 Dec 2026): who hears about a dealership's leads. As getDealerContacts(); and on a
+ * dealership SalesDesk runs (no principal), whose unowned leads belong to SalesDesk and are worked by any admin who
+ * can run it, every superadmin hears too when none of its managing admins has Operate. So no lead goes unheard on a
+ * dealership nobody has been given. Team, billing and car notices keep getDealerContacts().
+ */
+function getLeadContacts(int $dealerId): array
+{
+    require_once __DIR__ . '/schema.php';
+    $contacts = getDealerContacts($dealerId);
+    $pdo = Database::getInstance();
+    $d   = $pdo->prepare("SELECT user_id FROM dealers WHERE id = ?");
+    $d->execute([$dealerId]);
+    $row = $d->fetch();
+    if (!$row || $row['user_id'] !== null || !sdSchemaHas('users', 'is_superadmin')) {
+        return $contacts;
+    }
+    if (sdSchemaHas('dealer_managers', 'access')) {
+        $op = $pdo->prepare("SELECT 1 FROM dealer_managers dm JOIN users u ON u.id = dm.admin_user_id AND u.status = 'active'
+                             WHERE dm.dealer_id = ? AND dm.access = 'operate' LIMIT 1");
+        $op->execute([$dealerId]);
+        if ($op->fetchColumn()) {
+            return $contacts;
+        }
+    }
+    $have = array_column($contacts, 'user_id');
+    $sa = $pdo->query("SELECT u.id AS user_id, u.email, p.first_name FROM users u LEFT JOIN profiles p ON p.user_id = u.id
+                       WHERE u.role = 'admin' AND u.status = 'active' AND u.is_superadmin = 1");
+    foreach ($sa->fetchAll() as $r) {
+        if (!in_array((int) $r['user_id'], $have, true)) {
+            $contacts[] = ['user_id' => (int) $r['user_id'], 'email' => (string) $r['email'], 'first_name' => $r['first_name'], 'is_admin' => true];
+        }
+    }
+    return $contacts;
+}
+
 function suspendDealer(int $dealerId, int $adminId): array
 {
     $pdo = Database::getInstance();
@@ -557,7 +593,7 @@ function applyCachePolicy(string $type): void
 
 function getPlatformConfig(string $key, string $default = ''): string
 {
-    static $cache = [];
+    $cache =& sdPlatformConfigCache();
 
     if (!isset($cache[$key])) {
         $pdo  = Database::getInstance();
@@ -573,6 +609,24 @@ function getPlatformConfig(string $key, string $default = ''): string
 function getPlatformConfigInt(string $key, int $default = 0): int
 {
     return (int) getPlatformConfig($key, (string) $default);
+}
+
+/** Per-request cache of getPlatformConfig(). */
+function &sdPlatformConfigCache(): array
+{
+    static $cache = [];
+    return $cache;
+}
+
+/** Forget cached settings after writing platform_config in the same request (e.g. the new pricing switch). */
+function sdPlatformConfigForget(?string $key = null): void
+{
+    $cache =& sdPlatformConfigCache();
+    if ($key === null) {
+        $cache = [];
+    } else {
+        unset($cache[$key]);
+    }
 }
 
 
@@ -942,7 +996,7 @@ const SD_RESERVED_DESK_SLUGS = [
     // .htaccess §7 and planned pages
     'about', 'admin', 'brokers', 'compare', 'contact', 'dashboard', 'dealers', 'guides',
     'help', 'login', 'logout', 'popia', 'privacy', 'register', 'reviews', 'search', 'sell',
-    'terms', 'support', 'plans', 'billing',
+    'terms', 'support', 'plans', 'billing', 'enquiry', 'car-requests',
     // Roles and platform words
     'car', 'dealer', 'exec', 'org', 'platform', 'salesdesk',
 ];

@@ -15,6 +15,10 @@
  *   reject    — pending/verified → rejected, fires sendSalesExecRejected()
  *   suspend   — verified → suspended, pauses exec's active listings
  *   reinstate — suspended/rejected → verified, restores paused listings, fires sendSalesExecApproved()
+ *   remove    — pending/verified/suspended → left (0057 audit, C2): unplaced again, cars off SalesDesk, leads Unassigned
+ *
+ * 0057 audit (B3/B4): suspending pauses the exec's cars at this dealership and ends their paid listings; reinstating
+ * puts back only the cars the suspension paused (never a SalesDesk hold). includes/exec_lifecycle.php.
  *
  * Requires: dealer principal logged in (role=dealer, onboarding_completed=1).
  *
@@ -35,6 +39,8 @@ require_once '../../includes/functions.php';
 require_once '../../includes/mailer.php';
 require_once '../../includes/dealer_context.php';
 require_once '../../includes/crm.php';   // 0027: release a departing exec's leads
+require_once '../../includes/exec_seats.php';   // 0052: exec seats per plan (new pricing)
+require_once '../../includes/exec_lifecycle.php';   // 0057 audit: one rule when an exec stops working; Remove from team
 
 applyCachePolicy('auth');
 $ws = requireDealerWorkspace();   // 0015: principal, or admin in a dealer workspace
@@ -92,11 +98,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $execEmail   = $exec['email'];
     $prevStatus  = $exec['verification_status'];
 
+    // Each action only from the states it makes sense in (a declined exec can't be suspended, and so on).
+    $from = ['approve' => ['pending'], 'reject' => ['pending'], 'suspend' => ['verified'], 'reinstate' => ['suspended', 'rejected'],
+             'remove' => ['pending', 'verified', 'suspended']];
+    if (!in_array($prevStatus, $from[$action] ?? [], true)) {
+        $_SESSION['flash_error'] = 'That can’t be done for this sales exec any more. The page has been refreshed.';
+        redirect('/app/dealer/team');
+    }
+    if ($action === 'remove') {
+        [$ok, $msg] = sdExecLeave($execId, $dealerId, $principalId, $ws['mode'] === 'principal' ? 'dealer' : 'admin',
+            (string) ($_POST['removal_reason'] ?? ''));
+        $_SESSION[$ok ? 'flash_ok' : 'flash_error'] = $msg;
+        redirect('/app/dealer/team');
+    }
+
+    // 0052 (new pricing): approving or reinstating needs a free exec seat on the plan.
+    if (in_array($action, ['approve', 'reinstate'], true) && ($seatErr = sdExecSeatGuard($dealerId, $execId))) {
+        $_SESSION['flash_error'] = $seatErr;
+        redirect('/app/dealer/team');
+    }
+
     match ($action) {
-        'approve'   => _doApprove($pdo, $execId, $execUserId, $execName, $execEmail, $prevStatus, $principalId, $dealerName),
+        'approve'   => _doApprove($pdo, $execId, $execUserId, $execName, $execEmail, $prevStatus, $principalId, $dealerName, $dealerId),
         'reject'    => _doReject($pdo, $execId, $execUserId, $execName, $execEmail, $prevStatus, $principalId, $dealerName),
-        'suspend'   => _doSuspend($pdo, $execId, $execUserId, $execName, $execEmail, $prevStatus, $principalId, $dealerName),
-        'reinstate' => _doReinstate($pdo, $execId, $execUserId, $execName, $execEmail, $prevStatus, $principalId, $dealerName),
+        'suspend'   => _doSuspend($pdo, $execId, $execUserId, $execName, $execEmail, $prevStatus, $principalId, $dealerName, $dealerId),
+        'reinstate' => _doReinstate($pdo, $execId, $execUserId, $execName, $execEmail, $prevStatus, $principalId, $dealerName, $dealerId),
         default     => null,
     };
 
@@ -130,7 +156,7 @@ $rosterStmt = $pdo->prepare("
     WHERE se.dealer_id = ?
     GROUP BY se.id
     ORDER BY
-        FIELD(se.verification_status, 'pending', 'verified', 'suspended', 'rejected'),
+        FIELD(se.verification_status, 'pending', 'verified', 'suspended', 'rejected', 'left'),
         se.created_at DESC
 ");
 $rosterStmt->execute([$dealerId]);
@@ -151,7 +177,7 @@ $csrf = generateCSRFToken();
 
 function _doApprove(
     PDO $pdo, int $execId, int $execUserId, string $execName,
-    string $execEmail, string $prevStatus, int $principalId, string $dealerName
+    string $execEmail, string $prevStatus, int $principalId, string $dealerName, int $dealerId
 ): void {
     $pdo->prepare("
         UPDATE sales_executives
@@ -172,8 +198,11 @@ function _doApprove(
     );
 
     sendSalesExecApproved($execEmail, $execName, $dealerName);
+    sdExecSeatClear($execId);   // 0052
+    $restored = sdExecRestoreCars($execId, $dealerId);   // 0057 audit: back after leaving: the cars their exit paused
 
-    $_SESSION['flash_ok'] = "{$execName} has been approved and can now upload cars.";
+    $_SESSION['flash_ok'] = "{$execName} has been approved and can now upload cars."
+        . ($restored ? " {$restored} of their earlier car(s) are back on SalesDesk." : '');
 }
 
 function _doReject(
@@ -204,7 +233,7 @@ function _doReject(
     $released = sdCrmReleaseExecLeads($execUserId);   // 0027
 
     $_SESSION['flash_ok'] = "{$execName}'s request has been declined."
-        . ($released ? " Their {$released} open lead(s) are back in Unassigned." : '');
+        . ($released ? " Their {$released} open lead(s) are " . sdCrmBackToNobody($dealerId) . '.' : '');
 }
 
 /**
@@ -213,7 +242,7 @@ function _doReject(
  */
 function _doSuspend(
     PDO $pdo, int $execId, int $execUserId, string $execName,
-    string $execEmail, string $prevStatus, int $principalId, string $dealerName
+    string $execEmail, string $prevStatus, int $principalId, string $dealerName, int $dealerId
 ): void {
     $reason = trim($_POST['suspension_reason'] ?? '');
 
@@ -225,14 +254,9 @@ function _doSuspend(
         WHERE id = ?
     ")->execute([$reason ?: null, $execId]);
 
-    // BUG-06 FIX: Pause all active listings uploaded by this exec.
-    $pauseStmt = $pdo->prepare("
-        UPDATE cars
-        SET status = 'paused', updated_at = NOW()
-        WHERE uploaded_by_exec_id = ? AND status = 'active'
-    ");
-    $pauseStmt->execute([$execId]);
-    $pausedCount = $pauseStmt->rowCount();
+    // BUG-06 FIX, 0057 audit (B3): their cars at this dealership come off every desk and their paid listings end.
+    $stopped     = sdExecStopCars($execId, $dealerId, $principalId);
+    $pausedCount = $stopped['paused'];
 
     writeAuditLog(
         'sales_executive.suspended',
@@ -243,15 +267,12 @@ function _doSuspend(
             'verification_status' => 'suspended',
             'rejection_reason'    => $reason,
             'cars_paused'         => $pausedCount,
+            'listings_ended'      => $stopped['ended'],
         ]
     );
 
-    $carNote = $pausedCount > 0
-        ? " {$pausedCount} active listing(s) have been paused."
-        : '';
     $released = sdCrmReleaseExecLeads($execUserId);   // 0027
-    $carNote .= $released ? " Their {$released} open lead(s) are back in Unassigned." : '';
-    $_SESSION['flash_ok'] = "{$execName} has been suspended.{$carNote}";
+    $_SESSION['flash_ok'] = "{$execName} has been suspended." . sdExecExitSummary($stopped, $released, $dealerId);
 }
 
 /**
@@ -260,7 +281,7 @@ function _doSuspend(
  */
 function _doReinstate(
     PDO $pdo, int $execId, int $execUserId, string $execName,
-    string $execEmail, string $prevStatus, int $principalId, string $dealerName
+    string $execEmail, string $prevStatus, int $principalId, string $dealerName, int $dealerId
 ): void {
     // BUG-04 FIX: verified_by and verified_at were not written on reinstate.
     $pdo->prepare("
@@ -273,14 +294,9 @@ function _doReinstate(
         WHERE id = ?
     ")->execute([$principalId, $execId]);
 
-    // Restore listings that were paused by the suspension.
-    $restoreStmt = $pdo->prepare("
-        UPDATE cars
-        SET status = 'active', updated_at = NOW()
-        WHERE uploaded_by_exec_id = ? AND status = 'paused'
-    ");
-    $restoreStmt->execute([$execId]);
-    $restoredCount = $restoreStmt->rowCount();
+    // 0057 audit (B4): restore only the cars the suspension paused, at this dealership, never a SalesDesk hold.
+    $restoredCount = sdExecRestoreCars($execId, $dealerId);
+    sdExecSeatClear($execId);   // 0052: reinstated by hand, no longer waiting for a seat
 
     writeAuditLog(
         'sales_executive.reinstated',
@@ -326,7 +342,7 @@ $pageTitle = 'Team';
 require_once __DIR__ . '/../../includes/ui.php';   // UX phase 2: shared components
 $pageStyles = ['/assets/css/team.css'];
 
-$byStatus = ['pending' => [], 'verified' => [], 'suspended' => [], 'rejected' => []];
+$byStatus = ['pending' => [], 'verified' => [], 'suspended' => [], 'rejected' => [], 'left' => []];
 foreach ($roster as $row) {
     $byStatus[$row['verification_status']][] = $row;
 }
@@ -361,7 +377,14 @@ $simpleAction = static function (array $exec, string $action, string $label, str
         . '<button class="ui-btn ui-btn--' . $variant . '" type="submit"><i class="' . $icon . '" aria-hidden="true"></i><span>' . $e($label) . '</span></button></form>';
 };
 
-$member = static function (array $exec) use ($e, $reasonSheet, $simpleAction): string {
+$canRemove = sdExecLifecycleReady();   // 0057
+$removeSheet = static function (array $exec, string $name) use ($reasonSheet): string {
+    return $reasonSheet($exec, $name, 'remove', 'Remove from team', 'fa-solid fa-door-open', 'removal_reason',
+        'They leave your team and can join another dealership. Their cars come off SalesDesk (paused) and their paid listings end; '
+        . 'their open leads go ' . sdCrmBackToNobody() . '. Their history stays.',
+        'Included in the notice to them.', 'e.g. No longer works here');
+};
+$member = static function (array $exec) use ($e, $reasonSheet, $simpleAction, $canRemove, $removeSheet): string {
     $name   = trim(($exec['first_name'] ?? '') . ' ' . ($exec['last_name'] ?? '')) ?: 'Unnamed';
     $status = $exec['verification_status'];
     $meta   = '<a href="mailto:' . $e($exec['email']) . '">' . $e($exec['email']) . '</a>'
@@ -388,11 +411,13 @@ $member = static function (array $exec) use ($e, $reasonSheet, $simpleAction): s
                          'e.g. Position filled, please try again next month'),
         'verified'  => $reasonSheet($exec, $name, 'suspend', 'Suspend', 'fa-solid fa-pause', 'suspension_reason',
                          'They can’t list or manage cars until you reinstate them. '
-                         . ((int) $exec['active_cars'] > 0 ? (int) $exec['active_cars'] . ' live car' . ((int) $exec['active_cars'] === 1 ? '' : 's') . ' will be paused' : 'They have no live cars')
-                         . ', and their open leads go back to Unassigned.',
-                         'Only you can see this.', 'e.g. On leave, pending review'),
+                         . ((int) $exec['active_cars'] > 0 ? (int) $exec['active_cars'] . ' live car' . ((int) $exec['active_cars'] === 1 ? '' : 's') . ' will come off SalesDesk (paused) and their paid listings end' : 'They have no live cars')
+                         . ', and their open leads go ' . sdCrmBackToNobody() . '.',
+                         'Only you can see this.', 'e.g. On leave, pending review')
+                     . ($canRemove ? $removeSheet($exec, $name) : ''),
         'suspended' => $simpleAction($exec, 'reinstate', 'Reinstate', 'fa-solid fa-rotate-left', 'secondary',
-                         sdUiConfirmAttrs('Reinstate ' . $name . '?', 'They can list cars again, and cars paused by the suspension go live again.', 'Reinstate', false)),
+                         sdUiConfirmAttrs('Reinstate ' . $name . '?', 'They can list cars again, and the cars the suspension paused go live again. Paid listings that ended stay ended.', 'Reinstate', false))
+                     . ($canRemove ? $removeSheet($exec, $name) : ''),
         'rejected'  => $simpleAction($exec, 'reinstate', 'Approve after all', 'fa-solid fa-rotate-left', 'secondary',
                          sdUiConfirmAttrs('Approve ' . $name . ' after all?', 'They join your team and get an email saying they’re approved.', 'Approve', false)),
         default     => '',
@@ -400,10 +425,10 @@ $member = static function (array $exec) use ($e, $reasonSheet, $simpleAction): s
     return '<article class="team-member team-member--' . $e($status) . '">'
         . '<span class="team-member__avatar" aria-hidden="true">' . $e(initials($name)) . '</span>'
         . '<div class="team-member__main">'
-        . '<p class="team-member__name">' . $e($name) . ' ' . sdUiPill($status, $status === 'rejected' ? 'Declined' : ($status === 'verified' ? 'Active' : null)) . '</p>'
+        . '<p class="team-member__name">' . $e($name) . ' ' . ($status === 'left' ? sdUiPill('left', 'Left the team', 'grey') : sdUiPill($status, $status === 'rejected' ? 'Declined' : ($status === 'verified' ? 'Active' : null))) . '</p>'
         . '<p class="team-member__meta">' . $meta . '</p>'
         . ($facts ? '<p class="team-member__facts">' . $e(implode(' · ', $facts)) . '</p>' : '')
-        . (in_array($status, ['suspended', 'rejected'], true) && $exec['rejection_reason']
+        . (in_array($status, ['suspended', 'rejected', 'left'], true) && $exec['rejection_reason']
             ? '<p class="team-member__reason"><strong>Reason:</strong> ' . $e($exec['rejection_reason']) . '</p>' : '')
         . '</div>'
         . ($actions !== '' ? '<div class="team-member__actions">' . $actions . '</div>' : '')
@@ -414,7 +439,11 @@ $subParts = [count($byStatus['verified']) . ' on the team'];
 if ($byStatus['pending']) {
     $subParts[] = count($byStatus['pending']) . ' waiting for you';
 }
-$past = array_merge($byStatus['suspended'], $byStatus['rejected']);
+$past = array_merge($byStatus['suspended'], $byStatus['rejected'], $byStatus['left']);
+$seatSum = sdExecSeatsSummary($dealerId);   // 0052 (new pricing): seats shown once it's live
+if ($seatSum['live'] && $seatSum['seats'] !== null) {
+    $subParts[] = $seatSum['used'] . ' of ' . $seatSum['seats'] . ' exec seat' . ($seatSum['seats'] === 1 ? '' : 's') . ' in use';
+}
 
 ob_start();
 ?>
@@ -450,7 +479,7 @@ ob_start();
 
 <?php if ($past): ?>
 <details class="team-past">
-  <summary><span>Suspended and declined</span> <?= sdUiPill('grey', (string) count($past), 'grey') ?><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+  <summary><span><?= $byStatus['left'] ? 'Suspended, declined and past members' : 'Suspended and declined' ?></span> <?= sdUiPill('grey', (string) count($past), 'grey') ?><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
   <div class="team-list"><?php foreach ($past as $exec) { echo $member($exec); } ?></div>
 </details>
 <?php endif; ?>

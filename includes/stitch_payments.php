@@ -56,7 +56,7 @@ function sdStitchPayTarget(string $purpose, int $id): array
             $out['why'] = $t['status'] === 'paid' ? 'This top-up is already paid.' : 'This top-up was cancelled.';
             return $out;
         }
-        return ['ok' => true, 'why' => '', 'amount_cents' => (int) $t['amount_cents'], 'reference' => (string) $t['invoice_number'],
+        return ['ok' => true, 'why' => '', 'amount_cents' => sdCreditTopupTotal($t), 'reference' => (string) $t['invoice_number'],
                 'label' => 'Listing credit, invoice ' . $t['invoice_number'], 'back' => $out['back'], 'row' => $t];
     }
     if ($purpose === 'invoice') {

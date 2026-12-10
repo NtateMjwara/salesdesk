@@ -24,7 +24,7 @@ require_once __DIR__ . '/functions.php';
 const SD_CRON_JOBS = [
     'crm_alerts' => [
         'label'  => 'CRM alerts',
-        'what'   => 'Untouched and gone-quiet lead alerts, follow-up reminders, and the 08:00 morning summary on business days.',
+        'what'   => 'Untouched and gone-quiet lead alerts, follow-up reminders, the 08:00 morning summary on business days, and telling a dealership once when a car an importer marked sold still has open leads.',
         'script' => 'cron/crm-alerts.php',
         'cron'   => '0,15,30,45 * * * *',
         'when'   => 'Every 15 minutes',
@@ -34,7 +34,7 @@ const SD_CRON_JOBS = [
     ],
     'billing_daily' => [
         'label'  => 'Billing (daily)',
-        'what'   => 'Checks with Stitch on online payments and payouts whose notification never arrived, issues Enterprise invoices, lapses ended subscriptions, closes plan-downgrade windows and keeps network-only cars in step.',
+        'what'   => 'Checks with Stitch on online payments and payouts whose notification never arrived, issues Enterprise invoices, lapses ended subscriptions, closes plan-downgrade windows and keeps network-only cars in step. Once the new pricing is live: adds any included listing credit a paid plan is due and keeps exec seats in step with each plan.',
         'script' => 'cron/billing-daily.php',
         'cron'   => '15 2 * * *',
         'when'   => 'Daily at 02:15',
@@ -44,7 +44,7 @@ const SD_CRON_JOBS = [
     ],
     'nudge_check' => [
         'label'  => 'Lead nudges (daily)',
-        'what'   => 'Flags leads with no progress for 10 days to admins. (Before the CRM is installed it also sends the 48-hour and 5-day dealer nudges.)',
+        'what'   => 'Flags leads with no progress for 10 days to admins, and reminds dealerships once about a sales exec join request waiting 2 days. (Before the CRM is installed it also sends the 48-hour and 5-day dealer nudges.)',
         'script' => 'cron/nudge-check.php',
         'cron'   => '0 8 * * *',
         'when'   => 'Daily at 08:00',
@@ -161,8 +161,8 @@ const SD_CRON_JOBS = [
         'log'    => 'car-requests.log',
     ],
     'reach_nightly' => [
-        'label'  => 'Reach badges (nightly)',
-        'what'   => 'Works out each broker’s reach (verified followers plus desk views) and leads over 90 days, and their Silver, Gold or Platinum badge. Sends verified accounts back for their 90-day check.',
+        'label'  => 'Reach and broker tiers (nightly)',
+        'what'   => 'Works out each broker’s reach (verified followers plus desk views) and leads over 90 days, and their Silver, Gold or Platinum badge. Sends verified accounts back for their 90-day check. Works out each broker’s tier (Bronze, Silver, Gold) from unique desk visitors and confirmed leads (followers are information for dealers only), with the monthly check on the 1st, and forgets desk visitors not seen for 180 days and expired lead confirmation codes. Once the new pricing is live, tiers replace the badges.',
         'script' => 'cron/reach-nightly.php',
         'cron'   => '20 3 * * *',
         'when'   => 'Daily 03:20',
@@ -225,19 +225,24 @@ function sdCronJobWork(string $job, string $operator): array
     switch ($job) {
         case 'crm_alerts':
             require_once $inc . '/crm.php';
-            return array_merge(sdCrmAlertsRun(), sdCrmDigestRun());
+            require_once $inc . '/lead_outcomes.php';   // 0057 audit: cars that sold with open leads
+            return array_merge(sdCrmAlertsRun(), sdCrmDigestRun(), sdSaleSoldCarNotices());
         case 'billing_daily':
             require_once $inc . '/billing.php';
             require_once $inc . '/plan_grace.php';
             require_once $inc . '/vip_network.php';
             require_once $inc . '/invoicing.php';
             require_once $inc . '/stitch_payments.php';
+            require_once $inc . '/plan_credit.php';   // 0052 (new pricing)
+            require_once $inc . '/exec_seats.php';
             // Order matters: catch up on Stitch (missed webhooks, failed or cancelled card subscriptions), issue invoices and
-            // flag overdue ones, then the lapse.
-            return array_merge(sdStitchReconcilePayments(), sdStitchReconcileSubscriptions(), sdInvoiceDaily(), sdBillingLapse(), sdGraceDaily(), sdVipDaily());
+            // flag overdue ones, then the lapse; then included credit and exec seats for whatever plans are left.
+            return array_merge(sdStitchReconcilePayments(), sdStitchReconcileSubscriptions(), sdInvoiceDaily(), sdBillingLapse(), sdGraceDaily(), sdVipDaily(),
+                               sdPlanCreditDaily(), sdExecSeatsDaily());
         case 'nudge_check':
             require_once $inc . '/nudges.php';
-            return sdNudgeCheckRun();
+            require_once $inc . '/exec_lifecycle.php';   // 0057 audit (C3): join requests waiting 2 days
+            return array_merge(sdNudgeCheckRun(), sdExecRequestReminders());
         case 'popia_scrub':
             require_once $inc . '/popia.php';
             return sdPopiaWeeklyJob($operator);
@@ -278,7 +283,8 @@ function sdCronJobWork(string $job, string $operator): array
             return sdCarRequestsRun();
         case 'reach_nightly':
             require_once $inc . '/reach.php';
-            return sdReachRunNightly();
+            require_once $inc . '/tiers.php';   // 0053: broker tiers (Bronze / Silver / Gold) and desk visitors
+            return array_merge(sdReachRunNightly(), sdTierRunNightly());
         case 'pushes_hourly':
             require_once $inc . '/pushes.php';
             return sdPushesRun();

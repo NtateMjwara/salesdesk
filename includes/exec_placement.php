@@ -51,7 +51,7 @@ function sdExecPlacementReady(): bool
 function sdUnplacedWhere(): string
 {
     return "u.role = 'sales_exec' AND u.status = 'active' AND u.email_verified = 1
-            AND (se.id IS NULL OR se.verification_status = 'rejected')";
+            AND (se.id IS NULL OR se.verification_status IN ('rejected', 'left'))";   // 0057 audit: left or removed
 }
 
 /**
@@ -83,7 +83,7 @@ function sdUnplacedExecs(array $f = []): array
                {$inv} AS open_invites
         FROM users u
         LEFT JOIN sales_executives se ON se.user_id = u.id
-        LEFT JOIN dealers dd          ON dd.id = se.dealer_id AND se.verification_status = 'rejected'
+        LEFT JOIN dealers dd          ON dd.id = se.dealer_id AND se.verification_status IN ('rejected', 'left')   -- 0057: the dealership they left
         LEFT JOIN profiles p          ON p.user_id = u.id
         LEFT JOIN addresses a         ON a.id = p.address_id
         WHERE " . implode(' AND ', $where) . "
@@ -220,7 +220,11 @@ function sdAcceptExecInvitation(int $invId, int $execUserId): array
     $cur->execute([$execUserId]);
     $status = $cur->fetchColumn();
     if (in_array($status, ['verified', 'suspended'], true)) {
-        return [false, 'You’re already linked to a dealership. Ask SalesDesk if you want to move.'];
+        return [false, 'You’re already on a dealership’s team. To move, leave it first (Settings → Leave this dealership), then accept.'];
+    }
+    require_once __DIR__ . '/exec_seats.php';   // 0052 (new pricing): the dealership needs a free exec seat
+    if (sdExecSeatGuard((int) $inv['dealer_id']) !== null) {
+        return [false, 'This dealership has no free sales exec seat on its plan right now. Ask them to make room, then accept again.'];
     }
 
     $pdo->beginTransaction();

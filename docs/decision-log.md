@@ -26,6 +26,22 @@ decisions win. Undecided items are marked **(undecided)**: ask before building o
 - Settled by the dealer workspace model: admins are read-only on principal-owned dealerships unless the principal
   delegates. They operate fully only on no-principal dealerships.
 
+## Pricing model (Dec 2026)
+- Full model in `decisions/pricing-model.md` (decided 6–7 Dec 2026, **not built**). Brokers pay nothing: Bronze /
+  Silver / Gold tiers by verified audience or results on Salesdesk (followers don't necessarily equal outcomes).
+  Dealers: Free (1 exec, no paid listings), Pro R3 000 (15 execs, R1 500 kept, 3 000 credits), Elite R4 500 (30 execs,
+  R2 000 kept, 5 000 credits); one dealership per account; top-up fee 20% Pro / 10% Elite, the only cut on credit;
+  brokers keep the full listing fee. A single Westvaal Motor Group account is parked.
+- **9 Dec 2026 (Sfiso):** the new pricing is live. **Followers are no longer a tier route**: every broker starts on
+  Bronze and moves up automatically, with no admin check, on unique desk visitors or confirmed leads only (Silver 1 000 /
+  10, Gold 5 000 / 50, last 90 days). Connecting social accounts is optional, and verified followers are extra
+  information shown **only to dealerships and sales execs** (the paid listings desk picker and the dealer Brokers
+  page), never to buyers. Details in `decisions/pricing-model.md` §"Followers are information, not a route".
+- **9 Dec 2026 (Sfiso):** the public site keeps only the **Brokers and Dealers** pages. `/pricing` and
+  `/how-it-works/sales-exec` are gone from the header, footer and sitemap: `/pricing` sends brokers to the Brokers
+  page and everyone else to the Dealers page (302, it depends on the visitor); `/how-it-works/sales-exec` 301s to the
+  Dealers page. The Brokers and Dealers pages themselves were left as they are, on Sfiso's word; see open items.
+
 ## Organisations, networks and attribution
 - September's "desk organisation" model (admin-run online dealerships with a 3-brand rule) was **replaced** in November by
   the business-org model: the org is the business account, brokers never create orgs, open marketplace with VIP networks.

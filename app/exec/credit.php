@@ -62,6 +62,9 @@ $payOnline = sdStitchPaymentsOn();   // 0043
 $bizLeft  = $access ? sdCreditSpendable($biz, $userId) : 0;
 $bizSpent = $access ? sdCreditExecMonthSpent((int) $biz['id'], $userId) : 0;
 $csrf     = generateCSRFToken();
+// New pricing (0052): amounts in credits (1 credit = R0.50) and the dealership's plan's top-up fee.
+$newPricing = sdNewPricingLive();
+$feePct     = sdCreditTopupFeePct('exec', $userId);
 
 ob_start();
 ?>
@@ -71,14 +74,16 @@ ob_start();
 <?= sdUiEmpty('Listing credit isn’t on yet', 'It arrives with paid listings. Check back soon.', [], 'fa-solid fa-wallet') ?>
 <?php elseif (!$canPush): ?>
 <?= sdUiEmpty('Your dealership’s plan doesn’t include paid listings',
-    'Placing paid listings on brokers’ desks comes with Business Pro and Enterprise. Ask your dealer principal about upgrading.', [], 'fa-solid fa-paper-plane') ?>
+    'Placing paid listings on brokers’ desks comes with ' . ($newPricing ? 'Pro and Elite' : 'Business Pro and Enterprise') . '. Ask your dealer principal about upgrading.'
+    . ($newPricing && ($bal['available'] + $bal['held']) > 0 ? ' Your ' . sdCreditAmount($bal['available'] + $bal['held']) . ' are kept and work again once the plan includes paid listings.' : ''),
+    [], 'fa-solid fa-paper-plane') ?>
 <?php else: ?>
 
 <div class="ui-stats">
-  <?= sdUiStat(sdCreditMoney($bal['available']), 'Your credit', $bal['promo'] > 0 ? sdCreditMoney($bal['promo']) . ' promotional, spent first' : 'Doesn’t expire', null, 'green') ?>
-  <?= sdUiStat(sdCreditMoney($bal['held']), 'Set aside', 'For paid listings waiting for a broker') ?>
+  <?= sdUiStat(sdCreditAmount($bal['available']), 'Your credit', $bal['promo'] > 0 ? sdCreditAmount($bal['promo']) . ' promotional, spent first' : 'Doesn’t expire', null, 'green') ?>
+  <?= sdUiStat(sdCreditAmount($bal['held']), 'Set aside', 'For paid listings waiting for a broker') ?>
   <?php if ($access): ?>
-  <?= sdUiStat(sdCreditMoney($bizLeft), 'Business credit you can use', 'Spent ' . sdCreditMoney($bizSpent) . ' of ' . sdCreditMoney((int) $access['monthly_limit_cents']) . ' this month', null, 'blue') ?>
+  <?= sdUiStat(sdCreditAmount($bizLeft), 'Business credit you can use', 'Spent ' . sdCreditAmount($bizSpent) . ' of ' . sdCreditAmount((int) $access['monthly_limit_cents']) . ' this month', null, 'blue') ?>
   <?php endif; ?>
 </div>
 <?php if (!$access && $ctx): ?>
@@ -90,7 +95,10 @@ ob_start();
     '<form method="post" action="' . $self . '" class="credit-topup">'
     . '<input type="hidden" name="csrf_token" value="' . htmlspecialchars($csrf) . '"><input type="hidden" name="action" value="topup">'
     . sdUiField('Amount (rand)', '<input class="ui-input" id="ctAmount" name="amount" inputmode="decimal" required maxlength="12" placeholder="100">', 'ctAmount',
-        'From ' . sdCreditMoney(SD_CREDIT_MIN_TOPUP_CENTS) . '. A paid listing on a Pro desk is 50c per car per 30 days, so R100 covers 200 cars for a month.')
+        $newPricing
+          ? 'From ' . sdCreditMoney(SD_CREDIT_MIN_TOPUP_CENTS) . ' (' . sdCreditsText(SD_CREDIT_MIN_TOPUP_CENTS) . '). 1 credit is R0.50.'
+            . ($feePct > 0 ? ' Your dealership’s plan adds a ' . $feePct . '% top-up fee to the invoice.' : '')
+          : 'From ' . sdCreditMoney(SD_CREDIT_MIN_TOPUP_CENTS) . '. A paid listing on a Pro desk is 50c per car per 30 days, so R100 covers 200 cars for a month.')
     . '<div class="credit-topup__go">' . ($payOnline ? sdUiButton('Pay now', null, 'primary', 'fa-solid fa-lock', ['type' => 'submit'])
                                                      : sdUiButton('Get the invoice', null, 'primary', 'fa-solid fa-file-invoice', ['type' => 'submit'])) . '</div>'
     . '</form><p class="credit-fine">' . ($payOnline
@@ -106,8 +114,8 @@ ob_start();
   <h2 class="ui-section-title" id="creditAwaiting">Invoices to pay</h2>
   <div class="ui-list">
     <?php foreach ($awaiting as $t): ?>
-    <?= sdUiRow(['icon' => 'fa-solid fa-file-invoice', 'title' => sdCreditMoney((int) $t['amount_cents']) . ($payOnline ? ' to pay' : ' by EFT'),
-        'sub' => 'Reference ' . $t['invoice_number'], 'meta' => ['Due ' . date('j M Y', strtotime((string) $t['due_at']))],
+    <?= sdUiRow(['icon' => 'fa-solid fa-file-invoice', 'title' => sdCreditMoney(sdCreditTopupTotal($t)) . ($payOnline ? ' to pay' : ' by EFT'),
+        'sub' => 'Reference ' . $t['invoice_number'] . ((int) ($t['fee_cents'] ?? 0) > 0 ? ' · ' . sdCreditsText((int) $t['amount_cents']) . ' + ' . (int) $t['fee_pct'] . '% top-up fee' : ''), 'meta' => ['Due ' . date('j M Y', strtotime((string) $t['due_at']))],
         'href' => '/app/billing/topup?id=' . (int) $t['id']]) ?>
     <?php endforeach; ?>
   </div>
@@ -129,8 +137,8 @@ ob_start();
       $delta = (int) $l['paid_delta'] + (int) $l['promo_delta']; ?>
     <?= sdUiRow(['icon' => $delta > 0 ? 'fa-solid fa-plus' : 'fa-solid fa-paper-plane', 'tone' => $delta > 0 ? 'green' : '',
         'title' => sdCreditLedgerLabel($l), 'sub' => date('j M Y, H:i', strtotime((string) $l['created_at'])),
-        'meta' => ['Balance ' . sdCreditMoney((int) $l['paid_after'] + (int) $l['promo_after'])],
-        'value' => $delta === 0 ? '—' : ($delta > 0 ? '+' : '') . sdCreditMoney($delta)]) ?>
+        'meta' => ['Balance ' . sdCreditAmount((int) $l['paid_after'] + (int) $l['promo_after'])],
+        'value' => $delta === 0 ? '—' : ($delta > 0 ? '+' : '') . sdCreditAmount($delta)]) ?>
     <?php endforeach; ?>
   </div>
   <?php endif; ?>

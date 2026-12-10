@@ -19,3 +19,35 @@
 .reach-check__row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: end; }
 @media (min-width: 720px) { .reach-check__row { grid-template-columns: minmax(0, 220px) auto auto; } }
 .reach-check__row .ui-field { margin: 0; }
+
+/* Admin: Broker tiers (0053) */
+.tier-open { margin-bottom: 24px; }
+.tier-open .ui-card__title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.tier-open__how { margin: 0 0 16px; }
+.tier-form-set { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: end; }
+@media (min-width: 900px) { .tier-form-set { grid-template-columns: minmax(0, 160px) minmax(0, 200px) minmax(0, 1fr) auto; } }
+.tier-form-set .ui-field { margin: 0; }
+.tier-form-set__check { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; color: var(--text); grid-column: 1 / -1; }
+.tier-form-set__go { display: flex; }
+
+/* Broker: your tier (0053) */
+.tier-routes { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.tier-routes li { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--text); }
+.tier-routes li strong { white-space: nowrap; }
+.tier-routes li.is-met strong { color: var(--ui-green); }
+.tier-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.tier-table th, .tier-table td { text-align: left; padding: 8px 10px 8px 0; border-bottom: 1px solid var(--border); vertical-align: top; }
+.tier-table th { font-weight: 600; color: var(--text2); }
+.tier-open__leads { margin-bottom: 16px; }
+
+/* Broker: sign in to count followers (0056) */
+.social-signin__btns { display: flex; flex-wrap: wrap; gap: 10px; }
+.social-choose { border: 0; margin: 0 0 14px; padding: 0; display: grid; gap: 8px; }
+.social-choose__opt { display: flex; align-items: center; gap: 10px; min-height: var(--ui-tap, 44px); padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; color: var(--text); cursor: pointer; }
+.social-choose__opt input { width: 18px; height: 18px; flex: none; }
+
+/* Admin: sign-in apps (0056) */
+.social-apps { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
+.social-apps li { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--text); }
+.social-apps__uri { display: block; margin-top: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; word-break: break-all; color: var(--text); }
+.social-apps .ui-field__help { display: block; margin: 2px 0 0; }

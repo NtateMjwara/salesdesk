@@ -14,6 +14,10 @@
  * Rising takes effect the same night; falling below a level keeps the badge for SD_REACH_GRACE_DAYS first.
  * Verified accounts go back into the check queue after SD_REACH_RECHECK_DAYS; their last verified count keeps counting
  * until they're rechecked (the wait is on SalesDesk's side, not the broker's).
+ *
+ * New pricing, phase 9 (0056): a broker can instead sign in to YouTube, TikTok, X, Facebook or Instagram
+ * (includes/social_signin.php) and the count is read from the platform, verified at once (verify_method 'signin').
+ * At its 90-day check a signed-in account joins the queue like any other, and the broker is asked to sign in again.
  */
 
 declare(strict_types=1);
@@ -49,6 +53,20 @@ function sdReachReady(): bool
     if ($ready === null) {
         try {
             $ready = sdSchemaHasTables('broker_social_accounts', 'broker_reach');
+        } catch (Throwable) {
+            $ready = false;
+        }
+    }
+    return $ready;
+}
+
+/** Has 0056 run (accounts remember how they were verified)? */
+function sdReachSigninColumns(): bool
+{
+    static $ready = null;
+    if ($ready === null) {
+        try {
+            $ready = sdReachReady() && sdSchemaHas('broker_social_accounts', 'verify_method');
         } catch (Throwable) {
             $ready = false;
         }
@@ -95,6 +113,13 @@ function sdReachBadgeHtml(string $level): string
     }
     require_once __DIR__ . '/ui.php';
     return sdUiPill('reach_' . $level, SD_REACH_LEVELS[$level]['label'] . ' reach', SD_REACH_LEVELS[$level]['tone']);
+}
+
+/** Is the new pricing live (tiers replace badges)? Loads includes/pricing_model.php only when asked. */
+function sdNewPricingLiveQuiet(): bool
+{
+    require_once __DIR__ . '/pricing_model.php';
+    return sdNewPricingLive();
 }
 
 /** A broker's accounts, keyed by platform. */
@@ -171,6 +196,16 @@ function sdReachSaveAccount(int $userId, string $platform, string $url, string $
                 followers_verified = IF(?, NULL, followers_verified), verified_at = IF(?, NULL, verified_at)
             WHERE id = ?
         ")->execute([$clean, $count, $linkChanged ? 1 : 0, $linkChanged ? 1 : 0, (int) $cur['id']]);
+        if (sdReachSigninColumns()) {
+            // A typed-in count is checked by SalesDesk, not read from the platform. A different link is a different
+            // account, so the signed-in account's id is let go (it can then count for whoever owns it).
+            $pdo->prepare("
+                UPDATE broker_social_accounts
+                SET verify_method = 'admin', signed_in_at = NULL,
+                    platform_user_id = IF(?, NULL, platform_user_id), platform_handle = IF(?, NULL, platform_handle)
+                WHERE id = ?
+            ")->execute([$linkChanged ? 1 : 0, $linkChanged ? 1 : 0, (int) $cur['id']]);
+        }
         writeAuditLog('reach.account_updated', 'user', $userId,
             ['platform' => $platform, 'url' => $cur['profile_url'], 'followers' => (int) $cur['followers_claimed']],
             ['platform' => $platform, 'url' => $clean, 'followers' => $count], $userId);
@@ -312,11 +347,16 @@ function sdReachReview(int $accountId, string $decision, string $verifiedFollowe
         }
         $pdo->prepare("UPDATE broker_social_accounts SET status = 'verified', followers_verified = ?, verified_at = NOW(), reviewed_by = ?, review_note = ? WHERE id = ?")
             ->execute([$count, $actorId, $note !== '' ? $note : null, $accountId]);
+        if (sdReachSigninColumns()) {
+            $pdo->prepare("UPDATE broker_social_accounts SET verify_method = 'admin' WHERE id = ?")->execute([$accountId]);   // this count is the admin's
+        }
         writeAuditLog('reach.account_verified', 'user', (int) $a['user_id'],
             ['platform' => $a['platform'], 'claimed' => (int) $a['followers_claimed'], 'verified' => $a['followers_verified']],
             ['platform' => $a['platform'], 'verified' => $count], $actorId);
         sdReachNotify((int) $a['user_id'], $label . ' verified',
-            number_format($count, 0, '.', ' ') . ' followers now count towards your reach. Your badge updates tonight.');
+            number_format($count, 0, '.', ' ') . ' followers '
+            . (sdNewPricingLiveQuiet() ? 'now show to dealerships and sales executives choosing desks for paid listings.'   // 9 Dec 2026: not a tier route
+                                       : 'now count towards your reach. Your badge updates tonight.'));
         return [true, $label . ' verified at ' . number_format($count, 0, '.', ' ') . ' followers.'];
     }
     if ($decision === 'reject') {
@@ -344,11 +384,25 @@ function sdReachRunNightly(): array
         return ['Reach: database update 0039 not run yet; nothing to do.'];
     }
     $pdo = Database::getInstance();
+    // Signed-in accounts due for their check (0056): the broker is asked to sign in again, which refreshes the count
+    // at once. Until then the account waits in the queue like any other and its last count keeps counting.
+    $signinDue = [];
+    if (sdReachSigninColumns()) {
+        $signinDue = $pdo->query("
+            SELECT user_id, platform FROM broker_social_accounts
+            WHERE status = 'verified' AND verify_method = 'signin' AND verified_at < NOW() - INTERVAL " . SD_REACH_RECHECK_DAYS . " DAY
+        ")->fetchAll();
+    }
     $due = $pdo->exec("
         UPDATE broker_social_accounts
         SET status = 'pending', submitted_at = NOW(), review_note = 'Due for its " . SD_REACH_RECHECK_DAYS . "-day check'
         WHERE status = 'verified' AND verified_at < NOW() - INTERVAL " . SD_REACH_RECHECK_DAYS . " DAY
     ");
+    foreach ($signinDue as $a) {
+        $label = SD_REACH_PLATFORMS[$a['platform']]['label'] ?? $a['platform'];
+        sdReachNotify((int) $a['user_id'], 'Sign in to ' . $label . ' again',
+            'It’s been ' . SD_REACH_RECHECK_DAYS . ' days since SalesDesk read your ' . $label . ' followers. Sign in again on the ' . (sdNewPricingLiveQuiet() ? 'Your tier' : 'Your reach') . ' page to refresh the count; your last count keeps showing meanwhile.');
+    }
 
     $users = $pdo->query("
         SELECT sd.user_id FROM salesdesks sd JOIN users u ON u.id = sd.user_id AND u.role = 'broker'
@@ -365,6 +419,10 @@ function sdReachRunNightly(): array
     ");
     $counts = ['platinum' => 0, 'gold' => 0, 'silver' => 0];
     $changed = 0;
+    // New pricing (0053): once live the broker's tier (includes/tiers.php) replaces the reach badge. Accounts are still
+    // checked and rechecked here; badges end quietly.
+    require_once __DIR__ . '/pricing_model.php';
+    $badgesOff = sdNewPricingLive();
     foreach ($users as $uid) {
         $uid  = (int) $uid;
         $n    = sdReachNumbers($uid);
@@ -375,7 +433,9 @@ function sdReachRunNightly(): array
         $since = $old['level_since'] ?? null;
         $grace = null;
 
-        if (!$n['eligible']) {
+        if ($badgesOff) {
+            $level = 'none';                                   // tiers replace badges
+        } elseif (!$n['eligible']) {
             $level = 'none';                                   // off Pro / Elite: no badge, no grace
         } elseif (sdReachLevelRank($earn) < sdReachLevelRank($was)) {
             $graceUntil = $old['grace_until'] ?? null;
@@ -394,7 +454,9 @@ function sdReachRunNightly(): array
             $since = $level === 'none' ? null : date('Y-m-d H:i:s');
             $changed++;
             writeAuditLog('reach.level_changed', 'user', $uid, ['level' => $was], ['level' => $level, 'reach' => $n['reach'], 'leads' => $n['leads_90']], null);
-            if (sdReachLevelRank($level) > sdReachLevelRank($was)) {
+            if ($badgesOff) {
+                // no message: the broker hears about their tier instead
+            } elseif (sdReachLevelRank($level) > sdReachLevelRank($was)) {
                 sdReachNotify($uid, 'You’ve earned ' . SD_REACH_LEVELS[$level]['label'] . ' reach',
                     'Your desk now shows a ' . SD_REACH_LEVELS[$level]['label'] . ' reach badge.');
             } elseif ($level !== 'none' || $n['eligible']) {
@@ -409,6 +471,7 @@ function sdReachRunNightly(): array
     }
     return [
         'Reach: ' . count($users) . ' brokers worked out, ' . $changed . ' badge' . ($changed === 1 ? '' : 's') . ' changed.',
-        "Reach: Platinum {$counts['platinum']}, Gold {$counts['gold']}, Silver {$counts['silver']}; {$due} account" . ($due === 1 ? '' : 's') . ' sent for their 90-day check.',
+        "Reach: Platinum {$counts['platinum']}, Gold {$counts['gold']}, Silver {$counts['silver']}; {$due} account" . ($due === 1 ? '' : 's') . ' sent for their 90-day check'
+            . ($signinDue ? ' (' . count($signinDue) . ' signed in: asked to sign in again)' : '') . '.',
     ];
 }

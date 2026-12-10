@@ -44,10 +44,7 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  background:
-    radial-gradient(45% 70% at 82% 10%, rgba(242, 107, 29, .28) 0%, transparent 70%),
-    radial-gradient(50% 80% at 12% 100%, rgba(47, 124, 246, .34) 0%, transparent 70%),
-    linear-gradient(180deg, var(--ink-2) 0%, var(--ink) 100%);
+  background: linear-gradient(180deg, var(--ink-2) 0%, var(--ink) 100%);
 }
 
 .dk-hero__inner {
@@ -85,7 +82,7 @@
 }
 
 .dk-hero__accent {
-  background: linear-gradient(95deg, var(--accent-2) 0%, var(--accent) 60%);
+  background: linear-gradient(180deg, var(--accent-2) 0%, var(--accent) 60%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -207,7 +204,7 @@
   align-items: center;
   gap: 12px;
   padding: 14px 0 10px;
-  background: rgba(244, 246, 250, .92);
+  background: rgba(255, 255, 255, .92);   /* the white page, see-through (charcoal & white, Dec 2026) */
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
 }
@@ -261,9 +258,7 @@
   padding: clamp(26px, 4vw, 48px);
   color: var(--on-ink);
   border-radius: var(--r-2xl);
-  background:
-    radial-gradient(60% 100% at 100% 0%, rgba(242, 107, 29, .3) 0%, transparent 60%),
-    linear-gradient(150deg, var(--ink-3), var(--ink));
+  background: linear-gradient(180deg, var(--ink-3) 0%, var(--ink) 100%);
 }
 
 .dk-cta .pub-eyebrow { color: var(--accent-2); }
@@ -300,10 +295,7 @@
   color: var(--on-ink);
   border-radius: var(--r-2xl);
   overflow: hidden;
-  background:
-    radial-gradient(55% 90% at 100% 0%, rgba(242, 107, 29, .28) 0%, transparent 62%),
-    radial-gradient(50% 90% at 0% 100%, rgba(47, 124, 246, .32) 0%, transparent 65%),
-    linear-gradient(150deg, var(--ink-3) 0%, var(--ink) 75%);
+  background: linear-gradient(180deg, var(--ink-3) 0%, var(--ink) 100%);
 }
 
 .ds-hero__grid {

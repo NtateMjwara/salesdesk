@@ -343,7 +343,7 @@ function adminSetDealerOnline(int $adminId, int $dealerId, bool $online): array
 // ============================================================
 
 /**
- * Apply approve / reject / suspend / reinstate to one sales exec,
+ * Apply approve / reject / suspend / reinstate / remove (0057) to one sales exec,
  * but only if the exec belongs to a dealership this admin manages.
  *
  * @return array{0:bool,1:string}  [ok, flash message]
@@ -376,14 +376,27 @@ function adminReviewSalesExec(int $adminId, int $execId, string $action, string 
     $dealer = $exec['dealer_name'];
     $reason = mb_substr(trim($reason), 0, 255);
 
+    // 0057 audit (C2): a verified exec is removed from the team, not "declined" (which left them tied to it).
     $allowed = [
         'approve'   => ['pending'],
-        'reject'    => ['pending', 'verified'],
+        'reject'    => ['pending'],
         'suspend'   => ['verified'],
         'reinstate' => ['suspended', 'rejected'],
+        'remove'    => ['verified', 'suspended'],
     ];
     if (!isset($allowed[$action]) || !in_array($prev, $allowed[$action], true)) {
         return [false, "Can't {$action} an application that is {$prev}."];
+    }
+    require_once __DIR__ . '/exec_lifecycle.php';   // 0057 audit: one rule when an exec stops working, and comes back
+    if ($action === 'remove') {
+        return sdExecLeave($execId, (int) $exec['dealer_id'], $adminId, 'admin', $reason);
+    }
+    if (in_array($action, ['approve', 'reinstate'], true)) {   // 0052 (new pricing): needs a free exec seat
+        require_once __DIR__ . '/exec_seats.php';
+        if ($seatErr = sdExecSeatGuard((int) $exec['dealer_id'], $execId)) {
+            return [false, $seatErr];
+        }
+        sdExecSeatClear($execId);
     }
 
     switch ($action) {
@@ -398,7 +411,8 @@ function adminReviewSalesExec(int $adminId, int $execId, string $action, string 
                 ['verification_status' => $prev],
                 ['verification_status' => 'verified', 'verified_by' => $adminId, 'via' => 'admin'], $adminId);
             sendSalesExecApproved($exec['email'], $name, $dealer);
-            return [true, "{$name} approved for {$dealer}."];
+            $restored = sdExecRestoreCars($execId, (int) $exec['dealer_id']);
+            return [true, "{$name} approved for {$dealer}." . ($restored ? " {$restored} of their earlier car(s) are back on SalesDesk." : '')];
 
         case 'reject':
             $pdo->prepare("
@@ -414,7 +428,7 @@ function adminReviewSalesExec(int $adminId, int $execId, string $action, string 
             sendSalesExecRejected($exec['email'], $name, $dealer, $reason);
             require_once __DIR__ . '/crm.php';
             $released = sdCrmReleaseExecLeads((int) $exec['user_id']);   // 0027
-            return [true, "{$name}'s request to join {$dealer} was declined." . ($released ? " {$released} open lead(s) went back to Unassigned." : '')];
+            return [true, "{$name}'s request to join {$dealer} was declined." . ($released ? " {$released} open lead(s) are " . sdCrmBackToNobody((int) $exec['dealer_id']) . '.' : '')];
 
         case 'suspend':
             $pdo->prepare("
@@ -422,20 +436,14 @@ function adminReviewSalesExec(int $adminId, int $execId, string $action, string 
                 SET verification_status = 'suspended', rejection_reason = ?, updated_at = NOW()
                 WHERE id = ?
             ")->execute([$reason ?: null, $execId]);
-            $pause = $pdo->prepare("
-                UPDATE cars SET status = 'paused', updated_at = NOW()
-                WHERE uploaded_by_exec_id = ? AND status = 'active'
-            ");
-            $pause->execute([$execId]);
-            $paused = $pause->rowCount();
+            $stopped = sdExecStopCars($execId, (int) $exec['dealer_id'], $adminId);   // B3: off every desk, paid listings end
             writeAuditLog('sales_executive.suspended', 'sales_executive', $execId,
                 ['verification_status' => $prev],
                 ['verification_status' => 'suspended', 'rejection_reason' => $reason,
-                 'cars_paused' => $paused, 'via' => 'admin'], $adminId);
+                 'cars_paused' => $stopped['paused'], 'listings_ended' => $stopped['ended'], 'via' => 'admin'], $adminId);
             require_once __DIR__ . '/crm.php';
             $released = sdCrmReleaseExecLeads((int) $exec['user_id']);   // 0027
-            return [true, "{$name} suspended." . ($paused ? " {$paused} listing(s) paused." : '')
-                . ($released ? " {$released} open lead(s) went back to Unassigned." : '')];
+            return [true, "{$name} suspended." . sdExecExitSummary($stopped, $released, (int) $exec['dealer_id'])];
 
         case 'reinstate':
             $pdo->prepare("
@@ -444,12 +452,7 @@ function adminReviewSalesExec(int $adminId, int $execId, string $action, string 
                     rejection_reason = NULL, updated_at = NOW()
                 WHERE id = ?
             ")->execute([$adminId, $execId]);
-            $restore = $pdo->prepare("
-                UPDATE cars SET status = 'active', updated_at = NOW()
-                WHERE uploaded_by_exec_id = ? AND status = 'paused'
-            ");
-            $restore->execute([$execId]);
-            $restored = $restore->rowCount();
+            $restored = sdExecRestoreCars($execId, (int) $exec['dealer_id']);   // B4: only what the suspension paused
             writeAuditLog('sales_executive.reinstated', 'sales_executive', $execId,
                 ['verification_status' => $prev],
                 ['verification_status' => 'verified', 'verified_by' => $adminId,
@@ -567,6 +570,9 @@ function adminNetworkScopeSql(int $adminId, string $alias = 'o'): array
 /** Pending network applications across the businesses this admin looks after. */
 function adminPendingAgentApplications(int $adminId, ?int $orgId = null): array
 {
+    if (sdNetworksRetired()) {
+        return [];   // new pricing, phase 6: networks are retired; the applications stay on record
+    }
     [$scope, $params] = adminNetworkScopeSql($adminId, 'o');
     $dealerCol = sdBusinessReady()
         ? '(SELECT MIN(d.id) FROM dealers d WHERE d.organization_id = o.id)'

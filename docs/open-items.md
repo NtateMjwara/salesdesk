@@ -54,6 +54,18 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
       the privacy policy wording.
 
 ## Cleanup
+- [ ] Brokers and Dealers pages after 9 Dec 2026 (left unedited on Sfiso's word): `/how-it-works/brokers` still says
+      50 000+ / 100 000+ verified followers qualify for Silver / Gold (FAQ and tiers section), which is no longer true,
+      and both pages still have a "… on the pricing page" link: `/pricing` now redirects (brokers to the Brokers page,
+      everyone else to the Dealers page), so the broker link lands back on the page it came from. When Sfiso is ready,
+      drop the followers wording and the two pricing-page links.
+- [ ] Committed sitemap cache files (`sitemap/cache/*.xml`, `.lock`) are build output and shouldn't be in git; the
+      cached static sitemap on the server lists `/pricing` and the sales exec page until it refreshes (6 hours) or
+      `sitemap/cache/sitemap-static.xml` is deleted.
+- [ ] One address for the site (8 Dec 2026, from the Google site-name fix): the https and "drop www." redirects in
+      `.htaccess` §2 are still commented out. If the hosting panel doesn't already force `https://salesdesk.co.za`,
+      Google can see several copies of the homepage, which also weakens the site name. Check
+      `http://salesdesk.co.za` and `https://www.salesdesk.co.za` both 301 to `https://salesdesk.co.za/`.
 - [ ] `sendEmail()` in `includes/mailer.php` uses `PHPMailer::ENCRYPTION_SMIME`, which doesn't exist: with
       `SMTP_SECURE = 'ssl'` every email would fail. Fine while the server uses `'tls'`. Should be `ENCRYPTION_SMTPS`
       (the weekly stock email already uses that).
@@ -162,7 +174,7 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
       type both commissions for each and Add (offline by default); add the address on the dealership for the three not
       on CMH's dealer list. Bring them online once there's an agreement with CMH. The server must reach `cmh.co.za` and
       `www.carshophub.co.za`.
-- [ ] **NMI import go-live (0051, 10 Dec 2026):** upload the files, run **0051** in Admin → Database updates, add the
+- [ ] **NMI import go-live (0058, 10 Dec 2026):** upload the files, run **0058** in Admin → Database updates, add the
       `nmi-nightly.php` cron line from Admin → Scheduled jobs (daily 20:50). The first complete read of ~1 500 car pages
       takes a night or two (Run now on "NMI stock" speeds it up). Then Admin → Dealerships → NMI dealerships: type both
       commissions for each and Add (offline by default). Bring them online once there's an agreement with NMI. The server

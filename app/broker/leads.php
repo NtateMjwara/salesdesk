@@ -8,6 +8,8 @@
  * broker never sees the buyer's phone, email, message, the dealer's notes or the
  * dealer's activity. Those columns are not even selected here.
  * Attribution is shown as locked.
+ * 0057 audit (E1, E2): the broker sees who works the lead (first name) and how fast the dealership usually makes first
+ * contact, and can ask the dealership about it from a fixed list of questions (includes/lead_queries.php).
  */
 
 declare(strict_types=1);
@@ -21,6 +23,9 @@ require_once '../../includes/csrf.php';
 require_once '../../includes/vip_network.php';   // 4a: network bonus
 require_once '../../includes/crm.php';           // 0027: stage history, status labels
 require_once '../../includes/ui.php';            // UX phase 3: shared components
+require_once '../../includes/pricing_model.php';  // 0054: verified leads show once the new pricing is live
+require_once '../../includes/lead_confirm.php';
+require_once '../../includes/lead_queries.php';   // 0057 audit: ask the dealership; who works the lead
 
 applyCachePolicy('auth');
 requireLogin();
@@ -35,6 +40,18 @@ $deskStmt->execute([$userId]);
 $desk = $deskStmt->fetch();
 if (!$desk) { redirect('/auth/register'); }
 $salesdeskId = (int) $desk['id'];
+
+// ── Ask the dealership about a lead (E1) ──────────────────────
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    validateCSRF();
+    $leadId = (int) ($_POST['lead_id'] ?? 0);
+    if (($_POST['action'] ?? '') === 'ask') {
+        [$ok, $msg] = sdLeadQueryAsk($leadId, $userId, (string) ($_POST['question'] ?? ''));
+        $_SESSION[$ok ? 'flash_ok' : 'flash_error'] = $msg;
+    }
+    redirect('/app/broker/leads' . ($leadId > 0 ? '?id=' . $leadId : ''));
+}
+$csrf = generateCSRFToken();
 
 // ── Filters ───────────────────────────────────────────────────
 $statusFilter = (string) ($_GET['status'] ?? '');
@@ -54,9 +71,12 @@ foreach ($countStmt->fetchAll() as $row) {
 }
 
 // Status-only columns. Buyer contact details, the buyer's message and dealer notes are deliberately absent.
+// 0054: whether the buyer confirmed their email, and whether the lead is linked to the broker (tiers, once live).
+$showVerified = sdLeadConfirmReady() && sdNewPricingLive();
 $leadColumns = "
     l.id, l.uuid, l.buyer_name, l.buyer_intent, l.status, l.status_updated_at,
-    l.attributed_at, l.created_at, " . (sdBiPushReady() ? 'l.push_id,' : 'NULL AS push_id,') . "
+    " . ($showVerified ? 'l.buyer_confirmed_at, l.broker_own,' : 'NULL AS buyer_confirmed_at, NULL AS broker_own,') . "
+    l.attributed_at, l.created_at, l.dealer_id, " . (sdCrmReady() ? 'l.assigned_user_id,' : 'NULL AS assigned_user_id,') . (sdBiPushReady() ? 'l.push_id,' : 'NULL AS push_id,') . "
     " . (sdVipReady() ? 'l.network_bonus_type, l.network_bonus_value, cm.network_bonus,' : 'NULL AS network_bonus_type, NULL AS network_bonus_value, 0 AS network_bonus,') . "
     c.make, c.model, c.year, c.price,
     d.company_name AS dealer_name,
@@ -89,6 +109,11 @@ if ($selectedLead > 0) {
     $leadDetail = $detailStmt->fetch() ?: null;
     if ($leadDetail && sdCrmReady()) {
         $stageHistory = sdCrmStageHistory((int) $leadDetail['id']);
+    }
+    if ($leadDetail) {   // E1, E2
+        $leadQueries  = sdLeadQueriesFor((int) $leadDetail['id']);
+        $workerFirst  = sdLeadWorkerFirstName($leadDetail['assigned_user_id'] !== null ? (int) $leadDetail['assigned_user_id'] : null);
+        $responseMins = sdDealerFirstResponseMinutes((int) $leadDetail['dealer_id']);
     }
 }
 
@@ -134,13 +159,14 @@ ob_start();
     <?php if (empty($leads)): ?>
     <?= $statusFilter !== ''
         ? sdUiEmpty('No leads at this stage', 'Pick another stage, or see them all.', [['All leads', $listUrl(['status' => null]), 'secondary']], 'fa-solid fa-filter', 'no-results')
-        : sdUiEmpty('No leads yet', 'Share your desk link or a car’s link: when a buyer enquires, the lead shows up here and the dealership takes it from there.',
+        : sdUiEmpty('No leads yet', 'Share your desk link or a car’s link: when a buyer enquires about a car on your desk, the lead shows up here and the dealership works it from there.',
             [['Share your desk link', '/app/broker/dashboard'], ['Find cars', '/app/broker/inventory', 'secondary']], 'fa-solid fa-inbox') ?>
     <?php else: ?>
     <div class="ui-list">
       <?php foreach ($leads as $lead):
         $meta = [$fmtDate($lead['created_at'], 'j M')];
         if ($lead['buyer_intent'] === 'within_30d') { $meta[] = 'Buying within 30 days'; }
+        if ($lead['buyer_confirmed_at'] !== null && $lead['broker_own'] === null) { $meta[] = 'Buyer confirmed'; }   // 0054
         echo sdUiRow([
             'title'  => sdBuyerFirstName($lead['buyer_name']),
             'sub'    => trim("{$lead['year']} {$lead['make']} {$lead['model']}") . ' · ' . $lead['dealer_name'],
@@ -172,6 +198,8 @@ ob_start();
           <?= sdUiPill($ld['status']) ?>
           <?php if ($ld['buyer_intent'] === 'within_30d'): ?><?= sdUiPill('hot', 'Buying within 30 days', 'green') ?><?php endif; ?>
           <?php if (!empty($ld['push_id'])): /* 0041 */ ?><?= sdUiPill('pushed', 'Paid listing · no commission', 'purple') ?><?php endif; ?>
+          <?php if ($ld['broker_own'] !== null): /* 0054 */ ?><?= sdUiPill('own', 'Linked to you · doesn’t count for your tier', 'grey') ?>
+          <?php elseif ($ld['buyer_confirmed_at'] !== null): ?><?= sdUiPill('confirmed', 'Buyer confirmed', 'blue') ?><?php endif; ?>
         </div>
       </header>
 
@@ -203,8 +231,47 @@ ob_start();
             <li><span class="bl-timeline__when"><?= $fmtDate($ld['status_updated_at'] ?? null, 'j M Y, H:i') ?></span><span>Now at <strong><?= $e($stageLabels[$ld['status']] ?? $ld['status']) ?></strong></span></li>
             <?php endif; ?>
           </ol>
-          <p class="ui-field__help">The dealership contacts the buyer and moves the stage. Buyer contact details stay with them.</p>
+          <p class="ui-field__help"><?= !empty($workerFirst) && !in_array($ld['status'], ['closed', 'lost'], true)
+              ? $e($workerFirst) . ' at ' . $e($ld['dealer_name']) . ' is working this lead.'
+              : 'The dealership contacts the buyer and moves the stage.' ?>
+            <?= !empty($responseMins) ? 'They usually make first contact within ' . $e(sdHumanMinutes($responseMins)) . '.' : '' ?>
+            Buyer contact details stay with them.</p>
         </section>
+
+        <?php if (sdLeadQueriesReady() && (!empty($leadQueries) || in_array($ld['status'], SD_LEAD_OPEN_STATUSES, true))): /* E1 */ ?>
+        <section class="bl-section" aria-labelledby="blAsk">
+          <h3 class="bl-section__title" id="blAsk">Ask the dealership</h3>
+          <?php if (!empty($leadQueries)): ?>
+          <ul class="bl-qa">
+            <?php foreach ($leadQueries as $q): ?>
+            <li class="bl-qa__item">
+              <span class="bl-qa__q">You asked: “<?= $e(SD_LEAD_QUESTIONS_TEXT[$q['question']] ?? $q['question']) ?>” <span class="bl-timeline__when"><?= $fmtDate($q['asked_at'], 'j M, H:i') ?></span></span>
+              <?php if ($q['answered_at']): ?>
+              <span class="bl-qa__a"><strong>“<?= $e(SD_LEAD_ANSWERS_TEXT[$q['answer']] ?? $q['answer']) ?>”</strong> <span class="bl-timeline__when"><?= $fmtDate($q['answered_at'], 'j M, H:i') ?></span></span>
+              <?php else: ?>
+              <span class="bl-qa__a bl-qa__a--wait">Waiting for the dealership to answer.</span>
+              <?php endif; ?>
+            </li>
+            <?php endforeach; ?>
+          </ul>
+          <?php endif; ?>
+          <?php if (in_array($ld['status'], SD_LEAD_OPEN_STATUSES, true) && !sdLeadQueryOpen((int) $ld['id'])): ?>
+          <form method="POST" action="<?= $e($listUrl(['id' => (int) $ld['id']])) ?>" class="bl-ask">
+            <input type="hidden" name="csrf_token" value="<?= $e($csrf) ?>">
+            <input type="hidden" name="action" value="ask">
+            <input type="hidden" name="lead_id" value="<?= (int) $ld['id'] ?>">
+            <label class="ui-field__label" for="blQuestion">Question</label>
+            <select class="ui-input" id="blQuestion" name="question">
+              <?php foreach (SD_LEAD_QUESTIONS_TEXT as $qk => $qt): ?>
+              <option value="<?= $e($qk) ?>"><?= $e($qt) ?></option>
+              <?php endforeach; ?>
+            </select>
+            <?= sdUiButton('Ask', null, 'secondary', 'fa-regular fa-comment', ['type' => 'submit']) ?>
+          </form>
+          <p class="ui-field__help">The dealership answers from a short list, once a day at most. It’s the quickest way to know where a lead stands without the buyer’s details changing hands.</p>
+          <?php endif; ?>
+        </section>
+        <?php endif; ?>
 
         <section class="bl-section" aria-labelledby="blAttr">
           <h3 class="bl-section__title" id="blAttr">This lead is yours <i class="fa-solid fa-lock" aria-hidden="true"></i></h3>

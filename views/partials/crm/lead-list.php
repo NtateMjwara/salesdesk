@@ -17,7 +17,7 @@ if (!$leads) {
         if ($lead['assigned_user_id']) {
             $meta[] = $lead['assignee_name'] ?? ($assignees[(int) $lead['assigned_user_id']]['name'] ?? 'Former user');
         } elseif (in_array($lead['status'], SD_LEAD_OPEN_STATUSES, true)) {
-            $meta[] = 'Unassigned';
+            $meta[] = sdCrmNobodyLabel((int) ($lead['dealer_id'] ?? 0));   // D4: "SalesDesk team" on a dealership SalesDesk runs
         }
     }
     $meta[] = sdLeadAge((string) $lead['created_at']);

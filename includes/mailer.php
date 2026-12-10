@@ -355,7 +355,7 @@ HTML;
 }
 
 /** CRM 0027: the morning summary of a dealership's leads that need attention. */
-function sendCrmDigestEmail(string $to, string $firstName, string $companyName, array $counts, string $url): bool
+function sendCrmDigestEmail(string $to, string $firstName, string $companyName, array $counts, string $url, string $unownedLabel = 'Unassigned'): bool
 {
     if ($to === '') {
         return false;
@@ -367,7 +367,7 @@ function sendCrmDigestEmail(string $to, string $firstName, string $companyName, 
         'untouched'  => ['Untouched (no contact yet)', '#dc2626'],
         'overdue'    => ['Overdue follow-ups',         '#dc2626'],
         'stale'      => ['Stale (nothing logged lately)', '#b45309'],
-        'unassigned' => ['Unassigned',                 '#b45309'],
+        'unassigned' => [$e($unownedLabel),          '#b45309'],   // "With the SalesDesk team" on dealerships SalesDesk runs (D4)
     ] as $key => [$label, $colour]) {
         $n = (int) ($counts[$key] ?? 0);
         if ($n > 0) {
@@ -1039,7 +1039,7 @@ HTML;
  * @param string $roleLabel     'broker' | 'dealer' | 'sales_exec' | 'platform' (MIGRATION 0012)
  * @param array  $lead          Must have: buyer_name, buyer_phone, buyer_intent,
  *                               car_make, car_model, car_year
- *                               Optional: desk_name
+ *                               Optional: desk_name, link (same-site path to the lead, 0057 audit)
  */
 function sendNewLeadEmail(
     string $to,
@@ -1094,11 +1094,16 @@ HTML;
         : '';
 
     $dashboardUrl = match ($roleLabel) {
-        'sales_exec' => SITE_URL . '/app/exec/leads.php',
-        'dealer'     => SITE_URL . '/app/dealer/leads.php',
+        'sales_exec' => SITE_URL . '/app/exec/leads',
+        'dealer'     => SITE_URL . '/app/dealer/leads',
         'platform'   => null,
-        default      => SITE_URL . '/app/broker/leads.php', // 'broker' and any unexpected value
+        default      => SITE_URL . '/app/broker/leads', // 'broker' and any unexpected value
     };
+    // 0057 audit (D1): open the lead itself. $lead['link'] is a same-site path (an admin's goes through the workspace).
+    if ($dashboardUrl !== null && !empty($lead['link']) && preg_match('#^/(?!/)[A-Za-z0-9/_\-.?=&%]*$#', (string) $lead['link'])) {
+        $dashboardUrl = SITE_URL . $lead['link'];
+    }
+    $dashboardUrl = $dashboardUrl !== null ? htmlspecialchars($dashboardUrl) : null;
     $ctaBlock = $dashboardUrl
         ? <<<HTML
 <a href="{$dashboardUrl}" style="display:inline-block;background:#0f4c9e;color:#fff;

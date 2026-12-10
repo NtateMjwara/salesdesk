@@ -20,6 +20,7 @@ require_once '../../includes/functions.php';
 require_once '../../includes/csrf.php';
 require_once '../../includes/ui.php';
 require_once '../../includes/admin_scope.php';
+require_once '../../includes/exec_lifecycle.php';   // 0057 audit: Remove from team
 require_once '../../includes/business.php';     // 0020: business org + plan card
 require_once '../../includes/entitlements.php'; // 0020: business plan (tab=business)
 require_once '../../includes/invoicing.php';    // 0026: business billing (PayFast + invoices)
@@ -79,12 +80,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect($self . '&tab=business#network');
     }
 
-    // Sales exec review — approve / reject / suspend / reinstate
-    if (in_array($action, ['approve', 'reject', 'suspend', 'reinstate'], true)) {
+    // Sales exec review — approve / reject / suspend / reinstate / remove from the team (0057 audit)
+    if (in_array($action, ['approve', 'reject', 'suspend', 'reinstate', 'remove_exec'], true)) {
         [$ok, $msg] = adminReviewSalesExec(
             $adminId,
             (int) ($_POST['exec_id'] ?? $_POST['target_id'] ?? 0),
-            $action,
+            $action === 'remove_exec' ? 'remove' : $action,
             (string) ($_POST['reason'] ?? '')
         );
         $_SESSION[$ok ? 'flash_ok' : 'flash_error'] = $msg;
@@ -431,9 +432,15 @@ ob_start();
           <td><div class="adm-actions">
             <?php if ($r['verification_status'] === 'verified'): ?>
               <?= sdUiReasonSheet('Suspend', [CSRF_TOKEN_NAME => generateCSRFToken(), 'action' => 'suspend', 'exec_id' => (int) $r['id']], [
-                    'title' => 'Suspend ' . $rName . '?', 'detail' => 'They can’t upload cars or get leads for this dealership until they’re reinstated. They’ll be emailed.',
+                    'title' => 'Suspend ' . $rName . '?', 'detail' => 'They can’t upload cars or get leads for this dealership until they’re reinstated. Their cars come off SalesDesk (paused) and their paid listings end. They’ll be emailed.',
                     'help' => 'If you add a reason, it goes into the email.']) ?>
-            <?php else: ?>
+            <?php endif; ?>
+            <?php if (in_array($r['verification_status'], ['verified', 'suspended'], true) && sdExecLifecycleReady()): ?>
+              <?= sdUiReasonSheet('Remove from team', [CSRF_TOKEN_NAME => generateCSRFToken(), 'action' => 'remove_exec', 'exec_id' => (int) $r['id']], [
+                    'title' => 'Remove ' . $rName . ' from the team?', 'detail' => 'They can join another dealership. Their cars come off SalesDesk (paused), their paid listings end, and their open leads go ' . sdCrmBackToNobody($dealerId) . '.',
+                    'help' => 'If you add a reason, it goes into the notice to them.']) ?>
+            <?php endif; ?>
+            <?php if (in_array($r['verification_status'], ['suspended', 'rejected'], true)): ?>
               <form method="POST" data-ui-confirm="Reinstate <?= htmlspecialchars($rName) ?>?" data-ui-confirm-detail="They’ll be emailed." data-ui-confirm-ok="Reinstate">
                 <?= csrf_hidden_field() ?>
                 <input type="hidden" name="dealer_id" value="<?= $dealerId ?>">

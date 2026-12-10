@@ -40,6 +40,7 @@ require_once __DIR__ . '/schema.php';   // sdSchemaHas(): remembered readiness c
 require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/functions.php';
 require_once __DIR__ . '/entitlements.php';
+require_once __DIR__ . '/pricing_model.php';   // phase 6: sdNetworksRetired()
 
 const SD_GRACE_DAYS = 7;
 
@@ -91,7 +92,7 @@ function sdParkedCars(int $userId): array
         return [];
     }
     require_once __DIR__ . '/vip_network.php';
-    $vip = sdVipReady();   // 4a: network-only cars
+    $vip = sdVipReady() && !sdNetworksRetired();   // 4a: network-only cars (open to everyone once networks are retired, phase 6)
     $s = Database::getInstance()->prepare("
         SELECT p.id AS inv_id, p.car_id, p.tracking_code, p.views, p.added_at, p.parked_at, p.reason,
                c.slug, c.make, c.model, c.variant, c.year, c.price, c.status, c.image_urls,

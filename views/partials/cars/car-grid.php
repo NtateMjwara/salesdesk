@@ -8,6 +8,8 @@
  * Needs: $cars, $csrf, $carActions (subset of ['edit', 'pause', 'resume', 'sold'] this user may do),
  *        $carShowExec (bool: show who listed it), $carHoldWho (who to contact about a SalesDesk hold),
  *        $carEditPath (edit-car: '/app/dealer/car-edit' or '/app/exec/car-edit', when 'edit' is allowed).
+ * Optional: $carActionOwner (int: a sales exec's id; the actions only show on cars that exec listed. 0057 audit, B2:
+ *           an exec sees the whole dealership's cars but changes only their own).
  */
 $e = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 require_once __DIR__ . '/../../../includes/car_thumbs.php';
@@ -26,16 +28,17 @@ require_once __DIR__ . '/../../../includes/car_thumbs.php';
     $specs  = array_filter([$car['colour'] ?? null, $car['transmission'] ?? null, !empty($car['mileage']) ? number_format((float) $car['mileage'], 0, '.', ' ') . ' km' : null]);
     $held   = $car['status'] === 'paused' && !empty($car['hold_reason']);
     $menu   = [];
+    $acts   = isset($carActionOwner) && (int) $car['uploaded_by_exec_id'] !== (int) $carActionOwner ? [] : $carActions;
     // edit-car: "Edit car" opens the edit page (a link, not a form). Sold cars can't be edited.
-    $editHref = in_array('edit', $carActions, true) && $car['status'] !== 'sold' && !empty($carEditPath)
+    $editHref = in_array('edit', $acts, true) && $car['status'] !== 'sold' && !empty($carEditPath)
         ? $carEditPath . '?id=' . (int) $car['id'] : null;
-    if (in_array('pause', $carActions, true) && $car['status'] === 'active') {
+    if (in_array('pause', $acts, true) && $car['status'] === 'active') {
         $menu[] = ['pause', 'fa-solid fa-pause', 'Pause listing', ''];
     }
-    if (in_array('resume', $carActions, true) && $car['status'] === 'paused' && !$held) {
+    if (in_array('resume', $acts, true) && $car['status'] === 'paused' && !$held) {
         $menu[] = ['resume', 'fa-solid fa-play', 'Resume listing', ''];
     }
-    if (in_array('sold', $carActions, true) && in_array($car['status'], ['active', 'paused'], true)) {
+    if (in_array('sold', $acts, true) && in_array($car['status'], ['active', 'paused'], true)) {
         $menu[] = ['sold', 'fa-solid fa-check', 'Mark as sold', sdUiConfirmAttrs('Mark the ' . $title . ' as sold?', 'It comes off SalesDesk: brokers’ desks, enquiries and your Cars list. This can’t be undone here.', 'Mark as sold', false)];
     }
   ?>
@@ -47,7 +50,7 @@ require_once __DIR__ . '/../../../includes/car_thumbs.php';
       <span class="car-card__noimg"><i class="fa-solid fa-car-side" aria-hidden="true"></i><span>No photo yet</span></span>
       <?php endif; ?>
       <span class="car-card__status"><?= sdUiPill((string) $car['status']) ?></span>
-      <?php if (!empty($car['network_only'])): /* 4a */ ?>
+      <?php if (!empty($car['network_only']) && !(function_exists('sdNetworksRetired') && sdNetworksRetired())): /* 4a; phase 6: no mark once networks are retired */ ?>
       <a class="car-card__net" href="/app/dealer/network?tab=perks"
          title="<?= (int) $car['network_exclusive'] ? 'Only your network brokers can list this car' : 'Marked network-only: switches on with a Pro or Enterprise plan' ?>">
         <i class="fa-solid fa-lock" aria-hidden="true"></i> Network only<?= (int) $car['network_exclusive'] ? '' : ' (off)' ?>

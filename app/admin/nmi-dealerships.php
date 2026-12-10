@@ -1,6 +1,6 @@
 <?php
 /**
- * SalesDesk — Admin: add NMI's dealerships as SalesDesk dealerships (10 Dec 2026, 0051).
+ * SalesDesk — Admin: add NMI's dealerships as SalesDesk dealerships (10 Dec 2026, 0058).
  * Route: /app/admin/nmi-dealerships
  *
  * Superadmins only; every change needs a fresh step-up code. Lists the NMI dealerships in the stock copy (nmi_stock,
@@ -133,7 +133,7 @@ ob_start();
 
 <?php if (!$ready): ?>
 <div class="adm-viewnote"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><div>Run <strong>0029 Brand importers</strong> and
-  <strong>0051 NMI import</strong> in <a href="/app/admin/migrations">Database updates</a> first.</div></div>
+  <strong>0058 NMI import</strong> in <a href="/app/admin/migrations">Database updates</a> first.</div></div>
 <?php else: ?>
 
 <?php if ($status['waiting'] > 0): ?>

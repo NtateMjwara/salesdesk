@@ -11,6 +11,7 @@ Start with `/CLAUDE.md` (stack, conventions, rules). Then read what the task nee
 | `crm/brief.md` | Working on the CRM (the next project) |
 | `ux/public-design-system.md` | Any public page: one header, the vehicle taxonomy, the shared filter fields, components, numbers, contrast, performance |
 | `sa-locator.md` | Editing the South African location dataset (`sa-locator.js`) |
+| `audits/2026-12-roles-alignment.md` | Anything that crosses brokers, dealers and sales execs: the 7 Dec 2026 audit of where the three roles don't line up (the sale, whose car it is, the exec life cycle, hand-offs). Decided and built 7 Dec 2026 (0057), D4 (the Platform's leads, Admin → SalesDesk leads) included; section 6 lists what was built |
 
 ## Decision docs (`decisions/`)
 
@@ -19,6 +20,7 @@ migration numbers) and what's still open.
 
 | Doc | Covers |
 |---|---|
+| `decisions/pricing-model.md` | **Pricing model (decided 7 Dec 2026; phases 1–9 built, 0051–0056, not live until Sfiso switches it on in Admin → Plans):** **live since 9 Dec 2026**; brokers free in Bronze / Silver / Gold tiers by unique desk visitors or confirmed leads (followers are information for dealers and execs only, 9 Dec 2026) (unique desk visitors counted from 0053; buyers confirm enquiries by email code from 0054; Admin → Broker tiers; paid listings follow the tier from 0055; networks and VIP perks retire at go-live, phase 6; public pages and Plan pages ready, phase 7; the go-live switch, phase 8; brokers sign in to social accounts to count followers, phase 9, 0056); dealers Free / Pro R3 000 / Elite R4 500 with included listing credit, top-up fees, exec seats. Wins over `plans-and-billing.md` and `paid-distribution.md` where they differ |
 | `decisions/plans-and-billing.md` | Plans, limits, entitlements, business orgs and networks, PayFast, invoicing, grace, VIP perks, pricing page |
 | `decisions/payments-stitch.md` | Payments on Stitch Express (decided and built 1 Dec 2026, 0043): Pay now on top-ups / invoices / commission invoices, monthly card subscriptions, payouts stay EFT, PayFast for existing subscribers, Admin → Stitch, open items |
 | `decisions/dealer-workspace.md` | How admins work inside dealerships: principal / operator / delegate / viewer, money controls, delegation, unplaced execs |

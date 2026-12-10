@@ -139,7 +139,8 @@ c/                    legacy /c/ redirect shims only
   car-search controls only from `views/partials/filter-fields.php`, section "see all" links as the ghost pill,
   thousands separated by a space, WCAG AA contrast. Every font size, colour and radius is a token (Admin → Public
   UI kit shows them all); FAQs through `views/partials/faq.php`; how-it-works pages are built from the shared `sdHw*` components
-  (`includes/hiw_ui.php`, `hw.css`, `how-it-works.js`; the sales exec page still uses the dark `hiw.css`); code one page uses lives in that page's file, not `public.js` / `public.css`; `browse.css` is opt-in
+  (`includes/hiw_ui.php`, `hw.css`, `how-it-works.js`); only the Brokers and Dealers pages exist (9 Dec 2026: `/pricing`
+  and the sales exec page were removed and redirect); code one page uses lives in that page's file, not `public.js` / `public.css`; `browse.css` is opt-in
   (`$includeBrowseCss`).
 - **What buyers see** (Sfiso, 2 Dec 2026): no commission on any public page or public API response (trade accounts
   only in `api/cars/search.php`); no broker phone or WhatsApp on desks (buyers enquire on a car, which makes the lead);
@@ -152,8 +153,8 @@ c/                    legacy /c/ redirect shims only
 
 **Database**
 - New migration = `db/00NN_name.sql`, idempotent (safe to re-run). Register it in `SD_MIGRATIONS` in
-  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0051** (NMI
-  stock). The next new one is 0052.
+  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0058** (NMI
+  stock). The next new one is 0059.
 - Never drop tables holding real data without Sfiso's say-so. The October 2026 lean-up removed features but kept their tables.
 - Never run anything against production. Use a local copy.
 
@@ -227,9 +228,22 @@ dealership, offline until there's an agreement; Admin → Dealerships → NTT de
 dealership per Motus Select dealership, existing ones linked by name with today's commission, new ones offline by default;
 Admin → Dealerships → Motus dealerships), the **CMH Group importer** (0050, 6 Dec 2026: used and demo cars from cmh.co.za's
 public feeds and car pages, prices refreshed nightly; one dealership per CMH dealership, offline by default; Admin →
-Dealerships → CMH dealerships), the **NMI importer** (0051, 10 Dec 2026: used cars from MyWheels and new cars from NMI's
+Dealerships → CMH dealerships), the **NMI importer** (0058, 10 Dec 2026: used cars from MyWheels and new cars from NMI's
 brand sites, read from their public feeds and car pages; one dealership per NMI dealership, offline by default; Admin →
 Dealerships → NMI dealerships), and the **weekly broker stock email** (0031, `docs/decisions/broker-stock-emails.md`) on top of that.
 All of these were merged into `main` on 30 Nov 2026 (they were already on the server).
+The **Dec 2026 pricing model** (`docs/decisions/pricing-model.md`, 0051–0056: free broker tiers Bronze / Silver / Gold,
+dealer Free / Pro / Elite with listing credit, networks and VIP perks retired) is built behind one switch, Admin → Plans →
+New pricing (`sdNewPricingLive()`; going live and back in `includes/pricing_golive.php`). Switched on (live) by 9 Dec 2026. Since 9 Dec 2026 tiers follow unique desk visitors and confirmed leads
+only: followers never move a tier and are shown only to dealers and execs (paid listings desk picker, dealer Brokers page).
+Brokers can sign in to YouTube, TikTok, X, Facebook or Instagram to count followers (`includes/social_signin.php`, 0056),
+once each platform's app is in `includes/social.config.php` (server only).
+The **roles alignment** (0057, 7 Dec 2026, `docs/audits/2026-12-roles-alignment.md`) makes brokers, dealers and execs
+line up: one moment of sale (`includes/lead_outcomes.php`: closing a lead sells the car and closes its other leads;
+marking a car sold asks who bought it), an exec's cars come off desks whenever the exec stops working and come back
+with them (`includes/exec_lifecycle.php`), Leave / Remove from team, Ready to close, broker questions on a lead
+(`includes/lead_queries.php`), the dealer Brokers page, and the Platform's leads (D4: an unowned lead on a dealership
+SalesDesk runs is the "SalesDesk team's", never one admin's; buyers with no broker are SalesDesk's; Admin → SalesDesk
+leads, `includes/platform_leads.php`).
 Before going live, see `docs/open-items.md`. Secrets were purged from git history on 30 Nov 2026; rotating the exposed
 passwords and the PayFast passphrase is still outstanding.

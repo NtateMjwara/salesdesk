@@ -1,7 +1,7 @@
 <?php
 /**
  * SalesDesk — the NMI import page, shared by the dealer side (app/dealer/import-nmi.php) and verified sales execs
- * (app/exec/import-nmi.php). 0051. Handles the POST, then renders in the app layout.
+ * (app/exec/import-nmi.php). 0058. Handles the POST, then renders in the app layout.
  *
  * The page sets $nmiCtx before including this file (after its own guard), the same shape as the Hatfield page:
  *   dealer_id, company_name, actor_id, who ('dealer' | 'exec'), ws (dealer workspace or null), exec (or null), back.
@@ -137,7 +137,7 @@ if (!$isExec) {
 <p class="imp-note imp-note--amber">
   <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
   <?php if (isSuperadmin($userId)): ?>
-    NMI import needs its database update. Run <strong>0051 NMI import</strong> in Admin → Database updates,
+    NMI import needs its database update. Run <strong>0058 NMI import</strong> in Admin → Database updates,
     then add the nightly job shown in Admin → Scheduled jobs.
   <?php else: ?>
     NMI import is still being set up. Please check back tomorrow, or ask SalesDesk.

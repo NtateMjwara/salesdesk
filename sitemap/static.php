@@ -36,10 +36,8 @@ $xml = smCached('sitemap-static', SITEMAP_CACHE_TTL, function (): string {
         '/'                              => 'home',
 
         '/desks/'                        => 'directory',
-        '/pricing'                       => 'info',
         '/how-it-works/brokers'          => 'info',
         '/how-it-works/dealers'          => 'info',
-        '/how-it-works/sales-exec'       => 'info',
         '/tools/compare/'                => 'info',
         '/tools/finance-calculator/'     => 'info',
         '/privacy'                       => 'legal',

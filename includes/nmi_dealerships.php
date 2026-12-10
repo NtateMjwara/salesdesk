@@ -1,6 +1,6 @@
 <?php
 /**
- * SalesDesk — add NMI's dealerships as SalesDesk dealerships (10 Dec 2026, 0051).
+ * SalesDesk — add NMI's dealerships as SalesDesk dealerships (10 Dec 2026, 0058).
  * Page: app/admin/nmi-dealerships.php (superadmin, step-up).
  *
  * Sfiso, 10 Dec 2026: same as CMH and NTT: one SalesDesk dealership per NMI dealership, each with its own business
@@ -12,7 +12,7 @@
  * superadmin as operating manager), gets the address its car pages give, gets its own business account, has NMI import
  * switched on, and is linked to its NMI dealership.
  *
- * Mutators return [bool, string, …]. Needs 0029 (sdImportersReady) and 0051 (sdNmiReady).
+ * Mutators return [bool, string, …]. Needs 0029 (sdImportersReady) and 0058 (sdNmiReady).
  */
 
 declare(strict_types=1);
@@ -107,7 +107,7 @@ function sdNmiDealershipPlan(): array
 function sdNmiAddDealerships(array $picks, string $newType, string $usedType, bool $live, int $actorId): array
 {
     if (!sdNmiReady() || !sdImportersReady()) {
-        return [false, 'Run 0029 and 0051 in Admin → Database updates first. Nothing was created.', []];
+        return [false, 'Run 0029 and 0058 in Admin → Database updates first. Nothing was created.', []];
     }
     require_once __DIR__ . '/superadmin.php';
     require_once __DIR__ . '/admin_scope.php';

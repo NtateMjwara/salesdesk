@@ -445,7 +445,7 @@ robots.txt shuts `/api2016/` to every crawler it names (Google, Bing, OpenAI and
 McCarthy keeps crawlers off. No request was made to it. If McCarthy is wanted later, ask them for permission or a stock
 feed first.
 
-## NMI (0051, 10 Dec 2026)
+## NMI (0058, 10 Dec 2026)
 
 Sfiso: "Let's move on to NMI."
 
@@ -468,7 +468,7 @@ MyWheels **and new cars**; **every MyWheels car labelled used**, as MyWheels doe
 same as CMH and NTT: one SalesDesk dealership per NMI dealership, each with its own business account; two commissions
 typed in per dealership (new; used and demo) with no default; offline by default with a "Live straight away" choice.
 
-**How it's built (0051):**
+**How it's built (0058):**
 
 - `cron/nmi-nightly.php` (job `nmi_nightly`, daily 20:50, `includes/nmi.php`). Each run reads MyWheels' car list
   (~15 requests) and each brand site's new-car list (one request each: a brand that starts listing new stock comes in by

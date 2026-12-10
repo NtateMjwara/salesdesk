@@ -1,6 +1,6 @@
 <?php
 /**
- * SalesDesk — nightly NMI stock job (0051).
+ * SalesDesk — nightly NMI stock job (0058).
  *
  * Run daily via crontab (20:50):
  *   50 20 * * * php /path/to/salesdesk/cron/nmi-nightly.php >> /path/to/logs/nmi-nightly.log 2>&1

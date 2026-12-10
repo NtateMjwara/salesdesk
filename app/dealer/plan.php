@@ -17,6 +17,10 @@
  * single-dealership business or the business owner can pay, cancel or ask
  * (sdCanManageBilling).
  *
+ * New pricing, phase 7: once "New pricing live" is on ($np) the page shows the business's sales exec seats and listing
+ * credit, compares Free / Pro / Elite only (plans retired at go-live are left out unless it's still on one), and
+ * describes each with the new pricing's wording (includes/pricing.php). Until then the page is exactly as before.
+ *
  * Logic: includes/billing.php, includes/invoicing.php, includes/entitlements.php.
  * Styles: assets/css/plans.css. Scripts: admin.js (confirm), billing-return.js.
  */
@@ -32,6 +36,8 @@ require_once '../../includes/entitlements.php';
 require_once '../../includes/billing.php';
 require_once '../../includes/invoicing.php';
 require_once '../../includes/pricing.php';   // 0038: paid distribution plan lines
+require_once '../../includes/pricing_model.php';   // phase 7: sdNewPricingLive()
+require_once '../../includes/pricing_golive.php';  // phase 8: auto-debit for a plan that was invoiced
 
 applyCachePolicy('auth');
 $ws = requireDealerWorkspace();
@@ -68,8 +74,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $ready   = sdPlansReady() && $orgId;
 $plan    = $ready ? sdAccountPlan('organization', $orgId) : null;
 $sub     = $plan['subscription'] ?? null;
-$plans   = $ready ? array_values(array_filter(sdPlans('organization'), static fn ($p) => $p['is_active'] || ($plan && $p['id'] === $plan['id']))) : [];
-$sum     = $orgId ? sdNetworkSummary($orgId) : null;
+$np      = $ready && sdNewPricingLive();   // phase 7
+$plans   = $ready ? array_values(array_filter(sdPlans('organization'), static fn ($p) => ($p['is_active'] && !($np && sdNewPricingPlanRole((string) $p['code']) === 'retiring'))
+                                                                          || ($plan && $p['id'] === $plan['id']))) : [];
+if ($np) {   // phase 7: exec seats and listing credit
+    require_once '../../includes/exec_seats.php';
+    require_once '../../includes/credit.php';
+    $seats     = sdExecSeatsSummary($dealerId);
+    $credit    = sdCreditBalance(sdCreditReady() ? sdCreditAccount('organization', $orgId) : null);
+    $included  = (int) entitlement('organization', $orgId, 'included_credits');
+}
+$netsOn  = !sdNetworksRetired();   // phase 6: network lines go once business networks are retired
+$sum     = $orgId && $netsOn ? sdNetworkSummary($orgId) : null;
 $dealers = $orgId ? sdOrgDealerCount($orgId) : 1;
 $dLimit  = $orgId ? entitlement('organization', $orgId, 'max_dealerships') : 1;
 $vip     = $orgId && canDo('organization', $orgId, 'vip_perks');
@@ -81,6 +97,7 @@ $isInvoiced  = $sub && ($sub['provider'] ?? '') === 'invoice' && sdSubscriptionG
 $cancelling  = $isOnline && (int) ($sub['cancel_at_period_end'] ?? 0);
 $pastDue     = $sub && $sub['status'] === 'past_due' && ($isOnline || $isInvoiced);
 $paidThrough = $isOnline ? date('j M Y', strtotime((string) $sub['current_period_end'] . ' -' . SD_BILLING_GRACE_DAYS . ' days')) : '';
+$autoDebit   = $np ? sdGoLiveAutoDebit($sub) : null;   // phase 8: an invoiced plan that has stopped moves to auto-debit
 $cardUrl     = $isOnline && !$cancelling && ($sub['provider'] ?? '') === 'payfast' ? sdPayfastUpdateCardUrl((string) $sub['provider_ref'], SITE_URL . $self) : null;
 $invoices    = $orgId ? sdOrgInvoices($orgId) : [];
 $openInv     = array_values(array_filter($invoices, static fn ($i) => $i['status'] === 'open'));
@@ -150,6 +167,9 @@ ob_start();
           <span class="plan-billing-warn">This month’s payment didn’t go through.</span> Your plan stays on until <?= htmlspecialchars($paidThrough) ?>.
           <?php elseif ($isOnline): ?>
           Paid monthly <?= htmlspecialchars(sdBillingMethodLabel($sub)) ?> · next payment around <?= htmlspecialchars($paidThrough) ?>.
+          <?php elseif ($autoDebit): ?>
+          Paid until <?= date('j M Y', $autoDebit['until']) ?> · <?= htmlspecialchars($plan['name']) ?> is now paid by monthly auto-debit.
+          <?= $autoDebit['open'] ? 'Set it up now so your plan carries on without a break.' : 'You can set it up from ' . date('j M Y', $autoDebit['from']) . ', so you don’t pay twice.' ?>
           <?php elseif ($isInvoiced && (int) $sub['cancel_at_period_end']): ?>
           Invoicing stopped · stays on until <?= date('j M Y', strtotime((string) $sub['current_period_end'])) ?>, then Free.
           <?php elseif ($isInvoiced): ?>
@@ -177,12 +197,38 @@ ob_start();
     </div>
     <?php endif; ?>
 
+    <?php if ($autoDebit && $autoDebit['open'] && $canBill && $billingOn): /* phase 8 */ ?>
+    <div class="plan-billing-actions">
+      <form method="POST" action="<?= $self ?>">
+        <?= csrf_hidden_field() ?>
+        <input type="hidden" name="action" value="checkout">
+        <input type="hidden" name="plan_code" value="<?= htmlspecialchars($plan['code']) ?>">
+        <button class="btn btn-primary btn-sm" type="submit"><i class="fa-solid fa-credit-card" aria-hidden="true"></i> Set up monthly auto-debit</button>
+      </form>
+    </div>
+    <?php elseif ($autoDebit && $autoDebit['open'] && $canBill): ?>
+    <p class="plan-option__fine">Online payment isn’t switched on yet. We’ll contact you to set up the auto-debit.</p>
+    <?php endif; ?>
+
     <div class="plan-meters">
+      <?php if ($np): /* phase 7 */ ?>
+      <div class="plan-meter">
+        <div class="plan-meter__label"><span>Sales execs</span><strong><?= (int) $seats['used'] ?> / <?= sdLimitText($seats['seats'], 'max_execs') ?></strong></div>
+        <progress class="plan-meter__bar<?= $seats['seats'] === null ? ' is-unlimited' : ((int) $seats['used'] >= $seats['seats'] ? ' is-full' : '') ?>" max="100"
+                  value="<?= $seats['seats'] === null ? 100 : $pct((int) $seats['used'], $seats['seats']) ?>" aria-label="Sales execs: <?= (int) $seats['used'] ?> of <?= sdLimitText($seats['seats'], 'max_execs') ?>"></progress>
+        <p class="plan-meter__note"><a href="/app/dealer/team">Your team</a></p>
+      </div>
+      <div class="plan-meter">
+        <div class="plan-meter__label"><span>Listing credit</span><strong><?= htmlspecialchars(sdCreditsText($credit['available'])) ?></strong></div>
+        <p class="plan-meter__note"><?= $included > 0 ? htmlspecialchars(sdCreditsText($included * SD_CREDIT_UNIT_CENTS)) . ' land each month your plan renews. ' : 'Pro and Elite include listing credit every month. ' ?><a href="/app/dealer/credit">Listing credit</a></p>
+      </div>
+      <?php else: ?>
       <div class="plan-meter">
         <div class="plan-meter__label"><span>Dealerships</span><strong><?= $dealers ?> / <?= sdLimitText($dLimit, 'max_dealerships') ?></strong></div>
         <progress class="plan-meter__bar<?= $dLimit === null ? ' is-unlimited' : ($dealers >= $dLimit ? ' is-full' : '') ?>" max="100"
                   value="<?= $dLimit === null ? 100 : $pct($dealers, $dLimit) ?>" aria-label="Dealerships: <?= $dealers ?> of <?= sdLimitText($dLimit, 'max_dealerships') ?>"></progress>
       </div>
+      <?php endif; ?>
       <?php if ($sum): ?>
       <div class="plan-meter">
         <div class="plan-meter__label"><span>Brokers in your network</span><strong><?= (int) $sum['verified'] ?> / <?= sdLimitText($sum['limit'], 'max_network_brokers') ?></strong></div>
@@ -192,10 +238,12 @@ ob_start();
       </div>
       <?php endif; ?>
     </div>
+    <?php if ($netsOn): ?>
     <ul class="plan-flags">
       <li class="<?= ($sum['can_invite'] ?? false) ? 'is-on' : '' ?>"><i class="fa-solid <?= ($sum['can_invite'] ?? false) ? 'fa-check' : 'fa-xmark' ?>" aria-hidden="true"></i> Invite brokers</li>
       <li class="<?= $vip ? 'is-on' : '' ?>"><i class="fa-solid <?= $vip ? 'fa-check' : 'fa-xmark' ?>" aria-hidden="true"></i> VIP perks — network bonus, network-only stock, dashboard, announcements, badge</li>
     </ul>
+    <?php endif; ?>
   </div>
 </div>
 
@@ -236,18 +284,28 @@ ob_start();
     <div class="plan-option__price">
       <strong><?= htmlspecialchars((int) $p['price_cents'] > 0 ? sdPriceText((int) $p['price_cents']) : 'R0') ?></strong><span>/month</span>
     </div>
-    <?php if ($p['tagline']): ?><p class="plan-option__tagline"><?= htmlspecialchars($p['tagline']) ?></p><?php endif; ?>
+    <?php $tagline = sdNewPricingTagline($p); if ($tagline !== ''): ?><p class="plan-option__tagline"><?= htmlspecialchars($tagline) ?></p><?php endif; ?>
     <ul class="plan-option__list">
+      <?php if ($np): /* phase 7: the new pricing's wording, the same as /pricing */ ?>
+      <li><i class="fa-solid fa-store" aria-hidden="true"></i> 1 dealership, unlimited cars on commission</li>
+      <?php foreach (sdPricingDecorate($p, false)['features'] as $f): if (in_array($f['key'], ['max_dealerships'], true)) continue; ?>
+      <li><i class="fa-solid <?= htmlspecialchars($f['on'] ? $f['icon'] : 'fa-xmark') ?>" aria-hidden="true"></i> <?= htmlspecialchars($f['text']) ?></li>
+      <?php endforeach; ?>
+      <li><i class="fa-solid fa-file-invoice-dollar" aria-hidden="true"></i> <?= $p['is_default'] ? 'No monthly fee' : ($invoiced ? 'Invoiced monthly · EFT' : 'Monthly auto-debit · cancel any time') ?></li>
+      <?php else: ?>
       <li><i class="fa-solid fa-store" aria-hidden="true"></i> <?= $pd === null ? 'Several dealerships' : ($pd === 1 ? '1 dealership' : $pd . ' dealerships') ?></li>
+      <?php if ($netsOn): ?>
       <li><i class="fa-solid fa-people-group" aria-hidden="true"></i> <?= $pb === null ? 'Unlimited network brokers' : 'Up to ' . $pb . ' network brokers' ?></li>
       <li><i class="fa-solid <?= ($pi === null || $pi > 0) ? 'fa-envelope-open-text' : 'fa-xmark' ?>" aria-hidden="true"></i> <?= ($pi === null || $pi > 0) ? 'Invite brokers' : 'Brokers apply to join' ?></li>
       <li><i class="fa-solid <?= ($pv === null || $pv > 0) ? 'fa-crown' : 'fa-xmark' ?>" aria-hidden="true"></i> <?= ($pv === null || $pv > 0) ? 'VIP perks' : 'No VIP perks' ?></li>
+      <?php endif; ?>
       <?php $pdm = sdPlanLimit($p, 'biz_demand_detail'); ?>
       <li><i class="fa-solid fa-chart-line" aria-hidden="true"></i> <?= ($pdm === null || $pdm > 0) ? 'Full buyer demand: by province, make and budget' : 'Buyer demand: the top 3 searches' ?></li>
       <?php foreach (sdPlanPushFeatures($p) as $pf): /* 0038: paid distribution, once launched */ ?>
       <li><i class="fa-solid <?= htmlspecialchars($pf['on'] ? $pf['icon'] : 'fa-xmark') ?>" aria-hidden="true"></i> <?= htmlspecialchars($pf['text']) ?></li>
       <?php endforeach; ?>
       <li><i class="fa-solid fa-file-invoice-dollar" aria-hidden="true"></i> <?= $p['is_default'] ? 'No monthly fee' : ($invoiced ? 'Invoiced monthly · EFT' : 'Pay monthly by card · cancel any time') ?></li>
+      <?php endif; ?>
     </ul>
 
     <?php if ($isCurrent): ?>
@@ -281,7 +339,7 @@ ob_start();
   </div>
   <?php endforeach; ?>
 </div>
-<p class="plan-compare__fine">Prices exclude VAT. Broker commission and the SalesDesk fee work the same on every plan.</p>
+<p class="plan-compare__fine">Prices exclude VAT. <?= $np ? 'Commission works the same on every plan: you pay it only when a car sells.' : 'Broker commission and the SalesDesk fee work the same on every plan.' ?></p>
 
 <?php endif; ?>
 <?php

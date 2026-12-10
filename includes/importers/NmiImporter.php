@@ -1,6 +1,6 @@
 <?php
 /**
- * SalesDesk — NMI importer (brand importer "nmi", 0051).
+ * SalesDesk — NMI importer (brand importer "nmi", 0058).
  *
  * Imports one NMI dealership's cars into a SalesDesk dealership, from the copy the nightly job keeps in nmi_stock
  * (includes/nmi.php): its used cars on MyWheels and its new cars on NMI's brand sites. No network calls here.
@@ -53,7 +53,7 @@ class NmiImporter implements InventoryImporterInterface
             throw new InvalidArgumentException('Pick your NMI dealership from the list.');
         }
         if (!sdNmiReady()) {
-            throw new RuntimeException('NMI stock isn’t installed yet. A superadmin needs to run 0051 in Admin → Database updates.');
+            throw new RuntimeException('NMI stock isn’t installed yet. A superadmin needs to run 0058 in Admin → Database updates.');
         }
         // New-car entries first, so a car on both lists counts as new; one entry per VIN (the Audi sites share their new stock).
         $s = $this->pdo->prepare("SELECT * FROM nmi_stock WHERE nmi_dealer_id = ? AND " . sdNmiImportableSql() . " ORDER BY listing = 'new' DESC, stock_key");

@@ -1,5 +1,5 @@
 -- ============================================================
--- SalesDesk — 0051: NMI stock copy
+-- SalesDesk — 0058: NMI stock copy
 --
 -- SAFE TO RE-RUN. Code: includes/nmi.php (the nightly read and the dealership list),
 -- includes/importers/NmiImporter.php (a dealership's import), includes/nmi_dealerships.php and
@@ -101,7 +101,7 @@ CREATE TABLE IF NOT EXISTS `nmi_dealer_branches` (
   UNIQUE KEY `uq_nmidb_dealer` (`dealer_id`),
   CONSTRAINT `fk_nmidb_dealer` FOREIGN KEY (`dealer_id`) REFERENCES `dealers` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-  COMMENT='Which NMI dealership each SalesDesk dealership imports (0051)';
+  COMMENT='Which NMI dealership each SalesDesk dealership imports (0058)';
 
 -- The two commissions per dealership (also added by 0045–0050; added here if those haven't run).
 SET @sd_sql = (SELECT IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'dealer_importers' AND COLUMN_NAME = 'default_commission_type') = 0,

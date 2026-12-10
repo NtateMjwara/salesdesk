@@ -1,4 +1,4 @@
-# Brand importers (Motus Select, Westvaal, Hatfield, CFAO, NTT, CMH, NMI, Alpine)
+# Brand importers (Motus Select, Westvaal, Hatfield, CFAO, NTT, CMH, NMI, Alpine, BB)
 
 Decided with Sfiso, 29 Nov 2026. Code: `includes/imports.php` (the list and the switches), one importer class each in
 `includes/importers/`, one page each in `app/dealer/import-<key>.php` and `app/exec/import-<key>.php`.
@@ -532,3 +532,57 @@ offline by default with a "Live straight away" choice.
 - Street addresses for the 13 dealerships (iX gives only the town).
 - The brands not in Alpine's iX account (Jetour, Omoda, Lepas, iCaur, BAIC Pinetown and Umhlanga, BYD Ballito): only if
   Sfiso wants them; each would need its own account or site checked.
+
+## BB Motor Group (0060, 10 Dec 2026)
+
+Sfiso: "Let's move on to integrate BB Motor group" (website: bbgroup.co.za).
+
+How the sites work (checked 10 Dec 2026): BB Motor Group (Gauteng, Limpopo, the Free State and the Northern Cape) has no
+group-wide stock list. Its branches page (bbgroup.co.za/branches/) links to **~76 dealership websites**
+(bbsinoville.co.za, bbgwmmontana.co.za, …; hyundai.co.za is left out). **58 have a used-car section** under `/used/`
+(WordPress with the "Motors" listings theme); the truck, UD and parts sites have none. Their robots.txt allows the car
+pages; the sites refuse requests without ordinary browser headers, so SalesDesk sends them with its own name. Each
+section has a sitemap of its cars (with last-change dates) and a "branch" code: neighbouring sites belong to one BB
+branch and show the same used cars (the four Hatfield sites, GAC, Mahindra, Renault and Suzuki, are all branch 6210).
+**~1 050 listings, ~520 different cars, 30 branches**; 88 cars show under two branches. Each car page has the price,
+a details list (body, mileage, fuel, year, gearbox, colour, M&M code, service history, stock number, VIN), notes and
+~15 photos. No street addresses, no new or demo cars in these sections.
+
+**Decided with Sfiso (10 Dec 2026):** build it now from the dealership sites; **every car labelled used**; **cars with no
+photos aren't listed** (as for Motus and Alpine); **one SalesDesk dealership per BB branch** (not per site), each with
+its own business account, **each car listed once**: a car shown under two branches goes to the branch whose sites show
+it most (ties: the lowest branch code). Offline by default with a "Live straight away" choice. Every BB car is used, so
+there's **one commission** per dealership (typed in, no default), not two.
+
+**How it's built (0060):**
+
+- `cron/bb-nightly.php` (job `bb_nightly`, daily 19:50, `includes/bb.php`): reads the branches page, every site's
+  used-car sitemap (sites with no used-car section are checked again weekly, branch codes re-read weekly), then the
+  car pages that are new, changed or not read for 14 days, one at a time with a one-second pause, for up to ~55
+  minutes. Then every dealership with BB switched on is refreshed. A listing is gone after two complete reads of its site
+  without it; a car is gone when no site lists it. Cars are marked sold only when a complete read is under 72 hours old.
+  A site that fails (bbtatamokopane.co.za answered "500" on 10 Dec 2026) keeps its cars and doesn't stop the read being
+  complete; more than a tenth of the sites failing does (that looks like our side). A reply that isn't a car list (a
+  maintenance page) counts as a failure, never as "no cars". The first full read of ~520 pages (about 6 seconds each)
+  takes two nights.
+- `bb_sites`, `bb_listings` (one row per car per site), `bb_stock` (one row per car, keyed by the end of its page
+  address, which is the same on every site, with its owner branch), `bb_crawls`, `bb_dealer_branches`.
+  `cars.source_external_id = '<car key>:<branch code>'`; `vehicle_imports.source_ref = 'bb:<branch code>'`.
+- The title holds make, model and variant together ("FORD FIESTA 1.0 ECOBOOST AMBIENTE 2017"): the make is matched against
+  the vehicle names, the rest is split into model and variant by `sdVocabNormalise()` on import; a model the vehicle
+  names don't know takes the first word ("Tekton", variant "1.0T VISIA MT"). The VIN is kept only when
+  it's 17 characters. Photos are BB's own addresses (`/wp-content/uploads/`), up to 30.
+- **No photos:** skipped (counted as "not listed"), and a BB car already listed without photos is deleted unless it has a
+  lead or a paid listing (`deletePhotolessCar`, as for Alpine).
+- **Admin → Dealerships → BB dealerships** (`app/admin/bb-dealerships.php`, `includes/bb_dealerships.php`): one row per
+  branch with its sites' names and car count; the suggested name is "BB" and the words its sites' names share
+  ("BB Sinoville", "BB Menlyn"); when two branches would share a name, the other words of their sites' names are added
+  ("BB Hatfield (GAC, Renault, Suzuki)" and "BB Hatfield (BYD, Nissan)"). No address from the sites: add it on each
+  dealership.
+  Dealer and exec Import page: `/app/dealer/import-bb`, `/app/exec/import-bb` (pick the branch, one commission).
+
+**Open:**
+
+- Ask BB for a stock feed once they're a customer (the sites are read one page at a time).
+- Street addresses for the branches.
+- New and demo cars: BB's brand sites show them elsewhere (not under `/used/`); only if Sfiso wants them.

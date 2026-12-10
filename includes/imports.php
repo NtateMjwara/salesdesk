@@ -126,6 +126,16 @@ const SD_IMPORTERS = [
         'source'       => 'Your dealership’s stock on alpinemotors.co.za (Alpine Motor Group)',
         'source_label' => 'the Alpine Motor Group website',
     ],
+    'bb' => [
+        'label'        => 'BB',
+        'short'        => 'Bring in your branch’s used cars from BB Motor Group’s dealership websites. Kept up to date every night.',
+        'icon'         => 'fa-solid fa-car-side',
+        'page'         => '/app/dealer/import-bb',
+        'exec_page'    => '/app/exec/import-bb',
+        'scope'        => 'brand',
+        'source'       => 'Your branch’s used cars on BB Motor Group’s dealership websites (bbgroup.co.za)',
+        'source_label' => 'BB Motor Group’s dealership websites',
+    ],
 ];
 
 /** Does dealer_importers exist (0029)? */

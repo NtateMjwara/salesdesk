@@ -186,6 +186,14 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
       in under a minute. Then Admin → Dealerships → Alpine dealerships: type both commissions and Add (offline by
       default); add each dealership's street address. The server must reach `engineapi.e5.ix.co.za` and
       `image.blob.ix.co.za` (already used by Hatfield).
+- [ ] **BB import go-live (0060, 10 Dec 2026):** upload the files, run **0060** in Admin → Database updates, add the
+      `bb-nightly.php` cron line from Admin → Scheduled jobs (daily 19:50). Run now on "BB stock" (or the first night)
+      reads the 76 sites in ~8 minutes and then the ~520 car pages one at a time (about 6 seconds each, so the first full read takes two nights; a web "Run now" stops
+      after ~17 minutes, so the rest comes the next night). Then Admin → Dealerships → BB dealerships: type each branch's
+      commission and Add (offline by default); add each dealership's address. The server must reach `bbgroup.co.za` and
+      BB's dealership sites (every site linked from bbgroup.co.za/branches/; 58 with used cars on 10 Dec 2026, e.g.
+      bbsinoville.co.za, bbgwmmontana.co.za, bbhatfieldnissan.co.za, bydpolokwane.co.za, galacticauto.co.za).
+- [ ] **BB: ask for a stock feed** once they're a customer. See `decisions/brand-importers.md`.
 - [ ] **Hatfield: run the Hatfield refresh once** after uploading the colour fix (`NormalizesVehicleFields.php`): ~65 cars
       with long two-tone colour names failed to import before and come in then.
 - [ ] **NMI: ask for a stock feed** once they're a customer. See `decisions/brand-importers.md`.

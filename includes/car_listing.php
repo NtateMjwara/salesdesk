@@ -366,6 +366,7 @@ function sdCarSourceLabel(string $source): string
         str_starts_with($source, 'cmh')      => 'the CMH stock feed',
         str_starts_with($source, 'nmi')      => 'the NMI stock feed',
         str_starts_with($source, 'alpine')   => 'the Alpine stock feed',
+        str_starts_with($source, 'bb')       => 'the BB stock feed',
         default                              => 'your stock feed',
     };
 }

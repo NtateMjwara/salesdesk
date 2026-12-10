@@ -65,6 +65,7 @@ const SD_MIGRATIONS = [
     '0057_roles_alignment.sql'              => 'Brokers, dealers and sales execs line up: execs can leave or be removed, cars paused when an exec stops working, execs ask the dealership to close, brokers ask about a lead',
     '0058_nmi_stock.sql'                    => 'NMI import: a nightly copy of NMI\'s used cars (MyWheels) and new cars (NMI\'s brand sites), picked by dealership',
     '0059_alpine_stock.sql'                 => 'Alpine import: the nightly copy of Alpine Motor Group\'s new, used and demo cars (iX stock service), picked by dealership',
+    '0060_bb_stock.sql'                     => 'BB import: the nightly copy of BB Motor Group\'s used cars from its dealership sites, picked by BB branch',
 ];
 
 /**

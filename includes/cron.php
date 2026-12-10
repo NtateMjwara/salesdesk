@@ -150,6 +150,17 @@ const SD_CRON_JOBS = [
         'log'    => 'alpine-nightly.log',
         'long'   => true,
     ],
+    'bb_nightly' => [
+        'label'  => 'BB stock (nightly)',
+        'what'   => 'Reads BB Motor Group\'s used cars from its dealership websites (each site\'s car list, then the car pages that are new or changed, one at a time with a pause, for up to about 55 minutes), then refreshes every dealership with BB import switched on: new cars added, prices updated, cars gone from the sites marked sold, cars with no photos left out.',
+        'script' => 'cron/bb-nightly.php',
+        'cron'   => '50 19 * * *',
+        'when'   => 'Daily at 19:50',
+        'every'  => 1440,
+        'lock'   => 'sd_cron_bb_nightly',
+        'log'    => 'bb-nightly.log',
+        'long'   => true,
+    ],
     'broker_stock_weekly' => [
         'label'  => 'Broker stock email (weekly)',
         'what'   => 'Emails each broker the new cars of the past week at the dealerships they work with, and how many desk cars sold. Hourly on Mondays from 07:00: waits while an import is still running, sends up to 150 per run, and never emails a broker twice in a week.',
@@ -289,6 +300,9 @@ function sdCronJobWork(string $job, string $operator): array
         case 'alpine_nightly':
             require_once $inc . '/alpine.php';
             return sdAlpineNightlyRun($operator);
+        case 'bb_nightly':
+            require_once $inc . '/bb.php';
+            return sdBbNightlyRun($operator);
         case 'broker_stock_weekly':
             require_once $inc . '/stock_digest.php';
             return sdStockDigestRun($operator);

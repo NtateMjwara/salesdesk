@@ -1,4 +1,4 @@
-# Brand importers (Motus Select, Westvaal, Hatfield, CFAO, NTT, CMH, NMI, Alpine, BB, Super Group, SMG)
+# Brand importers (Motus Select, Westvaal, Hatfield, CFAO, NTT, CMH, NMI, Alpine, BB, Super Group, SMG, Eastvaal)
 
 Decided with Sfiso, 29 Nov 2026. Code: `includes/imports.php` (the list and the switches), one importer class each in
 `includes/importers/`, one page each in `app/dealer/import-<key>.php` and `app/exec/import-<key>.php`.
@@ -696,3 +696,45 @@ used and demo), offline by default with a "Live straight away" choice, cars with
 - Ask SMG for a stock feed once they're a customer (the first read takes about a week).
 - Street addresses for the dealerships (SMG's site gives none).
 - If SMG's "please wait" check starts blocking the nightly read, the job's log says so; ask SMG to allow SalesDesk.
+
+## Eastvaal Motor Group (0063, 11 Dec 2026)
+
+Sfiso: "Let's move on to integrate Eastvaal Motor Group" (website: eastvaal.co.za). Built from the SMG importer's
+structure (Alpine's line; not BB), with NTT's way of reading a webeng site.
+
+How the site works (checked 11 Dec 2026): WordPress built by webeng, like NTT's; robots.txt allows everything.
+WordPress's public feed lists **654 cars** (`used-cars`, 100 a request) with each car's dealership ("dealer" term),
+condition (158 new, 213 demo, 283 used) and last change, **13 dealerships** (Eastvaal Motor City, Middelburg, Secunda,
+Witbank Ford, Middelburg Ford, Auto Italia Middelburg, Eastvaal Automotive, Köhler Auto, Emalahleni Multi, Toyota and
+Renault Potchefstroom, Bethal, Middelburg Honda; Mpumalanga, North West and an Edenvale/Germiston site), and 54 brand
+dealership pages (each under one dealership) with their street address and map position. Each car's page has its price,
+year, mileage, specs, features, dealer comments, stock number and photos (on `cdn.cmscloud.co.za`). No VIN. 26 cars have
+no dealership on the site and aren't imported.
+
+**Decided with Sfiso (11 Dec 2026):** build it now (ask Eastvaal for a feed once they're a customer); new, used and demo;
+same as Alpine: one SalesDesk dealership per Eastvaal dealership, each with its own business account and the street
+address of one of its dealership pages, two commissions typed in per dealership (new; used and demo), offline by default
+with a "Live straight away" choice, cars with no photos not listed.
+
+**How it's built (0063):**
+
+- `cron/eastvaal-nightly.php` (job `eastvaal_nightly`, daily 01:50, `includes/eastvaal.php`): the dealer and condition
+  terms, the dealership pages list and the car list (~10 requests), then car pages one at a time with a one-second pause
+  (~2.8 s each; the first full read of ~650 pages takes about half an hour): **cars at dealerships on SalesDesk first**,
+  new cars, then cars changed since their page was read, then pages not read for 14 days; then one dealership page per
+  dealership for its address (monthly). A car is imported once its page has been read. **Adding dealerships** in Admin
+  reads their cars' pages first (up to 10 minutes, in the background) before their first import. A car is gone after two
+  complete reads of the car list without it.
+- `eastvaal_branches` (the dealer terms, with an address), `eastvaal_stock` (keyed by the WordPress id), `eastvaal_crawls`,
+  `eastvaal_dealer_branches`. `cars.source_external_id = '<post id>:<dealer term id>'`.
+- The variant line repeats the model ("2 MAZDA2 1.5 INDIVIDUAL PLUS / HAZUMI A/T 5DR", "H2/JOLION JOLION 1.5T CITY PLUS
+  7DCT"): those leading words are dropped. **A "demo" with more than 30 000 km is imported as used** (a 2020 car with
+  146 808 km was labelled demo). Dealer comments go into the description, with "Features: …" after them.
+- **Admin → Dealerships → Eastvaal dealerships** (`app/admin/eastvaal-dealerships.php`, `includes/eastvaal_dealerships.php`):
+  as for Alpine, with the street address and map position from a dealership page. Dealer and exec Import page:
+  `/app/dealer/import-eastvaal`, `/app/exec/import-eastvaal`.
+
+**Open:**
+
+- Ask Eastvaal for a stock feed once they're a customer.
+- The 26 cars with no dealership on Eastvaal's site: only if Eastvaal fixes them on their side.

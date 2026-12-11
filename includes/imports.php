@@ -156,6 +156,16 @@ const SD_IMPORTERS = [
         'source'       => 'Your dealership’s stock on smg.co.za (SMG)',
         'source_label' => 'the SMG website',
     ],
+    'eastvaal' => [
+        'label'        => 'Eastvaal',
+        'short'        => 'Bring in your dealership’s new, used and demo cars from eastvaal.co.za. Kept up to date every night.',
+        'icon'         => 'fa-solid fa-car-side',
+        'page'         => '/app/dealer/import-eastvaal',
+        'exec_page'    => '/app/exec/import-eastvaal',
+        'scope'        => 'brand',
+        'source'       => 'Your dealership’s stock on eastvaal.co.za (Eastvaal Motor Group)',
+        'source_label' => 'the Eastvaal Motor Group website',
+    ],
 ];
 
 /** Does dealer_importers exist (0029)? */

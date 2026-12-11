@@ -206,6 +206,12 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
       Type both commissions and Add (offline by default); add each dealership's street address. The server must reach
       `smg.co.za` (photos load from there too).
 - [ ] **SMG: ask for a stock feed** once they're a customer. See `decisions/brand-importers.md`.
+- [ ] **Eastvaal import go-live (0063, 11 Dec 2026):** upload the files, run **0063** in Admin → Database updates, add
+      the `eastvaal-nightly.php` cron line from Admin → Scheduled jobs (daily 01:50). Run now on "Eastvaal stock" (or the
+      first night) reads the car list and the ~650 car pages in about half an hour. Then Admin → Dealerships → Eastvaal
+      dealerships: type both commissions and Add (offline by default). The server must reach `www.eastvaal.co.za`, and
+      buyers' browsers load the photos from `cdn.cmscloud.co.za`.
+- [ ] **Eastvaal: ask for a stock feed** once they're a customer. See `decisions/brand-importers.md`.
 - [ ] **Super Group: watch the photos** in the first weeks (signed links renewed as they expire; see
       `decisions/brand-importers.md`), and ask for a stock feed once they're a customer.
 - [ ] **Hatfield: run the Hatfield refresh once** after uploading the colour fix (`NormalizesVehicleFields.php`): ~65 cars

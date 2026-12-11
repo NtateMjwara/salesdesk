@@ -369,6 +369,7 @@ function sdCarSourceLabel(string $source): string
         str_starts_with($source, 'bb')       => 'the BB stock feed',
         str_starts_with($source, 'supergroup') => 'the Super Group stock feed',
         str_starts_with($source, 'smg')      => 'the SMG stock feed',
+        str_starts_with($source, 'eastvaal') => 'the Eastvaal stock feed',
         default                              => 'your stock feed',
     };
 }

@@ -183,6 +183,17 @@ const SD_CRON_JOBS = [
         'log'    => 'smg-nightly.log',
         'long'   => true,
     ],
+    'eastvaal_nightly' => [
+        'label'  => 'Eastvaal stock (nightly)',
+        'what'   => 'Reads Eastvaal Motor Group\'s car list from WordPress\'s public feed (about 10 requests), then the car pages that are new or changed (one at a time with a pause, cars at dealerships on SalesDesk first), then refreshes every dealership with Eastvaal import switched on: new cars added, prices updated, cars gone from the site marked sold, cars with no photos left out.',
+        'script' => 'cron/eastvaal-nightly.php',
+        'cron'   => '50 1 * * *',
+        'when'   => 'Daily at 01:50',
+        'every'  => 1440,
+        'lock'   => 'sd_cron_eastvaal_nightly',
+        'log'    => 'eastvaal-nightly.log',
+        'long'   => true,
+    ],
     'broker_stock_weekly' => [
         'label'  => 'Broker stock email (weekly)',
         'what'   => 'Emails each broker the new cars of the past week at the dealerships they work with, and how many desk cars sold. Hourly on Mondays from 07:00: waits while an import is still running, sends up to 150 per run, and never emails a broker twice in a week.',
@@ -331,6 +342,9 @@ function sdCronJobWork(string $job, string $operator): array
         case 'smg_nightly':
             require_once $inc . '/smg.php';
             return sdSmgNightlyRun($operator);
+        case 'eastvaal_nightly':
+            require_once $inc . '/eastvaal.php';
+            return sdEastvaalNightlyRun($operator);
         case 'broker_stock_weekly':
             require_once $inc . '/stock_digest.php';
             return sdStockDigestRun($operator);

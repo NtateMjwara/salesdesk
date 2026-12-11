@@ -118,6 +118,7 @@ widening the page.
 | `bb.php` | BB Motor Group: the nightly copy of the used cars on BB's ~58 dealership sites, read from each site's sitemap and car pages (0060), one owner branch per car, the branch list, the nightly refresh job; `bb_dealerships.php` adds the branches as dealerships; cars with no photos aren't listed |
 | `supergroup.php` | Super Group Dealerships: the nightly copy of their stock list and car pages (0061), dealerships by name, photo links renewed as they expire, the dealership list, the nightly refresh job; `supergroup_dealerships.php` adds them as dealerships; cars with no photos aren't listed |
 | `smg.php` | SMG: the nightly copy of WooCommerce's public product feed and each vehicle's page (0062), branches by SMG's id, cars only, the dealership list, the nightly refresh job; `smg_dealerships.php` adds them as dealerships; cars with no photos aren't listed |
+| `eastvaal.php` | Eastvaal Motor Group: the nightly copy of WordPress's public car list and each car's page (0063), dealerships with addresses from their dealership pages, the dealership list, the nightly refresh job; `eastvaal_dealerships.php` adds them as dealerships; cars with no photos aren't listed |
 | `nmi.php` | NMI: the nightly copy from MyWheels (used) and NMI's brand sites (new), read from WordPress's public feeds and the car pages (0058), the nightly refresh job; `nmi_dealerships.php` adds them as dealerships |
 | `cmh.php` | CMH Group: the nightly copy from WordPress's and WooCommerce's public feeds and the car pages (0050), the dealer list's addresses, the nightly refresh job; `cmh_dealerships.php` adds them as dealerships |
 | `ntt.php` | NTT Motor Group: the nightly copy from WordPress's public feed and NTT's car pages (0048), dealership addresses, the nightly refresh job; `ntt_dealerships.php` adds them as dealerships |
@@ -169,7 +170,7 @@ audited `cron.run_now`). Each job takes a MySQL `GET_LOCK` so runs never overlap
 skipped), and every run is recorded in `cron_runs` (0028; pruned after 90 days). The page shows the crontab lines for
 this server and warns when a job hasn't been started by cron within 2.5× its schedule.
 
-**Long jobs run in the background** (`'long' => true`: the Motus, Westvaal, Hatfield, CFAO, NTT, CMH, NMI, Alpine, BB, Super Group and SMG nightly jobs; 30 Nov 2026). The host cuts web
+**Long jobs run in the background** (`'long' => true`: the Motus, Westvaal, Hatfield, CFAO, NTT, CMH, NMI, Alpine, BB, Super Group, SMG and Eastvaal nightly jobs; 30 Nov 2026). The host cuts web
 requests off after about a minute, so "Run now" for these doesn't run them inside the request. `sdCronStartBackground()`
 first starts the job's own `cron/` script as a separate command-line process (`exec`, `--run-now=<user id>`, recorded as
 that superadmin's Run now). If `exec` or a command-line PHP isn't available, `sdCronRunDetached()` answers the browser
@@ -265,6 +266,12 @@ public product feed (prices and photos, ~19 requests) into `smg_stock` (0062; br
 `smg_crawls`), then car pages one at a time (new vehicles, then every 14 days) for branch, condition, specs and
 comments. Only cars are imported (no boats or motorbikes), and only once their page is read. Then every dealership with
 SMG switched on is refreshed from its branch (`smg_dealer_branches`) and two commissions. Same no-photo rule as Alpine.
+
+`cron/eastvaal-nightly.php` (daily 01:50): `sdEastvaalNightlyRun()` in `includes/eastvaal.php`. Reads Eastvaal Motor
+Group's dealer and condition terms and car list from WordPress's public feed into `eastvaal_stock` (0063; dealerships in
+`eastvaal_branches` with an address from a dealership page; logged in `eastvaal_crawls`), then car pages one at a time
+(cars at dealerships on SalesDesk first) for price, specs, comments and photos. Then every dealership with Eastvaal
+switched on is refreshed from its dealership (`eastvaal_dealer_branches`) and two commissions. Same no-photo rule as Alpine.
 
 `cron/car-thumbs.php` (daily 03:50, job `photo_thumbs`, Dec 2026): `sdCarThumbsBackfill()` in `includes/car_thumbs.php`
 makes the 640 px WebP card copy (`/uploads/cars/thumbs/<name>.webp`) of every hand-uploaded photo that hasn't one yet.

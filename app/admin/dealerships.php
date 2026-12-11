@@ -151,6 +151,7 @@ $subLine = count($dealers) . ' ' . (isSuperadmin($adminId) ? 'on the platform' :
       . (isSuperadmin($adminId) && is_file(__DIR__ . '/nmi-dealerships.php') ? sdUiButton('NMI dealerships', '/app/admin/nmi-dealerships', 'secondary', 'fa-solid fa-code-branch') : '')
       . (isSuperadmin($adminId) && is_file(__DIR__ . '/alpine-dealerships.php') ? sdUiButton('Alpine dealerships', '/app/admin/alpine-dealerships', 'secondary', 'fa-solid fa-code-branch') : '')
       . (isSuperadmin($adminId) && is_file(__DIR__ . '/bb-dealerships.php') ? sdUiButton('BB dealerships', '/app/admin/bb-dealerships', 'secondary', 'fa-solid fa-code-branch') : '')
+      . (isSuperadmin($adminId) && is_file(__DIR__ . '/supergroup-dealerships.php') ? sdUiButton('Super Group dealerships', '/app/admin/supergroup-dealerships', 'secondary', 'fa-solid fa-code-branch') : '')
       . (isSuperadmin($adminId) && is_file(__DIR__ . '/motus-dealerships.php') ? sdUiButton('Motus dealerships', '/app/admin/motus-dealerships', 'secondary', 'fa-solid fa-code-branch') : '')
       . sdUiButton('Add dealership', null, 'primary', 'fa-solid fa-plus', ['data-modal-open' => 'createDealerModal'])) ?>
 

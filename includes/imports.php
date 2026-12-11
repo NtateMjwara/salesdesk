@@ -136,6 +136,16 @@ const SD_IMPORTERS = [
         'source'       => 'Your branch’s used cars on BB Motor Group’s dealership websites (bbgroup.co.za)',
         'source_label' => 'BB Motor Group’s dealership websites',
     ],
+    'supergroup' => [
+        'label'        => 'Super Group',
+        'short'        => 'Bring in your dealership’s new, used and demo cars from supergroupdealerships.co.za. Kept up to date every night.',
+        'icon'         => 'fa-solid fa-car-side',
+        'page'         => '/app/dealer/import-supergroup',
+        'exec_page'    => '/app/exec/import-supergroup',
+        'scope'        => 'brand',
+        'source'       => 'Your dealership’s stock on supergroupdealerships.co.za (Super Group Dealerships)',
+        'source_label' => 'the Super Group Dealerships website',
+    ],
 ];
 
 /** Does dealer_importers exist (0029)? */

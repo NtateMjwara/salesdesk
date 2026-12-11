@@ -161,6 +161,17 @@ const SD_CRON_JOBS = [
         'log'    => 'bb-nightly.log',
         'long'   => true,
     ],
+    'supergroup_nightly' => [
+        'label'  => 'Super Group stock (nightly)',
+        'what'   => 'Reads Super Group Dealerships\' stock list (one page), then the car pages that are new or whose photo links are about to expire (one at a time with a pause, up to about 40 minutes), then refreshes every dealership with Super Group import switched on: new cars added, prices and photo links updated, cars gone from the site marked sold, cars with no photos left out.',
+        'script' => 'cron/supergroup-nightly.php',
+        'cron'   => '40 2 * * *',
+        'when'   => 'Daily at 02:40',
+        'every'  => 1440,
+        'lock'   => 'sd_cron_supergroup_nightly',
+        'log'    => 'supergroup-nightly.log',
+        'long'   => true,
+    ],
     'broker_stock_weekly' => [
         'label'  => 'Broker stock email (weekly)',
         'what'   => 'Emails each broker the new cars of the past week at the dealerships they work with, and how many desk cars sold. Hourly on Mondays from 07:00: waits while an import is still running, sends up to 150 per run, and never emails a broker twice in a week.',
@@ -303,6 +314,9 @@ function sdCronJobWork(string $job, string $operator): array
         case 'bb_nightly':
             require_once $inc . '/bb.php';
             return sdBbNightlyRun($operator);
+        case 'supergroup_nightly':
+            require_once $inc . '/supergroup.php';
+            return sdSupergroupNightlyRun($operator);
         case 'broker_stock_weekly':
             require_once $inc . '/stock_digest.php';
             return sdStockDigestRun($operator);

@@ -55,7 +55,7 @@ c/                    legacy /c/ redirect shims only
 - `php -S` ignores `.htaccess`, so clean URLs and desk slugs won't route. Test through Apache (or a local
   Apache/MariaDB container) when routing matters.
 - Cron: `php cron/crm-alerts.php` (every 15 minutes), `billing-daily.php` (daily 02:15), `nudge-check.php` (daily
-  08:00), `popia-scrub.php` (Sundays 02:00), `motus-nightly.php` (daily 04:10), `westvaal-nightly.php` (daily 01:30), `broker-stock-weekly.php` (Mondays hourly 07:00–17:00), `car-requests.php` (daily 07:40), `reach-nightly.php` (daily 03:20), `pushes-hourly.php` (hourly at :07), `push-payouts-monthly.php` (1st of the month, 05:40), `car-thumbs.php` (daily 03:50), `hatfield-nightly.php` (daily 00:50), `cfao-nightly.php` (daily 23:10), `ntt-nightly.php` (daily 21:40), `cmh-nightly.php` (daily 22:20), `nmi-nightly.php` (daily 20:50), `alpine-nightly.php` (daily 00:20), `bb-nightly.php` (daily 19:50). All run through `includes/cron.php`; Admin → Scheduled jobs shows their runs,
+  08:00), `popia-scrub.php` (Sundays 02:00), `motus-nightly.php` (daily 04:10), `westvaal-nightly.php` (daily 01:30), `broker-stock-weekly.php` (Mondays hourly 07:00–17:00), `car-requests.php` (daily 07:40), `reach-nightly.php` (daily 03:20), `pushes-hourly.php` (hourly at :07), `push-payouts-monthly.php` (1st of the month, 05:40), `car-thumbs.php` (daily 03:50), `hatfield-nightly.php` (daily 00:50), `cfao-nightly.php` (daily 23:10), `ntt-nightly.php` (daily 21:40), `cmh-nightly.php` (daily 22:20), `nmi-nightly.php` (daily 20:50), `alpine-nightly.php` (daily 00:20), `bb-nightly.php` (daily 19:50), `supergroup-nightly.php` (daily 02:40). All run through `includes/cron.php`; Admin → Scheduled jobs shows their runs,
   the exact crontab lines, and has "Run now".
 
 ## Conventions (follow these)
@@ -153,8 +153,8 @@ c/                    legacy /c/ redirect shims only
 
 **Database**
 - New migration = `db/00NN_name.sql`, idempotent (safe to re-run). Register it in `SD_MIGRATIONS` in
-  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0060** (BB
-  Motor Group stock). The next new one is 0061.
+  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0061** (Super
+  Group Dealerships stock). The next new one is 0062.
 - Never drop tables holding real data without Sfiso's say-so. The October 2026 lean-up removed features but kept their tables.
 - Never run anything against production. Use a local copy.
 
@@ -235,7 +235,10 @@ for Alpine's iX account, new, used and demo cars, cars with no photos not listed
 offline by default; Admin → Dealerships → Alpine dealerships), the **BB Motor Group importer** (0060, 10 Dec 2026: used
 cars read from the sitemaps and car pages of BB's dealership sites; one dealership per BB branch, each car listed once,
 one commission, cars with no photos not listed, offline by default; Admin → Dealerships → BB dealerships; **Sfiso, 10 Dec 2026: never use BB as a reference or copy it
-for another dealership integration**), and the **weekly broker stock email** (0031, `docs/decisions/broker-stock-emails.md`) on top of that.
+for another dealership integration**), the **Super Group Dealerships importer** (0061, 11 Dec 2026: built from the
+Alpine importer; new, used and demo cars from their /showroom/ stock list and car pages; photo links are signed and
+renewed as they expire; one dealership per Super Group dealership with its street address, offline by default; Admin →
+Dealerships → Super Group dealerships), and the **weekly broker stock email** (0031, `docs/decisions/broker-stock-emails.md`) on top of that.
 All of these were merged into `main` on 30 Nov 2026 (they were already on the server).
 The **Dec 2026 pricing model** (`docs/decisions/pricing-model.md`, 0051–0056: free broker tiers Bronze / Silver / Gold,
 dealer Free / Pro / Elite with listing credit, networks and VIP perks retired) is built behind one switch, Admin → Plans →

@@ -66,6 +66,7 @@ const SD_MIGRATIONS = [
     '0058_nmi_stock.sql'                    => 'NMI import: a nightly copy of NMI\'s used cars (MyWheels) and new cars (NMI\'s brand sites), picked by dealership',
     '0059_alpine_stock.sql'                 => 'Alpine import: the nightly copy of Alpine Motor Group\'s new, used and demo cars (iX stock service), picked by dealership',
     '0060_bb_stock.sql'                     => 'BB import: the nightly copy of BB Motor Group\'s used cars from its dealership sites, picked by BB branch',
+    '0061_supergroup_stock.sql'             => 'Super Group import: the nightly copy of Super Group Dealerships\' new, used and demo cars, by dealership',
 ];
 
 /**

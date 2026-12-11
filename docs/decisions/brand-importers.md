@@ -1,4 +1,4 @@
-# Brand importers (Motus Select, Westvaal, Hatfield, CFAO, NTT, CMH, NMI, Alpine, BB)
+# Brand importers (Motus Select, Westvaal, Hatfield, CFAO, NTT, CMH, NMI, Alpine, BB, Super Group)
 
 Decided with Sfiso, 29 Nov 2026. Code: `includes/imports.php` (the list and the switches), one importer class each in
 `includes/importers/`, one page each in `app/dealer/import-<key>.php` and `app/exec/import-<key>.php`.
@@ -590,3 +590,55 @@ there's **one commission** per dealership (typed in, no default), not two.
 - Ask BB for a stock feed once they're a customer (the sites are read one page at a time).
 - Street addresses for the branches.
 - New and demo cars: BB's brand sites show them elsewhere (not under `/used/`); only if Sfiso wants them.
+
+## Super Group Dealerships (0061, 11 Dec 2026)
+
+Sfiso: "Let's move on to integrate Super Group dealerships" (website: supergroupdealerships.co.za). Built from the
+Alpine importer (not BB: see above).
+
+How the site works (checked 11 Dec 2026): one page, **/showroom/**, lists every car (its script holds a list with
+each car's make, model, variant, year, price, mileage, colour, gearbox, fuel, body, condition, stock number, first photo
+and dealership name and street address): **2 206 cars at 66 dealerships** in Gauteng, North West, Mpumalanga, Limpopo
+and the Western Cape (Toyota, VW, Ford, Mercedes-Benz, GWM, Chery, Suzuki, Nissan, Jetour and more): 823 new, 882 used
+and 501 "CPO", of which 475 have "DEM" in their stock number (Super Group's demos). Each car's page adds its VIN, M&M
+code, description and up to 30 photos. robots.txt allows these pages; `/api/`, `/search/` and filtered or paged lists
+are off-limits and aren't used. The number at the start of a car's address isn't one per dealership (645 is used by three),
+so dealerships are known by name. **Photos** only load through signed CloudFront links (without the signature the photo
+host answers 403). Super Group renews each car's links itself, about every 30 days, each car on its own cycle; reading a
+page sooner gives the same links.
+
+**Decided with Sfiso (11 Dec 2026):** build it now (ask Super Group for a feed once they're a customer); new, used and
+demo; **renew the photo links** (photos stay on Super Group's servers, as for every group; copying 2–3 GB of photos to
+our shared hosting was the other choice); same as Alpine: one SalesDesk dealership per Super Group dealership, each with
+its own business account and street address, two commissions typed in per dealership (new; used and demo), offline by
+default with a "Live straight away" choice, cars with no photos not listed. "CPO" with "DEM" in the stock number is
+labelled demo, other "CPO" used.
+
+**How it's built (0061):**
+
+- `cron/supergroup-nightly.php` (job `supergroup_nightly`, daily 02:40, `includes/supergroup.php`): the stock list (one
+  request), then car pages one at a time with a one-second pause (~2.4 s each, ~1 000 a night): new cars first, then cars
+  whose photo links expire within 24 hours (or have), then pages not read for 10 days. The first full read of ~2 200
+  pages takes two to three nights; after that ~220 a night. Then every dealership with Super Group switched on is
+  refreshed, which also puts the renewed photo links on its listings. A car is gone after two complete reads of the list
+  without it; a list with under 200 cars counts as a broken page (nothing marked gone).
+- `supergroup_dealers` (one row per dealership name, with the list's street address and the postal code from a car page),
+  `supergroup_stock` (keyed by Super Group's stockId), `supergroup_crawls`, `supergroup_dealer_branches`.
+  `cars.source_external_id = '<stock id>:<dealership id>'`.
+- **Photos on a listing** (`SupergroupImporter::photosFor()`): the car page's photos while their links work, else the
+  list's first photo if its link works (a car whose page isn't read yet shows that one photo, without VIN or
+  description, until its page is read), else whatever links there are: a listing never loses its photos just because a
+  link expired (the no-photo rule would delete it); the next read renews them.
+- **Admin → Dealerships → Super Group dealerships** (`app/admin/supergroup-dealerships.php`,
+  `includes/supergroup_dealerships.php`): as for Alpine, grouped by province (worked out from the towns in each
+  dealership's name and address), with the street address split into street, suburb and town, and the postal code when
+  a car page has given it. Dealer and exec Import page: `/app/dealer/import-supergroup`, `/app/exec/import-supergroup`.
+
+**Open:**
+
+- Ask Super Group for a stock feed once they're a customer.
+- If Super Group renews a car's photo links later than they expire, its photos can be broken for up to a day until the
+  next nightly read. Watch for broken photos in the first weeks.
+- Two list addresses have no town (Jaguar Land Rover East Rand: "Bentel Road"; Rand Stadium Toyota The Glen: "4a Amanda
+  Avenue Gleneagles"): add it on those dealerships. Addresses without commas take a known town from the address or the
+  dealership's name ("Jetour Midrand").

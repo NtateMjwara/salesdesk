@@ -194,6 +194,14 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
       BB's dealership sites (every site linked from bbgroup.co.za/branches/; 58 with used cars on 10 Dec 2026, e.g.
       bbsinoville.co.za, bbgwmmontana.co.za, bbhatfieldnissan.co.za, bydpolokwane.co.za, galacticauto.co.za).
 - [ ] **BB: ask for a stock feed** once they're a customer. See `decisions/brand-importers.md`.
+- [ ] **Super Group import go-live (0061, 11 Dec 2026):** upload the files, run **0061** in Admin → Database updates,
+      add the `supergroup-nightly.php` cron line from Admin → Scheduled jobs (daily 02:40). Run now on "Super Group stock"
+      (or the first night) reads the stock list at once; the ~2 200 car pages take two to three nights (until then cars
+      show one photo, without VIN or description). Then Admin → Dealerships → Super Group dealerships: type both
+      commissions and Add (offline by default); check addresses without a town. The server must reach
+      `www.supergroupdealerships.co.za`, and buyers' browsers load the photos from `d2kns8mn2a7yzy.cloudfront.net`.
+- [ ] **Super Group: watch the photos** in the first weeks (signed links renewed as they expire; see
+      `decisions/brand-importers.md`), and ask for a stock feed once they're a customer.
 - [ ] **Hatfield: run the Hatfield refresh once** after uploading the colour fix (`NormalizesVehicleFields.php`): ~65 cars
       with long two-tone colour names failed to import before and come in then.
 - [ ] **NMI: ask for a stock feed** once they're a customer. See `decisions/brand-importers.md`.

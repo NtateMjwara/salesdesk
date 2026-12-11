@@ -617,8 +617,10 @@ labelled demo, other "CPO" used.
 **How it's built (0061):**
 
 - `cron/supergroup-nightly.php` (job `supergroup_nightly`, daily 02:40, `includes/supergroup.php`): the stock list (one
-  request), then car pages one at a time with a one-second pause (~2.4 s each, ~1 000 a night): new cars first, then cars
-  whose photo links expire within 24 hours (or have), then pages not read for 10 days. The first full read of ~2 200
+  request), then car pages one at a time with a one-second pause (~2.4 s each, ~1 000 a night; `sdSupergroupReadPages()`):
+  **cars at dealerships on SalesDesk first**, and in each group new cars, then cars whose photo links expire within 24
+  hours (or have), then pages not read for 10 days. **Adding dealerships** in Admin reads their cars' pages first (up to
+  10 minutes, in the background) before their first import. The first full read of ~2 200
   pages takes two to three nights; after that ~220 a night. Then every dealership with Super Group switched on is
   refreshed, which also puts the renewed photo links on its listings. A car is gone after two complete reads of the list
   without it; a list with under 200 cars counts as a broken page (nothing marked gone).
@@ -633,6 +635,12 @@ labelled demo, other "CPO" used.
   `includes/supergroup_dealerships.php`): as for Alpine, grouped by province (worked out from the towns in each
   dealership's name and address), with the street address split into street, suburb and town, and the postal code when
   a car page has given it. Dealer and exec Import page: `/app/dealer/import-supergroup`, `/app/exec/import-supergroup`.
+
+**Fixed, 11 Dec 2026 ("some of the cars only have one photo"):** checked against Super Group's site: those cars'
+pages had 20–30 photos and the reader picks them all up. They showed one photo because their pages hadn't been read yet:
+the first read went through all ~2 200 pages in no particular order, so dealerships on SalesDesk waited days. Now their
+pages are read first (nightly and when they're added). Tested locally: one-photo listings went from 86 to 3 in one short
+run (the 3 were sold cars whose pages had gone), and a newly added dealership got 53 of its 57 pages read before import.
 
 **Open:**
 

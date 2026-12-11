@@ -10,9 +10,10 @@
  * used and demo cars, renew the photo links weekly, same as Alpine:
  *
  *   1. One nightly job (cron/supergroup-nightly.php, "supergroup_nightly") keeps a copy in supergroup_stock: the stock
- *      list (one request, ~2 200 cars on 11 Dec 2026), then car pages one at a time with a pause: new cars first, then
- *      cars whose photo links are about to expire or whose page wasn't read for SD_SUPERGROUP_RECHECK_DAYS (~220 a
- *      night once the first read is done). Ask Super Group for an official feed once they're a customer.
+ *      list (one request, ~2 200 cars on 11 Dec 2026), then car pages one at a time with a pause (sdSupergroupReadPages):
+ *      cars at dealerships on SalesDesk first, and in each group new cars, then cars whose photo links are about to
+ *      expire, then pages not read for SD_SUPERGROUP_RECHECK_DAYS. Adding dealerships on SalesDesk reads their cars'
+ *      pages straight away. Ask Super Group for an official feed once they're a customer.
  *   2. One SalesDesk dealership per Super Group dealership, each with its own business account
  *      (includes/supergroup_dealerships.php, Admin → Dealerships → Super Group dealerships), linked in
  *      supergroup_dealer_branches.
@@ -352,17 +353,53 @@ function sdSupergroupCrawl(float $deadline, ?callable $fetch = null): array
         $lines[] = 'Found only ' . count($rows) . " cars (the copy had {$active}), so nothing was marked gone this run.";
     }
 
-    // ── 3. Car pages: new cars first, then photo links about to expire, then pages not read for a while ──
+    // ── 3. Car pages (cars at dealerships on SalesDesk first) ──
+    ['read' => $read, 'failed' => $failed, 'left' => $left] = sdSupergroupReadPages($deadline, null, $fetch);
+    $lines[] = "Read {$read} car page(s)" . ($failed ? ", {$failed} failed" : '') . ($left ? ", {$left} left for the next run" : '') . '.';
+
+    $pdo->prepare("
+        UPDATE supergroup_crawls SET finished_at = NOW(), complete = ?, new_found = ?, used_found = ?, demo_found = ?,
+               new_cars = ?, gone_cars = ?, pages_read = ?, pages_failed = ?, pages_left = ?, note = ?
+        WHERE id = ?
+    ")->execute([$complete ? 1 : 0, $found['new'], $found['used'], $found['demo'], $newCars, $gone, $read, $failed, $left,
+                 mb_substr(implode(' ', $lines), 0, 500), $crawlId]);
+    $pdo->exec("DELETE FROM supergroup_crawls WHERE started_at < NOW() - INTERVAL 400 DAY");
+    return $lines;
+}
+
+/**
+ * Read the car pages that are due until $deadline: cars at Super Group dealerships listed on SalesDesk first (11 Dec
+ * 2026: they showed one photo for days while the first read went through all ~2 200 pages in no particular order), and
+ * within each group new cars, then photo links about to expire (or expired), then pages not read for
+ * SD_SUPERGROUP_RECHECK_DAYS. $clientIds limits it to those Super Group dealerships (used when they're added on
+ * SalesDesk). $fetch is injectable for tests. @return array{read:int, failed:int, left:int}
+ */
+function sdSupergroupReadPages(float $deadline, ?array $clientIds = null, ?callable $fetch = null): array
+{
+    $fetch ??= 'sdSupergroupFetch';
+    $pdo  = Database::getInstance();
+    $only = '';
+    $args = [SD_SUPERGROUP_MAX_ATTEMPTS];
+    if ($clientIds !== null) {
+        $clientIds = array_values(array_unique(array_filter(array_map('intval', $clientIds), static fn($i) => $i > 0)));
+        if (!$clientIds) {
+            return ['read' => 0, 'failed' => 0, 'left' => 0];
+        }
+        $only = ' AND s.client_id IN (' . implode(',', array_fill(0, count($clientIds), '?')) . ')';
+        $args = array_merge($args, $clientIds);
+    }
     $q = $pdo->prepare("
-        SELECT stock_id, url, stock_code FROM supergroup_stock
-        WHERE gone_at IS NULL AND detail_attempts < ?
-          AND (detail_fetched_at IS NULL
-               OR photos_expire_at IS NULL OR photos_expire_at < NOW() + INTERVAL " . SD_SUPERGROUP_RENEW_HOURS . " HOUR
-               OR detail_fetched_at < NOW() - INTERVAL " . SD_SUPERGROUP_RECHECK_DAYS . " DAY)
-        ORDER BY detail_fetched_at IS NOT NULL, photos_expire_at IS NOT NULL, photos_expire_at, detail_fetched_at, first_seen_at
+        SELECT s.stock_id, s.url, s.stock_code FROM supergroup_stock s
+        LEFT JOIN supergroup_dealer_branches b ON b.client_id = s.client_id
+        WHERE s.gone_at IS NULL AND s.detail_attempts < ?{$only}
+          AND (s.detail_fetched_at IS NULL
+               OR s.photos_expire_at IS NULL OR s.photos_expire_at < NOW() + INTERVAL " . SD_SUPERGROUP_RENEW_HOURS . " HOUR
+               OR s.detail_fetched_at < NOW() - INTERVAL " . SD_SUPERGROUP_RECHECK_DAYS . " DAY)
+        ORDER BY b.client_id IS NULL, s.detail_fetched_at IS NOT NULL, s.photos_expire_at IS NOT NULL, s.photos_expire_at,
+                 s.detail_fetched_at, s.first_seen_at
         LIMIT 5000
     ");
-    $q->execute([SD_SUPERGROUP_MAX_ATTEMPTS]);
+    $q->execute($args);
     $save = $pdo->prepare("
         UPDATE supergroup_stock SET vin = ?, mm_code = ?, description = ?, image_urls = ?, photos_expire_at = ?,
                detail_fetched_at = NOW(), detail_attempts = 0, detail_error = NULL
@@ -403,17 +440,7 @@ function sdSupergroupCrawl(float $deadline, ?callable $fetch = null): array
         }
         $read++;
     }
-    $left = max(0, count($due) - $read - $failed);
-    $lines[] = "Read {$read} car page(s)" . ($failed ? ", {$failed} failed" : '') . ($left ? ", {$left} left for the next run" : '') . '.';
-
-    $pdo->prepare("
-        UPDATE supergroup_crawls SET finished_at = NOW(), complete = ?, new_found = ?, used_found = ?, demo_found = ?,
-               new_cars = ?, gone_cars = ?, pages_read = ?, pages_failed = ?, pages_left = ?, note = ?
-        WHERE id = ?
-    ")->execute([$complete ? 1 : 0, $found['new'], $found['used'], $found['demo'], $newCars, $gone, $read, $failed, $left,
-                 mb_substr(implode(' ', $lines), 0, 500), $crawlId]);
-    $pdo->exec("DELETE FROM supergroup_crawls WHERE started_at < NOW() - INTERVAL 400 DAY");
-    return $lines;
+    return ['read' => $read, 'failed' => $failed, 'left' => max(0, count($due) - $read - $failed)];
 }
 
 /** SA province of a Super Group dealership, from the towns in its name and address (null when it isn't one of these). */

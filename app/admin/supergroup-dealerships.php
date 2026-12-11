@@ -98,7 +98,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             [$ok, $msg, $touched] = sdSupergroupAddDealerships($picks, $newType, $usedType, $live, $adminId);
             if ($ok && $withCars) {
                 // Importing thousands of cars can outlast a web request: answer now, import afterwards.
-                $_SESSION['flash_ok'] = $msg . ' Their cars are being imported now; refresh this page in a few minutes to see them.';
+                $_SESSION['flash_ok'] = $msg . ' Their cars’ pages are being read and their cars imported now (up to about 10 minutes); refresh this page then to see them.';
                 sdRespondThenContinue($self . '#on-salesdesk');
                 sdSupergroupImportDealerships($touched, $adminId);
                 exit;

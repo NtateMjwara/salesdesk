@@ -23,6 +23,8 @@ require_once __DIR__ . '/functions.php';
 require_once __DIR__ . '/supergroup.php';
 require_once __DIR__ . '/imports.php';
 
+const SD_SUPERGROUP_ADD_READ_SECONDS = 600;   // reading new dealerships' car pages before their first import (in the background)
+
 /**
  * Address for a Super Group dealership, from the stock list's street address ("Sefako Makgatho Drive and Avocet Ave,
  * Montana, Pretoria": the last part is the town, the one before it the suburb), the postal code from a car page and the
@@ -258,6 +260,15 @@ function sdSupergroupImportDealerships(array $dealerIds, int $actorId): array
 {
     require_once __DIR__ . '/importers/SupergroupImporter.php';
     $lines = [];
+    // Read these dealerships' car pages that aren't read yet (or whose photo links are due) first, for up to
+    // SD_SUPERGROUP_ADD_READ_SECONDS, so their cars start with all their photos, VIN and description rather than the
+    // stock list's one photo (11 Dec 2026). Whatever is left is read first on the next nightly run.
+    $clientIds = array_filter(array_map(static fn($id) => sdSupergroupDealerBranch((int) $id), array_unique(array_map('intval', $dealerIds))));
+    if ($clientIds) {
+        @set_time_limit(SD_SUPERGROUP_ADD_READ_SECONDS + 300);
+        $pages   = sdSupergroupReadPages(microtime(true) + SD_SUPERGROUP_ADD_READ_SECONDS, $clientIds);
+        $lines[] = "Read {$pages['read']} car page(s) first" . ($pages['left'] ? ", {$pages['left']} left for the nightly run" : '') . '.';
+    }
     foreach (array_unique(array_map('intval', $dealerIds)) as $dealerId) {
         $clientId = sdSupergroupDealerBranch($dealerId);
         $comm     = sdSupergroupDealerCommission($dealerId);

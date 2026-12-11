@@ -1,4 +1,4 @@
-# Brand importers (Motus Select, Westvaal, Hatfield, CFAO, NTT, CMH, NMI, Alpine, BB, Super Group)
+# Brand importers (Motus Select, Westvaal, Hatfield, CFAO, NTT, CMH, NMI, Alpine, BB, Super Group, SMG)
 
 Decided with Sfiso, 29 Nov 2026. Code: `includes/imports.php` (the list and the switches), one importer class each in
 `includes/importers/`, one page each in `app/dealer/import-<key>.php` and `app/exec/import-<key>.php`.
@@ -642,3 +642,49 @@ labelled demo, other "CPO" used.
 - Two list addresses have no town (Jaguar Land Rover East Rand: "Bentel Road"; Rand Stadium Toyota The Glen: "4a Amanda
   Avenue Gleneagles"): add it on those dealerships. Addresses without commas take a known town from the address or the
   dealership's name ("Jetour Midrand").
+
+## SMG (0062, 11 Dec 2026)
+
+Sfiso: "Let's move on to integrate SMG next" (website: smg.co.za). Built from the Super Group importer (itself built
+from Alpine's; not BB).
+
+How the site works (checked 11 Dec 2026): WordPress with WooCommerce; robots.txt allows everything but admin and cart
+pages. **WooCommerce's public product feed** (`/wp-json/wc/store/v1/products`, 100 a request, ~19 requests, ~3–4 minutes
+because SMG's server is slow) lists **1 875 vehicles** with their price and photos (on smg.co.za itself: permanent
+addresses, ~20 a car). WordPress's branch feed (`/wp-json/wp/v2/branch`) lists **36 branches** with SMG's own ids (BMW,
+MINI, Toyota, Lexus, Jaguar Land Rover, Ineos Grenadier, Chery, Jetour, Lepas, iCAUR, BMW Motorrad, Yamaha; KwaZulu-Natal,
+the Western Cape and Gauteng). Each vehicle's page (~950 KB) adds its branch (`data-branch_id`), New/Used, make, model,
+year, mileage, colour, body, fuel, gearbox, M&M code, service history, features, comments, stock number and
+classification (car, bike, boat). A sample of 40: 31 used, 9 new; 37 cars, 2 boats, 1 motorbike. No VIN, no street
+addresses. The site once answered with a "please wait" check page after a burst of requests.
+
+**Decided with Sfiso (11 Dec 2026):** build it now (ask SMG for a feed once they're a customer); new and used; **cars
+only** (no boats or motorbikes: SMG Yamaha and the BMW Motorrad branches have nothing to add); same as Alpine: one
+SalesDesk dealership per SMG branch, each with its own business account, two commissions typed in per dealership (new;
+used and demo), offline by default with a "Live straight away" choice, cars with no photos not listed.
+
+**How it's built (0062):**
+
+- `cron/smg-nightly.php` (job `smg_nightly`, daily 03:10, `includes/smg.php`): the branch feed, the product feed (prices
+  and photos every night; a feed page that fails is retried once, then skipped so the rest still update, and that read
+  doesn't count as complete), then car pages one at a time with a two-second pause (~7.6 s each, as SMG's server is slow:
+  ~280 a night): new vehicles first, then pages not read for 14 days. **A car is only imported once its page has been
+  read** (that's where its branch is), so the first full read of ~1 875 pages takes about a week and branches fill in as
+  it goes; after that ~150 pages a night. A "please wait" check page counts as a failed read, never as data; after three
+  in a row the car pages stop for the night. A vehicle is gone after two complete reads of the product feed without it.
+- `smg_branches`, `smg_stock` (keyed by the WooCommerce product id; boats and motorbikes are kept in the copy but never
+  imported: `SD_SMG_CAR_CLASSES`), `smg_crawls`, `smg_dealer_branches`. `cars.source_external_id = '<product id>:<branch
+  id>'`. Vehicles with no price (price on application) aren't listed.
+- Model text holds model and variant ("Cayenne Cayenne Platinum Edition"): a repeated first word is dropped, the vehicle
+  names split known models, and an unknown model takes the first word. Comments go into the description, with
+  "Features: …" after them; the "Stock No" line is dropped.
+- **Admin → Dealerships → SMG dealerships** (`app/admin/smg-dealerships.php`, `includes/smg_dealerships.php`): as for
+  Alpine. New dealerships get their town and province from the branch name ("BMW Umhlanga" → Umhlanga, KwaZulu-Natal);
+  add the street address on each. Suggested names put "SMG" in front when it's missing ("SMG BMW Umhlanga").
+  Dealer and exec Import page: `/app/dealer/import-smg`, `/app/exec/import-smg`.
+
+**Open:**
+
+- Ask SMG for a stock feed once they're a customer (the first read takes about a week).
+- Street addresses for the dealerships (SMG's site gives none).
+- If SMG's "please wait" check starts blocking the nightly read, the job's log says so; ask SMG to allow SalesDesk.

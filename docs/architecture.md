@@ -117,6 +117,7 @@ widening the page.
 | `alpine.php` | Alpine Motor Group: the nightly copy from iX's stock service (account 11546, like Hatfield's) (0059), the dealership list, the nightly refresh job; `alpine_dealerships.php` adds them as dealerships; cars with no photos aren't listed |
 | `bb.php` | BB Motor Group: the nightly copy of the used cars on BB's ~58 dealership sites, read from each site's sitemap and car pages (0060), one owner branch per car, the branch list, the nightly refresh job; `bb_dealerships.php` adds the branches as dealerships; cars with no photos aren't listed |
 | `supergroup.php` | Super Group Dealerships: the nightly copy of their stock list and car pages (0061), dealerships by name, photo links renewed as they expire, the dealership list, the nightly refresh job; `supergroup_dealerships.php` adds them as dealerships; cars with no photos aren't listed |
+| `smg.php` | SMG: the nightly copy of WooCommerce's public product feed and each vehicle's page (0062), branches by SMG's id, cars only, the dealership list, the nightly refresh job; `smg_dealerships.php` adds them as dealerships; cars with no photos aren't listed |
 | `nmi.php` | NMI: the nightly copy from MyWheels (used) and NMI's brand sites (new), read from WordPress's public feeds and the car pages (0058), the nightly refresh job; `nmi_dealerships.php` adds them as dealerships |
 | `cmh.php` | CMH Group: the nightly copy from WordPress's and WooCommerce's public feeds and the car pages (0050), the dealer list's addresses, the nightly refresh job; `cmh_dealerships.php` adds them as dealerships |
 | `ntt.php` | NTT Motor Group: the nightly copy from WordPress's public feed and NTT's car pages (0048), dealership addresses, the nightly refresh job; `ntt_dealerships.php` adds them as dealerships |
@@ -168,7 +169,7 @@ audited `cron.run_now`). Each job takes a MySQL `GET_LOCK` so runs never overlap
 skipped), and every run is recorded in `cron_runs` (0028; pruned after 90 days). The page shows the crontab lines for
 this server and warns when a job hasn't been started by cron within 2.5× its schedule.
 
-**Long jobs run in the background** (`'long' => true`: the Motus, Westvaal, Hatfield, CFAO, NTT, CMH, NMI, Alpine, BB and Super Group nightly jobs; 30 Nov 2026). The host cuts web
+**Long jobs run in the background** (`'long' => true`: the Motus, Westvaal, Hatfield, CFAO, NTT, CMH, NMI, Alpine, BB, Super Group and SMG nightly jobs; 30 Nov 2026). The host cuts web
 requests off after about a minute, so "Run now" for these doesn't run them inside the request. `sdCronStartBackground()`
 first starts the job's own `cron/` script as a separate command-line process (`exec`, `--run-now=<user id>`, recorded as
 that superadmin's Run now). If `exec` or a command-line PHP isn't available, `sdCronRunDetached()` answers the browser
@@ -258,6 +259,12 @@ Dealerships' stock list (`/showroom/`, one request, ~2 200 cars) into `supergrou
 pages not read for 10 days) for VIN, M&M code, description and photos. Super Group's photo links are signed and expire,
 so the refresh puts each car's newest links on its listings. Then every dealership with Super Group switched on is
 refreshed from its dealership (`supergroup_dealer_branches`) and two commissions. Same no-photo rule as Alpine.
+
+`cron/smg-nightly.php` (daily 03:10): `sdSmgNightlyRun()` in `includes/smg.php`. Reads SMG's branch feed and WooCommerce's
+public product feed (prices and photos, ~19 requests) into `smg_stock` (0062; branches in `smg_branches`; logged in
+`smg_crawls`), then car pages one at a time (new vehicles, then every 14 days) for branch, condition, specs and
+comments. Only cars are imported (no boats or motorbikes), and only once their page is read. Then every dealership with
+SMG switched on is refreshed from its branch (`smg_dealer_branches`) and two commissions. Same no-photo rule as Alpine.
 
 `cron/car-thumbs.php` (daily 03:50, job `photo_thumbs`, Dec 2026): `sdCarThumbsBackfill()` in `includes/car_thumbs.php`
 makes the 640 px WebP card copy (`/uploads/cars/thumbs/<name>.webp`) of every hand-uploaded photo that hasn't one yet.

@@ -200,6 +200,12 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
       show one photo, without VIN or description). Then Admin → Dealerships → Super Group dealerships: type both
       commissions and Add (offline by default); check addresses without a town. The server must reach
       `www.supergroupdealerships.co.za`, and buyers' browsers load the photos from `d2kns8mn2a7yzy.cloudfront.net`.
+- [ ] **SMG import go-live (0062, 11 Dec 2026):** upload the files, run **0062** in Admin → Database updates, add the
+      `smg-nightly.php` cron line from Admin → Scheduled jobs (daily 03:10). The first full read of ~1 875 car pages takes
+      about a week (SMG's server is slow; Run now during the day speeds it up); SMG's branches appear in Admin → Dealerships → SMG dealerships as their cars' pages are read.
+      Type both commissions and Add (offline by default); add each dealership's street address. The server must reach
+      `smg.co.za` (photos load from there too).
+- [ ] **SMG: ask for a stock feed** once they're a customer. See `decisions/brand-importers.md`.
 - [ ] **Super Group: watch the photos** in the first weeks (signed links renewed as they expire; see
       `decisions/brand-importers.md`), and ask for a stock feed once they're a customer.
 - [ ] **Hatfield: run the Hatfield refresh once** after uploading the colour fix (`NormalizesVehicleFields.php`): ~65 cars

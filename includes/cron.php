@@ -172,6 +172,17 @@ const SD_CRON_JOBS = [
         'log'    => 'supergroup-nightly.log',
         'long'   => true,
     ],
+    'smg_nightly' => [
+        'label'  => 'SMG stock (nightly)',
+        'what'   => 'Reads SMG\'s branch list and product feed (about 20 requests: every vehicle\'s price and photos), then the car pages that are new or not read for 14 days (one at a time with a pause, up to about 40 minutes), then refreshes every dealership with SMG import switched on: new cars added, prices updated, cars gone from the site marked sold. Only cars (no boats or motorbikes); cars with no photos left out.',
+        'script' => 'cron/smg-nightly.php',
+        'cron'   => '10 3 * * *',
+        'when'   => 'Daily at 03:10',
+        'every'  => 1440,
+        'lock'   => 'sd_cron_smg_nightly',
+        'log'    => 'smg-nightly.log',
+        'long'   => true,
+    ],
     'broker_stock_weekly' => [
         'label'  => 'Broker stock email (weekly)',
         'what'   => 'Emails each broker the new cars of the past week at the dealerships they work with, and how many desk cars sold. Hourly on Mondays from 07:00: waits while an import is still running, sends up to 150 per run, and never emails a broker twice in a week.',
@@ -317,6 +328,9 @@ function sdCronJobWork(string $job, string $operator): array
         case 'supergroup_nightly':
             require_once $inc . '/supergroup.php';
             return sdSupergroupNightlyRun($operator);
+        case 'smg_nightly':
+            require_once $inc . '/smg.php';
+            return sdSmgNightlyRun($operator);
         case 'broker_stock_weekly':
             require_once $inc . '/stock_digest.php';
             return sdStockDigestRun($operator);

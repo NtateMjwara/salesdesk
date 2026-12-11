@@ -146,6 +146,16 @@ const SD_IMPORTERS = [
         'source'       => 'Your dealership’s stock on supergroupdealerships.co.za (Super Group Dealerships)',
         'source_label' => 'the Super Group Dealerships website',
     ],
+    'smg' => [
+        'label'        => 'SMG',
+        'short'        => 'Bring in your dealership’s new and used cars from smg.co.za. Kept up to date every night.',
+        'icon'         => 'fa-solid fa-car-side',
+        'page'         => '/app/dealer/import-smg',
+        'exec_page'    => '/app/exec/import-smg',
+        'scope'        => 'brand',
+        'source'       => 'Your dealership’s stock on smg.co.za (SMG)',
+        'source_label' => 'the SMG website',
+    ],
 ];
 
 /** Does dealer_importers exist (0029)? */

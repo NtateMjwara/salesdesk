@@ -67,6 +67,7 @@ const SD_MIGRATIONS = [
     '0059_alpine_stock.sql'                 => 'Alpine import: the nightly copy of Alpine Motor Group\'s new, used and demo cars (iX stock service), picked by dealership',
     '0060_bb_stock.sql'                     => 'BB import: the nightly copy of BB Motor Group\'s used cars from its dealership sites, picked by BB branch',
     '0061_supergroup_stock.sql'             => 'Super Group import: the nightly copy of Super Group Dealerships\' new, used and demo cars, by dealership',
+    '0062_smg_stock.sql'                    => 'SMG import: the nightly copy of SMG\'s new and used cars, by dealership',
 ];
 
 /**

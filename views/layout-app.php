@@ -135,6 +135,13 @@ if ($navRole === 'sales_exec') {
         }
     } catch (Throwable) {}
 }
+// 0064: an admin a superadmin has given Communications gets it in their menu.
+if ($navRole === 'admin' && !$isSuper) {
+    require_once __DIR__ . '/../includes/comms.php';
+    try {
+        $navFlags['comms'] = sdCommsCanUse((int) ($_SESSION['user_id'] ?? 0));
+    } catch (Throwable) {}
+}
 $nav         = sdAppNav($navRole, $isSuper, $navFlags);
 $currentPath = (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
 $navItems    = array_merge(...array_map(static fn(array $g): array => $g['items'], $nav['groups'] ?: [['items' => []]]));

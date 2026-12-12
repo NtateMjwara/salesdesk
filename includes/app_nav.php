@@ -18,6 +18,7 @@ declare(strict_types=1);
 function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
 {
     // 0029: $flags['exec_import'] = the import page a verified exec may use (e.g. Motus), or absent.
+    // 0064: $flags['comms'] = an admin (not a superadmin) a superadmin has given Communications.
     $i = static fn(string $href, string $label, string $icon, bool $tab = false, array $match = [], array $query = []): array
         => compact('href', 'label', 'icon', 'tab', 'match', 'query');
     // 0040: Push credit is in the dealer and exec menus once paid distribution launches (Elite offered).
@@ -100,6 +101,7 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
                 ['label' => 'People', 'items' => [
                     $i('/app/admin/users', 'Users', 'fa-solid fa-users', true),
                     $i('/app/admin/admins', 'Admins', 'fa-solid fa-user-shield'),
+                    $i('/app/admin/comms', 'Communications', 'fa-solid fa-envelope'),   // 0064: broker invites
                     $i('/app/admin/unplaced-execs', 'Unplaced execs', 'fa-solid fa-user-clock'),
                     $i('/app/admin/reach', 'Reach checks', 'fa-solid fa-bullhorn'),
                     ...($tiersAdmin ? [$i('/app/admin/tiers', 'Broker tiers', 'fa-solid fa-trophy')] : []),
@@ -138,6 +140,7 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
                 ['label' => 'People', 'items' => [
                     $i('/app/admin/users', 'Users', 'fa-solid fa-users', true),
                     $i('/app/admin/unplaced-execs', 'Unplaced execs', 'fa-solid fa-user-clock'),
+                    ...(!empty($flags['comms']) ? [$i('/app/admin/comms', 'Communications', 'fa-solid fa-envelope')] : []),   // 0064: given by a superadmin
                 ]],
                 ['label' => 'Money', 'items' => [
                     $i('/app/admin/payouts', 'Payouts', 'fa-solid fa-money-bill-transfer'),

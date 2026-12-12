@@ -22,6 +22,7 @@ require_once '../../includes/functions.php';
 require_once '../../includes/csrf.php';
 require_once '../../includes/ui.php';
 require_once '../../includes/admin_scope.php';   // also loads superadmin.php
+require_once '../../includes/comms.php';          // 0064: Communications access
 
 applyCachePolicy('auth');
 requireSuperadmin();
@@ -67,13 +68,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     // ── Account (step-up) ──────────────────────────────────────
-    if (in_array($action, ['suspend', 'reinstate', 'grant_super', 'revoke_super', 'remove'], true)) {
+    if (in_array($action, ['suspend', 'reinstate', 'grant_super', 'revoke_super', 'remove', 'grant_comms', 'revoke_comms'], true)) {
         sdRequireStepUp($self . '&tab=account');
         [$ok, $msg] = match ($action) {
             'suspend'      => saSetAdminStatus($targetId, 'suspended', $adminId),
             'reinstate'    => saSetAdminStatus($targetId, 'active', $adminId),
             'grant_super'  => saSetSuperadmin($targetId, true, $adminId),
             'revoke_super' => saSetSuperadmin($targetId, false, $adminId),
+            'grant_comms'  => sdCommsSetAccess($targetId, true, $adminId),    // 0064
+            'revoke_comms' => sdCommsSetAccess($targetId, false, $adminId),
             'remove'       => saRemoveAdmin($targetId, ((int) ($_POST['to_admin_id'] ?? 0)) ?: null, $adminId),
         };
         $_SESSION[$ok ? 'flash_ok' : 'flash_error'] = $msg;
@@ -262,6 +265,35 @@ ob_start();
       <?php endif; ?>
     </div>
   </div>
+
+  <?php if (!$isSuper): $hasComms = sdCommsHasAccessFlag($targetId); /* 0064 */ ?>
+  <div class="ui-card adm-card">
+    <div class="card-body">
+      <h2 class="ui-card__title">Communications</h2>
+      <p class="adm-muted adm-gap">
+        Lets this admin invite people to join SalesDesk as brokers (Admin → Communications), within the
+        <?= SD_COMMS_INVITES_PER_DAY ?> invites a day everyone shares. Superadmins always have it.
+      </p>
+      <?php if (!sdCommsReady()): ?>
+      <p class="adm-sub">Run database update 0064 first.</p>
+      <?php elseif ($hasComms): ?>
+      <form method="POST" data-ui-confirm="Take Communications away from <?= htmlspecialchars(saAdminLabel($target), ENT_QUOTES) ?>?">
+        <?= csrf_hidden_field() ?>
+        <input type="hidden" name="action" value="revoke_comms">
+        <button class="ui-btn ui-btn--ghost" type="submit">Take away Communications</button>
+      </form>
+      <?php elseif ($isActive): ?>
+      <form method="POST" data-ui-confirm="Let <?= htmlspecialchars(saAdminLabel($target), ENT_QUOTES) ?> use Communications?" data-ui-confirm-detail="They can send broker invites signed by <?= htmlspecialchars(SD_COMMS_SIGNATURE_NAME, ENT_QUOTES) ?>." data-ui-confirm-ok="Give access">
+        <?= csrf_hidden_field() ?>
+        <input type="hidden" name="action" value="grant_comms">
+        <button class="ui-btn ui-btn--secondary" type="submit"><i class="fa-solid fa-envelope" aria-hidden="true"></i> Give Communications</button>
+      </form>
+      <?php else: ?>
+      <p class="adm-sub">Reinstate this admin first.</p>
+      <?php endif; ?>
+    </div>
+  </div>
+  <?php endif; ?>
 
   <?php if (!$isSelf): ?>
   <div class="ui-card adm-card">

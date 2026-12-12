@@ -153,8 +153,8 @@ c/                    legacy /c/ redirect shims only
 
 **Database**
 - New migration = `db/00NN_name.sql`, idempotent (safe to re-run). Register it in `SD_MIGRATIONS` in
-  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0063** (Eastvaal
-  Motor Group stock). The next new one is 0064.
+  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0064** (Communications:
+  broker invites). The next new one is 0065.
 - Never drop tables holding real data without Sfiso's say-so. The October 2026 lean-up removed features but kept their tables.
 - Never run anything against production. Use a local copy.
 
@@ -258,5 +258,10 @@ with them (`includes/exec_lifecycle.php`), Leave / Remove from team, Ready to cl
 (`includes/lead_queries.php`), the dealer Brokers page, and the Platform's leads (D4: an unowned lead on a dealership
 SalesDesk runs is the "SalesDesk team's", never one admin's; buyers with no broker are SalesDesk's; Admin → SalesDesk
 leads, `includes/platform_leads.php`).
+**Communications** (0064, 12 Dec 2026, `docs/decisions/communications.md`): Admin → Communications for superadmins and
+admins a superadmin gives it to (Admins → Account). Part 1 is built: invite prospective brokers by name, email and where
+the address came from, at most 10 a day, each address once ever, with a permanent do-not-contact list (hashes only);
+the email comes from "SalesDesk Team", signed by Sfiso, Founder, replies to support@ (`includes/comms.php`). Parts 2
+(announcements) and 3 (two-way messages; users can start them; dealers by named person) are decided, not built.
 Before going live, see `docs/open-items.md`. Secrets were purged from git history on 30 Nov 2026; rotating the exposed
 passwords and the PayFast passphrase is still outstanding.

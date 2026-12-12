@@ -28,6 +28,7 @@ migration numbers) and what's still open.
 | `decisions/desk-org-seo.md` | Attribution, desk/org titles, directory and hubs, canonical and noindex rules |
 | `decisions/public-ux-system.md` | Public site CSS layers, components, partials, JS hooks |
 | `decisions/brand-importers.md` | Brand importers per dealership: Motus Select, Westvaal, Hatfield, CFAO, NTT, CMH, NMI, Alpine, BB, Super Group, SMG, Eastvaal (McCarthy looked at and skipped) (how each source works, the rules they share) |
+| `decisions/communications.md` | Admin → Communications (decided 12 Dec 2026): superadmins and admins given access; part 1 built (0064): invite prospective brokers (name, email, where the address came from; 10 a day; one invite per address, ever; do-not-contact list; email from SalesDesk Team signed by Sfiso, replies to support@); parts 2 (announcements) and 3 (two-way messages with brokers, execs and dealer principals) decided, not built |
 | `decisions/broker-stock-emails.md` | The Monday email of new cars for brokers' desks, opt-out, and how sold cars leave desks |
 | `decisions/car-editing.md` | Editing a listed car: who can edit, imported cars, commission locked on the lead (0032) |
 | `decisions/paid-distribution.md` | Paid distribution (decided 1 Dec 2026; steps 1–5 built, 0038–0042): dealers and execs pay brokers to push cars to their desks, Pro (can't refuse pushes, 50c) and Elite (unlimited, sets its price, chooses pushes, listed first), Silver/Gold/Platinum reach badges, prepaid credit, brokers' push earnings paid monthly from R500, open items |

@@ -153,8 +153,8 @@ c/                    legacy /c/ redirect shims only
 
 **Database**
 - New migration = `db/00NN_name.sql`, idempotent (safe to re-run). Register it in `SD_MIGRATIONS` in
-  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0065** (Communications:
-  announcements). The next new one is 0066.
+  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0066** (Communications:
+  messages). The next new one is 0067.
 - Never drop tables holding real data without Sfiso's say-so. The October 2026 lean-up removed features but kept their tables.
 - Never run anything against production. Use a local copy.
 
@@ -265,7 +265,9 @@ the email comes from "SalesDesk Team", signed by Sfiso, Founder, Salesdesk, repl
 13 Dec 2026 (0065): superadmins edit the invite's wording and the signature (Communications → Email wording); invite details
 are cleared after 7 days (the do-not-contact list is kept forever); part 2, **announcements** (`includes/announcements.php`):
 to brokers, dealer principals and/or execs as a portal banner, a notification and optionally an email (queued, 80 an hour,
-own unsubscribe), sent now or scheduled, run by `cron/comms-hourly.php`. Part 3 (two-way messages; users can start them;
-dealers by named person) is decided, not built.
+own unsubscribe), sent now or scheduled, run by `cron/comms-hourly.php`. Part 3, **messages** (0066, `includes/messages.php`):
+two-way conversations between a broker, dealer principal or sales exec and one shared SalesDesk team inbox (Communications
+→ Messages); either side can start; dealerships by named person; non-super admins only their portfolio
+(`adminUserScopeSql()`); one email at a time each way (the team's go to support@); replies in the portal only.
 Before going live, see `docs/open-items.md`. Secrets were purged from git history on 30 Nov 2026; rotating the exposed
 passwords and the PayFast passphrase is still outstanding.

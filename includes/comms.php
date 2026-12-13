@@ -140,7 +140,14 @@ function sdCommsSetAccess(int $targetId, bool $grant, int $actorId): array
 /** The tabs at the top of every Communications page. */
 function sdCommsTabs(string $active, int $actorId): array
 {
-    $tabs = [
+    $tabs = [];
+    // 0066: Messages first (the shared inbox), once the database update has run.
+    if (sdComms2Ready() && sdSchemaHasTables('comms_threads', 'comms_messages')) {
+        require_once __DIR__ . '/messages.php';
+        $waiting = sdMsgNeedsReplyCount($actorId);
+        $tabs['messages'] = ['label' => 'Messages', 'href' => '/app/admin/comms-messages'] + ($waiting ? ['count' => $waiting, 'alert' => true] : []);
+    }
+    $tabs += [
         'invites'       => ['label' => 'Broker invites', 'href' => '/app/admin/comms'],
         'announcements' => ['label' => 'Announcements', 'href' => '/app/admin/comms-announcements'],
     ];

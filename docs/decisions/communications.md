@@ -1,7 +1,8 @@
 # Communications (Admin → Communications)
 
 Decided by Sfiso on 12 Dec 2026. Part 1 (broker invites) is built (0064); on 13 Dec 2026 he added an editable invite
-email and a 7-day limit on keeping invites, and part 2 (announcements) was built (0065). Part 3 is decided, not built.
+email and a 7-day limit on keeping invites, and part 2 (announcements) was built (0065). Part 3 (messages) was built the
+same day (0066).
 
 The admin side needs one place to talk to people: inviting prospective brokers, announcements to existing users, and
 two-way messages with brokers, sales execs and dealer principals. These are three features with very different risks,
@@ -9,7 +10,7 @@ built in this order:
 
 1. **Broker invites**: the sending rules, the email design and the do-not-contact list. Built, 0064.
 2. **Announcements**: to groups of existing users. Built, 0065.
-3. **Messages**: two-way, with every role. Not built.
+3. **Messages**: two-way, with every role. Built, 0066.
 
 ## Who can use it
 
@@ -29,7 +30,7 @@ email (opens in a new tab), send yourself a test (doesn't count), the list of in
 opted out, not sent, with Try again), and a box to add someone to the do-not-contact list.
 
 **The email** (`sdCommsInviteEmail()`): from **"SalesDesk Team"** (the `SMTP_FROM` address), replies go to
-**support@salesdesk.co.za**, signed **Sfiso, Founder, Salesdesk** (Sfiso, 13 Dec 2026: "Salesdesk" in the signature).
+**support@salesdesk.co.za** (confirmed by Sfiso, 13 Dec 2026), signed **Sfiso, Founder, Salesdesk** (Sfiso, 13 Dec 2026: "Salesdesk" in the signature).
 Default subject "Thabo, an invitation to run your own car showroom on SalesDesk". It explains the broker model in three steps (pick cars, share your desk, earn commission), says
 it's free, needs no stock and pays into the broker's own bank account, and has one button, **Create my free desk**. The
 footer says it's a one-off and **where we got the address** (the admin's words), with a **Don't contact me again**
@@ -129,16 +130,58 @@ Later, if wanted: tiers, plans, provinces or dealer groups as audiences.
 announcements that are due, sends up to 80 queued announcement emails, and clears invite details older than 7 days.
 Crontab line: `27 * * * * php /path/to/salesdesk/cron/comms-hourly.php >> /path/to/logs/comms.log 2>&1`.
 
-## Part 3: messages (decided, not built)
+## Part 3: messages (built, 0066, 13 Dec 2026)
 
-- One **Messages** feature for brokers, sales execs and dealer principals: a conversation with "SalesDesk" in the
-  portal, an email when a new message arrives, replies in the portal (not by email).
-- **Users can start conversations** too (a support line), not only reply.
-- On the admin side, one shared **SalesDesk team inbox** (like Admin → SalesDesk leads), not one admin's.
-- A message to a dealership goes to a **named person**, not the dealership as a whole.
-- Admins who aren't superadmins only message people in their own portfolio.
+Decided: one Messages feature for brokers, sales execs and dealer principals; **users can start conversations** (a
+support line), not only reply; one shared **SalesDesk team inbox**, not one admin's; a message to a dealership goes to a
+**named person** (its principal or one of its sales execs); admins who aren't superadmins only message people in their
+own portfolio. Replies happen in the portal, not by email.
+
+**For brokers, dealer principals and sales execs** (`/app/messages`, **Messages** in the menu with a count of unread
+replies; on phones in More, with the count on the More tab): their conversations, newest first, and **Write to
+SalesDesk** (a subject and a message). A conversation (`/app/messages-view?id=…`) shows the messages and a reply box.
+Opening it marks it read and clears its bell notification. Staff working in a dealer workspace don't get it.
+
+**For the team** (Communications → **Messages**, the first tab; the Communications menu item opens it and shows how
+many need a reply): views **Needs a reply** (oldest first, so nobody waits longest), **Waiting on them**, **Closed**,
+**All**, and a search. A conversation shows the messages, the person (name, role and desk or dealership, email, a link
+to Users), a reply box with "Close the conversation after sending", and Close / Open again. **New message** finds a
+named person by name, email, desk or dealership; **Send a message** on a person's page in Users does the same.
+
+**Who sees what**: superadmins see every conversation and can write to any active broker, principal or exec. Admins with
+Communications see and write to the people in their portfolio only (`adminUserScopeSql()`, the same rule as the Users
+page: their dealerships' principals and execs, and their networks' brokers). Someone outside every admin's portfolio
+is seen by superadmins only. Team messages show as "{first name} · SalesDesk team".
+
+**Emails, one at a time**:
+- When the team writes, the person gets a bell notification and an email ("New message from SalesDesk: {subject}",
+  with the message and a **Read and reply** button), unless we already told them about that conversation and they
+  haven't opened it since. These are account emails: no unsubscribe.
+- When the person writes, one email goes to the team mailbox (`SD_MSG_TEAM_INBOX`, support@ by default; can be set in
+  config.php) with the message and a link to reply, and no more for that conversation until someone on the team opens
+  it.
+
+**Closing**: the team closes a conversation when it's done; if the person writes again it opens again.
+
+**Limits** (against abuse, people only; the team has none): 3 new conversations and 40 messages per person in 24 hours
+(`SD_MSG_USER_NEW_PER_DAY`, `SD_MSG_USER_MSGS_PER_DAY`); 4 000 characters a message, 150 a subject. Plain text only.
+
+Audited: `comms.thread_started`, `comms.message_sent`, `comms.thread_closed`, `comms.thread_reopened` (never the
+message text).
+
+### Open items (part 3)
+
+- **How long to keep messages** (POPIA): kept for now; Sfiso to decide a period (e.g. 2 years after the last message).
+- No attachments (photos, documents) yet.
+- No assigning a conversation to one admin; the shared inbox shows who replied last.
 
 ## Files
+
+Part 3: `db/0066_communications_messages.sql`, `includes/messages.php`, `app/messages.php`, `app/messages-view.php`,
+`app/admin/comms-messages.php`, `app/admin/comms-messages-view.php`, `app/admin/comms-messages-new.php`,
+`assets/css/messages.css`; changed: `includes/comms.php` (the Messages tab), `includes/app_nav.php` and
+`views/layout-app.php` (menu items and counts), `app/admin/users-view.php` and `assets/css/admin.css` (Send a message),
+`includes/migrations.php`.
 
 Part 2 and the 13 Dec changes: `db/0065_communications_announcements.sql`, `includes/announcements.php`,
 `app/admin/comms-announcements.php`, `app/admin/comms-wording.php`, `app/announcements.php`, `auth/announcement-emails.php`,

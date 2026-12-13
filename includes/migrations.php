@@ -71,6 +71,7 @@ const SD_MIGRATIONS = [
     '0063_eastvaal_stock.sql'               => 'Eastvaal import: the nightly copy of Eastvaal Motor Group\'s new, used and demo cars, by dealership',
     '0064_communications.sql'               => 'Communications: admins allowed to send, broker invites (10 a day, one per address) and the do-not-contact list',
     '0065_communications_announcements.sql' => 'Communications part 2: announcements (banner, notification, email), the editable invite email, invites cleared after 7 days',
+    '0066_communications_messages.sql' => 'Communications part 3: two-way messages between brokers, dealer principals, sales execs and the SalesDesk team',
 ];
 
 /**

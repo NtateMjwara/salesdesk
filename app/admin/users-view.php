@@ -151,6 +151,15 @@ ob_start();
   <?php if ($verified): ?><span class="ui-pill ui-pill--green"><i class="fa-solid fa-check"></i> Email verified</span>
   <?php else: ?><span class="ui-pill ui-pill--red">Email unverified</span><?php endif; ?>
   <span class="adm-detail-sub"><?= htmlspecialchars($user['email']) ?> · #<?= (int) $user['id'] ?></span>
+  <?php // 0066: write to this person from Communications → Messages (admins with Communications, people they can see).
+  $sdCanMsg = false;
+  try {
+      require_once __DIR__ . '/../../includes/messages.php';
+      $sdCanMsg = $user['status'] === 'active' && sdMsgReady() && sdMsgTeamCanSee($adminId, (int) $user['id']);
+  } catch (Throwable) {}
+  if ($sdCanMsg): ?>
+  <span class="adm-detail-actions"><?= sdUiButton('Send a message', '/app/admin/comms-messages-new?to=' . (int) $user['id'], 'secondary', 'fa-solid fa-comments') ?></span>
+  <?php endif; ?>
 </div>
 
 <?php if ($warnings && $tab !== 'activity'): ?>

@@ -19,6 +19,9 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
 {
     // 0029: $flags['exec_import'] = the import page a verified exec may use (e.g. Motus), or absent.
     // 0064: $flags['comms'] = an admin (not a superadmin) a superadmin has given Communications.
+    // 0066: $flags['messages'] = Messages for a broker, principal or exec ($flags['messages_unread'] = conversations with
+    //       a reply they haven't read); $flags['comms_messages'] = Communications opens on the team inbox
+    //       ($flags['comms_waiting'] = conversations that need a reply).
     $i = static fn(string $href, string $label, string $icon, bool $tab = false, array $match = [], array $query = []): array
         => compact('href', 'label', 'icon', 'tab', 'match', 'query');
     // 0040: Push credit is in the dealer and exec menus once paid distribution launches (Elite offered).
@@ -30,6 +33,12 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
     $tiersLive  = sdNewPricingLive();
     $netsLive   = !sdNetworksRetired();   // phase 6: business networks go when the new pricing goes live
     $tiersAdmin = $superadmin && sdSchemaHasTables('broker_tiers');
+    $badge  = static fn(array $item, int $n): array => $n > 0 ? $item + ['badge' => $n] : $item;
+    $msgs   = !empty($flags['messages'])
+        ? [$badge($i('/app/messages', 'Messages', 'fa-solid fa-comments'), (int) ($flags['messages_unread'] ?? 0))] : [];
+    $comms  = $badge(!empty($flags['comms_messages'])
+        ? $i('/app/admin/comms-messages', 'Communications', 'fa-solid fa-envelope', false, ['/app/admin/comms'])
+        : $i('/app/admin/comms', 'Communications', 'fa-solid fa-envelope'), (int) ($flags['comms_waiting'] ?? 0));
 
     return match ($navRole) {
         'dealer' => [
@@ -50,6 +59,7 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
                     $i('/app/dealer/demand', 'Buyer demand', 'fa-solid fa-chart-line'),
                     ...($pushLive ? [$i('/app/dealer/credit', 'Listing credit', 'fa-solid fa-wallet')] : []),
                     $i('/app/dealer/plan', 'Plan', 'fa-solid fa-gem'),
+                    ...$msgs,   // 0066
                     $i('/app/dealer/settings', 'Settings', 'fa-solid fa-gear'),
                 ]],
             ],
@@ -67,6 +77,7 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
                 ['label' => 'You', 'items' => [
                     $i('/app/exec/analytics', 'Analytics', 'fa-solid fa-chart-column'),
                     ...($pushLive ? [$i('/app/exec/credit', 'Listing credit', 'fa-solid fa-wallet')] : []),
+                    ...$msgs,   // 0066
                     $i('/app/exec/settings', 'Settings', 'fa-solid fa-gear'),
                 ]],
             ],
@@ -87,6 +98,7 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
                     $tiersLive ? $i('/app/broker/reach', 'Your tier', 'fa-solid fa-trophy') : $i('/app/broker/reach', 'Reach', 'fa-solid fa-bullhorn'),
                     ...($netsLive ? [$i('/app/broker/networks', 'Networks', 'fa-solid fa-people-group')] : []),
                     $i('/app/broker/plan', 'Plan', 'fa-solid fa-gem'),
+                    ...$msgs,   // 0066
                     $i('/app/settings', 'Settings', 'fa-solid fa-gear'),
                 ]],
             ],
@@ -101,7 +113,7 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
                 ['label' => 'People', 'items' => [
                     $i('/app/admin/users', 'Users', 'fa-solid fa-users', true),
                     $i('/app/admin/admins', 'Admins', 'fa-solid fa-user-shield'),
-                    $i('/app/admin/comms', 'Communications', 'fa-solid fa-envelope'),   // 0064: broker invites
+                    $comms,   // 0064: broker invites, announcements; 0066: messages
                     $i('/app/admin/unplaced-execs', 'Unplaced execs', 'fa-solid fa-user-clock'),
                     $i('/app/admin/reach', 'Reach checks', 'fa-solid fa-bullhorn'),
                     ...($tiersAdmin ? [$i('/app/admin/tiers', 'Broker tiers', 'fa-solid fa-trophy')] : []),
@@ -140,7 +152,7 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
                 ['label' => 'People', 'items' => [
                     $i('/app/admin/users', 'Users', 'fa-solid fa-users', true),
                     $i('/app/admin/unplaced-execs', 'Unplaced execs', 'fa-solid fa-user-clock'),
-                    ...(!empty($flags['comms']) ? [$i('/app/admin/comms', 'Communications', 'fa-solid fa-envelope')] : []),   // 0064: given by a superadmin
+                    ...(!empty($flags['comms']) ? [$comms] : []),   // 0064: given by a superadmin
                 ]],
                 ['label' => 'Money', 'items' => [
                     $i('/app/admin/payouts', 'Payouts', 'fa-solid fa-money-bill-transfer'),

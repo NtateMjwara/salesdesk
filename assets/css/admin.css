@@ -468,6 +468,8 @@ form.adm-head-action { margin: 0 0 0 auto; }
 .adm-detail-head .ui-title { width: 100%; margin: 0; }
 .adm-detail-sub { width: 100%; font-size: var(--ui-fs-body); color: var(--muted); overflow-wrap: anywhere; }
 @media (min-width: 768px) { .adm-detail-head .ui-title { width: auto; margin-right: 6px; } .adm-detail-sub { order: 9; } }
+.adm-detail-actions { width: 100%; }   /* 0066: Send a message */
+@media (min-width: 768px) { .adm-detail-actions { width: auto; margin-left: auto; } }
 .ui-card.adm-card .card-body { padding: 0; }
 .ui-card .ui-table-wrap { border-radius: var(--r-md); }
 .ui-seg + .ui-seg, .ui-seg { margin-bottom: 16px; }

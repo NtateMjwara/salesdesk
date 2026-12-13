@@ -142,6 +142,25 @@ if ($navRole === 'admin' && !$isSuper) {
         $navFlags['comms'] = sdCommsCanUse((int) ($_SESSION['user_id'] ?? 0));
     } catch (Throwable) {}
 }
+// 0066: Messages for brokers, principals and execs (not staff in a dealer workspace), with unread replies; for admins
+// with Communications, how many conversations need a reply.
+try {
+    if (in_array($currentUserRole, ['broker', 'dealer', 'sales_exec'], true) && $navRole === $currentUserRole) {
+        require_once __DIR__ . '/../includes/messages.php';
+        if (sdMsgReady()) {
+            $navFlags['messages']        = true;
+            $navFlags['messages_unread'] = sdMsgUserUnreadCount($currentUserId);
+        }
+    } elseif ($navRole === 'admin' && ($isSuper || !empty($navFlags['comms']))) {
+        require_once __DIR__ . '/../includes/messages.php';
+        if (sdMsgReady()) {
+            $navFlags['comms_messages'] = true;
+            $navFlags['comms_waiting']  = sdMsgNeedsReplyCount($currentUserId);
+        }
+    }
+} catch (Throwable $sdErr) {
+    error_log('[SalesDesk messages] nav: ' . $sdErr->getMessage());
+}
 $nav         = sdAppNav($navRole, $isSuper, $navFlags);
 $currentPath = (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
 $navItems    = array_merge(...array_map(static fn(array $g): array => $g['items'], $nav['groups'] ?: [['items' => []]]));
@@ -149,6 +168,7 @@ $navHref     = static fn(array $it): string => $it['href'] . ($it['query'] ? '?'
 $navActive   = static fn(array $it): bool => sdNavItemActive($it, $currentPath, $_GET, $navItems);
 $tabItems    = array_slice(array_values(array_filter($navItems, static fn(array $it): bool => $it['tab'])), 0, 4);
 $moreActive  = !array_filter($tabItems, $navActive) && array_filter($navItems, $navActive);
+$moreBadge   = array_sum(array_map(static fn(array $it): int => $it['tab'] ? 0 : (int) ($it['badge'] ?? 0), $navItems));   // 0066
 
 // Settings page path per role (kept in the account menu for every role).
 $settingsPath = match ($currentUserRole) {
@@ -220,6 +240,7 @@ if (count($pageStyles) > 1): ?>
     <?php foreach ($group['items'] as $it): $on = $navActive($it); ?>
     <a class="ui-nav__link<?= $on ? ' is-active' : '' ?>" href="<?= htmlspecialchars($navHref($it)) ?>"<?= $on ? ' aria-current="page"' : '' ?>>
       <i class="<?= htmlspecialchars($it['icon']) ?>" aria-hidden="true"></i><span><?= htmlspecialchars($it['label']) ?></span>
+      <?php if (!empty($it['badge'])): ?><span class="ui-badge" aria-label="<?= (int) $it['badge'] ?> waiting"><?= (int) $it['badge'] < 100 ? (int) $it['badge'] : '99+' ?></span><?php endif; ?>
     </a>
     <?php endforeach; ?>
     <?php endforeach; ?>
@@ -397,10 +418,12 @@ foreach ($sdBanners as $sdB):
   <?php foreach ($tabItems as $it): $on = $navActive($it); ?>
   <a class="ui-tab<?= $on ? ' is-active' : '' ?>" href="<?= htmlspecialchars($navHref($it)) ?>"<?= $on ? ' aria-current="page"' : '' ?>>
     <i class="<?= htmlspecialchars($it['icon']) ?>" aria-hidden="true"></i><span><?= htmlspecialchars($it['label']) ?></span>
+    <?php if (!empty($it['badge'])): ?><span class="ui-badge" aria-hidden="true"><?= (int) $it['badge'] < 100 ? (int) $it['badge'] : '99+' ?></span><?php endif; ?>
   </a>
   <?php endforeach; ?>
   <a class="ui-tab<?= $moreActive ? ' is-active' : '' ?>" href="#ui-more" data-ui-more-open aria-haspopup="dialog" aria-expanded="false" aria-controls="ui-more">
     <i class="fa-solid fa-bars" aria-hidden="true"></i><span>More</span>
+    <?php if ($moreBadge > 0): ?><span class="ui-badge" aria-hidden="true"><?= $moreBadge < 100 ? $moreBadge : '99+' ?></span><?php endif; ?>
   </a>
 </nav>
 
@@ -418,6 +441,7 @@ foreach ($sdBanners as $sdB):
     <?php foreach ($group['items'] as $it): $on = $navActive($it); ?>
     <a class="ui-nav__link<?= $on ? ' is-active' : '' ?>" href="<?= htmlspecialchars($navHref($it)) ?>"<?= $on ? ' aria-current="page"' : '' ?>>
       <i class="<?= htmlspecialchars($it['icon']) ?>" aria-hidden="true"></i><span><?= htmlspecialchars($it['label']) ?></span>
+      <?php if (!empty($it['badge'])): ?><span class="ui-badge" aria-label="<?= (int) $it['badge'] ?> waiting"><?= (int) $it['badge'] < 100 ? (int) $it['badge'] : '99+' ?></span><?php endif; ?>
     </a>
     <?php endforeach; ?>
     <?php endforeach; ?>

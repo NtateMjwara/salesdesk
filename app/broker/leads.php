@@ -26,6 +26,7 @@ require_once '../../includes/ui.php';            // UX phase 3: shared component
 require_once '../../includes/pricing_model.php';  // 0054: verified leads show once the new pricing is live
 require_once '../../includes/lead_confirm.php';
 require_once '../../includes/lead_queries.php';   // 0057 audit: ask the dealership; who works the lead
+require_once '../../includes/client_locks.php';   // 0067: your clients stay yours
 
 applyCachePolicy('auth');
 requireLogin();
@@ -76,7 +77,8 @@ $showVerified = sdLeadConfirmReady() && sdNewPricingLive();
 $leadColumns = "
     l.id, l.uuid, l.buyer_name, l.buyer_intent, l.status, l.status_updated_at,
     " . ($showVerified ? 'l.buyer_confirmed_at, l.broker_own,' : 'NULL AS buyer_confirmed_at, NULL AS broker_own,') . "
-    l.attributed_at, l.created_at, l.dealer_id, " . (sdCrmReady() ? 'l.assigned_user_id,' : 'NULL AS assigned_user_id,') . (sdBiPushReady() ? 'l.push_id,' : 'NULL AS push_id,') . "
+    l.attributed_at, l.created_at, l.dealer_id, " . (sdClientLocksReady() ? 'l.client_lock_id,' : 'NULL AS client_lock_id,') . "
+    " . (sdCrmReady() ? 'l.assigned_user_id,' : 'NULL AS assigned_user_id,') . (sdBiPushReady() ? 'l.push_id,' : 'NULL AS push_id,') . "
     " . (sdVipReady() ? 'l.network_bonus_type, l.network_bonus_value, cm.network_bonus,' : 'NULL AS network_bonus_type, NULL AS network_bonus_value, 0 AS network_bonus,') . "
     c.make, c.model, c.year, c.price,
     d.company_name AS dealer_name,
@@ -110,6 +112,7 @@ if ($selectedLead > 0) {
     if ($leadDetail && sdCrmReady()) {
         $stageHistory = sdCrmStageHistory((int) $leadDetail['id']);
     }
+    $clientLock = $leadDetail ? sdClientLockForLead((int) $leadDetail['id'], $userId) : null;   // 0067
     if ($leadDetail) {   // E1, E2
         $leadQueries  = sdLeadQueriesFor((int) $leadDetail['id']);
         $workerFirst  = sdLeadWorkerFirstName($leadDetail['assigned_user_id'] !== null ? (int) $leadDetail['assigned_user_id'] : null);
@@ -200,6 +203,8 @@ ob_start();
           <?php if (!empty($ld['push_id'])): /* 0041 */ ?><?= sdUiPill('pushed', 'Paid listing · no commission', 'purple') ?><?php endif; ?>
           <?php if ($ld['broker_own'] !== null): /* 0054 */ ?><?= sdUiPill('own', 'Linked to you · doesn’t count for your tier', 'grey') ?>
           <?php elseif ($ld['buyer_confirmed_at'] !== null): ?><?= sdUiPill('confirmed', 'Buyer confirmed', 'blue') ?><?php endif; ?>
+          <?php if (!empty($ld['client_lock_id'])): /* 0067 */ ?><?= sdUiPill('client', 'Your client came back', 'teal') ?>
+          <?php elseif (!empty($clientLock)): ?><?= sdUiPill('client', 'Your client', 'teal') ?><?php endif; ?>
         </div>
       </header>
 
@@ -280,7 +285,13 @@ ob_start();
             <div><dt>Dealership</dt><dd><?= $e($ld['dealer_name']) ?></dd></div>
             <div><dt>Credited to you</dt><dd><?= $fmtDate($ld['attributed_at'], 'j M Y, H:i') ?></dd></div>
             <div><dt>Lead reference</dt><dd class="bl-mono"><?= $e(strtoupper(substr((string) $ld['uuid'], 0, 8))) ?></dd></div>
+            <?php if (!empty($clientLock)): /* 0067 */ ?><div><dt>Your client until</dt><dd><?= $fmtDate($clientLock['expires_at']) ?></dd></div><?php endif; ?>
           </dl>
+          <?php if (!empty($ld['client_lock_id'])): ?>
+          <p class="ui-field__help">This buyer is your client: they enquired through another desk or straight on SalesDesk, so the lead came to you. Each new enquiry keeps them your client for 6 more months.</p>
+          <?php elseif (!empty($clientLock)): ?>
+          <p class="ui-field__help">This buyer is your client: while they are, their enquiries through any other desk, or straight on SalesDesk, come to you. Each new enquiry keeps them your client for 6 more months.</p>
+          <?php endif; ?>
           <p class="ui-field__help"><?= !empty($ld['push_id']) ? 'This car is a paid listing on your desk: the dealership pays you the listing fee, so there’s no commission on it.' : 'Locked: if this buyer buys the car, the commission is yours.' ?></p>
         </section>
       </div>

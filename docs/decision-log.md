@@ -49,6 +49,9 @@ decisions win. Undecided items are marked **(undecided)**: ask before building o
 - Organic search: whichever desk (or the platform) a Google result lands the buyer on gets the lead. Marketing a desk
   is the broker's own job.
 - Last-click attribution kept. Buyer stickiness across desks is deferred.
+- **13 Dec 2026 (Sfiso): client locks replace last click for repeat buyers.** A buyer who confirmed an enquiry through a
+  broker is that broker's client for 6 months from their latest enquiry, through a sale or a lost lead; commission
+  enquiries only; SalesDesk never locks a client. See `decisions/client-locks.md`.
 
 ## Plans and billing (Nov 2026)
 - Full model in `decisions/plans-and-billing.md`. Key points: two paying account types (Broker, Business);

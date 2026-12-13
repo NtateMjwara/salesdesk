@@ -64,6 +64,7 @@ require_once '../../includes/car_listing.php'; // 0032: commission locked on the
 require_once '../../includes/enquiry.php';     // 0035: WhatsApp enquiries (phase 3)
 require_once '../../includes/pushes.php';      // 0041: no commission on a pushed placement
 require_once '../../includes/lead_confirm.php'; // 0054: verified leads (the buyer confirms their email)
+require_once '../../includes/client_locks.php'; // 0067: a buyer stays with the broker who brought them
 
 applyCachePolicy('api');
 header('Content-Type: application/json; charset=utf-8');
@@ -377,6 +378,16 @@ try {
         exit;
     }
 
+    // ── STEP 3b: Client lock (0067) ────────────────────────────
+    // A buyer who confirmed an enquiry through a broker is that broker's client for 6 months: a commission enquiry
+    // through another desk, or straight on SalesDesk, is credited to their broker instead. Another broker's paid
+    // listing stays with that broker. The desk the buyer used is kept only in the audit entry below.
+    $cameThrough = $isPlatformAttribution ? 'salesdesk' : ['salesdesk_id' => $track['salesdesk_id'], 'broker_id' => $track['broker_id']];
+    [$track, $clientLockId] = sdClientLockRoute($pdo, $track, $isPlatformAttribution, $buyerPhone, $buyerEmail);
+    if ($clientLockId !== null) {
+        $isPlatformAttribution = false;
+    }
+
     // ── STEP 4: Atomic INSERT — all attribution fields at once ─
     $uuid = generateUuidV4();
     $pdo->prepare("
@@ -426,6 +437,10 @@ try {
     ]);
 
     $leadId = (int) $pdo->lastInsertId();
+
+    if ($clientLockId !== null) {   // 0067
+        $pdo->prepare("UPDATE leads SET client_lock_id = ? WHERE id = ?")->execute([$clientLockId, $leadId]);
+    }
 
     // 0054: a desk lead linked to the broker who gets it (their session, browser, phone or email) never counts
     // towards their tier. It's still a normal lead for the dealer.
@@ -477,6 +492,8 @@ try {
             'intent'         => $buyerIntent,
             'has_email'      => !empty($buyerEmail),
             'assigned_user_id' => $assigneeId,
+            'client_lock_id' => $clientLockId,                              // 0067: credited to the buyer's broker
+            'came_through'   => $clientLockId !== null ? $cameThrough : null, // …and the desk (or SalesDesk) they used
         ]),
         $ip,
     ]);
@@ -494,7 +511,9 @@ try {
         ")->execute([
             $track['broker_id'],
             'New lead: ' . $track['year'] . ' ' . $track['make'] . ' ' . $track['model'],
-            sdBuyerFirstName($buyerName) . ' is interested via your SalesDesk. The dealership will contact them.',   // 0027: status only
+            $clientLockId !== null   // 0067
+                ? sdBuyerFirstName($buyerName) . ', your client, enquired again. The lead is yours: they’re your client until ' . date('j M Y', strtotime('+' . SD_CLIENT_LOCK_MONTHS . ' months')) . '. The dealership will contact them.'
+                : sdBuyerFirstName($buyerName) . ' is interested via your SalesDesk. The dealership will contact them.',   // 0027: status only
             json_encode(['lead_id' => $leadId, 'car_id' => $track['car_id'], 'link' => '/app/broker/leads?id=' . $leadId]),   // 0057 audit (D1)
         ]);
     }

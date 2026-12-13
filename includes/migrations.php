@@ -72,6 +72,7 @@ const SD_MIGRATIONS = [
     '0064_communications.sql'               => 'Communications: admins allowed to send, broker invites (10 a day, one per address) and the do-not-contact list',
     '0065_communications_announcements.sql' => 'Communications part 2: announcements (banner, notification, email), the editable invite email, invites cleared after 7 days',
     '0066_communications_messages.sql' => 'Communications part 3: two-way messages between brokers, dealer principals, sales execs and the SalesDesk team',
+    '0067_client_locks.sql' => 'Client locks: a buyer who confirmed an enquiry through a broker stays that broker’s client for 6 months',
 ];
 
 /**
@@ -84,6 +85,7 @@ const SD_MIGRATION_POST = [
     '0027_crm.sql'           => ['crm.php', 'sdCrmBackfill'],
     '0029_dealer_importers.sql' => ['imports.php', 'sdImportersBackfill'],
     '0033_vehicle_vocabulary.sql' => ['vehicle_vocab.php', 'sdVocabBackfillMigration'],
+    '0067_client_locks.sql' => ['client_locks.php', 'sdClientLocksBackfill'],
 ];
 
 /**

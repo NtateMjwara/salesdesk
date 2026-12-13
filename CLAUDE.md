@@ -153,15 +153,19 @@ c/                    legacy /c/ redirect shims only
 
 **Database**
 - New migration = `db/00NN_name.sql`, idempotent (safe to re-run). Register it in `SD_MIGRATIONS` in
-  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0066** (Communications:
-  messages). The next new one is 0067.
+  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0067** (client locks).
+  The next new one is 0068.
 - Never drop tables holding real data without Sfiso's say-so. The October 2026 lean-up removed features but kept their tables.
 - Never run anything against production. Use a local copy.
 
 ## Non-negotiable business rules
 
-- **Lead attribution:** the desk in the URL, or a valid `?ref=`, gets the lead. Last click wins.
-  `leads.organization_id` is snapshotted at submission. Attribution is locked once set and shown as immutable.
+- **Lead attribution:** the desk in the URL, or a valid `?ref=`, gets the lead, **unless the buyer is a broker's client**
+  (0067, Sfiso 13 Dec 2026, `docs/decisions/client-locks.md`): a buyer who confirmed an enquiry through a broker is that
+  broker's client for 6 months from their latest enquiry, and their commission enquiries through any other desk or
+  straight on SalesDesk go to that broker (not paid listings; SalesDesk never locks a client). Recognised by phone or
+  email, hashes only. `leads.organization_id` is snapshotted at submission. Attribution is locked once set and shown as
+  immutable.
 - **Four-eyes on money:** whoever closed a commission can't approve, schedule, process or pay it, superadmins included.
 - **Commission is always paid to the broker's own bank account.** The business network takes no cut.
 - **Commission is locked on the lead** (0032): the broker earns the commission showing when the buyer enquired. Close a
@@ -270,5 +274,7 @@ two-way conversations between a broker, dealer principal or sales exec and one s
 → Messages); either side can start; dealerships by named person; non-super admins only their portfolio
 (`adminUserScopeSql()`); one email at a time each way (the team's go to support@); replies in the portal only; text only; a conversation is
 deleted 2 years after its last message (hourly job).
+**Client locks** (0067, 13 Dec 2026, `docs/decisions/client-locks.md`, `includes/client_locks.php`): a buyer stays with the
+broker who brought them for 6 months (see Lead attribution above); the broker sees "Your client" on the lead.
 Before going live, see `docs/open-items.md`. Secrets were purged from git history on 30 Nov 2026; rotating the exposed
 passwords and the PayFast passphrase is still outstanding.

@@ -11,7 +11,8 @@ of independent brokers who are paid only on closed deals. Brokers get stock to s
 2. A broker adds the car to their desk from the **Marketplace** (open marketplace: any broker can list any dealer's car,
    up to their plan's desk limit).
 3. A buyer finds the car on the broker's desk (`/{desk-slug}/` or `/cars-for-sale/{desk-slug}/{car-slug}/`) and
-   enquires. The lead is attributed to that desk and locked (last click wins).
+   enquires. The lead is attributed to that desk and locked. A buyer who confirmed an enquiry through a broker is
+   that broker's client for 6 months: their enquiries through other desks or SalesDesk go to that broker (client locks, 0067).
 4. The dealership works the lead: new → contacted → test_drive → negotiation → closed / lost.
 5. On close, a **commission** row is created and a commission invoice is emailed to the dealership. If SalesDesk staff
    closed the deal on a principal-owned dealership, the principal must confirm it first (or dispute it).

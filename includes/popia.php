@@ -373,6 +373,62 @@ function sdPopiaEraseLead(int $leadId, string $reason, int $actorId): array
 }
 
 /**
+ * IP addresses and browser details are kept only as long as they're useful (privacy page, 13 Dec 2026):
+ * visitor records and car views 90 days after they were last used (the visitor cookie's lifetime), the audit log's
+ * IP and browser 12 months, failed sign-in attempts 30 days. Walks each table in 7-day windows from where the last
+ * run stopped (platform_config 'popia_ip_cleared_<table>'), so a big first run doesn't hold long locks.
+ * Returns log lines. Never throws: a table that isn't there is skipped.
+ */
+const SD_POPIA_IP_RULES = [
+    // table => [date column, months or days to keep, SET clause, "still holds something" condition]
+    'visitor_sessions' => ['last_seen_at', '90 DAY',   "ip_address = ''",                   "ip_address <> ''"],
+    'car_views'        => ['viewed_at',    '90 DAY',   "ip_address = ''",                   "ip_address <> ''"],
+    'audit_logs'       => ['created_at',   '12 MONTH', 'ip_address = NULL, user_agent = NULL', '(ip_address IS NOT NULL OR user_agent IS NOT NULL)'],
+];
+
+function sdPopiaClearOldIps(): array
+{
+    $pdo   = Database::getInstance();
+    $lines = [];
+    foreach (SD_POPIA_IP_RULES as $table => [$col, $keep, $set, $holds]) {
+        try {
+            $cutoff = (string) $pdo->query("SELECT NOW() - INTERVAL {$keep}")->fetchColumn();
+            $key    = 'popia_ip_cleared_' . $table;
+            $from   = getPlatformConfig($key, '');
+            if ($from === '') {
+                $from = (string) ($pdo->query("SELECT MIN({$col}) FROM {$table}")->fetchColumn() ?: '');
+            }
+            $changed = 0;
+            if ($from !== '' && $from < $cutoff) {
+                $upd = $pdo->prepare("UPDATE {$table} SET {$set} WHERE {$col} >= ? AND {$col} < ? AND {$holds}");
+                $a   = $from;
+                while ($a < $cutoff) {
+                    $b = date('Y-m-d H:i:s', strtotime($a . ' +7 days'));
+                    if ($b > $cutoff) {
+                        $b = $cutoff;
+                    }
+                    $upd->execute([$a, $b]);
+                    $changed += $upd->rowCount();
+                    $a = $b;
+                }
+            }
+            $pdo->prepare("INSERT INTO platform_config (config_key, config_value) VALUES (?, ?)
+                           ON DUPLICATE KEY UPDATE config_value = VALUES(config_value)")->execute([$key, $cutoff]);
+            $lines[] = "IP addresses cleared on {$changed} older {$table} row(s).";
+        } catch (Throwable $e) {
+            $lines[] = "IP clean-up skipped {$table}: " . mb_substr($e->getMessage(), 0, 160);
+        }
+    }
+    try {
+        $n = $pdo->exec("DELETE FROM login_attempts WHERE attempted_at < NOW() - INTERVAL 30 DAY");
+        $lines[] = "Deleted {$n} failed sign-in record(s) older than 30 days.";
+    } catch (Throwable $e) {
+        $lines[] = 'Sign-in records skipped: ' . mb_substr($e->getMessage(), 0, 160);
+    }
+    return $lines;
+}
+
+/**
  * The weekly job (cron/popia-scrub.php or Admin → Scheduled jobs). Returns log lines; throws on
  * failure. Refuses a retention under 30 days: a typo such as "0" would wipe every lead's buyer details.
  */

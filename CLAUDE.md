@@ -277,5 +277,9 @@ deleted 2 years after its last message (hourly job).
 **Client locks** (0067, 13 Dec 2026, `docs/decisions/client-locks.md`, `includes/client_locks.php`): a buyer stays with the
 broker who brought them for 6 months (see Lead attribution above); the broker sees "Your client" on the lead. Admin →
 Client locks (superadmins only) finds a buyer's lock by phone or email and ends one early with a reason the broker is told.
+**Privacy policy and terms** (13 Dec 2026, `docs/decisions/legal-pages.md`): `/privacy` (POPIA section at `#popia`; `/popia`
+redirects) and `/terms`. Business details and "Last updated" in `includes/legal.php` (`SD_LEGAL`, `SD_LEGAL_UPDATED`);
+retention periods read live through `sdLegalFacts()`. When behaviour the policy describes changes, change the page too.
+Cookie choices are Strictly necessary and Functional only (no analytics or advertising trackers).
 Before going live, see `docs/open-items.md`. Secrets were purged from git history on 30 Nov 2026; rotating the exposed
 passwords and the PayFast passphrase is still outstanding.

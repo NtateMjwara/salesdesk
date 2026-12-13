@@ -54,7 +54,7 @@ const SD_CRON_JOBS = [
     ],
     'popia_scrub' => [
         'label'  => 'POPIA clean-up (weekly)',
-        'what'   => 'Clears buyer personal details from leads older than the retention period, and deletes client locks that ran out.',
+        'what'   => 'Clears buyer personal details from leads older than the retention period, deletes client locks that ran out, and clears old IP addresses (visitor records and car views after 90 days, the audit log after 12 months, failed sign-ins after 30 days).',
         'script' => 'cron/popia-scrub.php',
         'cron'   => '0 2 * * 0',
         'when'   => 'Sundays at 02:00',
@@ -312,7 +312,7 @@ function sdCronJobWork(string $job, string $operator): array
         case 'popia_scrub':
             require_once $inc . '/popia.php';
             require_once $inc . '/client_locks.php';   // 0067: client locks that ran out
-            return array_merge(sdPopiaWeeklyJob($operator), sdClientLocksPrune());
+            return array_merge(sdPopiaWeeklyJob($operator), sdClientLocksPrune(), sdPopiaClearOldIps());
         case 'motus_nightly':
             require_once $inc . '/motus_select.php';
             if (sdMotusSelectReady()) {

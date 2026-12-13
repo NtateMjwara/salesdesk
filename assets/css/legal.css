@@ -1,0 +1,349 @@
+/**
+ * SalesDesk — legal pages: /privacy and /terms (13 Dec 2026, docs/decisions/legal-pages.md).
+ * Tokens only (global.css + public-shell.css). Desktop: a sticky "On this page" list beside the text.
+ * Phones: the list sits above the text, and the tables stack into labelled rows.
+ */
+
+.lg-page {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: var(--sp-8) var(--page-gutter, clamp(16px, 4vw, 48px)) var(--sp-12);
+}
+
+/* ── Heading ─────────────────────────────────────────────────── */
+.lg-head {
+  max-width: 720px;
+  margin-bottom: var(--sp-8);
+}
+.lg-head__eyebrow {
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 0 0 var(--sp-2);
+}
+.lg-head__title {
+  font-family: var(--font-d);
+  font-size: var(--fs-3xl);
+  font-weight: 800;
+  letter-spacing: -.02em;
+  color: var(--text);
+  margin: 0 0 var(--sp-3);
+}
+.lg-head__sub {
+  font-size: var(--fs-lg);
+  line-height: 1.6;
+  color: var(--text2);
+  margin: 0 0 var(--sp-3);
+}
+.lg-head__meta {
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  margin: 0;
+}
+
+/* ── Layout ──────────────────────────────────────────────────── */
+.lg-layout {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: var(--sp-10);
+  align-items: start;
+}
+
+.lg-toc {
+  position: sticky;
+  top: calc(var(--nav-h) + var(--sp-6));
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg2);
+  padding: var(--sp-4);
+}
+.lg-toc__title {
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 0 0 var(--sp-2);
+}
+.lg-toc__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.lg-toc__list a {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  font-size: var(--fs-sm);
+  color: var(--text2);
+  text-decoration: none;
+  border-radius: var(--r-sm);
+  padding: 0 var(--sp-2);
+}
+.lg-toc__list a:hover,
+.lg-toc__list a:focus-visible {
+  background: var(--bg);
+  color: var(--text);
+  text-decoration: underline;
+}
+
+/* Phones and tablets: the same list, closed until tapped. */
+.lg-toc-m {
+  display: none;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg2);
+}
+.lg-toc-m__sum {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 0 var(--sp-4);
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+  list-style: none;
+}
+.lg-toc-m__sum::-webkit-details-marker {
+  display: none;
+}
+.lg-toc-m__sum::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(45deg);
+  transition: transform .15s;
+}
+.lg-toc-m[open] .lg-toc-m__sum::after {
+  transform: rotate(-135deg);
+}
+.lg-toc-m nav {
+  padding: 0 var(--sp-2) var(--sp-3);
+}
+
+/* ── Text ────────────────────────────────────────────────────── */
+.lg-body {
+  max-width: 760px;
+  font-size: var(--fs-md);
+  line-height: 1.7;
+  color: var(--text2);
+}
+.lg-sec {
+  scroll-margin-top: calc(var(--nav-h) + var(--sp-4));
+  padding-bottom: var(--sp-8);
+  margin-bottom: var(--sp-8);
+  border-bottom: 1px solid var(--border);
+}
+.lg-sec:last-child {
+  border-bottom: 0;
+  margin-bottom: 0;
+}
+.lg-sec h2 {
+  font-family: var(--font-d);
+  font-size: var(--fs-2xl);
+  font-weight: 700;
+  letter-spacing: -.01em;
+  color: var(--text);
+  margin: 0 0 var(--sp-4);
+}
+.lg-sec h3 {
+  font-family: var(--font-d);
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  color: var(--text);
+  margin: var(--sp-6) 0 var(--sp-2);
+}
+.lg-sec p {
+  margin: 0 0 var(--sp-3);
+}
+.lg-sec ul {
+  margin: 0 0 var(--sp-3);
+  padding-left: var(--sp-5);
+}
+.lg-sec li {
+  margin-bottom: var(--sp-2);
+}
+.lg-sec strong {
+  color: var(--text);
+}
+.lg-body a {
+  color: var(--p);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* The short version and the POPIA rights: a soft card with ticks. */
+.lg-summary {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  padding: var(--sp-6);
+}
+.lg-summary.lg-sec {
+  border-bottom: 1px solid var(--border);
+}
+.lg-sec ul.lg-ticks {
+  list-style: none;
+  padding-left: 0;
+}
+.lg-ticks li {
+  position: relative;
+  padding-left: var(--sp-6);
+}
+.lg-ticks li::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: .55em;
+  width: 10px;
+  height: 6px;
+  border-left: 2px solid var(--green);
+  border-bottom: 2px solid var(--green);
+  transform: rotate(-45deg);
+}
+
+/* Business details. */
+.lg-facts {
+  margin: var(--sp-4) 0;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  overflow: hidden;
+}
+.lg-facts > div {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
+  border-bottom: 1px solid var(--border);
+}
+.lg-facts > div:last-child {
+  border-bottom: 0;
+}
+.lg-facts dt {
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+.lg-facts dd {
+  margin: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+/* Tables (cookies, how long we keep it). */
+.lg-table-wrap {
+  margin: var(--sp-4) 0;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  overflow: hidden;
+}
+.lg-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+}
+.lg-table th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--bg2);
+  padding: var(--sp-3) var(--sp-4);
+  border-bottom: 1px solid var(--border);
+}
+.lg-table td {
+  vertical-align: top;
+  padding: var(--sp-3) var(--sp-4);
+  border-bottom: 1px solid var(--border);
+}
+.lg-table tr:last-child td {
+  border-bottom: 0;
+}
+.lg-table code {
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.lg-table--two td:first-child {
+  width: 45%;
+  color: var(--text);
+}
+
+.lg-contact {
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* ── Tablets and phones ──────────────────────────────────────── */
+@media (max-width: 900px) {
+  .lg-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--sp-6);
+  }
+  .lg-toc {
+    display: none;
+  }
+  .lg-toc-m {
+    display: block;
+  }
+}
+
+@media (max-width: 640px) {
+  .lg-page {
+    padding-top: var(--sp-6);
+  }
+  .lg-head__title {
+    font-size: var(--fs-2xl);
+  }
+  .lg-head__sub {
+    font-size: var(--fs-md);
+  }
+  .lg-sec h2 {
+    font-size: var(--fs-xl);
+  }
+  .lg-summary {
+    padding: var(--sp-4);
+  }
+  .lg-facts > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--sp-1);
+  }
+  .lg-table thead {
+    display: none;
+  }
+  .lg-table,
+  .lg-table tbody,
+  .lg-table tr,
+  .lg-table td {
+    display: block;
+    width: 100%;
+  }
+  .lg-table tr {
+    padding: var(--sp-3) var(--sp-4);
+    border-bottom: 1px solid var(--border);
+  }
+  .lg-table tr:last-child {
+    border-bottom: 0;
+  }
+  .lg-table td,
+  .lg-table--two td:first-child {
+    width: 100%;
+    padding: var(--sp-1) 0;
+    border-bottom: 0;
+  }
+  .lg-table td::before {
+    content: attr(data-label);
+    display: block;
+    font-family: var(--mono);
+    font-size: var(--fs-xs);
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+}

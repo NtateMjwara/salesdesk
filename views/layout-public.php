@@ -340,7 +340,7 @@ foreach (array_slice(array_keys($GLOBALS['sdPreconnectOrigins'] ?? []), 0, 3) as
       <nav class="sd-footer__legal" aria-label="Legal">
         <a href="/privacy">Privacy</a>
         <a href="/terms">Terms</a>
-        <a href="/popia">POPIA</a>
+        <a href="/privacy#popia">POPIA</a>
         <!-- CKC-2: cookie-consent-banner.php wires this id to reopen the preferences modal -->
         <a href="#" id="cookiePreferencesLink">Cookie preferences</a>
       </nav>

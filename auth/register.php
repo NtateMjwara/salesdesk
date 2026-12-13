@@ -285,6 +285,9 @@ ob_start();
            value="<?= htmlspecialchars($wz['email']) ?>">
   </div>
 
+  <p class="auth-note">By continuing you agree to the SalesDesk <a href="/terms" target="_blank" rel="noopener">Terms</a>
+    and confirm you’ve read our <a href="/privacy" target="_blank" rel="noopener">Privacy policy</a>.</p>
+
   <button class="btn-auth" type="submit">
     Continue — send verification code <i class="fa-solid fa-arrow-right"></i>
   </button>

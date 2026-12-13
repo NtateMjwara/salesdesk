@@ -22,7 +22,7 @@ declare(strict_types=1);
 // visitor, regardless of their stored cookie, and is what lets you
 // prove in cookie_consents.policy_version exactly which version of
 // the notice someone agreed to.
-const COOKIE_CONSENT_POLICY_VERSION = '2026-07-19.1';
+const COOKIE_CONSENT_POLICY_VERSION = '2026-12-13.1';   // 13 Dec 2026: Analytics and Marketing removed
 
 const COOKIE_CONSENT_COOKIE_NAME = 'sd_cookie_consent';
 
@@ -41,28 +41,17 @@ function cookieConsentCategories(): array
         'necessary' => [
             'label'  => 'Strictly necessary',
             'locked' => true,
-            'desc'   => 'Keeps you logged in, remembers items in a submitted enquiry, '
-                      . 'and protects forms against fraud. The site cannot function without these.',
+            'desc'   => 'Keep you signed in, protect forms against fraud, remember your cookie choice and '
+                      . 'remember the cars you save and view on this device. The site can’t work without these.',
         ],
         'functional' => [
             'label'  => 'Functional',
             'locked' => false,
-            'desc'   => 'Remembers your recently viewed cars, wishlist, and saved searches. '
-                      . 'Also credits the broker whose link you arrived through, for up to 90 days, '
-                      . 'so their commission is protected if you later submit an enquiry.',
+            'desc'   => 'Remembers the broker whose link you arrived through, for up to 90 days, so that if '
+                      . 'you enquire about a car later, the broker who sent you gets the enquiry.',
         ],
-        'analytics' => [
-            'label'  => 'Analytics',
-            'locked' => false,
-            'desc'   => 'Helps us understand which cars and pages are popular, so we can improve '
-                      . 'the site. Data is aggregated and does not identify you personally.',
-        ],
-        'marketing' => [
-            'label'  => 'Marketing',
-            'locked' => false,
-            'desc'   => 'Used to show you more relevant vehicle recommendations and measure the '
-                      . 'performance of our own ads. We do not sell this data to third parties.',
-        ],
+        // Analytics and Marketing were offered until 13 Dec 2026, but nothing used them: SalesDesk runs no
+        // analytics or advertising trackers. Removed (Sfiso); cookie_consents keeps its two columns (written as 0).
     ];
 }
 
@@ -130,7 +119,7 @@ function hashIpForAudit(string $ip): string
  */
 function recordCookieConsent(
     PDO $pdo,
-    ?string $visitorSessionId,
+    int|string|null $visitorSessionId,   // visitor_sessions.id (an int from initVisitorSession(); was ?string, which strict_types refused, so nothing was logged until 13 Dec 2026)
     array $decision,
     string $action,
     ?string $ip,

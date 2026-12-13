@@ -50,8 +50,8 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
 
 - [x] Older `lead.status_changed` audit entries hold the dealer's note text: decided 28 Nov 2026 that the POPIA
       clean-up blanks just that `notes` field. From 0027 on, new entries only record that a note was written.
-- [ ] Emails already sent (new-lead, follow-up reminders) can't be recalled by the POPIA scrub. Keep this in mind for
-      the privacy policy wording.
+- [x] Emails already sent (new-lead, follow-up reminders) can't be recalled by the POPIA scrub. Keep this in mind for
+      the privacy policy wording. Done 13 Dec 2026: `/privacy` says so (`docs/decisions/legal-pages.md`).
 
 ## Cleanup
 - [ ] Brokers and Dealers pages after 9 Dec 2026 (left unedited on Sfiso's word): `/how-it-works/brokers` still says

@@ -103,6 +103,6 @@ consent and works only on one browser.)
     confirmed enquiry can lock them again.
 
 ## Open items
-- **The privacy policy should say this** (Sfiso to word it): after a buyer enquires through a broker, their enquiries
+- ~~**The privacy policy should say this**~~ Done 13 Dec 2026: `/privacy#clients` (`docs/decisions/legal-pages.md`). Was: after a buyer enquires through a broker, their enquiries
   for the next 6 months go to that broker.
 - **The Brokers page could promise it**, along the lines of "Your clients stay yours for 6 months" (Sfiso's call).

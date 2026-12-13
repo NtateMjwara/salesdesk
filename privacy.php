@@ -1,0 +1,362 @@
+<?php
+/**
+ * SalesDesk — Privacy policy, with the POPIA section (/privacy, /privacy#popia; /popia redirects here).
+ * Built 13 Dec 2026 (docs/decisions/legal-pages.md). Business details and the "Last updated" date come from
+ * includes/legal.php; every retention period comes from sdLegalFacts(), which reads the code and settings that apply
+ * it. When something here stops being true, change the page and SD_LEGAL_UPDATED in the same upload.
+ * Styles: assets/css/legal.css (shared with /terms). No auth required.
+ */
+
+declare(strict_types=1);
+
+require_once 'includes/security.php';
+require_once 'includes/visitor.php';
+require_once 'includes/functions.php';
+require_once 'includes/session.php';
+require_once 'includes/assets.php';
+require_once 'includes/legal.php';
+
+applyCachePolicy('public');
+$visitor = sdVisitorPeek();
+
+$e  = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+$f  = sdLegalFacts();
+$L  = SD_LEGAL;
+$io = '<a href="mailto:' . $e($L['io_email']) . '">' . $e($L['io_email']) . '</a>';
+$leadKeep = sdLegalDuration($f['lead_days']);
+
+$pageTitle     = 'Privacy policy | SalesDesk';
+$ogTitle       = 'Privacy policy | SalesDesk';
+$ogDescription = 'What SalesDesk collects, who sees it, how long we keep it and your rights under POPIA.';
+$canonicalUrl  = (defined('SITE_URL') ? rtrim((string) SITE_URL, '/') : 'https://salesdesk.co.za') . '/privacy';
+$layoutVariant = 'wide';
+$showBreadcrumb = true;
+$breadcrumbs   = [['Privacy policy', null]];
+
+$toc = [
+    'summary'  => 'The short version',
+    'who'      => 'Who we are',
+    'buyers'   => 'If you’re looking for a car',
+    'clients'  => 'Staying with your broker',
+    'pros'     => 'If you use SalesDesk for work',
+    'cookies'  => 'Cookies',
+    'sharing'  => 'Who else handles it',
+    'keep'     => 'How long we keep it',
+    'security' => 'Keeping it safe',
+    'popia'    => 'Your rights under POPIA',
+    'changes'  => 'Changes to this policy',
+];
+
+ob_start();
+?>
+<div class="lg-page">
+
+  <header class="lg-head">
+    <p class="lg-head__eyebrow">Legal</p>
+    <h1 class="lg-head__title">Privacy policy</h1>
+    <p class="lg-head__sub">How SalesDesk looks after your personal information, in plain language. This policy
+      follows the Protection of Personal Information Act (POPIA).</p>
+    <p class="lg-head__meta">Last updated <?= $e(sdLegalUpdatedText()) ?> · <a href="/terms">Terms</a></p>
+  </header>
+
+  <div class="lg-layout">
+    <?= sdLegalToc($toc) ?>
+
+    <article class="lg-body">
+
+      <section class="lg-sec lg-summary" id="summary">
+        <h2>The short version</h2>
+        <ul class="lg-ticks">
+          <li>When you enquire about a car, your details go to the <strong>dealership selling it</strong>. The broker
+            whose desk you used sees only your first name, the car and how the enquiry is going.</li>
+          <li>Buyer details are cleared from enquiries after <strong><?= $e($leadKeep) ?></strong>.</li>
+          <li>We don’t sell your information, and we don’t use advertising or analytics trackers.</li>
+          <li>Our servers are in South Africa.</li>
+          <li>You can ask what we hold about you, have it corrected or deleted, or complain to the Information
+            Regulator. Write to our Information Officer at <?= $io ?>.</li>
+        </ul>
+      </section>
+
+      <section class="lg-sec" id="who">
+        <h2>Who we are</h2>
+        <p>SalesDesk is a car sales platform. Dealerships list their cars; independent brokers show those cars on their
+          own online showrooms (“desks”); buyers enquire, and the dealership sells the car. SalesDesk is the
+          <strong>responsible party</strong> under POPIA for the information collected on this website.</p>
+        <dl class="lg-facts">
+          <?php foreach (sdLegalIdentityLines() as [$label, $value]): ?>
+          <div><dt><?= $e($label) ?></dt><dd><?= $e($value) ?></dd></div>
+          <?php endforeach; ?>
+          <div><dt>Information Officer</dt><dd><?= $e($L['io_name']) ?>, <?= $io ?></dd></div>
+        </dl>
+        <p>Once a dealership receives your enquiry, it uses your details to help you buy the car, and it is
+          responsible for how it uses them from then on.</p>
+      </section>
+
+      <section class="lg-sec" id="buyers">
+        <h2>If you’re looking for a car</h2>
+
+        <h3>Browsing</h3>
+        <p>You can browse without an account and without telling us who you are. When you save a car or look at
+          a car’s page, we set a cookie on your device (see <a href="#cookies">Cookies</a>) and keep a visitor record
+          with your IP address, so your saved and recently viewed cars work and so we can count a desk’s visitors
+          once.</p>
+
+        <h3>Enquiring about a car</h3>
+        <p>When you enquire, we collect:</p>
+        <ul>
+          <li>your name and phone number, and your email address if you give it;</li>
+          <li>when you plan to buy, and your message if you write one;</li>
+          <li>the car, and the desk or broker link you came through;</li>
+          <li>that you agreed to share your details, and when.</li>
+        </ul>
+        <p>We email you a code to confirm the enquiry is really yours.</p>
+        <p>Who sees it:</p>
+        <ul>
+          <li><strong>The dealership selling the car</strong> and its sales team get your details so they can contact
+            you.</li>
+          <li><strong>The broker</strong> whose desk or link you used (or whose client you are; see
+            <a href="#clients">Staying with your broker</a>) sees your first name, the car and how the enquiry is
+            going. Brokers don’t see your phone number or email address.</li>
+          <li><strong>SalesDesk staff</strong> who look after that dealership.</li>
+        </ul>
+        <p>If you choose to enquire by WhatsApp, we save the enquiry first and then open a WhatsApp chat with the
+          dealership or its sales executive, never the broker. WhatsApp handles that chat under its own privacy
+          policy.</p>
+
+        <h3>Car requests</h3>
+        <p>If you ask us to email you cars that match what you’re looking for, we keep only your email address and
+          the search. We send a link to confirm first; a request that isn’t confirmed is deleted after
+          <?= $e(sdLegalDuration($f['request_pending'])) ?>. A request runs for <?= $e(sdLegalDuration($f['request_days'])) ?>
+          unless you renew it, and every email has a link to stop it. When it ends, your email address is
+          deleted.</p>
+
+        <h3>Emailing a comparison</h3>
+        <p>When you email a car comparison to yourself or someone else, we send it and keep nothing about the
+          person it went to.</p>
+
+        <h3>On your device only</h3>
+        <p>If you tick “Remember my details on this device” on an enquiry form, your details are stored in your
+          browser, not by SalesDesk. Untick it, or clear your browser’s site data, to remove them.</p>
+      </section>
+
+      <section class="lg-sec" id="clients">
+        <h2>Staying with your broker</h2>
+        <p>Brokers earn commission for the buyers they introduce, so a buyer stays with the broker who first brought
+          them:</p>
+        <ul>
+          <li>When you confirm an enquiry made through a broker’s desk or link, you become that broker’s client for
+            <strong><?= $e($f['lock_months']) ?> months</strong> from your latest enquiry.</li>
+          <li>During that time, if you enquire about a car through another desk or straight on SalesDesk, that
+            enquiry goes to your broker. This doesn’t apply to paid listings on another broker’s desk.</li>
+          <li>To recognise you, we keep a scrambled code (a hash) made from your phone number and email address, not
+            the number or address itself.</li>
+          <li>When the <?= $e($f['lock_months']) ?> months run out, the codes are deleted. If you’d like it ended
+            sooner, write to our Information Officer.</li>
+        </ul>
+      </section>
+
+      <section class="lg-sec" id="pros">
+        <h2>If you use SalesDesk for work</h2>
+        <p>This part is for brokers, dealerships and sales executives with a SalesDesk account.</p>
+
+        <h3>Your account</h3>
+        <ul>
+          <li>Your name, email address, phone number, role and the dealership you work with.</li>
+          <li>Your password, stored only in scrambled (hashed) form: nobody at SalesDesk can read it.</li>
+          <li>Brokers: your desk’s name, photo, description and social links. These are public on your desk.</li>
+          <li>If you sign in to YouTube, TikTok, X, Facebook or Instagram to show your followers, we read your
+            account’s id, handle and follower count once. We don’t keep access to the account and can’t post for
+            you.</li>
+        </ul>
+
+        <h3>Money</h3>
+        <ul>
+          <li>Your bank details, encrypted, used only to pay you commission and paid listing earnings.</li>
+          <li>Invoices, payments and payouts.</li>
+          <li>Card payments are handled by Stitch, or PayFast for older subscriptions. We never see or store your
+            card number.</li>
+        </ul>
+
+        <h3>Your work in the portal</h3>
+        <ul>
+          <li>Leads, notes, follow-ups and the actions you take.</li>
+          <li>An audit log of who changed what, and when, with the IP address it came from.</li>
+          <li>Conversations with the SalesDesk team in Messages, deleted <?= $e($f['msg_years']) ?> years after the
+            last message. Messages are text only.</li>
+        </ul>
+
+        <h3>Emails from us</h3>
+        <p>We send emails the service needs: new leads, invoices, payouts, security codes. Announcements and the
+          weekly stock email can be turned off from the link in each email.</p>
+
+        <h3>If we invited you to join</h3>
+        <p>We may email a broker once, at a business address that is public or that someone passed on to us, to
+          invite them to SalesDesk. We record where we got the address. There are no reminders, the invite’s
+          details are deleted after <?= $e(sdLegalDuration($f['invite_days'])) ?>, and if you choose “Don’t contact
+          me again” we keep only a scrambled code of your address so we never email you again.</p>
+      </section>
+
+      <section class="lg-sec" id="cookies">
+        <h2>Cookies</h2>
+        <p>Cookies are small files a website stores in your browser. SalesDesk uses as few as it can. We use
+          <strong>no analytics, advertising or social media trackers</strong>, and our fonts and icons come from our
+          own server.</p>
+        <div class="lg-table-wrap">
+          <table class="lg-table">
+            <thead>
+              <tr><th scope="col">Cookie</th><th scope="col">What it does</th><th scope="col">How long</th><th scope="col">Kind</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td data-label="Cookie"><code>SD_SESS</code></td>
+                <td data-label="What it does">Keeps you signed in and protects forms against fraud.</td>
+                <td data-label="How long">Until you sign out or stop using the site for a while</td>
+                <td data-label="Kind">Strictly necessary</td>
+              </tr>
+              <tr>
+                <td data-label="Cookie"><code>sd_cookie_consent</code></td>
+                <td data-label="What it does">Remembers your cookie choice.</td>
+                <td data-label="How long">12 months</td>
+                <td data-label="Kind">Strictly necessary</td>
+              </tr>
+              <tr>
+                <td data-label="Cookie"><code>sd_vid</code></td>
+                <td data-label="What it does">Remembers the cars you save and the cars you viewed in the last
+                  <?= $e($f['recent_days']) ?> days, and counts you once as a desk’s visitor.</td>
+                <td data-label="How long"><?= $e(sdLegalDuration($f['visitor_days'])) ?></td>
+                <td data-label="Kind">Strictly necessary</td>
+              </tr>
+              <tr>
+                <td data-label="Cookie"><code>sd_cache_epoch</code></td>
+                <td data-label="What it does">Makes sure your browser loads the latest version of the site after an
+                  update.</td>
+                <td data-label="How long">12 months</td>
+                <td data-label="Kind">Strictly necessary</td>
+              </tr>
+              <tr>
+                <td data-label="Cookie">Broker link</td>
+                <td data-label="What it does">Only if you allow functional cookies: remembers the broker whose link you
+                  arrived through, so that if you enquire later, they get the enquiry.</td>
+                <td data-label="How long"><?= $e(sdLegalDuration($f['ref_days'])) ?></td>
+                <td data-label="Kind">Functional</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>You can change your choice at any time with <strong>Cookie preferences</strong> at the bottom of every
+          page. We keep a record of each choice, with your IP address only in scrambled form, so we can show what
+          was agreed to.</p>
+      </section>
+
+      <section class="lg-sec" id="sharing">
+        <h2>Who else handles it</h2>
+        <p>Besides the dealerships and brokers described above, these services handle personal information for us,
+          only to provide SalesDesk:</p>
+        <ul>
+          <li><strong>Our hosting provider</strong>, whose servers are in South Africa.</li>
+          <li><strong>Our email provider</strong>, which delivers the emails we send.</li>
+          <li><strong>Stitch and PayFast</strong>, for payments by account holders.</li>
+          <li><strong>WhatsApp, YouTube, TikTok, X, Facebook and Instagram</strong>, only when you choose to use them
+            with SalesDesk. Those companies may process information outside South Africa under their own privacy
+            policies.</li>
+        </ul>
+        <p>We don’t sell personal information or give it to anyone for their own marketing. We disclose it to
+          others only when the law requires us to, for example under a court order.</p>
+      </section>
+
+      <section class="lg-sec" id="keep">
+        <h2>How long we keep it</h2>
+        <div class="lg-table-wrap">
+          <table class="lg-table lg-table--two">
+            <thead><tr><th scope="col">Information</th><th scope="col">Kept for</th></tr></thead>
+            <tbody>
+              <tr><td data-label="Information">Your details on an enquiry (name, phone, email, message, notes about you)</td>
+                  <td data-label="Kept for"><?= $e($leadKeep) ?>, then cleared. The record that an enquiry happened
+                  (car, desk, dates, outcome, commission) is kept without your details for accounting.</td></tr>
+              <tr><td data-label="Information">Scrambled phone and email codes for staying with your broker</td>
+                  <td data-label="Kept for"><?= $e($f['lock_months']) ?> months after your latest enquiry</td></tr>
+              <tr><td data-label="Information">Car request email address</td>
+                  <td data-label="Kept for">While the request is on</td></tr>
+              <tr><td data-label="Information">Visitor records and car views (with IP address)</td>
+                  <td data-label="Kept for">IP address cleared <?= $e(sdLegalDuration($f['visitor_days'])) ?> after your last visit</td></tr>
+              <tr><td data-label="Information">Desk visitor counts (IP address in scrambled form)</td>
+                  <td data-label="Kept for"><?= $e(sdLegalDuration($f['desk_visit_days'])) ?> after your last visit</td></tr>
+              <tr><td data-label="Information">IP address and browser in the audit log</td>
+                  <td data-label="Kept for"><?= $e($f['audit_ip_months']) ?> months</td></tr>
+              <tr><td data-label="Information">Failed sign-in attempts</td>
+                  <td data-label="Kept for"><?= $e(sdLegalDuration($f['login_days'])) ?></td></tr>
+              <tr><td data-label="Information">Messages with the SalesDesk team</td>
+                  <td data-label="Kept for"><?= $e($f['msg_years']) ?> years after the last message</td></tr>
+              <tr><td data-label="Information">Account details</td>
+                  <td data-label="Kept for">While your account is open. When it closes we delete or anonymise them,
+                  except invoices and payment records, which tax law requires us to keep for 5 years.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Emails already sent about your enquiry, for example to the dealership, stay in the recipient’s mailbox. We
+          can’t recall them; the recipient is responsible for them.</p>
+      </section>
+
+      <section class="lg-sec" id="security">
+        <h2>Keeping it safe</h2>
+        <ul>
+          <li>The whole site runs over an encrypted connection (HTTPS).</li>
+          <li>Passwords are hashed and bank details are encrypted.</li>
+          <li>People see only what their role needs: a dealership sees its own leads, and a broker never sees a buyer’s
+            contact details.</li>
+          <li>Sensitive admin actions need an extra emailed code, and every change is recorded in the audit log.</li>
+        </ul>
+        <p>If personal information is ever accessed by someone who shouldn’t have it, we’ll tell the Information
+          Regulator and the people affected as soon as we reasonably can, as POPIA requires.</p>
+      </section>
+
+      <section class="lg-sec lg-popia" id="popia">
+        <h2>Your rights under POPIA</h2>
+        <p>The Protection of Personal Information Act gives you the right to:</p>
+        <ul class="lg-ticks">
+          <li><strong>know</strong> whether we hold personal information about you, and get a copy of it;</li>
+          <li><strong>have it corrected</strong> if it’s wrong, or <strong>deleted</strong> if we no longer may keep
+            it;</li>
+          <li><strong>object</strong> to us using it, and <strong>withdraw your consent</strong> where we rely on
+            it;</li>
+          <li><strong>refuse direct marketing</strong>, at any time, from the link in any email;</li>
+          <li><strong>complain</strong> to the Information Regulator.</li>
+        </ul>
+
+        <h3>How to use your rights</h3>
+        <p>Email our Information Officer, <?= $e($L['io_name']) ?>, at <?= $io ?>. Tell us what you’d like and how
+          to reach you. We may ask you to prove who you are before we share or change anything, and we’ll reply within
+          30 days.</p>
+
+        <h3>Why we may use your information</h3>
+        <ul>
+          <li><strong>Your consent:</strong> enquiries, car requests and the functional cookie.</li>
+          <li><strong>Our agreements</strong> with you as a broker, dealership or sales executive: your account,
+            leads, invoices and payouts.</li>
+          <li><strong>The law:</strong> tax and accounting records.</li>
+          <li><strong>Legitimate interests:</strong> keeping SalesDesk secure, preventing fraud, and crediting the broker
+            who introduced a buyer.</li>
+        </ul>
+
+        <h3>Children</h3>
+        <p>SalesDesk is for adults. We don’t knowingly collect information about anyone under 18.</p>
+
+        <h3>Complaints</h3>
+        <p>Please talk to us first, so we can put it right. You can also complain to the Information Regulator
+          (South Africa) at <a href="https://inforegulator.org.za" rel="noopener" target="_blank">inforegulator.org.za</a>.</p>
+      </section>
+
+      <section class="lg-sec" id="changes">
+        <h2>Changes to this policy</h2>
+        <p>When we change this policy, we update the date at the top. If a change affects how we use information you’ve
+          already given us, we’ll tell account holders by email or in the portal before it applies.</p>
+        <p class="lg-contact">Questions? Email <?= $io ?>.</p>
+      </section>
+
+    </article>
+  </div>
+</div>
+<?php
+$pageContent = ob_get_clean();
+$extraCss = ($extraCss ?? '') . '<link rel="stylesheet" href="' . $e(sdAsset('/assets/css/legal.css')) . '">' . "\n";
+require_once 'views/layout-public.php';

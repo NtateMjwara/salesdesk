@@ -47,7 +47,7 @@ ob_start();
 <?php if ($showNew): ?>
 <section class="ui-card msg-new" id="new" aria-labelledby="msgNewT">
   <h2 class="ui-card__title" id="msgNewT">Write to <em>SalesDesk</em></h2>
-  <p class="ui-card__sub">The whole SalesDesk team sees your message, and whoever picks it up replies here.</p>
+  <p class="ui-card__sub">The whole SalesDesk team sees your message, and whoever picks it up replies here. Text only, no photos or documents. Conversations are deleted 2 years after the last message.</p>
   <form method="post" action="<?= $self ?>" class="msg-form">
     <?= csrf_hidden_field() ?>
     <?= sdUiField('Subject', '<input class="ui-input" id="msgSubject" name="subject" required maxlength="' . SD_MSG_SUBJECT_MAX . '" value="' . $e($kept['subject'] ?? '') . '" placeholder="e.g. A car on my desk shows the wrong price">', 'msgSubject', '', $errors['subject'] ?? '') ?>

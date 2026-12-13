@@ -100,6 +100,7 @@ ob_start();
       </p>
       <p class="msg-person__line msg-muted">Started <?= $e(sdMsgWhen((string) $t['created_at'])) ?> by <?= $t['started_by'] === 'team' ? 'SalesDesk' : $e($name) ?></p>
       <?php if ($closed && $t['closed_at']): ?><p class="msg-person__line msg-muted">Closed <?= $e(sdMsgWhen((string) $t['closed_at'])) ?></p><?php endif; ?>
+      <p class="msg-person__line msg-muted">Deleted <?= $e(date('j M Y', strtotime((string) $t['last_message_at'] . ' +' . SD_MSG_KEEP_YEARS . ' years'))) ?> unless someone writes again</p>
       <?= sdUiPostButton($closed ? 'Open again' : 'Close conversation', ['csrf_token' => $csrf, 'action' => $closed ? 'reopen' : 'close', 'id' => (string) (int) $t['id']],
           'secondary', $closed ? 'fa-solid fa-rotate-left' : 'fa-solid fa-circle-check', '', $self) ?>
     </section>

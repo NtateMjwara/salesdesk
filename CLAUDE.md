@@ -268,6 +268,7 @@ to brokers, dealer principals and/or execs as a portal banner, a notification an
 own unsubscribe), sent now or scheduled, run by `cron/comms-hourly.php`. Part 3, **messages** (0066, `includes/messages.php`):
 two-way conversations between a broker, dealer principal or sales exec and one shared SalesDesk team inbox (Communications
 → Messages); either side can start; dealerships by named person; non-super admins only their portfolio
-(`adminUserScopeSql()`); one email at a time each way (the team's go to support@); replies in the portal only.
+(`adminUserScopeSql()`); one email at a time each way (the team's go to support@); replies in the portal only; text only; a conversation is
+deleted 2 years after its last message (hourly job).
 Before going live, see `docs/open-items.md`. Secrets were purged from git history on 30 Nov 2026; rotating the exposed
 passwords and the PayFast passphrase is still outstanding.

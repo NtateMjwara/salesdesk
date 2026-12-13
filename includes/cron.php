@@ -237,7 +237,7 @@ const SD_CRON_JOBS = [
     ],
     'comms_hourly' => [
         'label'  => 'Communications (hourly)',
-        'what'   => 'Sends scheduled announcements when their time comes, sends waiting announcement emails (up to 80 an hour, so the shared mail account isn’t overloaded), and clears the name, address and source of broker invites older than 7 days.',
+        'what'   => 'Sends scheduled announcements when their time comes, sends waiting announcement emails (up to 80 an hour, so the shared mail account isn’t overloaded), clears the name, address and source of broker invites older than 7 days, and deletes message conversations with no new message in 2 years.',
         'script' => 'cron/comms-hourly.php',
         'cron'   => '27 * * * *',
         'when'   => 'Every hour at :27',
@@ -371,7 +371,8 @@ function sdCronJobWork(string $job, string $operator): array
             return sdPushesRun();
         case 'comms_hourly':
             require_once $inc . '/announcements.php';   // 0065: also loads comms.php
-            return array_merge(sdAnnPublishDue(), sdAnnSendQueued(), sdCommsCleanupInvites());
+            require_once $inc . '/messages.php';        // 0066
+            return array_merge(sdAnnPublishDue(), sdAnnSendQueued(), sdCommsCleanupInvites(), sdMsgCleanupOld());
         case 'push_payouts_monthly':
             require_once $inc . '/push_earnings.php';
             return sdPushPayoutsRunMonthly();

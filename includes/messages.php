@@ -20,6 +20,10 @@
  *   - to the team mailbox (SD_MSG_TEAM_INBOX, support@ by default) when the person writes, on the same rule
  *     (team_emailed_at / team_read_at).
  *
+ * Text only: no photos or documents (Sfiso, 13 Dec 2026).
+ * Kept 2 years after the last message, then deleted with its messages and bell notifications (sdMsgCleanupOld(), run
+ * by the hourly Communications job).
+ *
  * Mutating functions return [bool $ok, string $message, ...].
  */
 
@@ -37,6 +41,9 @@ const SD_MSG_SUBJECT_MAX = 150;
 /** What one person can send in 24 hours (stops abuse; the team has no limit). */
 const SD_MSG_USER_NEW_PER_DAY  = 3;
 const SD_MSG_USER_MSGS_PER_DAY = 40;
+
+/** How long a conversation is kept after its last message (Sfiso, 13 Dec 2026; POPIA). Then it is deleted. */
+const SD_MSG_KEEP_YEARS = 2;
 
 /** Where "someone wrote to SalesDesk" emails go. Override in includes/config.php. */
 defined('SD_MSG_TEAM_INBOX') || define('SD_MSG_TEAM_INBOX', SD_COMMS_REPLY_TO);
@@ -554,6 +561,50 @@ function sdMsgSenderLabel(array $m, array $t): string
         return ($first !== '' ? $first . ' · ' : '') . 'SalesDesk team';
     }
     return sdMsgPersonName($t);
+}
+
+
+// ============================================================
+// KEEPING (POPIA)
+// ============================================================
+
+/**
+ * Delete conversations whose last message is more than SD_MSG_KEEP_YEARS old: the messages, the conversation and the
+ * person's bell notifications about it. The audit log keeps only that a conversation existed (never its text).
+ * Run by the hourly Communications job; returns log lines.
+ */
+function sdMsgCleanupOld(int $batch = 500): array
+{
+    if (!sdMsgReady()) {
+        return ['Message clean-up: waiting for database update 0066.'];
+    }
+    $pdo = Database::getInstance();
+    $st  = $pdo->prepare("SELECT id FROM comms_threads WHERE last_message_at < NOW() - INTERVAL " . SD_MSG_KEEP_YEARS . " YEAR ORDER BY id LIMIT " . max(1, $batch));
+    $st->execute();
+    $ids = array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
+    if (!$ids) {
+        return ['Message clean-up: no conversations older than ' . SD_MSG_KEEP_YEARS . ' years.'];
+    }
+    $in = implode(',', array_fill(0, count($ids), '?'));
+    $pdo->beginTransaction();
+    try {
+        $pdo->prepare("DELETE FROM comms_messages WHERE thread_id IN ($in)")->execute($ids);
+        $pdo->prepare("DELETE FROM comms_threads WHERE id IN ($in)")->execute($ids);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        throw $e;
+    }
+    $links = array_map('sdMsgUserLink', $ids);
+    try {
+        $pdo->prepare("DELETE FROM notifications WHERE type = 'message' AND JSON_UNQUOTE(JSON_EXTRACT(meta, '$.link')) IN ($in)")->execute($links);
+    } catch (Throwable $e) {
+        error_log('[SalesDesk messages] clean-up of notifications failed: ' . $e->getMessage());
+    }
+    $n = count($ids);
+    writeAuditLog('comms.threads_deleted', 'comms_thread', 0, null, ['count' => $n, 'older_than_years' => SD_MSG_KEEP_YEARS], null);
+    return ['Message clean-up: deleted ' . $n . ' conversation' . ($n === 1 ? '' : 's') . ' with no message in ' . SD_MSG_KEEP_YEARS . ' years'
+        . ($n === $batch ? ' (more next run).' : '.')];
 }
 
 

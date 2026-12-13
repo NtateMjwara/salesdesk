@@ -166,13 +166,19 @@ is seen by superadmins only. Team messages show as "{first name} · SalesDesk te
 **Limits** (against abuse, people only; the team has none): 3 new conversations and 40 messages per person in 24 hours
 (`SD_MSG_USER_NEW_PER_DAY`, `SD_MSG_USER_MSGS_PER_DAY`); 4 000 characters a message, 150 a subject. Plain text only.
 
+**Text only** (Sfiso, 13 Dec 2026): no photos or documents in messages. The Write to SalesDesk form says so.
+
+**Kept 2 years** (Sfiso, 13 Dec 2026; POPIA): a conversation is deleted 2 years after its last message
+(`SD_MSG_KEEP_YEARS`), with its messages and the person's bell notifications about it. A new message restarts the
+2 years. The hourly Communications job does it (`sdMsgCleanupOld()`, up to 500 conversations a run) and writes one
+`comms.threads_deleted` audit entry with the count. The Write to SalesDesk form tells people; the team sees the date in
+a conversation's Status card.
+
 Audited: `comms.thread_started`, `comms.message_sent`, `comms.thread_closed`, `comms.thread_reopened` (never the
 message text).
 
 ### Open items (part 3)
 
-- **How long to keep messages** (POPIA): kept for now; Sfiso to decide a period (e.g. 2 years after the last message).
-- No attachments (photos, documents) yet.
 - No assigning a conversation to one admin; the shared inbox shows who replied last.
 
 ## Files
@@ -181,7 +187,7 @@ Part 3: `db/0066_communications_messages.sql`, `includes/messages.php`, `app/mes
 `app/admin/comms-messages.php`, `app/admin/comms-messages-view.php`, `app/admin/comms-messages-new.php`,
 `assets/css/messages.css`; changed: `includes/comms.php` (the Messages tab), `includes/app_nav.php` and
 `views/layout-app.php` (menu items and counts), `app/admin/users-view.php` and `assets/css/admin.css` (Send a message),
-`includes/migrations.php`.
+`includes/migrations.php`, `includes/cron.php` and `cron/comms-hourly.php` (the 2-year clean-up).
 
 Part 2 and the 13 Dec changes: `db/0065_communications_announcements.sql`, `includes/announcements.php`,
 `app/admin/comms-announcements.php`, `app/admin/comms-wording.php`, `app/announcements.php`, `auth/announcement-emails.php`,

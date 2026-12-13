@@ -1,13 +1,14 @@
 # Communications (Admin → Communications)
 
-Decided by Sfiso on 12 Dec 2026. Part 1 (broker invites) is built (0064). Parts 2 and 3 are decided and not built yet.
+Decided by Sfiso on 12 Dec 2026. Part 1 (broker invites) is built (0064); on 13 Dec 2026 he added an editable invite
+email and a 7-day limit on keeping invites, and part 2 (announcements) was built (0065). Part 3 is decided, not built.
 
 The admin side needs one place to talk to people: inviting prospective brokers, announcements to existing users, and
 two-way messages with brokers, sales execs and dealer principals. These are three features with very different risks,
 built in this order:
 
 1. **Broker invites**: the sending rules, the email design and the do-not-contact list. Built, 0064.
-2. **Announcements**: to groups of existing users. Not built.
+2. **Announcements**: to groups of existing users. Built, 0065.
 3. **Messages**: two-way, with every role. Not built.
 
 ## Who can use it
@@ -28,17 +29,29 @@ email (opens in a new tab), send yourself a test (doesn't count), the list of in
 opted out, not sent, with Try again), and a box to add someone to the do-not-contact list.
 
 **The email** (`sdCommsInviteEmail()`): from **"SalesDesk Team"** (the `SMTP_FROM` address), replies go to
-**support@salesdesk.co.za**, signed **Sfiso, Founder, SalesDesk**. Subject "Thabo, an invitation to run your own car
-showroom on SalesDesk". It explains the broker model in three steps (pick cars, share your desk, earn commission), says
+**support@salesdesk.co.za**, signed **Sfiso, Founder, Salesdesk** (Sfiso, 13 Dec 2026: "Salesdesk" in the signature).
+Default subject "Thabo, an invitation to run your own car showroom on SalesDesk". It explains the broker model in three steps (pick cars, share your desk, earn commission), says
 it's free, needs no stock and pays into the broker's own bank account, and has one button, **Create my free desk**. The
 footer says it's a one-off and **where we got the address** (the admin's words), with a **Don't contact me again**
 link. It never mentions commission amounts. HTML and plain-text versions, plus one-click unsubscribe headers (RFC 8058).
 
-**Sender and signature** can be changed without code by defining these in `includes/config.php` on the server:
-`SD_COMMS_FROM_NAME`, `SD_COMMS_REPLY_TO`, `SD_COMMS_SIGNATURE_NAME`, `SD_COMMS_SIGNATURE_TITLE`.
+**Editing the wording** (13 Dec 2026, 0065, superadmins only): Communications → **Email wording**
+(`/app/admin/comms-wording`) edits every line of the invite (subject, small heading, heading, message, the three steps,
+the ticked points, the button, the line under it, the closing line) and the **signature** (name and title) used at the
+end of every Communications email. `{first_name}` is the only placeholder; plain text only (no HTML); Preview shows
+unsaved changes; "Back to the original" restores the built-in wording. Saved in `comms_templates` (`sdCommsTemplate()`),
+audited as `comms.template_saved` / `comms.template_reset`. **The small print can't be edited**: that it's a one-off,
+where we got the address, and the "Don't contact me again" link (POPIA). Admins with Communications who aren't
+superadmins send invites with the saved wording but can't change it.
+
+**Sender** can be changed without code by defining these in `includes/config.php` on the server: `SD_COMMS_FROM_NAME`,
+`SD_COMMS_REPLY_TO`; `SD_COMMS_SIGNATURE_NAME` and `SD_COMMS_SIGNATURE_TITLE` are only the signature's starting values
+(the Email wording page wins once saved).
 
 **What the person sees**: the button goes to `/auth/invite?t=…`, which notes the first click and opens sign-up as a
-broker with their email filled in. **Joined** in the list means an active account now has that address.
+broker with their email filled in. **Joined** in the list means an active account now has that address (and, once the
+details are cleared, that someone finished sign-up with it: `comms_invites.joined_user_id`, set by `finaliseOnboarding()`
+and by the clean-up).
 "Don't contact me again" goes to `/auth/invite-optout?t=…` (a button, so mail scanners can't opt anyone out); mail
 apps' own unsubscribe button posts to `/api/email/invite-unsubscribe.php`.
 
@@ -54,6 +67,16 @@ apps' own unsubscribe button posts to `/api/email/invite-unsubscribe.php`.
 - Every send, failure, first click and opt-out is in the audit log (`comms.invite_sent`, `comms.invite_failed`,
   `comms.invite_opened`, `comms.invite_optout`, `comms.suppressed`).
 
+### Kept 7 days (Sfiso, 13 Dec 2026)
+
+An invite's **name, address, source and error are cleared 7 days after it was sent** (`SD_COMMS_INVITE_KEEP_DAYS`,
+`sdCommsCleanupInvites()`, run by the hourly Communications job and when the page opens). What stays is the address's
+hash (so the same address is still never invited twice), the dates, whether they opened, joined or opted out, and who
+sent it; the list shows such a row as "Invite N · Name, address and source cleared after 7 days". The links in the email
+keep working: "Create my free desk" opens sign-up without the address filled in, and "Don't contact me again" still works
+(it says "your address"). A **Not sent** invite whose details were cleared can't be tried again; the address can simply
+be typed in again (the old row is removed then). The **do-not-contact list is kept forever** (hashes only).
+
 ### Email delivery
 
 All of SalesDesk's email goes through one SMTP account on shared hosting (login codes, password resets, lead alerts), so
@@ -63,16 +86,48 @@ later as emails go to the `SMTP_FROM` mailbox, not into SalesDesk.
 
 ### Open items
 
-- **How long to keep invites of people who never joined** (name, address, source). Sfiso to decide a period; the
-  do-not-contact hashes are kept for good.
 - Check SPF, DKIM and DMARC for salesdesk.co.za before the first real batch, so invites don't land in spam.
 - support@salesdesk.co.za must be a mailbox someone reads.
 
-## Part 2: announcements (decided, not built)
+## Part 2: announcements (built, 0065, 13 Dec 2026)
 
-To groups of existing users by role (and later tier, plan, province, dealer group): a banner in the portal people can
-close, a notification, and optionally an email per announcement, which can be scheduled. Announcement emails carry an
-unsubscribe link, separate from account emails, which can't be turned off.
+**What the admin does** (Communications → **Announcements**, `/app/admin/comms-announcements`, anyone with
+Communications): a **title**, a **message** (plain text, paragraphs), **who gets it** (any of brokers, dealer principals,
+sales execs, with how many are active and how many get emails), **Normal** (blue banner) or **Important** (amber banner,
+shown first, email subject starts "Important:"), an optional **button** (label plus a SalesDesk page or an https://
+address), **send at** (empty = now; up to 90 days ahead) and **banner shows until** (default 14 days; empty = until each
+person closes it), and **Also email it**. Also: Email me a test, Preview the email, and a list with status (Scheduled,
+Showing, Ended, Cancelled, Stopped), how many it reached, how the emails are going and how many closed the banner, with
+**Cancel** (scheduled) and **End now** (showing).
+
+**What people get** when it goes out (`sdAnnPublish()`): every **active** user in the chosen roles at that moment gets
+- a **notification** (type `announcement`) that links to their **Announcements** page (`/app/announcements`, the last
+  6 months);
+- a **banner** at the top of every portal page (at most 2 at once, important first) until the end date, until they close
+  it (×), or until an admin ends it;
+- an **email**, if ticked, unless their address isn't verified or they turned announcement emails off. Emails are queued
+  (`comms_email_queue`) and sent by the hourly job at up to **80 an hour** (`SD_COMMS_EMAILS_PER_HOUR`, can be set in
+  config.php), from SalesDesk Team, signed with the saved signature, replies to support@. Each person is checked again
+  just before sending (still active, still wants them).
+
+**Unsubscribing**: every announcement email has "Stop announcement emails" (`/auth/announcement-emails?t=…`, a button,
+and a way to turn them back on) and one-click unsubscribe headers (`/api/email/announcement-unsubscribe.php`). It only
+stops announcement emails (`comms_email_prefs`): announcements still show in the portal, and account emails (leads,
+payouts, sign-in codes) can't be turned off.
+
+**Scheduled** announcements go out on the first run of the hourly job after their time (also when the Announcements page
+is opened). Admins never see banners; an admin opening `/app/announcements` goes to the admin page.
+
+Audited: `comms.announcement_created`, `comms.announcement_published`, `comms.announcement_withdrawn`,
+`comms.announcements_email_off` / `_on`.
+
+Later, if wanted: tiers, plans, provinces or dealer groups as audiences.
+
+## Hourly job
+
+`cron/comms-hourly.php` (Admin → Scheduled jobs → **Communications (hourly)**, at :27 every hour): publishes scheduled
+announcements that are due, sends up to 80 queued announcement emails, and clears invite details older than 7 days.
+Crontab line: `27 * * * * php /path/to/salesdesk/cron/comms-hourly.php >> /path/to/logs/comms.log 2>&1`.
 
 ## Part 3: messages (decided, not built)
 
@@ -83,7 +138,16 @@ unsubscribe link, separate from account emails, which can't be turned off.
 - A message to a dealership goes to a **named person**, not the dealership as a whole.
 - Admins who aren't superadmins only message people in their own portfolio.
 
-## Files (part 1)
+## Files
+
+Part 2 and the 13 Dec changes: `db/0065_communications_announcements.sql`, `includes/announcements.php`,
+`app/admin/comms-announcements.php`, `app/admin/comms-wording.php`, `app/announcements.php`, `auth/announcement-emails.php`,
+`api/email/announcement-unsubscribe.php`, `assets/css/announcements.css`, `cron/comms-hourly.php`; changed:
+`includes/comms.php`, `app/admin/comms.php`, `app/admin/comms-preview.php`, `auth/invite.php`, `auth/invite-optout.php`,
+`auth/authentication.php` (joined), `views/layout-app.php` (the banner), `includes/cron.php` (the job),
+`includes/migrations.php`, `assets/css/comms.css`.
+
+Part 1:
 
 `db/0064_communications.sql`, `includes/comms.php`, `app/admin/comms.php`, `app/admin/comms-preview.php`,
 `auth/invite.php`, `auth/invite-optout.php`, `api/email/invite-unsubscribe.php`, `assets/css/comms.css`,

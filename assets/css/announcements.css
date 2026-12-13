@@ -1,0 +1,25 @@
+/* Announcements (0065): the banner at the top of the portal (views/layout-app.php) and /app/announcements.
+   In the shared app bundle, so every portal page has the banner's styles. Uses tokens.css + ui.css. */
+
+.ann-banner {
+  display: flex; align-items: flex-start; gap: 12px;
+  margin: 0 0 20px; padding: 12px 8px 12px 16px;
+  background: var(--ui-blue-bg); border: 1px solid var(--ui-blue-b); border-radius: var(--r-md);
+}
+.ann-banner--important { background: var(--ui-amber-bg); border-color: var(--ui-amber-b); }
+.ann-banner__icon { flex: none; margin-top: 3px; font-size: var(--ui-fs-emph); color: var(--ui-blue); }
+.ann-banner--important .ann-banner__icon { color: var(--ui-amber); }
+.ann-banner__text { flex: 1 1 auto; min-width: 0; }
+.ann-banner__title { margin: 0 0 2px; font-size: var(--ui-fs-body); font-weight: 700; color: var(--text); line-height: var(--ui-lh-tight); }
+.ann-banner__body { margin: 0; font-size: var(--ui-fs-body); line-height: var(--ui-lh); color: var(--text2); overflow-wrap: anywhere; }
+.ann-banner__body a { font-weight: 600; white-space: nowrap; }
+.ann-banner__close { flex: none; margin: -6px 0; }
+.ann-banner__close .ui-iconbtn { border: 0; background: transparent; cursor: pointer; font: inherit; font-size: 18px; color: var(--text2); }
+.ann-banner__close .ui-iconbtn:hover { background: rgba(10, 22, 40, .06); }
+.ann-banner__close .ui-iconbtn:focus-visible { outline: 2px solid var(--ui-blue); outline-offset: 2px; }
+
+.ann-list { display: grid; gap: 16px; max-width: 760px; }
+.ann-item--important { border-color: var(--ui-amber-b); }
+.ann-item__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 6px; font-size: var(--ui-fs-caption); color: var(--muted); }
+.ann-item__title { margin: 0 0 10px; font-size: var(--ui-fs-section); line-height: var(--ui-lh-tight); color: var(--text); }
+.ann-item__body p { margin: 0 0 12px; font-size: var(--ui-fs-body); line-height: var(--ui-lh); color: var(--text2); overflow-wrap: anywhere; }

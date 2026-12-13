@@ -235,6 +235,17 @@ const SD_CRON_JOBS = [
         'lock'   => 'sd_cron_pushes',
         'log'    => 'pushes.log',
     ],
+    'comms_hourly' => [
+        'label'  => 'Communications (hourly)',
+        'what'   => 'Sends scheduled announcements when their time comes, sends waiting announcement emails (up to 80 an hour, so the shared mail account isn’t overloaded), and clears the name, address and source of broker invites older than 7 days.',
+        'script' => 'cron/comms-hourly.php',
+        'cron'   => '27 * * * *',
+        'when'   => 'Every hour at :27',
+        'every'  => 60,
+        'lock'   => 'sd_cron_comms',
+        'log'    => 'comms.log',
+        'long'   => true,
+    ],
     'push_payouts_monthly' => [
         'label'  => 'Listing fee payouts (monthly)',
         'what'   => 'On the 1st, schedules a payout for every broker with R500 or more in listing fees earned by the end of last month (after the 10% fee). Smaller balances carry over; brokers without a bank account are reminded. Superadmins then pay them in Admin → Payouts.',
@@ -358,6 +369,9 @@ function sdCronJobWork(string $job, string $operator): array
         case 'pushes_hourly':
             require_once $inc . '/pushes.php';
             return sdPushesRun();
+        case 'comms_hourly':
+            require_once $inc . '/announcements.php';   // 0065: also loads comms.php
+            return array_merge(sdAnnPublishDue(), sdAnnSendQueued(), sdCommsCleanupInvites());
         case 'push_payouts_monthly':
             require_once $inc . '/push_earnings.php';
             return sdPushPayoutsRunMonthly();

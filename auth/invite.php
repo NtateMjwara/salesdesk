@@ -27,16 +27,20 @@ if (!$invite) {
 }
 sdCommsMarkOpened($invite);
 
-$st = Database::getInstance()->prepare("SELECT 1 FROM users WHERE email = ? AND status <> 'pending' LIMIT 1");
-$st->execute([$invite['email']]);
-if ($st->fetchColumn()) {
-    redirect('/auth/login');   // they joined since
+// After 7 days the invite keeps no address (0065): the link still starts sign-up as a broker, just without it.
+$inviteEmail = (string) ($invite['email'] ?? '');
+if ($inviteEmail !== '') {
+    $st = Database::getInstance()->prepare("SELECT 1 FROM users WHERE email = ? AND status <> 'pending' LIMIT 1");
+    $st->execute([$inviteEmail]);
+    if ($st->fetchColumn()) {
+        redirect('/auth/login');   // they joined since
+    }
 }
 
-// A fresh wizard at step 1, as a broker, with the address the invite went to (they can change it).
+// A fresh wizard at step 1, as a broker, with the address the invite went to if we still have it (they can change it).
 unset($_SESSION['wz']);
 $_SESSION['wz'] = [
-    'step' => 1, 'role' => 'broker', 'email' => (string) $invite['email'], 'user_id' => null,
+    'step' => 1, 'role' => 'broker', 'email' => $inviteEmail, 'user_id' => null,
     'first_name' => '', 'last_name' => '', 'phone' => '', 'bio' => '', 'province' => '', 'municipality' => '', 'city' => '',
     'suburb' => '', 'desk_display_name' => '', 'desk_slug' => '', 'company_name' => '', 'brand_focus' => '', 'cipc_doc_url' => null,
     'dealer_id' => null, 'dealer_name' => '', 'job_title' => '', 'org_ids' => [],

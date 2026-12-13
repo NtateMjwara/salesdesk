@@ -55,7 +55,7 @@ c/                    legacy /c/ redirect shims only
 - `php -S` ignores `.htaccess`, so clean URLs and desk slugs won't route. Test through Apache (or a local
   Apache/MariaDB container) when routing matters.
 - Cron: `php cron/crm-alerts.php` (every 15 minutes), `billing-daily.php` (daily 02:15), `nudge-check.php` (daily
-  08:00), `popia-scrub.php` (Sundays 02:00), `motus-nightly.php` (daily 04:10), `westvaal-nightly.php` (daily 01:30), `broker-stock-weekly.php` (Mondays hourly 07:00–17:00), `car-requests.php` (daily 07:40), `reach-nightly.php` (daily 03:20), `pushes-hourly.php` (hourly at :07), `push-payouts-monthly.php` (1st of the month, 05:40), `car-thumbs.php` (daily 03:50), `hatfield-nightly.php` (daily 00:50), `cfao-nightly.php` (daily 23:10), `ntt-nightly.php` (daily 21:40), `cmh-nightly.php` (daily 22:20), `nmi-nightly.php` (daily 20:50), `alpine-nightly.php` (daily 00:20), `bb-nightly.php` (daily 19:50), `supergroup-nightly.php` (daily 02:40), `smg-nightly.php` (daily 03:10), `eastvaal-nightly.php` (daily 01:50). All run through `includes/cron.php`; Admin → Scheduled jobs shows their runs,
+  08:00), `popia-scrub.php` (Sundays 02:00), `motus-nightly.php` (daily 04:10), `westvaal-nightly.php` (daily 01:30), `broker-stock-weekly.php` (Mondays hourly 07:00–17:00), `car-requests.php` (daily 07:40), `reach-nightly.php` (daily 03:20), `pushes-hourly.php` (hourly at :07), `push-payouts-monthly.php` (1st of the month, 05:40), `car-thumbs.php` (daily 03:50), `hatfield-nightly.php` (daily 00:50), `cfao-nightly.php` (daily 23:10), `ntt-nightly.php` (daily 21:40), `cmh-nightly.php` (daily 22:20), `nmi-nightly.php` (daily 20:50), `alpine-nightly.php` (daily 00:20), `bb-nightly.php` (daily 19:50), `supergroup-nightly.php` (daily 02:40), `smg-nightly.php` (daily 03:10), `eastvaal-nightly.php` (daily 01:50), `comms-hourly.php` (hourly at :27). All run through `includes/cron.php`; Admin → Scheduled jobs shows their runs,
   the exact crontab lines, and has "Run now".
 
 ## Conventions (follow these)
@@ -153,8 +153,8 @@ c/                    legacy /c/ redirect shims only
 
 **Database**
 - New migration = `db/00NN_name.sql`, idempotent (safe to re-run). Register it in `SD_MIGRATIONS` in
-  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0064** (Communications:
-  broker invites). The next new one is 0065.
+  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0065** (Communications:
+  announcements). The next new one is 0066.
 - Never drop tables holding real data without Sfiso's say-so. The October 2026 lean-up removed features but kept their tables.
 - Never run anything against production. Use a local copy.
 
@@ -261,7 +261,11 @@ leads, `includes/platform_leads.php`).
 **Communications** (0064, 12 Dec 2026, `docs/decisions/communications.md`): Admin → Communications for superadmins and
 admins a superadmin gives it to (Admins → Account). Part 1 is built: invite prospective brokers by name, email and where
 the address came from, at most 10 a day, each address once ever, with a permanent do-not-contact list (hashes only);
-the email comes from "SalesDesk Team", signed by Sfiso, Founder, replies to support@ (`includes/comms.php`). Parts 2
-(announcements) and 3 (two-way messages; users can start them; dealers by named person) are decided, not built.
+the email comes from "SalesDesk Team", signed by Sfiso, Founder, Salesdesk, replies to support@ (`includes/comms.php`).
+13 Dec 2026 (0065): superadmins edit the invite's wording and the signature (Communications → Email wording); invite details
+are cleared after 7 days (the do-not-contact list is kept forever); part 2, **announcements** (`includes/announcements.php`):
+to brokers, dealer principals and/or execs as a portal banner, a notification and optionally an email (queued, 80 an hour,
+own unsubscribe), sent now or scheduled, run by `cron/comms-hourly.php`. Part 3 (two-way messages; users can start them;
+dealers by named person) is decided, not built.
 Before going live, see `docs/open-items.md`. Secrets were purged from git history on 30 Nov 2026; rotating the exposed
 passwords and the PayFast passphrase is still outstanding.

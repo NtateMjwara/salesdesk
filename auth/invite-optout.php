@@ -33,6 +33,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $e = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+// After 7 days the invite keeps no address (0065), so the page says "your address" instead.
+$who = ($invite && !empty($invite['email'])) ? $e($invite['email']) : 'Your address';
+$whoTo = ($invite && !empty($invite['email'])) ? $e($invite['email']) : 'you';
 $pageTitle         = 'Invitation emails | SalesDesk';
 $ogTitle           = 'Invitation emails';
 $ogDescription     = 'Ask SalesDesk not to contact you again.';
@@ -52,10 +55,10 @@ ob_start();
 <?php elseif ($invite['unsubscribed_at'] !== null): ?>
   <?php if ($done !== ''): ?><p class="pub-alert pub-alert--info" role="status"><?= $e($done) ?></p><?php endif; ?>
   <h1 class="su-title">We won’t contact you again</h1>
-  <p class="su-text"><?= $e($invite['email']) ?> is on our do-not-contact list, so you won’t get any more emails from SalesDesk. If you change your mind, you can still <a href="/brokers">join as a broker</a> whenever you like.</p>
+  <p class="su-text"><?= $who ?> is on our do-not-contact list, so you won’t get any more emails from SalesDesk. If you change your mind, you can still <a href="/brokers">join as a broker</a> whenever you like.</p>
 <?php else: ?>
   <h1 class="su-title">Don’t want to hear from us?</h1>
-  <p class="su-text">We sent <?= $e($invite['email']) ?> a one-off invitation to join SalesDesk as a broker. We won’t send another, but if you’d rather we never contact you, press the button and we’ll add you to our do-not-contact list.</p>
+  <p class="su-text">We sent <?= $whoTo ?> a one-off invitation to join SalesDesk as a broker. We won’t send another, but if you’d rather we never contact you, press the button and we’ll add you to our do-not-contact list.</p>
   <form method="post" action="/auth/invite-optout">
     <?= csrf_hidden_field() ?>
     <input type="hidden" name="t" value="<?= $e($token) ?>">

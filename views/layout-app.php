@@ -181,7 +181,7 @@ $bodyClass   = 'ui-app' . ($showNav ? ' has-nav' : '') . ($inStaffWs ? ' sd-ws s
        role's pages are redone; workspace.css in a staff workspace). Page-specific CSS follows. -->
 <?php
 $appCss = ['/assets/css/fonts-app.css', '/assets/css/global.css', '/assets/css/components.css', '/assets/css/tokens.css',
-           '/assets/css/app-shell.css', '/assets/css/ui.css', '/assets/css/icons.css'];
+           '/assets/css/app-shell.css', '/assets/css/ui.css', '/assets/css/icons.css', '/assets/css/announcements.css'];   // 0065: banners
 $appBundle = 'app';
 if (in_array($navRole, ['dealer', 'sales_exec'], true)) {
     $appCss[] = '/assets/css/dealer.css';
@@ -356,6 +356,38 @@ if (count($pageStyles) > 1): ?>
 
 <!-- ── Page content ─────────────────────────────────────────── -->
 <main class="app-body" id="main-content">
+<?php
+// 0065: announcement banners for brokers, dealer principals and sales execs (not admins, also not inside a workspace).
+$sdBanners = [];
+if (in_array($currentUserRole, ['broker', 'dealer', 'sales_exec'], true) && !str_starts_with($currentPath, '/app/announcements')) {
+    require_once __DIR__ . '/../includes/announcements.php';
+    try {
+        $sdBanners = sdAnnBannersFor((int) ($_SESSION['user_id'] ?? 0), $currentUserRole);
+    } catch (Throwable $sdErr) {
+        error_log('[SalesDesk announcements] banner: ' . $sdErr->getMessage());
+    }
+}
+foreach ($sdBanners as $sdB):
+    $sdImp  = $sdB['tone'] === 'important';
+    $sdText = preg_replace('/\s+/u', ' ', (string) $sdB['body']);
+    $sdText = mb_strlen($sdText) > 180 ? mb_substr($sdText, 0, 177) . '…' : $sdText;
+?>
+  <aside class="ann-banner<?= $sdImp ? ' ann-banner--important' : '' ?>" aria-label="Announcement">
+    <i class="<?= $sdImp ? 'fa-solid fa-triangle-exclamation' : 'fa-solid fa-bullhorn' ?> ann-banner__icon" aria-hidden="true"></i>
+    <div class="ann-banner__text">
+      <p class="ann-banner__title"><?= htmlspecialchars((string) $sdB['title']) ?></p>
+      <p class="ann-banner__body"><?= htmlspecialchars($sdText) ?>
+        <a href="/app/announcements#a<?= (int) $sdB['id'] ?>">Read more</a></p>
+    </div>
+    <form method="post" action="/app/announcements" class="ann-banner__close">
+      <?= csrf_hidden_field() ?>
+      <input type="hidden" name="action" value="dismiss">
+      <input type="hidden" name="id" value="<?= (int) $sdB['id'] ?>">
+      <input type="hidden" name="back" value="<?= htmlspecialchars((string) ($_SERVER['REQUEST_URI'] ?? '/app/announcements')) ?>">
+      <button class="ui-iconbtn" type="submit" aria-label="Close this announcement"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+    </form>
+  </aside>
+<?php endforeach; ?>
   <?= $pageContent ?>
 </main>
 

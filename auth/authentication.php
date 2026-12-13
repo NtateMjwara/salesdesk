@@ -753,6 +753,14 @@ function finaliseOnboarding(): never
         }
         if ($email) {
             sendWelcomeEmail($email, $displayName, $role);
+            // Communications (0065): if we invited this address, note that they joined (the invite's own copy of the
+            // address is cleared after 7 days, so the join is matched by its hash). Never blocks sign-up.
+            try {
+                require_once __DIR__ . '/../includes/comms.php';
+                sdCommsMarkJoined((string) $email, $userId);
+            } catch (Throwable $sdErr) {
+                error_log('[SalesDesk comms] join note failed: ' . $sdErr->getMessage());
+            }
         }
     }
 

@@ -87,6 +87,9 @@ function sdCommsRowsForForm(array $post): array
 }
 
 $ready   = sdCommsReady();
+if (sdComms2Ready()) {
+    sdCommsCleanupInvites();   // the hourly job does this too; here so the list never shows details past 7 days
+}
 $left    = $ready ? sdCommsRemainingToday() : 0;
 $stats   = sdCommsInviteStats();
 $views   = ['all' => 'All', 'opened' => 'Opened the link', 'joined' => 'Joined', 'optout' => 'Opted out', 'failed' => 'Not sent'];
@@ -123,7 +126,8 @@ $inviteRow = static function (int $i, array $r) use ($e): string {
 
 ob_start();
 ?>
-<?= sdUiPageHeader('*Communications*', 'Invite people to join SalesDesk as brokers. Each address is invited once, and at most ' . SD_COMMS_INVITES_PER_DAY . ' invites go out a day.') ?>
+<?= sdUiPageHeader('*Communications*', 'Invite people to join SalesDesk as brokers. Each address is invited once, at most ' . SD_COMMS_INVITES_PER_DAY . ' invites go out a day, and their details are kept ' . SD_COMMS_INVITE_KEEP_DAYS . ' days.') ?>
+<?= sdUiSegmented(sdCommsTabs('invites', $actorId), 'invites', 'Communications') ?>
 
 <?php if (!$ready): ?>
 <?= sdUiEmpty('Communications isn’t on yet', 'Run database update 0064 in Database updates first.', isSuperadmin($actorId) ? [['Database updates', '/app/admin/migrations']] : [], 'fa-solid fa-envelope') ?>
@@ -178,6 +182,7 @@ ob_start();
   <div class="comms-invite__tools">
     <?= sdUiButton('Preview the email', '/app/admin/comms-preview', 'ghost', 'fa-solid fa-eye', ['target' => '_blank', 'rel' => 'noopener']) ?>
     <?= sdUiPostButton('Send me a test', ['csrf_token' => $csrf, 'action' => 'test'], 'ghost', 'fa-solid fa-envelope', '', $self) ?>
+    <?php if (isSuperadmin($actorId) && sdComms2Ready()): ?><?= sdUiButton('Edit the wording', '/app/admin/comms-wording', 'ghost', 'fa-solid fa-pen') ?><?php endif; ?>
   </div>
 </section>
 
@@ -215,18 +220,21 @@ ob_start();
       } else {
           $pill = sdUiPill('sent', 'Sent', 'grey'); $tone = ''; $icon = 'fa-solid fa-envelope';
       }
-      $sender = trim((string) $r['sender_name']) ?: (string) $r['sender_email'];
+      $sender  = trim((string) $r['sender_name']) ?: (string) $r['sender_email'];
+      $cleared = $r['details_removed_at'] !== null;
       $when   = $r['sent_at'] ?: $r['created_at'];
       $meta   = [($r['status'] === 'sent' ? 'Sent ' : 'Tried ') . date('j M Y', strtotime((string) $when)) . ($sender !== '' ? ' by ' . $sender : '')];
       if ($r['joined_user_id']) { $meta[] = 'Joined ' . date('j M', strtotime((string) $r['joined_at'])); }
       elseif ($r['opened_at'])  { $meta[] = 'Opened ' . date('j M', strtotime((string) $r['opened_at'])); }
       $extra = '';
-      if ($r['status'] === 'failed') {
+      if ($r['status'] === 'failed' && !$cleared) {
           $extra = '<span class="comms-error">' . $e($r['error'] ?: 'The email server didn’t accept it.') . '</span>'
               . ($left > 0 ? sdUiPostButton('Try again', ['csrf_token' => $csrf, 'action' => 'retry', 'invite_id' => (string) (int) $r['id']], 'secondary', 'fa-solid fa-rotate-right', '', $self) : '');
       }
     ?>
-    <?= sdUiRow(['icon' => $icon, 'tone' => $tone, 'title' => $r['name'], 'sub' => $r['email'] . ' · from ' . $r['source'], 'meta' => $meta, 'pill' => $pill, 'extra' => $extra]) ?>
+    <?= sdUiRow(['icon' => $icon, 'tone' => $tone, 'title' => $cleared ? 'Invite ' . (int) $r['id'] : $r['name'], 'muted' => $cleared,
+        'sub' => $cleared ? 'Name, address and source cleared after ' . SD_COMMS_INVITE_KEEP_DAYS . ' days' : $r['email'] . ' · from ' . $r['source'],
+        'meta' => $meta, 'pill' => $pill, 'extra' => $extra]) ?>
     <?php endforeach; ?>
   </div>
   <?= sdUiPager($page, $pages, static fn(int $p): string => $href(['view' => $view, 'q' => $q, 'page' => $p])) ?>

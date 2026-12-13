@@ -1,0 +1,13 @@
+/* SalesDesk — Admin → Client locks (app/admin/client-locks.php, 0067).
+   The list and the open lock come from crm.css (.lead-screen, .lead-detail) and ui.css; this is what's inside. */
+.cl-note { margin: 8px 0 12px; }
+.cl-detail__to { display: block; font-size: 16px; font-weight: 500; color: var(--text2); margin-top: 2px; }
+.cl-facts { margin: 12px 0 0; }
+.cl-facts > div { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.cl-facts dt { color: var(--muted); font-size: 14px; }
+.cl-facts dd { margin: 0; text-align: right; font-size: 14px; color: var(--text); overflow-wrap: anywhere; }
+.cl-reason { margin: 12px 0 0; padding: 12px; border-radius: var(--r-md, 8px); background: var(--amb-bg); font-size: 14px; line-height: 1.5; }
+.cl-section { padding-top: 16px; margin-top: 16px; border-top: 1px solid var(--border); }
+.cl-section__title { margin: 0 0 10px; font-size: 16px; font-weight: 600; color: var(--text); }
+.cl-end { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.cl-end .ui-field { width: 100%; }

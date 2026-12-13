@@ -67,13 +67,42 @@ consent and works only on one browser.)
   - `api/leads/submit.php` (step 3b, before the lead is saved);
   - `includes/lead_confirm.php` (`sdLeadConfirmMark()`);
   - `app/broker/leads.php`;
+  - `app/admin/client-locks.php` and `assets/css/client-locks.css` (the admin screen; `includes/app_nav.php`);
+  - `includes/notifications.php` (the release notification's icon);
   - `includes/cron.php` (POPIA job);
   - `includes/migrations.php`.
 
-## Open items
+## Admin → Client locks (built 13 Dec 2026)
 
-- **No admin screen for locks yet.** One would let staff see a buyer's lock or end it early: `client_locks.released_at`
-  / `released_by` are ready for it.
+- **Superadmins only** (Sfiso). The page is `/app/admin/client-locks`, listed in the menu under SalesDesk leads. It is
+  laid out like the Leads page: the list, with the open lock beside it.
+- **Two views:**
+  - **Active**;
+  - **Ended**: ran out or ended early. These stay until Sunday's POPIA clean-up deletes them; the audit log keeps the
+    record.
+- **Search:**
+  - **by the buyer's phone number or email address.** Locks keep only hashes, so the search hashes what's typed. This
+    is how to answer "is this buyer locked, and to whom?";
+  - or by broker, desk, the first lead's buyer name, or the car.
+- **An open lock shows:**
+  - the broker (linked to their Users page) and their desk;
+  - when it started, the latest enquiry, and when it ends;
+  - how many enquiries came back through it;
+  - whether the buyer is recognised by phone, email or both;
+  - its leads, each opening in the dealership's workspace.
+- **End lock early** needs:
+  - a reason (5–300 characters);
+  - the confirm step;
+  - a fresh "confirm it's you" (`sdRequireStepUp()`), because it moves commission. The typed reason is kept through
+    that step.
+- **When a lock is ended early:**
+  - `client_locks.released_at` / `released_by` are set;
+  - the audit log records `client_lock.released` with the reason (the screen reads it from there);
+  - **the broker is told, with the reason** (Sfiso), in a `client_lock_released` notification.
+  - Their existing leads stay theirs. The buyer's next enquiries follow the desk or link they use, and a later
+    confirmed enquiry can lock them again.
+
+## Open items
 - **The privacy policy should say this** (Sfiso to word it): after a buyer enquires through a broker, their enquiries
   for the next 6 months go to that broker.
 - **The Brokers page could promise it**, along the lines of "Your clients stay yours for 6 months" (Sfiso's call).

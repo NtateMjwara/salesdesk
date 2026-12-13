@@ -26,6 +26,7 @@ function sdNotifLook(string $type): array
     $t = strtolower($type);
     return match (true) {
         $t === 'message'                                        => ['fa-solid fa-comment-dots', '', 'Message'],
+        str_starts_with($t, 'client_lock')                      => ['fa-solid fa-lock', 'amber', 'Your clients'],
         str_contains($t, 'announcement')                        => ['fa-solid fa-bullhorn', '', 'Announcement'],
         $t === 'new_lead'                                       => ['fa-solid fa-user-plus', 'green', 'New lead'],
         in_array($t, ['lead_lost', 'deal_disputed', 'lead_stale_flag'], true) => ['fa-solid fa-flag', 'red', 'Lead'],

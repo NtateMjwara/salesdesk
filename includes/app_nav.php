@@ -122,6 +122,7 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
                     $i('/app/admin/dealerships', 'Dealerships', 'fa-solid fa-building', true),
                     $i('/app/admin/workspace', 'Workspaces', 'fa-solid fa-briefcase'),
                     $i('/app/admin/leads', 'SalesDesk leads', 'fa-solid fa-inbox'),   // 0057 audit, D4: the Platform's leads
+                    $i('/app/admin/client-locks', 'Client locks', 'fa-solid fa-lock'),   // 0067: superadmins only
                     $i('/app/admin/approvals', 'Approvals', 'fa-solid fa-circle-check'),
                 ]],
                 ['label' => 'Money', 'items' => [

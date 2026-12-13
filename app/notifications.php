@@ -1,128 +1,149 @@
 <?php
 /**
- * SalesDesk — Notifications inbox.
- * T1 owns this file.
+ * SalesDesk — Notifications (the bell). Route: /app/notifications  (?view=unread, ?id=… opens one, ?page=…)
  *
- * Displays all notifications for the current user, paginated.
- * Marks all as read on page load via the API endpoint.
- * The bell link in layout-app.php points here.
+ * Laid out like the Leads page (13 Dec 2026, Sfiso): the list on the left, the open notification beside it on desktop
+ * and on its own screen on phones (Back returns to the list). A notification is read by opening it; opening the page
+ * no longer marks everything read. The work is in includes/notifications.php.
  */
+
+declare(strict_types=1);
+
 require_once '../includes/security.php';
 require_once '../includes/session.php';
 require_once '../includes/database.php';
 require_once '../includes/functions.php';
+require_once '../includes/csrf.php';
+require_once '../includes/ui.php';
+require_once '../includes/notifications.php';
 
 applyCachePolicy('auth');
 requireLogin();
 
-$pdo    = Database::getInstance();
 $userId = (int) $_SESSION['user_id'];
+$self   = '/app/notifications';
+$view   = isset(SD_NOTIF_VIEWS[$_GET['view'] ?? '']) ? (string) ($_GET['view'] ?? '') : '';
+$page   = max(1, (int) ($_GET['page'] ?? 1));
+$openId = max(0, (int) ($_GET['id'] ?? 0));
 
-$page    = max(1, (int) ($_GET['page'] ?? 1));
-$perPage = 30;
-$offset  = ($page - 1) * $perPage;
-
-// Total count for pagination.
-$total = (int) $pdo->prepare("SELECT COUNT(*) FROM notifications WHERE user_id = ?")
-    ->execute([$userId]) ? $pdo->query("SELECT COUNT(*) FROM notifications WHERE user_id = {$userId}")->fetchColumn() : 0;
-
-// Proper parameterised count.
-$countStmt = $pdo->prepare("SELECT COUNT(*) FROM notifications WHERE user_id = ?");
-$countStmt->execute([$userId]);
-$total = (int) $countStmt->fetchColumn();
-$totalPages = max(1, (int) ceil($total / $perPage));
-
-// Fetch this page.
-$notifStmt = $pdo->prepare("
-    SELECT id, type, title, body, meta, is_read, read_at, created_at
-    FROM notifications
-    WHERE user_id = ?
-    ORDER BY created_at DESC
-    LIMIT ? OFFSET ?
-");
-$notifStmt->execute([$userId, $perPage, $offset]);
-$notifications = $notifStmt->fetchAll();
-
-// Render. (Strict CSP, Dec 2026: no inline styles or scripts; notifications.css / notifications.js.)
-$pageTitle   = 'Notifications';
-$pageStyles  = ['/assets/css/notifications.css'];
-$pageScripts = ['/assets/js/notifications.js'];
-require_once '../includes/ui.php';   // sdUiPager()
-
-// Icon and colour per notification type (the colour is a class: .notif-ico--green / --blue / --red / --amber / --grey).
-$notifLook = static fn (string $type): array => match ($type) {
-    'new_lead'             => ['fa-user-plus', 'green'],
-    'payout_paid'          => ['fa-circle-check', 'green'],
-    'payout_scheduled'     => ['fa-clock', 'blue'],
-    'payout_failed'        => ['fa-triangle-exclamation', 'red'],
-    'lead_nudge'           => ['fa-bell', 'amber'],
-    'lead_stale_flag'      => ['fa-flag', 'red'],
-    'plan_limit'           => ['fa-hourglass-half', 'amber'],
-    'network_announcement' => ['fa-bullhorn', 'blue'],
-    default                => ['fa-circle-info', 'grey'],
+/** A link to this page that keeps the view and page unless told otherwise. */
+$listUrl = static function (array $set = []) use ($self, $view, $page): string {
+    $q = array_merge(['view' => $view, 'page' => $page > 1 ? $page : null], $set);
+    $q = array_filter($q, static fn($v) => $v !== null && $v !== '' && $v !== 0);
+    return $self . ($q ? '?' . http_build_query($q) : '');
 };
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    validateCSRF();
+    $do = (string) ($_POST['do'] ?? '');
+    $id = (int) ($_POST['id'] ?? 0);
+    if ($do === 'all_read') {
+        $n = sdNotifMarkAllRead($userId);
+        $_SESSION['flash_ok'] = $n ? 'All marked as read.' : 'Nothing unread.';
+        redirect($listUrl(['id' => $openId ?: null]));
+    }
+    if ($do === 'unread' && $id > 0) {
+        sdNotifSetRead($userId, $id, false);
+        $_SESSION['flash_ok'] = 'Marked as unread.';
+        redirect($listUrl(['id' => null]));
+    }
+    redirect($listUrl());
+}
+
+// Opening one marks it read (before the counts, so the list and the bell agree).
+$open = $openId > 0 ? sdNotifGet($userId, $openId) : null;
+if ($open && !(int) $open['is_read']) {
+    sdNotifSetRead($userId, (int) $open['id'], true);
+    $open['is_read'] = 1;
+}
+
+$counts = sdNotifCounts($userId);
+$total  = $counts[$view];
+$pages  = max(1, (int) ceil($total / SD_NOTIF_PER_PAGE));
+$page   = min($page, $pages);
+$rows   = sdNotifList($userId, $view, $page);
+$e      = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+
+$seg = [];
+foreach (SD_NOTIF_VIEWS as $k => $label) {
+    $seg[$k] = ['label' => $label, 'href' => $listUrl(['view' => $k, 'page' => null, 'id' => null]), 'count' => $counts[$k], 'alert' => $k === 'unread' && $counts[$k] > 0];
+}
 
 ob_start();
 ?>
+<div class="lead-screen<?= $open ? ' has-detail' : '' ?>">
 
-<div class="section-head">
-  <h1 class="section-title">Notifications</h1>
-  <?php if ($total > 0): ?>
-  <span class="section-count"><?= $total ?></span>
-  <?php endif; ?>
-  <span class="notif-spacer"></span>
-  <button class="btn btn-ghost btn-sm" id="markAllReadBtn" type="button">
-    Mark all read
-  </button>
-</div>
+  <section class="lead-screen__list" aria-label="Notifications">
+    <?= sdUiPageHeader('*Notifications*',
+        $counts['unread'] ? $counts['unread'] . ' unread. Open one to read it in full.' : ($counts[''] ? 'You’re all caught up. Open one to read it in full.' : 'Updates about your leads, cars, money and messages land here.'),
+        $counts['unread'] ? sdUiPostButton('Mark all read', [CSRF_TOKEN_NAME => generateCSRFToken(), 'do' => 'all_read'], 'secondary', 'fa-solid fa-check', '', $listUrl(['id' => $openId ?: null])) : '') ?>
+    <?php if ($counts['']): ?><?= sdUiSegmented($seg, $view, 'Notifications') ?><?php endif; ?>
 
-<?php if (empty($notifications)): ?>
-<div class="empty">
-  <span class="empty-icon"><i class="fa-regular fa-bell"></i></span>
-  You have no notifications yet.
-</div>
-<?php else: ?>
+    <?php if (!$rows): ?>
+    <?= $view === 'unread'
+        ? sdUiEmpty('Nothing unread', 'You’ve read every notification.', [['See all', $listUrl(['view' => null, 'page' => null])]], 'fa-solid fa-circle-check', 'done')
+        : sdUiEmpty('No notifications yet', 'When something needs your attention, like a new lead, a payout or a message from SalesDesk, it shows up here.', [], 'fa-regular fa-bell') ?>
+    <?php else: ?>
+    <div class="ui-list notif-list">
+      <?php foreach ($rows as $n):
+        [$icon, $tone] = sdNotifLook((string) $n['type']);
+        $unread = !(int) $n['is_read'];
+        echo sdUiRow([
+            'href'   => $listUrl(['id' => (int) $n['id']]),
+            'icon'   => $icon,
+            'tone'   => $unread ? $tone : 'grey',
+            'title'  => (string) $n['title'],
+            'sub'    => sdNotifExcerpt($n['body']),
+            'meta'   => [sdNotifAge((string) $n['created_at'])],
+            'pill'   => $unread ? sdUiPill('new', 'New', 'blue') : '',
+            'muted'  => !$unread,
+            'active' => $open && (int) $n['id'] === (int) $open['id'],
+        ]);
+      endforeach; ?>
+    </div>
+    <?= sdUiPager($page, $pages, static fn(int $p): string => $listUrl(['page' => $p > 1 ? $p : null, 'id' => null])) ?>
+    <?php endif; ?>
+    <?php if ($openId > 0 && !$open): ?>
+    <p class="ui-field__help notif-missing">That notification wasn’t found. It may have been removed.</p>
+    <?php endif; ?>
+  </section>
 
-<div class="roster-wrap" id="notifList"<?= $page === 1 ? ' data-mark-read-on-load' : '' ?>>
-  <?php foreach ($notifications as $n): ?>
-  <?php
-    $isUnread = !(bool) $n['is_read'];
-    $meta     = $n['meta'] ? json_decode($n['meta'], true) : [];
-    $age      = strtotime($n['created_at']);
-    $ageLabel = match(true) {
-      (time() - $age) < 3600   => 'Just now',
-      (time() - $age) < 86400  => round((time() - $age) / 3600) . 'h ago',
-      (time() - $age) < 604800 => round((time() - $age) / 86400) . 'd ago',
-      default                   => date('d M Y', $age),
-    };
-    [$nIcon, $nTone] = $notifLook((string) $n['type']);
+  <?php if ($open):
+    [$icon, $tone, $kind] = sdNotifLook((string) $open['type']);
+    $link = sdNotifLink($open['meta']);
+    $body = trim((string) $open['body']);
   ?>
-  <div class="notif-row<?= $isUnread ? ' notif-unread' : '' ?>" data-id="<?= (int) $n['id'] ?>">
-    <div class="notif-ico notif-ico--<?= $nTone ?>"><i class="fa-solid <?= $nIcon ?>" aria-hidden="true"></i></div>
+  <section class="lead-screen__detail" aria-label="Notification">
+    <article class="lead-detail notif-detail">
+      <header class="lead-detail__head">
+        <a class="ui-back lead-detail__back" href="<?= $e($listUrl(['id' => null])) ?>"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i> Notifications</a>
+        <div class="lead-detail__title-row">
+          <span class="ui-row__lead<?= $tone !== '' ? ' ui-row__lead--' . $e($tone) : '' ?> notif-detail__ico"><i class="<?= $e($icon) ?>" aria-hidden="true"></i></span>
+          <h2 class="lead-detail__name notif-detail__title"><?= $e($open['title']) ?></h2>
+          <a class="ui-iconbtn lead-detail__close" href="<?= $e($listUrl(['id' => null])) ?>" aria-label="Close notification"><i class="fa-solid fa-xmark" aria-hidden="true"></i></a>
+        </div>
+        <p class="lead-detail__car notif-detail__when"><?= $e($kind) ?> · <?= $e(date('j M Y, H:i', strtotime((string) $open['created_at']) ?: time())) ?></p>
+      </header>
+      <div class="lead-detail__body notif-detail__body">
+        <?php if ($body !== ''): ?>
+          <?php foreach (preg_split('/\R{2,}/u', $body) as $para): ?>
+          <p><?= nl2br($e(trim($para))) ?></p>
+          <?php endforeach; ?>
+        <?php else: ?>
+          <p class="notif-detail__none">No more detail with this one.</p>
+        <?php endif; ?>
+        <div class="notif-detail__actions">
+          <?php if ($link): ?><?= sdUiButton(sdNotifLinkLabel($link), $link, 'primary', 'fa-solid fa-arrow-right') ?><?php endif; ?>
+          <?= sdUiPostButton('Mark as unread', [CSRF_TOKEN_NAME => generateCSRFToken(), 'do' => 'unread', 'id' => (int) $open['id']], 'ghost', 'fa-solid fa-envelope', '', $listUrl(['id' => null])) ?>
+        </div>
+      </div>
+    </article>
+  </section>
+  <?php endif; ?>
 
-    <div class="notif-body">
-      <div class="notif-title"><?= htmlspecialchars($n['title']) ?></div>
-      <?php if ($n['body']): ?>
-      <div class="notif-text"><?= htmlspecialchars($n['body']) ?></div>
-      <?php endif; ?>
-      <?php /* 3b: notifications can carry a link (meta.link, same-site paths only) */
-        $nLink = is_string($meta['link'] ?? null) && preg_match('#^/(?!/)[A-Za-z0-9/_\-.?=&%\#]*$#', $meta['link']) ? $meta['link'] : null;
-        if ($nLink): ?>
-      <a class="notif-link" href="<?= htmlspecialchars($nLink) ?>">Open <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
-      <?php endif; ?>
-    </div>
-
-    <div class="notif-side">
-      <div class="notif-age"><?= $ageLabel ?></div>
-      <?php if ($isUnread): ?><span class="notif-dot" aria-label="Unread"></span><?php endif; ?>
-    </div>
-  </div>
-  <?php endforeach; ?>
 </div>
-
-<?= sdUiPager($page, $totalPages, static fn (int $p): string => '/app/notifications' . ($p > 1 ? '?page=' . $p : '')) ?>
-<?php endif; ?>
-
 <?php
 $pageContent = ob_get_clean();
+$pageTitle   = 'Notifications';
+$pageStyles  = ['/assets/css/crm.css', '/assets/css/notifications.css'];
 require_once '../views/layout-app.php';

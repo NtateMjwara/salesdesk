@@ -1,24 +1,16 @@
-/* SalesDesk — Notifications page (app/notifications.php)
-   Moved out of the page's style="" attributes for the strict CSP (Dec 2026 speed audit, P3). Same look. */
-.notif-spacer { flex: 1; }
-.notif-row {
-  padding: 14px 16px; border-bottom: 1px solid var(--border);
-  display: flex; gap: 12px; align-items: flex-start; background: var(--white);
-}
-.notif-row.notif-unread { background: var(--p-light); }
-.notif-ico {
-  width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0;
-  display: flex; align-items: center; justify-content: center; font-size: 15px;
-  background: var(--bg); color: var(--muted);
-}
-.notif-ico--green { background: var(--gr-bg);   color: var(--green); }
-.notif-ico--blue  { background: var(--p-light); color: var(--p); }
-.notif-ico--red   { background: var(--red-bg);  color: var(--red); }
-.notif-ico--amber { background: var(--amb-bg);  color: var(--amber); }
-.notif-body  { flex: 1; min-width: 0; }
-.notif-title { font-size: 13px; font-weight: 400; color: var(--text); margin-bottom: 2px; }
-.notif-unread .notif-title { font-weight: 600; }
-.notif-text  { font-size: 12px; color: var(--muted); line-height: 1.5; }
-.notif-side  { flex-shrink: 0; text-align: right; }
-.notif-age   { font-size: 12px; color: var(--faint); font-family: var(--mono); }
-.notif-dot   { display: block; width: 8px; height: 8px; border-radius: 50%; background: var(--p); margin: 4px 0 0 auto; }
+/* SalesDesk — Notifications (app/notifications.php, 13 Dec 2026).
+   Laid out like the Leads page: the list and the open notification come from crm.css (.lead-screen, .lead-detail) and
+   ui.css (.ui-row); this file is what's inside the open notification. */
+.notif-list .ui-row__sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.notif-missing { margin-top: 12px; }
+
+.notif-detail .lead-detail__title-row { align-items: center; justify-content: flex-start; }
+.notif-detail__ico { flex-shrink: 0; }
+.notif-detail__title { flex: 1; min-width: 0; font-size: 20px; }
+.notif-detail .lead-detail__close { margin: -4px -10px 0 0; }
+.notif-detail__when { margin: 8px 0 0; font-size: 14px; color: var(--muted); }
+.notif-detail__body { padding: 16px 20px 20px; }
+.notif-detail__body p { margin: 0 0 12px; font-size: 16px; line-height: 1.6; color: var(--text); overflow-wrap: anywhere; }
+.notif-detail__body p.notif-detail__none { color: var(--muted); }
+.notif-detail__actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
+.notif-detail__actions .ui-inline-form { margin: 0; }

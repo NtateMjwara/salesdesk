@@ -103,7 +103,7 @@ ob_start();
                                                      : sdUiButton('Get the invoice', null, 'primary', 'fa-solid fa-file-invoice', ['type' => 'submit'])) . '</div>'
     . '</form><p class="credit-fine">' . ($payOnline
         ? 'You pay online through Stitch (card, or another way Stitch offers you) and the credit is added as soon as it’s paid. You also get an invoice; you can pay that by EFT instead.'
-        : 'You pay by EFT using the invoice number as the reference; the credit is added when the payment arrives.') . ' Credit doesn’t expire and isn’t refundable.</p>',
+        : 'You pay by EFT using the invoice number as the reference; the credit is added when the payment arrives.') . ' Credit doesn’t expire. Unused credit is refunded if you ask within 7 days of paying; after that it isn’t refundable (<a href="/terms#refunds">terms</a>).</p>',
     '', 'credit-card') ?>
 <?php else: ?>
 <p class="credit-fine">Top-ups open when paid listings go live.</p>

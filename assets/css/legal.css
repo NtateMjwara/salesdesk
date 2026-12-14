@@ -152,6 +152,9 @@
   color: var(--text);
   margin: 0 0 var(--sp-4);
 }
+.lg-sec h3[id] {
+  scroll-margin-top: calc(var(--nav-h) + var(--sp-4));
+}
 .lg-sec h3 {
   font-family: var(--font-d);
   font-size: var(--fs-lg);

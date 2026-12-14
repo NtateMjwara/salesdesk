@@ -52,7 +52,7 @@ ob_start();
     <h1 class="pay-handoff__title">Taking you to PayFast…</h1>
     <p class="pay-handoff__text">
       <strong><?= htmlspecialchars($form['plan']) ?></strong> — <?= htmlspecialchars(sdPriceText($form['amount'])) ?> today,
-      then <?= htmlspecialchars(sdPriceText($form['amount'])) ?> every month until you cancel. Prices exclude VAT.
+      then <?= htmlspecialchars(sdPriceText($form['amount'])) ?> every month until you cancel. Cancel any time; we don’t refund the rest of a month. Prices exclude VAT.
     </p>
     <p class="pay-handoff__fine">You’ll pay on PayFast’s secure page. SalesDesk never sees your card details.
       <?php if (sdPayfastSandbox()): ?><br><strong>Test mode (PayFast sandbox):</strong> no real money moves.<?php endif; ?></p>

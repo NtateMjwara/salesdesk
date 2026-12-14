@@ -12,6 +12,22 @@ terms page; drop the unused cookie choices.
   trackers. The banner now offers Strictly necessary (always on) and Functional (the 90-day broker link). The notice
   version is `2026-12-13.1`, so every visitor is asked once more.
 
+## Refunds and cancelling (Sfiso, 14 Dec 2026; terms §9, `/terms#refunds`)
+- **Monthly plans:** cancel any time on the Plan page; no further charges; the plan runs to the end of the paid month,
+  then Free. **No refund for the rest of the month.**
+- **Enterprise:** cancel any time, no notice period (by email to support@); runs to the end of the paid month; no refund
+  for the rest of it.
+- **Listing credit:** no expiry. **Unused credit from a top-up is refunded on request within 7 days of paying for it**;
+  after that, not refundable. Free (promo) credit is never refundable. **Unused credit is forfeited when an account
+  closes.**
+- **Paid listings:** run their full 30 days once started, no refunds; renewal can be stopped any time; a listing that
+  never starts returns its credit to the balance (as built in 0041).
+- **Commission:** invoiced only for a sale recorded as complete. Commission paid isn't refunded, including when a
+  dealership recorded or paid before the sale was complete ("that's their admin").
+- The same wording is shown where people buy or cancel: the plan cards ("Cancel any time; we don't refund the rest of a
+  month"), the cancel confirmation, the PayFast hand-off page, the dealer and exec Listing credit pages (with a link to
+  `/terms#refunds`) and the top-up invoice line.
+
 ## As built
 - `/privacy` (`privacy.php`): the short version; who we are (business details, Information Officer); buyers (browsing,
   enquiring, who sees what, WhatsApp, car requests, emailed comparisons, details remembered on the device); staying
@@ -41,6 +57,10 @@ terms page; drop the unused cookie choices.
   `cookie_consents`. Fixed (`includes/cookie-consent.php`).
 
 ## Open items (Sfiso)
+- **Refunding credit is manual.** There's no admin action yet to take refunded credit out of an account: today a
+  refund means paying it back by EFT and the credit stays spendable. An Admin → Push credit "Refund unused credit"
+  action (removes the credit, records the refund, audited) would close this. Also decide whether the top-up fee is
+  refunded with the credit.
 - **Fill in `SD_LEGAL`:** CIPC registration number, physical address and director names (POPIA s18 and ECTA s43 ask
   for them). Until then they're simply not shown.
 - **Have a lawyer read both pages** before relying on them. The wording describes what the system actually does; the

@@ -163,7 +163,7 @@ ob_start();
       <?php if ($cardUrl): ?>
       <a class="ui-btn ui-btn--secondary" href="<?= htmlspecialchars($cardUrl) ?>"><i class="fa-solid fa-credit-card" aria-hidden="true"></i> Update card</a>
       <?php endif; ?>
-      <form method="POST" action="<?= $self ?>" data-ui-once <?= sdUiConfirmAttrs('Cancel your ' . $plan['name'] . ' subscription?', 'You won’t be charged again, and your plan stays on until ' . $paidThrough . '.', 'Cancel subscription') ?>>
+      <form method="POST" action="<?= $self ?>" data-ui-once <?= sdUiConfirmAttrs('Cancel your ' . $plan['name'] . ' subscription?', 'You won’t be charged again, and your plan stays on until ' . $paidThrough . '. We don’t refund the rest of the month.', 'Cancel subscription') ?>>
         <?= csrf_hidden_field() ?>
         <input type="hidden" name="action" value="cancel_billing">
         <button class="ui-btn ui-btn--secondary" type="submit" data-busy-label="Cancelling…">Cancel subscription</button>
@@ -283,7 +283,7 @@ ob_start();
         Upgrade to <?= htmlspecialchars($p['name']) ?>
       </button>
     </form>
-    <p class="plan-option__fine"><?= sdBillingProvider() === 'stitch' ? 'Pay monthly by card through Stitch. Cancel any time.' : 'Pay monthly by card through PayFast. Cancel any time.' ?></p>
+    <p class="plan-option__fine"><?= sdBillingProvider() === 'stitch' ? 'Pay monthly by card through Stitch. Cancel any time; we don’t refund the rest of a month.' : 'Pay monthly by card through PayFast. Cancel any time; we don’t refund the rest of a month.' ?></p>
     <?php endif; ?>
     <?php elseif ($isUp && $requested): ?>
     <button class="ui-btn ui-btn--secondary plan-option__cta" type="button" disabled>

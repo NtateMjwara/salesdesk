@@ -189,7 +189,7 @@ ob_start();
       <a class="btn btn-ghost btn-sm" href="<?= htmlspecialchars($cardUrl) ?>"><i class="fa-solid fa-credit-card" aria-hidden="true"></i> Update card</a>
       <?php endif; ?>
       <form method="POST" action="<?= $self ?>"
-            data-confirm="Cancel your <?= htmlspecialchars($plan['name'], ENT_QUOTES) ?> subscription? You won’t be charged again, and your plan stays on until <?= htmlspecialchars($paidThrough, ENT_QUOTES) ?>.">
+            data-confirm="Cancel your <?= htmlspecialchars($plan['name'], ENT_QUOTES) ?> subscription? You won’t be charged again, and your plan stays on until <?= htmlspecialchars($paidThrough, ENT_QUOTES) ?>. We don’t refund the rest of the month.">
         <?= csrf_hidden_field() ?>
         <input type="hidden" name="action" value="cancel_billing">
         <button class="btn btn-ghost btn-sm" type="submit">Cancel subscription</button>
@@ -321,7 +321,7 @@ ob_start();
       <input type="hidden" name="plan_code" value="<?= htmlspecialchars($p['code']) ?>">
       <button class="btn btn-primary btn-sm plan-option__cta" type="submit">Upgrade to <?= htmlspecialchars($p['name']) ?></button>
     </form>
-    <p class="plan-option__fine"><?= sdBillingProvider() === 'stitch' ? 'Pay monthly by card through Stitch. Cancel any time.' : 'Pay monthly by card through PayFast. Cancel any time.' ?></p>
+    <p class="plan-option__fine"><?= sdBillingProvider() === 'stitch' ? 'Pay monthly by card through Stitch. Cancel any time; we don’t refund the rest of a month.' : 'Pay monthly by card through PayFast. Cancel any time; we don’t refund the rest of a month.' ?></p>
     <?php elseif (!$invoiced && $isOnline && $cancelling): ?>
     <button class="btn btn-ghost btn-sm plan-option__cta" type="button" disabled>Available after <?= htmlspecialchars($paidThrough) ?></button>
     <?php elseif ($requested): ?>

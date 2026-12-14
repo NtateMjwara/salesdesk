@@ -78,7 +78,7 @@ $feeCents = (int) ($t['fee_cents'] ?? 0);
       <tbody>
         <tr>
           <td>SalesDesk listing credit<?= $feeCents > 0 ? ': ' . $e(sdCreditsText((int) $t['amount_cents'])) : '' ?></td>
-          <td>Prepaid credit (no expiry, not refundable)</td>
+          <td>Prepaid credit (no expiry; unused credit refundable on request within 7 days of payment)</td>
           <td class="num"><?= $e($money((int) $t['amount_cents'])) ?></td>
         </tr>
         <?php if ($feeCents > 0): /* new pricing (0052): the plan's top-up fee */ ?>

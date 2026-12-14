@@ -41,7 +41,7 @@ $toc = [
     'brokers'   => 'Brokers',
     'dealers'   => 'Dealerships',
     'execs'     => 'Sales executives',
-    'payments'  => 'Plans, credit and payments',
+    'payments'  => 'Payments, refunds and cancelling',
     'content'   => 'Your content and ours',
     'liability' => 'Our responsibility',
     'ending'    => 'Suspending and closing accounts',
@@ -166,7 +166,7 @@ ob_start();
           <li>Contact buyers promptly and use their details only for the sale they enquired about. Once you receive an
             enquiry, you are responsible for how you use the buyer’s details under POPIA.</li>
           <li><strong>Commission.</strong> When a buyer who enquired through SalesDesk buys the car, record the sale in
-            SalesDesk honestly. SalesDesk then sends you a commission invoice, which you pay by its due date. If you
+            SalesDesk honestly, once it is complete. SalesDesk then sends you a commission invoice, which you pay by its due date. If you
             disagree with one, tell us at <?= $support ?> before the due date.</li>
         </ul>
       </section>
@@ -181,7 +181,7 @@ ob_start();
       </section>
 
       <section class="lg-sec" id="payments">
-        <h2>9. Plans, credit and payments</h2>
+        <h2>9. Payments, refunds and cancelling</h2>
         <ul>
           <li>Plans, listing credit, fees and their prices are shown in the portal when you choose them. Prices
             exclude VAT; SalesDesk isn’t registered for VAT.</li>
@@ -189,8 +189,29 @@ ob_start();
             grace period shown in the portal, the plan ends and the account returns to the free plan.</li>
           <li>Card payments are processed by Stitch (or PayFast for older subscriptions); EFT payments go to the bank
             account on the invoice.</li>
-          <li>Payments, refunds and cancellations follow the terms shown when you buy, together with your rights under
-            the Consumer Protection Act where it applies.</li>
+        </ul>
+
+        <h3 id="refunds">Refunds and cancelling</h3>
+        <ul>
+          <li><strong>Monthly plans</strong> can be cancelled at any time on your Plan page. You won’t be charged
+            again, and the plan stays on until the end of the month you’ve paid for, then your account moves to the
+            free plan. We don’t refund the rest of a month.</li>
+          <li><strong>Enterprise</strong> can be cancelled at any time by writing to <?= $support ?>. You won’t be
+            invoiced again, and the plan stays on until the end of the month you’ve paid for. We don’t refund the rest
+            of a month.</li>
+          <li><strong>Listing credit</strong> doesn’t expire. If you ask us at <?= $support ?> within 7 days of paying
+            for a top-up, we refund the credit from that top-up you haven’t used yet. After 7 days, credit isn’t
+            refundable. Credit SalesDesk gave you for free is never refundable.</li>
+          <li><strong>Paid listings</strong> run for their full 30 days once they start and aren’t refunded. You can stop
+            one renewing at any time. If a paid listing doesn’t start, for example because the car sold or the broker
+            declined it, the credit goes back to your balance.</li>
+          <li><strong>Commission</strong> is invoiced only for a sale you’ve recorded as complete, so record a sale only
+            once it is. Commission you’ve paid isn’t refunded, including when a sale was recorded or paid for before it
+            was complete.</li>
+          <li><strong>Closing your account</strong> doesn’t entitle you to a refund: unused listing credit is forfeited,
+            apart from a refund asked for within the 7 days above.</li>
+          <li>Nothing in this section takes away rights you have under the Consumer Protection Act or the Electronic
+            Communications and Transactions Act.</li>
         </ul>
       </section>
 
@@ -226,8 +247,8 @@ ob_start();
           <li>You can close your account at any time by writing to <?= $support ?>.</li>
           <li>We may suspend or close an account that breaks these terms or the law, or puts buyers or other users at
             risk. Where we can, we’ll tell you why first.</li>
-          <li>When an account closes, commission and earnings already earned are still paid, and amounts already owed
-            are still due.</li>
+          <li>When an account closes, commission and earnings already earned are still paid, amounts already owed are
+            still due, and unused listing credit is forfeited (see <a href="#refunds">Refunds and cancelling</a>).</li>
         </ul>
       </section>
 

@@ -17,7 +17,7 @@ const SD_LEGAL = [
     'name'          => 'Salesdesk (Pty) Ltd',
     'trading_as'    => 'SalesDesk',
     'reg_no'        => '',   // CIPC registration number, e.g. 2026/123456/07
-    'address'       => '',   // registered physical address
+    'address'       => 'Cnr Brand Road & Swart Drive, President Park AH, Midrand, 1685',   // registered address (Sfiso, 18 Dec 2026); also the office on /contact
     'directors'     => '',   // director name(s), comma separated
     'country'       => 'South Africa',
     'website'       => 'salesdesk.co.za',
@@ -27,7 +27,7 @@ const SD_LEGAL = [
 ];
 
 /** "Last updated" on /privacy and /terms. */
-const SD_LEGAL_UPDATED = '2026-12-14';
+const SD_LEGAL_UPDATED = '2026-12-18';
 
 /** "12 months", "2 years", "90 days": a number of days in words. */
 function sdLegalDuration(int $days): string
@@ -52,6 +52,7 @@ function sdLegalFacts(): array
         'lead_days'        => 365,   // buyer details on leads (Admin → Settings: popia_retention_days)
         'lock_months'      => 6,     // client locks (0067)
         'msg_years'        => 2,     // conversations with the SalesDesk team (0066)
+        'contact_months'   => 12,    // contact form messages (0068)
         'invite_days'      => 7,     // invite details (0065)
         'request_days'     => 90,    // a car request stays on this long unless renewed (0036)
         'request_pending'  => 7,     // an unconfirmed car request is deleted after this
@@ -75,6 +76,7 @@ function sdLegalFacts(): array
     foreach ([
         'lock_months'     => [$inc . '/client_locks.php', 'SD_CLIENT_LOCK_MONTHS'],
         'msg_years'       => [$inc . '/messages.php', 'SD_MSG_KEEP_YEARS'],
+        'contact_months'  => [$inc . '/contact.php', 'SD_CONTACT_KEEP_MONTHS'],
         'invite_days'     => [$inc . '/comms.php', 'SD_COMMS_INVITE_KEEP_DAYS'],
         'request_days'    => [$inc . '/car_requests.php', 'SD_REQ_TTL_DAYS'],
         'request_pending' => [$inc . '/car_requests.php', 'SD_REQ_PENDING_DAYS'],

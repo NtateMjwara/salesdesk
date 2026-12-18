@@ -130,6 +130,12 @@ ob_start();
           unless you renew it, and every email has a link to stop it. When it ends, your email address is
           deleted.</p>
 
+        <h3>Writing to us on the contact page</h3>
+        <p>When you send us a message on our <a href="/contact">contact page</a>, we keep your name, email address,
+          phone number (if you give it), what you wrote and what it’s about, so we can reply. Your IP address is kept
+          only in scrambled form, to stop one connection sending too many messages. We email you a copy, and delete
+          the message <?= $e($f['contact_months']) ?> months after you sent it.</p>
+
         <h3>Emailing a comparison</h3>
         <p>When you email a car comparison to yourself or someone else, we send it and keep nothing about the
           person it went to.</p>
@@ -285,6 +291,8 @@ ob_start();
                   <td data-label="Kept for"><?= $e($f['audit_ip_months']) ?> months</td></tr>
               <tr><td data-label="Information">Failed sign-in attempts</td>
                   <td data-label="Kept for"><?= $e(sdLegalDuration($f['login_days'])) ?></td></tr>
+              <tr><td data-label="Information">Messages sent on the contact page</td>
+                  <td data-label="Kept for"><?= $e($f['contact_months']) ?> months after you sent it</td></tr>
               <tr><td data-label="Information">Messages with the SalesDesk team</td>
                   <td data-label="Kept for"><?= $e($f['msg_years']) ?> years after the last message</td></tr>
               <tr><td data-label="Information">Account details</td>

@@ -40,6 +40,7 @@ $xml = smCached('sitemap-static', SITEMAP_CACHE_TTL, function (): string {
         '/how-it-works/dealers'          => 'info',
         '/tools/compare/'                => 'info',
         '/tools/finance-calculator/'     => 'info',
+        '/contact'                       => 'info',
         '/privacy'                       => 'legal',
         '/terms'                         => 'legal',
     ];

@@ -40,7 +40,7 @@ terms page; drop the unused cookie choices.
   points to what the portal shows, so it can't contradict Admin → Plans.
 - `includes/legal.php`: `SD_LEGAL` (business details; an empty field is left off the pages), `SD_LEGAL_UPDATED` (the
   "Last updated" date on both pages), `sdLegalFacts()` (every retention period, read from the constants and settings
-  that apply it: `popia_retention_days`, `SD_CLIENT_LOCK_MONTHS`, `SD_MSG_KEEP_YEARS`, `SD_COMMS_INVITE_KEEP_DAYS`,
+  that apply it: `popia_retention_days`, `SD_CLIENT_LOCK_MONTHS`, `SD_MSG_KEEP_YEARS`, `SD_CONTACT_KEEP_MONTHS`, `SD_COMMS_INVITE_KEEP_DAYS`,
   `SD_REQ_*`, `SD_DESK_VISIT_KEEP_DAYS`, `VISITOR_COOKIE_DAYS`, `RECENTLY_VIEWED_DAYS`), `sdLegalToc()` (the "On this
   page" list: sticky beside the text on desktop, tap to open on phones).
 - `assets/css/legal.css`: both pages, tokens only. Tables stack into labelled rows on phones.
@@ -61,8 +61,9 @@ terms page; drop the unused cookie choices.
   refund means paying it back by EFT and the credit stays spendable. An Admin → Push credit "Refund unused credit"
   action (removes the credit, records the refund, audited) would close this. Also decide whether the top-up fee is
   refunded with the credit.
-- **Fill in `SD_LEGAL`:** CIPC registration number, physical address and director names (POPIA s18 and ECTA s43 ask
-  for them). Until then they're simply not shown.
+- **Fill in `SD_LEGAL`:** CIPC registration number and director names (POPIA s18 and ECTA s43 ask for them). Until
+  then they're simply not shown. The registered address was filled in on 18 Dec 2026 (Cnr Brand Road & Swart Drive,
+  President Park AH, Midrand, 1685; Sfiso), with the contact page.
 - **Have a lawyer read both pages** before relying on them. The wording describes what the system actually does; the
   liability clause (terms §11: limited to 12 months of fees) and the "reply within 30 days" promise are the parts to
   check first.

@@ -40,3 +40,10 @@
 /* ── Admin: find the person ───────────────────────────────── */
 .msg-find { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
 .msg-find .ui-field { flex: 1 1 280px; max-width: 480px; margin: 0; }
+
+/* ── Contact form messages (0068, app/admin/comms-contact-view.php) ── */
+.ct-admin-msg { max-width: 760px; }
+.ct-admin-msg__body { margin: 0 0 4px; padding: 16px 18px; font-size: var(--ui-fs-body); line-height: var(--ui-lh); color: var(--text);
+  background: var(--bg); border-radius: var(--r-md); overflow-wrap: anywhere; }
+.ct-admin-msg__note { margin-bottom: 16px; color: var(--text2); }
+.msg-reply.ct-admin-mark { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border); }

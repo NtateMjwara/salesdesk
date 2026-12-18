@@ -12,6 +12,9 @@ built in this order:
 2. **Announcements**: to groups of existing users. Built, 0065.
 3. **Messages**: two-way, with every role. Built, 0066.
 
+Since 18 Dec 2026 there's also a **Contact form** tab: messages sent from the public `/contact` page (0068,
+`docs/decisions/contact-page.md`). They count towards the Communications menu figure.
+
 ## Who can use it
 
 - **Superadmins**, plus **admins a superadmin has given Communications** (`users.comms_access`, Admins → an admin →
@@ -127,7 +130,8 @@ Later, if wanted: tiers, plans, provinces or dealer groups as audiences.
 ## Hourly job
 
 `cron/comms-hourly.php` (Admin → Scheduled jobs → **Communications (hourly)**, at :27 every hour): publishes scheduled
-announcements that are due, sends up to 80 queued announcement emails, and clears invite details older than 7 days.
+announcements that are due, sends up to 80 queued announcement emails, clears invite details older than 7 days, deletes
+conversations 2 years after their last message, and (0068) deletes contact form messages older than 12 months.
 Crontab line: `27 * * * * php /path/to/salesdesk/cron/comms-hourly.php >> /path/to/logs/comms.log 2>&1`.
 
 ## Part 3: messages (built, 0066, 13 Dec 2026)

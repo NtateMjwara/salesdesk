@@ -147,6 +147,12 @@ function sdCommsTabs(string $active, int $actorId): array
         $waiting = sdMsgNeedsReplyCount($actorId);
         $tabs['messages'] = ['label' => 'Messages', 'href' => '/app/admin/comms-messages'] + ($waiting ? ['count' => $waiting, 'alert' => true] : []);
     }
+    // 0068: messages from the public contact page (/contact).
+    if (sdSchemaHasTables('contact_messages')) {
+        require_once __DIR__ . '/contact.php';
+        $new = sdContactNeedsReplyCount();
+        $tabs['contact'] = ['label' => 'Contact form', 'href' => '/app/admin/comms-contact'] + ($new ? ['count' => $new, 'alert' => true] : []);
+    }
     $tabs += [
         'invites'       => ['label' => 'Broker invites', 'href' => '/app/admin/comms'],
         'announcements' => ['label' => 'Announcements', 'href' => '/app/admin/comms-announcements'],
@@ -458,12 +464,13 @@ function sdCommsFooterLine(string $html): string
 }
 
 /**
- * Send one Communications email: from SD_COMMS_FROM_NAME, replies to SD_COMMS_REPLY_TO, one-click unsubscribe
- * headers (RFC 8058) when $unsubscribeUrl is given. Returns [ok, error].
+ * Send one Communications email: from SD_COMMS_FROM_NAME, replies to SD_COMMS_REPLY_TO (or to $replyTo, [email, name],
+ * e.g. a contact form's sender so the team can answer with Reply), one-click unsubscribe headers (RFC 8058) when
+ * $unsubscribeUrl is given. Returns [ok, error].
  *
  * @return array{0:bool,1:string}
  */
-function sdCommsMail(string $to, string $subject, string $html, string $text, ?string $unsubscribeUrl = null): array
+function sdCommsMail(string $to, string $subject, string $html, string $text, ?string $unsubscribeUrl = null, ?array $replyTo = null): array
 {
     if (!filter_var($to, FILTER_VALIDATE_EMAIL)) {
         return [false, 'Not a valid email address.'];
@@ -480,7 +487,11 @@ function sdCommsMail(string $to, string $subject, string $html, string $text, ?s
         $mail->CharSet    = 'UTF-8';
         $mail->Timeout    = 20;
         $mail->setFrom(SMTP_FROM, SD_COMMS_FROM_NAME);
-        $mail->addReplyTo(SD_COMMS_REPLY_TO, SD_COMMS_FROM_NAME);
+        if ($replyTo && filter_var((string) ($replyTo[0] ?? ''), FILTER_VALIDATE_EMAIL)) {
+            $mail->addReplyTo((string) $replyTo[0], (string) ($replyTo[1] ?? ''));
+        } else {
+            $mail->addReplyTo(SD_COMMS_REPLY_TO, SD_COMMS_FROM_NAME);
+        }
         $mail->addAddress($to);
         if ($unsubscribeUrl) {
             $mail->addCustomHeader('List-Unsubscribe', '<' . $unsubscribeUrl . '>');

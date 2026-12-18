@@ -327,6 +327,16 @@ foreach (array_slice(array_keys($GLOBALS['sdPreconnectOrigins'] ?? []), 0, 3) as
         </div>
       </div>
 
+      <div class="sd-footer__col">
+        <div class="sd-footer__col-title">Help</div>
+        <?php /* The same details as SD_CONTACT (includes/contact.php), written out so every page needn't load it. */ ?>
+        <div class="sd-footer__links">
+          <a href="/contact"                  class="sd-footer__link">Contact us</a>
+          <a href="https://wa.me/27642063598" class="sd-footer__link" rel="noopener" target="_blank">WhatsApp 064 206 3598</a>
+          <a href="mailto:support@salesdesk.co.za" class="sd-footer__link">support@salesdesk.co.za</a>
+        </div>
+      </div>
+
     </div><!-- /sd-footer__top -->
 
     <div class="sd-footer__trust">

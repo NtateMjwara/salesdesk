@@ -21,7 +21,7 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
     // 0064: $flags['comms'] = an admin (not a superadmin) a superadmin has given Communications.
     // 0066: $flags['messages'] = Messages for a broker, principal or exec ($flags['messages_unread'] = conversations with
     //       a reply they haven't read); $flags['comms_messages'] = Communications opens on the team inbox
-    //       ($flags['comms_waiting'] = conversations that need a reply).
+    //       ($flags['comms_waiting'] = conversations that need a reply, plus contact form messages since 0068).
     $i = static fn(string $href, string $label, string $icon, bool $tab = false, array $match = [], array $query = []): array
         => compact('href', 'label', 'icon', 'tab', 'match', 'query');
     // 0040: Push credit is in the dealer and exec menus once paid distribution launches (Elite offered).

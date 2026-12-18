@@ -157,6 +157,11 @@ try {
             $navFlags['comms_messages'] = true;
             $navFlags['comms_waiting']  = sdMsgNeedsReplyCount($currentUserId);
         }
+        // 0068: contact page messages waiting for a reply count too.
+        require_once __DIR__ . '/../includes/contact.php';
+        if (sdContactReady()) {
+            $navFlags['comms_waiting'] = (int) ($navFlags['comms_waiting'] ?? 0) + sdContactNeedsReplyCount();
+        }
     }
 } catch (Throwable $sdErr) {
     error_log('[SalesDesk messages] nav: ' . $sdErr->getMessage());

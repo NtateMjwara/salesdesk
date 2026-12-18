@@ -1061,7 +1061,7 @@
 /* ── Top: brand + link groups ─────────────────────────────── */
 .sd-footer__top {
   display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr));   /* brand, Buy, brokers & dealers, Help (Dec 2026) */
   gap: 48px 64px;
   padding-block: 64px 48px;
 }
@@ -1126,6 +1126,7 @@
 .sd-footer__link {
   color: var(--on-ink-2);
   transition: color var(--dur-1);
+  overflow-wrap: anywhere;
 }
 
 .sd-footer__link:hover,

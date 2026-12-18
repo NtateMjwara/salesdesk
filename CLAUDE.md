@@ -153,8 +153,8 @@ c/                    legacy /c/ redirect shims only
 
 **Database**
 - New migration = `db/00NN_name.sql`, idempotent (safe to re-run). Register it in `SD_MIGRATIONS` in
-  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0067** (client locks).
-  The next new one is 0068.
+  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0068** (contact messages).
+  The next new one is 0069.
 - Never drop tables holding real data without Sfiso's say-so. The October 2026 lean-up removed features but kept their tables.
 - Never run anything against production. Use a local copy.
 
@@ -281,5 +281,9 @@ Client locks (superadmins only) finds a buyer's lock by phone or email and ends 
 redirects) and `/terms`. Business details and "Last updated" in `includes/legal.php` (`SD_LEGAL`, `SD_LEGAL_UPDATED`);
 retention periods read live through `sdLegalFacts()`. When behaviour the policy describes changes, change the page too.
 Cookie choices are Strictly necessary and Functional only (no analytics or advertising trackers).
+**Contact page** (0068, 18 Dec 2026, `docs/decisions/contact-page.md`, `includes/contact.php`): `/contact` with WhatsApp,
+email and the Midrand office (by appointment only; also the registered address in `SD_LEGAL`), hours with a live
+open/closed line (SA public holidays worked out in code), and a message form saved in Admin → Communications → Contact
+form and emailed to support@; messages kept 12 months (hourly job). Footer Help column on every public page.
 Before going live, see `docs/open-items.md`. Secrets were purged from git history on 30 Nov 2026; rotating the exposed
 passwords and the PayFast passphrase is still outstanding.

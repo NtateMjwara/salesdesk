@@ -15,6 +15,8 @@ migration 0068 (`includes/contact.php`).
 - **Messages from the form are saved in an admin inbox** (Admin → Communications → **Contact form**) **and emailed to
   support@salesdesk.co.za.**
 - **Messages are kept 12 months**, then deleted (POPIA).
+- **The team replies within one working day** (confirmed by Sfiso, 18 Dec 2026). The page, the sender's copy and the FAQ
+  promise it; the wording lives in `contact.php` and `includes/contact.php`.
 - "Elite" means top quality: the page follows the public design system, with no new colours, sizes or fonts.
 
 ## What visitors see
@@ -88,8 +90,6 @@ that need a reply):
 
 ## Open items (Sfiso)
 
-- **"We reply within one working day"** is promised on the page, in the sender's copy and in the FAQ. Change it in
-  `contact.php` and `includes/contact.php` if the team can't keep to it.
 - **The office's map pin** is drawn (no Google embed, so no third-party cookies). If you want a real embedded map, it
   needs a cookie choice first.
 - **WhatsApp out of hours:** the hours say WhatsApp keeps office hours; there's no auto-reply set up on the WhatsApp

@@ -332,10 +332,12 @@ $fmtTotal    = number_format($totalCars, 0, '.', ' ');
 
 // ── Page meta ──────────────────────────────────────────────────
 $siteUrl       = defined('SITE_URL') ? SITE_URL : 'https://salesdesk.co.za';
-$pageTitle     = 'New & Used Cars for Sale in South Africa | ' . $fmtTotal . ' Listings | SalesDesk';
-$ogTitle       = 'Browse ' . $fmtTotal . ' New & Used Cars Across South Africa | SalesDesk';
-$ogDescription = 'Browse ' . $fmtTotal . ' new and used cars for sale from verified dealers across South Africa. '
-               . 'Compare prices, mileage, specs and finance — then deal with a broker who is paid to help.';
+// Google search result (Sfiso, 19 Dec 2026): the title and description he chose; short and without counts, so Google
+// shows them as written. The site name "Salesdesk" comes from the WebSite JSON-LD in layout-public.php.
+$pageTitle     = 'New & used cars for sale | South Africa';
+$ogTitle       = 'New & used cars for sale | South Africa';
+$ogDescription = 'We are building South Africa’s largest automotive distribution network, transforming how people explore, '
+               . 'discover and shop for cars.';
 $canonicalUrl  = $siteUrl . '/';
 $ogImage       = $siteUrl . '/assets/img/hero.jpg';
 $layoutVariant  = 'wide';

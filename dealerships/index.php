@@ -174,7 +174,7 @@ if ($groupPage) {
 } else {
     $h1    = 'Find a dealership near you';
     $lede  = $num($scopeN) . ' ' . $dealerWord($scopeN) . ' across South Africa, with ' . $num($scopeCars) . ' cars you can enquire on today.';
-    $title = 'Car dealerships in South Africa | SalesDesk';
+    $title = 'Dealerships | South Africa';   // Google sitelink (Sfiso, 19 Dec 2026)
 }
 $countLabel = $num(count($results)) . ' ' . $dealerWord(count($results));
 $hasCoords  = sdDirHasCoordinates($scope);
@@ -212,7 +212,9 @@ $path    = $groupPage ? '/dealerships/group/' . sdDirGroupSlug($groupKey) . '/' 
                       : '/dealerships/' . ($f['province'] !== '' ? sdDirProvinceSlug($f['province']) . '/' : '');
 $pageTitle     = $title;
 $ogTitle       = $h1;
-$ogDescription = $lede . ' Search by town, dealer group or brand.';
+$ogDescription = ($groupPage || $f['province'] !== '')
+    ? $lede . ' Search by town, dealer group or brand.'
+    : 'Browse South Africa’s leading dealerships: search by town, dealer group or brand and see every car they have for sale.';
 $canonicalUrl  = $siteUrl . $path;
 $layoutVariant = 'wide';
 $metaRobotsNoindex = $f['q'] !== '' || $f['town'] !== '' || (!$groupPage && $f['groups']) || $f['brands'] || $f['stock'] || $f['budget']

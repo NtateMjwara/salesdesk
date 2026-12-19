@@ -41,9 +41,9 @@ try {
 }
 
 // ── Page meta ──────────────────────────────────────────────────
-$pageTitle      = 'Vehicle Finance Calculator — Estimate Your Monthly Repayments | SalesDesk';
-$ogTitle        = 'Vehicle Finance Calculator | SalesDesk';
-$ogDescription  = 'Calculate your monthly car repayments, total cost of credit, and full amortisation schedule. Free SA vehicle finance calculator with balloon payment support.';
+$pageTitle      = 'Vehicle finance calculator | South Africa';   // Google sitelink (Sfiso, 19 Dec 2026)
+$ogTitle        = 'Vehicle finance calculator | South Africa';
+$ogDescription  = 'Work out the monthly repayments on your next car: deposit, interest rate, term and balloon payment.';
 $canonicalUrl   = (defined('SITE_URL') ? SITE_URL : 'https://salesdesk.co.za') . '/tools/finance-calculator/';
 $layoutVariant  = 'wide';
 $showBreadcrumb = true;

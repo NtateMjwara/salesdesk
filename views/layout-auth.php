@@ -51,6 +51,7 @@ $authCss = ['/assets/css/fonts.css', '/assets/css/global.css', '/assets/css/comp
   <meta name="csrf-token" content="<?= htmlspecialchars(function_exists('generateCSRFToken') ? generateCSRFToken() : '') ?>">
   <meta name="theme-color" content="#ffffff">
   <title><?= htmlspecialchars($pageTitle) ?> | SalesDesk</title>
+  <meta name="robots" content="noindex,follow"><?php /* sign-in and sign-up pages stay out of Google's results (19 Dec 2026) */ ?>
 
   <?= sdCssBundle('auth', $authCss) ?>
 

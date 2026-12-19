@@ -109,9 +109,9 @@ $errLine  = static fn(string $k): string => isset($errors[$k])
     ? '<p class="ct-field__error" id="ct-' . $k . '-err"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i> ' . htmlspecialchars($errors[$k]) . '</p>' : '';
 
 $base         = defined('SITE_URL') ? rtrim((string) SITE_URL, '/') : 'https://salesdesk.co.za';
-$pageTitle    = 'Contact us | SalesDesk';
-$ogTitle      = 'Contact SalesDesk';
-$ogDescription = 'WhatsApp, email or visit the SalesDesk team in Midrand. We reply within one working day.';
+$pageTitle    = 'Contact | Salesdesk';   // Google sitelink (Sfiso, 19 Dec 2026)
+$ogTitle      = 'Contact | Salesdesk';
+$ogDescription = 'Get in touch with the Salesdesk team: WhatsApp, email or visit us in Midrand. We reply within one working day.';
 $canonicalUrl = $base . '/contact';
 $layoutVariant = 'wide';
 

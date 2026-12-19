@@ -594,6 +594,18 @@ $ogDescription = $facetLabel
     ? 'Browse ' . number_format($total, 0, '.', ' ') . ' ' . $facetLabel . ' cars for sale on SalesDesk, South Africa\'s broker car sales platform.'
     : number_format($total, 0, '.', ' ') . ' New and used cars available on SalesDesk, South Africa\'s broker car sales platform.';
 
+// New, used and demo on their own are the site's main landing pages (and Google's sitelinks under the homepage,
+// Sfiso 19 Dec 2026): a plain title and description, no count, so Google shows them as written.
+$conditionOnly = $condition !== '' && $activeFilterCount === 1 && !$q && !$make && !$province && !$deskSlug && !$searchX;
+if ($conditionOnly && isset(SD_TAX_CONDITIONS[$condition])) {
+    [$pageTitle, $ogDescription] = match ($condition) {
+        'new'   => ['New cars for sale | South Africa', 'Explore the latest new car listings across South Africa.'],
+        'used'  => ['Used cars for sale | South Africa', 'Find quality pre-owned vehicles from trusted dealers across South Africa.'],
+        default => ['Demo cars for sale | South Africa', 'Nearly new demo cars with low mileage, from dealerships across South Africa.'],
+    };
+    $ogTitle = $pageTitle;
+}
+
 $canonicalUrl  = $seoCanonical['canonical'];
 $metaRobotsNoindex = $seoCanonical['noindex'] || $searchX || $typed !== '';   // search-only filters aren't landing pages
 

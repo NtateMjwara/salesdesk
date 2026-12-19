@@ -29,8 +29,9 @@ function renderOrganizationSchema(string $baseUrl, array $socialProfiles = []): 
     $data = [
         '@context' => 'https://schema.org',
         '@type'    => 'Organization',
-        'name'     => 'SalesDesk',
-        'url'      => $baseUrl,
+        'name'     => 'Salesdesk',   // the same name as the WebSite JSON-LD, so Google shows one site name
+        'alternateName' => 'SalesDesk',
+        'url'      => $baseUrl . '/',
         'logo'     => $baseUrl . '/assets/img/brand/salesdesk-logo-ink-on-white.png',
         'description' => "South Africa's independent car marketplace connecting buyers, brokers, and dealerships.",
     ];

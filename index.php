@@ -268,10 +268,6 @@ try {
                       ->fetchAll(PDO::FETCH_KEY_PAIR));
 } catch (Throwable) { $makeCounts = []; }
 try {
-    $conditionCounts = sdCache('home_condition_counts', 120, static fn() => $pdo->query("SELECT c.condition_type, COUNT(*) {$facetBase} GROUP BY c.condition_type")
-                           ->fetchAll(PDO::FETCH_KEY_PAIR));
-} catch (Throwable) { $conditionCounts = []; }
-try {
     $bodyCounts = sdCache('home_body_counts', 120, static fn() => $pdo->query("SELECT c.body_type, COUNT(*) {$facetBase} AND c.body_type IS NOT NULL GROUP BY c.body_type")
                       ->fetchAll(PDO::FETCH_KEY_PAIR));
 } catch (Throwable) { $bodyCounts = []; }
@@ -326,6 +322,8 @@ $budgetTiles = [
 ];
 
 require_once __DIR__ . '/views/partials/vehicle-card.php';
+require_once __DIR__ . '/includes/dealer_directory.php';
+$homeGroups = sdDirTopGroups(6);   // the six dealer groups with the most cars (cached, includes/dealer_directory.php)
 require_once __DIR__ . '/views/partials/body-type-icon.php';
 
 $wishIds     = array_map('intval', $wishlistIds ?? []);
@@ -585,36 +583,43 @@ ob_start();
 </section>
 
 <!-- ════════════════════════════════════════════════
-     CONDITION
+     DEALER GROUPS (19 Dec 2026, replaced "New, used or demo"; docs/decisions/dealerships-directory.md)
      ════════════════════════════════════════════════ -->
-<section class="pub-section" aria-labelledby="homeCondTitle">
+<?php if ($homeGroups): ?>
+<section class="pub-section" aria-labelledby="homeGroupsTitle">
   <div class="sd-container">
     <div class="pub-section__head">
       <div>
-        <span class="pub-eyebrow">New, used or demo</span>
-        <h2 class="pub-section__title" id="homeCondTitle">Pick the right kind of deal</h2>
+        <span class="pub-eyebrow">Dealer groups</span>
+        <h2 class="pub-section__title" id="homeGroupsTitle">Shop South Africa’s big dealer groups</h2>
+        <p class="pub-section__sub">Thousands of new, used and demo cars from dealerships across the country, all in one place.</p>
       </div>
+      <a href="/dealerships/" class="pub-btn pub-btn-ghost pub-section__link">View all <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
     </div>
-    <div class="home-conds">
-      <?php
-      $condCards = [
-          'used' => ['Used', 'The widest choice and the best value. Every listing comes from a verified dealership.', 'fa-car'],
-          'new'  => ['Brand new', 'Latest models with full manufacturer warranty and service plans.', 'fa-star'],
-          'demo' => ['Demo',      'Nearly new, low mileage and still under warranty — at a used-car price.', 'fa-gauge-simple-high'],
-      ];
-      foreach ($condCards as $val => [$title, $desc, $icon]):
-        $cnt = (int) ($conditionCounts[$val] ?? 0); ?>
-      <a class="home-cond home-cond--<?= $val ?> pub-reveal" href="/cars-for-sale/?condition=<?= $val ?>">
-        <span class="home-cond__icon"><i class="fa-solid <?= $icon ?>" aria-hidden="true"></i></span>
-        <span class="home-cond__count"><?= $cnt > 0 ? number_format($cnt, 0, '.', ' ') . ' available' : 'Browse' ?></span>
-        <span class="home-cond__title"><?= $title ?> cars</span>
-        <span class="home-cond__desc"><?= $desc ?></span>
-        <span class="home-cond__cta">Shop <?= strtolower($title) ?> <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
+    <div class="home-groups">
+      <?php foreach ($homeGroups as $gi => $g):
+        $gInit = sdDirInitials($g['name']); ?>
+      <a class="home-group pub-reveal" href="/cars-for-sale/?group=<?= htmlspecialchars($g['slug']) ?>">
+        <span class="home-group__head">
+          <span class="home-group__badge<?= mb_strlen($gInit) > 2 ? ' home-group__badge--sm' : '' ?>" aria-hidden="true"><?= htmlspecialchars($gInit) ?></span>
+          <span class="home-group__id">
+            <span class="home-group__name"><?= htmlspecialchars($g['name']) ?></span>
+            <span class="home-group__meta"><?= sdDirNum($g['dealers']) ?> <?= $g['dealers'] === 1 ? 'dealership' : 'dealerships' ?><?= $g['provinces'] ? ' · ' . htmlspecialchars(sdDirListMore($g['provinces'], 2)) : '' ?></span>
+          </span>
+        </span>
+        <span class="home-group__photos" aria-hidden="true">
+          <?php for ($p = 0; $p < 3; $p++): $src = $g['photos'][$p] ?? null; ?>
+          <span class="home-group__photo"><?php if ($src): ?><img src="<?= htmlspecialchars($src) ?>" alt="" width="160" height="120" loading="lazy" decoding="async"><?php else: ?><i class="fa-solid fa-car"></i><?php endif; ?></span>
+          <?php endfor; ?>
+        </span>
+        <span class="home-group__stock"><strong><?= sdDirNum($g['cars']) ?> cars</strong> <?= htmlspecialchars(sdDirListMore($g['brands'], 3)) ?></span>
+        <span class="home-group__cta">Browse <?= htmlspecialchars($g['name']) ?> cars <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
       </a>
       <?php endforeach; ?>
     </div>
   </div>
 </section>
+<?php endif; ?>
 
 <!-- ════════════════════════════════════════════════
      PROVINCES

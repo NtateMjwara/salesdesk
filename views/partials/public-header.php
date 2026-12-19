@@ -60,6 +60,12 @@ require_once __DIR__ . '/../../includes/vehicle_taxonomy.php';   // body type la
                 <span class="pub-mega-item-sub">EVs &amp; plug-in hybrids</span>
               </span>
             </a>
+            <a href="/dealerships/" class="pub-mega-item">
+              <span class="pub-mega-icon"><i class="fa-solid fa-building"></i></span>
+              <span class="pub-mega-item-text">Find a dealership
+                <span class="pub-mega-item-sub">Search by town, group or brand</span>
+              </span>
+            </a>
             <a href="/desks/" class="pub-mega-item">
               <span class="pub-mega-icon"><i class="fa-solid fa-store"></i></span>
               <span class="pub-mega-item-text">Find a SalesDesk
@@ -267,6 +273,7 @@ require_once __DIR__ . '/../../includes/vehicle_taxonomy.php';   // body type la
           <a href="/cars-for-sale/?body_type[]=Bakkie"   class="pub-mobile-nav__item"><i class="fa-solid fa-truck-pickup"></i> <?= htmlspecialchars(SD_TAX_BODY_TYPES['Bakkie'][1]) ?></a>
           <a href="/cars-for-sale/?body_type[]=SUV"      class="pub-mobile-nav__item"><i class="fa-solid fa-truck-monster"></i> <?= htmlspecialchars(SD_TAX_BODY_TYPES['SUV'][1]) ?></a>
           <a href="/cars-for-sale/?fuel_type[]=Electric" class="pub-mobile-nav__item"><i class="fa-solid fa-bolt"></i> Electric vehicles</a>
+          <a href="/dealerships/"                        class="pub-mobile-nav__item"><i class="fa-solid fa-building"></i> Find a dealership</a>
           <a href="/desks/"                              class="pub-mobile-nav__item"><i class="fa-solid fa-store"></i> Find a SalesDesk</a>
         </div>
       </details>

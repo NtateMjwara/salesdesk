@@ -431,6 +431,8 @@ $activeFilterCount += count($drivetrains);
 $activeFilterCount += count($searchX);
 
 // ── Active filter label ───────────────────────────────────────
+// A dealership's or dealer group's cars (from the dealerships directory): its name in the heading.
+$searchDealerLabel = implode(' · ', array_map(static fn($ch) => $ch[0], array_filter(sdSearchExtraChips($searchX), static fn($ch) => in_array($ch[1], ['dealer', 'group'], true))));
 $activeFilters = array_filter([
     $q, $make, $condition, $province, $deskSlug,
     !empty($bodyTypesSelected) ? 'body' : '',
@@ -446,6 +448,7 @@ $headingLabel = !empty($activeFilters)
         implode(', ', $bodyTypesSelected),
         $province,
         $deskSlug,
+        $searchDealerLabel,
         $q ? "\"{$q}\"" : '',
     ]))
     : 'All Cars';
@@ -629,6 +632,8 @@ $currentParams = array_filter([
     'gearbox'      => $searchX['gearbox'] ?? null,
     'drive'        => $searchX['drive'] ?? null,
     'cab'          => $searchX['cab'] ?? null,
+    'dealer'       => $searchX['dealer'] ?? null,
+    'group'        => $searchX['group'] ?? null,
     'sort'         => $sort !== 'newest' ? $sort : null,
     'ref'          => $ref ?: null,
 ], fn($v) => $v !== null && $v !== '' && $v !== []);
@@ -669,6 +674,13 @@ $h1Parts = array_filter([
 ]);
 $h1 = ucfirst(implode(' ', $h1Parts)) . ' for sale' . ($province ? ' in ' . $province : ' in South Africa');
 if ($q) $h1 = ucfirst(implode(' ', $h1Parts)) . ' matching “' . $q . '”' . ($province ? ' in ' . $province : '');
+// One dealership's or dealer group's cars (the dealerships directory's links): "Cars for sale at Toyota Menlyn".
+if (!$q && (!empty($searchX['dealer']) || !empty($searchX['group']))) {
+    $h1 = ucfirst(implode(' ', $h1Parts)) . ' for sale ' . (!empty($searchX['dealer'])
+        ? 'at ' . (sdDirFind($searchX['dealer'])['name'] ?? '')
+        : 'from ' . ($searchX['group'] === SD_DIR_INDEPENDENT ? 'independent' : sdDirGroupName((string) sdDirGroupFromSlug($searchX['group']))) . ' dealerships')
+        . ($province ? ' in ' . $province : '');
+}
 // A corrected typo: say what was searched for ("Toyota Hilux", you typed "toyta hilix").
 $typedAs = $typed !== '' ? sdSearchParse($typed)['label'] : '';
 

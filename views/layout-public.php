@@ -312,6 +312,7 @@ foreach (array_slice(array_keys($GLOBALS['sdPreconnectOrigins'] ?? []), 0, 3) as
           <a href="/cars-for-sale/?condition=new"  class="sd-footer__link">New cars</a>
           <a href="/cars-for-sale/?condition=used" class="sd-footer__link">Used cars</a>
           <a href="/cars-for-sale/?condition=demo" class="sd-footer__link">Demo cars</a>
+          <a href="/dealerships/"                  class="sd-footer__link">Find a dealership</a>
           <a href="/desks/"                        class="sd-footer__link">Find a SalesDesk</a>
           <a href="/tools/finance-calculator/"     class="sd-footer__link">Finance calculator</a>
           <a href="/tools/compare/"                class="sd-footer__link">Compare cars</a>

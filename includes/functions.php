@@ -990,7 +990,7 @@ function generateIdempotencyKey(int $commissionId, int $brokerId, ?int $orgId): 
 const SD_RESERVED_DESK_SLUGS = [
     // Folders and top-level pages
     'account', 'api', 'app', 'assets', 'auth', 'broker', 'c', 'careers', 'cars-for-sale',
-    'cron', 'db', 'desks', 'how-it-works', 'includes', 'index', 'news', 'newsletter',
+    'cron', 'db', 'dealerships', 'desks', 'how-it-works', 'includes', 'index', 'news', 'newsletter',
     'outreach', 'pricing', 'public', 'scripts', 'sitemap', 'tools', 'vehicle', 'vendor',
     'views', 'uploads',
     // .htaccess §7 and planned pages

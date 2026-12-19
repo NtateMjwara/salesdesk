@@ -426,116 +426,98 @@
 
 
 /* ══════════════════════════════════════
-   5. CONDITION CARDS
+   5. DEALER GROUPS (19 Dec 2026: replaced the condition cards)
+   Six group cards, 3 + 3 on a computer, 2 columns on tablets, a swipe rail on phones.
    ══════════════════════════════════════ */
-.home-conds {
+.home-groups {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: clamp(14px, 1.6vw, 22px);
 }
 
-.home-cond {
-  position: relative;
+.home-group {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  min-height: 260px;
-  padding: 28px;
-  overflow: hidden;
+  gap: 14px;
+  min-width: 0;
+  padding: 18px;
   color: var(--text);
   background: var(--white);
   border: 1px solid var(--border);
-  border-radius: var(--r-2xl);
-  transition: box-shadow var(--dur-3) var(--ease), transform var(--dur-3) var(--ease);
+  border-radius: var(--r-lg);
+  text-decoration: none;
+  transition: box-shadow var(--dur-3) var(--ease), transform var(--dur-3) var(--ease), border-color var(--dur-2);
 }
+.home-group:hover { color: var(--text); text-decoration: none; border-color: var(--border2); box-shadow: var(--shadow-lg); transform: translateY(-3px); }
 
-.home-cond::after {
-  content: '';
-  position: absolute;
-  right: -60px;
-  bottom: -60px;
-  width: 200px;
-  height: 200px;
-  border-radius: 50%;
-  background: var(--p-light);
-  transition: transform .6s var(--ease);
-  z-index: 0;
-}
-
-.home-cond > * { position: relative; z-index: 1; }
-.home-cond:hover { box-shadow: var(--shadow-lg); transform: translateY(-3px); }
-.home-cond:hover::after { transform: scale(1.25); }
-
-.home-cond--new::after  { background: var(--accent-bg); }
-.home-cond--demo::after { background: var(--gr-bg); }
-
-.home-cond__icon {
+.home-group__head { display: flex; align-items: center; gap: 12px; }
+.home-group__badge {
+  flex: none;
   display: grid;
   place-items: center;
   width: 48px;
   height: 48px;
-  margin-bottom: 8px;
-  font-size: 19px;
-  color: #fff;
-  background: var(--p);
+  font-family: var(--font-d);
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  color: var(--white);
+  background: var(--ink-3);
   border-radius: var(--r-md);
 }
+.home-group__badge--sm { font-size: var(--fs-xs); }
+.home-group__id { display: flex; flex-direction: column; min-width: 0; }
+.home-group__name { font-family: var(--font-d); font-size: var(--fs-xl); font-weight: 700; letter-spacing: -.02em; }
+.home-group__meta { font-size: var(--fs-sm); color: var(--text2); }
 
-.home-cond--new .home-cond__icon  { background: var(--accent); }
-.home-cond--demo .home-cond__icon { background: var(--green); }
-
-.home-cond__count {
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  letter-spacing: .06em;
-  text-transform: uppercase;
-  color: var(--muted);
+.home-group__photos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.home-group__photo {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  font-size: var(--fs-xl);
+  color: var(--border3);
+  background: linear-gradient(135deg, var(--ph-a), var(--ph-b));
+  border-radius: var(--r-sm);
 }
+.home-group__photo img { width: 100%; height: 100%; object-fit: cover; }
 
-.home-cond__title {
-  font-family: var(--font-d);
-  font-size: var(--fs-2xl);
-  font-weight: 700;
-  letter-spacing: -.03em;
-}
+.home-group__stock { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: var(--fs-sm); color: var(--text2); }
+.home-group__stock strong { font-size: var(--fs-lg); color: var(--text); }
 
-.home-cond__desc { color: var(--muted); max-width: 320px; }
-
-.home-cond__cta {
+.home-group__cta {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   margin-top: auto;
-  padding-top: 12px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--p);
 }
+.home-group__cta i { transition: transform var(--dur-2) var(--ease); }
+.home-group:hover .home-group__cta i { transform: translateX(4px); }
 
-.home-cond__cta i { transition: transform var(--dur-2) var(--ease); }
-.home-cond:hover .home-cond__cta i { transform: translateX(4px); }
-
-/* 641-1000px (tablets, landscape phones): two real columns beat a swipe rail */
 @media (max-width: 1000px) {
-  .home-conds { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .home-cond { min-height: 230px; }
-  /* An odd last card fills the row instead of leaving a hole */
-  .home-cond:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .home-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 640px) {
-  .home-conds {
+  .home-groups {
     grid-template-columns: none;
     grid-auto-flow: column;
-    grid-auto-columns: 82%;
+    grid-auto-columns: 84%;
     overflow-x: auto;
     scroll-snap-type: x mandatory;
-    scroll-padding-inline: var(--page-gutter);   /* snap to the gutter, not the screen edge (30 Nov 2026) */
+    scroll-padding-inline: var(--page-gutter);
     scrollbar-width: none;
     margin-inline: calc(var(--page-gutter) * -1);
     padding: 2px var(--page-gutter) 12px;
   }
-  .home-conds::-webkit-scrollbar { display: none; }
-  .home-cond { scroll-snap-align: start; }
+  .home-groups::-webkit-scrollbar { display: none; }
+  .home-group { scroll-snap-align: start; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-group, .home-group:hover, .home-group__cta i { transition: none; transform: none; }
 }
 
 

@@ -231,6 +231,7 @@ RewriteRule ^ - [L]
 RewriteRule ^sitemap\.xml$                        sitemap/index.php                  [L]
 RewriteRule ^sitemap-static\.xml$                 sitemap/static.php                 [L]
 RewriteRule ^sitemap-desks\.xml$                  sitemap/desks.php                  [L]
+RewriteRule ^sitemap-dealerships\.xml$            sitemap/dealerships.php            [L]
 RewriteRule ^sitemap-news\.xml$                   -                                  [G,L]
 RewriteRule ^sitemap-orgs\.xml$                   -                                  [G,L]
 RewriteRule ^sitemap-cars-for-sale-([0-9]{1,4})\.xml$ sitemap/cars-for-sale.php?page=$1 [L]
@@ -244,6 +245,12 @@ RewriteRule ^cars-for-sale/car/([a-z0-9][a-z0-9\-]{1,99})/?$ cars-for-sale/car-d
 # ── /cars-for-sale/{desk-slug}/{car-slug}/ — desk-attributed detail ──
 # desk-slug: 2–60 chars | car-slug: 2–100 chars. QSA keeps ?ref=.
 RewriteRule ^cars-for-sale/([a-z0-9][a-z0-9\-]{1,59})/([a-z0-9][a-z0-9\-]{1,99})/?$ cars-for-sale/car-detail/index.php?desk_slug=$1&car_slug=$2 [L,QSA]
+
+# ── Dealerships directory (Dec 2026, docs/decisions/dealerships-directory.md) ──
+# /dealerships/ is the folder's index.php. /dealerships/group/{group}/ lists one dealer group;
+# /dealerships/{province}/ one province; any other /dealerships/{slug}/ is one dealership's page.
+RewriteRule ^dealerships/group/([a-z0-9][a-z0-9\-]{1,79})/?$ dealerships/index.php?grp=$1 [L,QSA]
+RewriteRule ^dealerships/([a-z0-9][a-z0-9\-]{1,79})/?$ dealerships/index.php?seg=$1 [L,QSA]
 
 # ── /desks/{org-slug}/ and /desks/independent/ — retired network hubs ──
 # Dec 2026 (Sfiso): the public organisation layer is retired; every old hub address
@@ -273,7 +280,7 @@ RewriteRule ^(.+?)/?$ $1.php [L]
 #     yet return a real 404 instead of "SalesDesk not found".
 #     Keep in sync with the slug blocklist used at desk registration.
 # ════════════════════════════════════════════════════════════
-RewriteRule ^(app|api|auth|assets|uploads|public|broker|c|cars-for-sale|sitemap|news|newsletter|how-it-works|tools|sell|guides|reviews|compare|account|desks|about|careers|outreach|contact|help|privacy|terms|popia|brokers|dealers|login|register|admin|dashboard|search)/?$ - [R=404,L]
+RewriteRule ^(app|api|auth|assets|uploads|public|broker|c|cars-for-sale|sitemap|news|newsletter|how-it-works|tools|sell|guides|reviews|compare|account|desks|dealerships|about|careers|outreach|contact|help|privacy|terms|popia|brokers|dealers|login|register|admin|dashboard|search)/?$ - [R=404,L]
 
 
 # ════════════════════════════════════════════════════════════

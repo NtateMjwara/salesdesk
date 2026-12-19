@@ -11,6 +11,7 @@
  * Static sub-sitemaps:
  *   /sitemap-static.xml            — homepage, marketing/how-it-works, legal
  *   /sitemap-desks.xml             — broker storefronts  (/{slug}/)
+ *   /sitemap-dealerships.xml       — dealerships directory, provinces, groups, dealerships
  * Dynamic, chunked sub-sitemap:
  *   /sitemap-cars-for-sale-N.xml   — /cars-for-sale/ browse root, curated
  *                                    facet landing pages, and car detail
@@ -48,6 +49,7 @@ $xml = smCached('sitemap-index', SITEMAP_CACHE_TTL, function (): string {
     // ── Static + desks are single files (Dec 2026: sitemap-orgs.xml retired with the org hubs; 410 Gone) ──
     $out .= smEmitSitemapEntry("{$base}/sitemap-static.xml", $now);
     $out .= smEmitSitemapEntry("{$base}/sitemap-desks.xml", $now);
+    $out .= smEmitSitemapEntry("{$base}/sitemap-dealerships.xml", $now);
 
     // ── /cars-for-sale/ is chunked — work out how many chunk files exist ──
     try {

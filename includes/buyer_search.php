@@ -550,8 +550,9 @@ function sdSearchLabel(array $p, string $text = ''): string
 /* ── Filters the browse pages don't have on their own ─────────────────────────────────────── */
 
 /**
- * The search-only filters from a request (model, gearbox, drive, cab), checked. A model only counts with
- * its own make, so changing the make in the sidebar drops it.
+ * The search-only filters from a request (model, gearbox, drive, cab, dealer, group), checked. A model only counts
+ * with its own make, so changing the make in the sidebar drops it. dealer is a listed dealership's slug and group a
+ * dealer group's (the dealerships directory's "See all cars" and "Browse {group} cars" links).
  */
 function sdSearchExtraParams(array $get, string $make): array
 {
@@ -567,6 +568,15 @@ function sdSearchExtraParams(array $get, string $make): array
     if (isset(SD_SEARCH_GEARBOX[$get['gearbox'] ?? ''])) $x['gearbox'] = (string) $get['gearbox'];
     if (($get['drive'] ?? '') === '4x4') $x['drive'] = '4x4';
     if (isset(SD_SEARCH_CABS[$get['cab'] ?? ''])) $x['cab'] = (string) $get['cab'];
+    // One dealership's or one dealer group's cars, from the dealerships directory (includes/dealer_directory.php).
+    if (is_string($get['dealer'] ?? null) && preg_match('/^[a-z0-9][a-z0-9\-]{1,79}$/', $get['dealer'])) {
+        require_once __DIR__ . '/dealer_directory.php';
+        if (sdDirFind($get['dealer'])) $x['dealer'] = $get['dealer'];
+    }
+    if (is_string($get['group'] ?? null) && $get['group'] !== '') {
+        require_once __DIR__ . '/dealer_directory.php';
+        if (sdDirGroupFromSlug($get['group']) !== null) $x['group'] = $get['group'];
+    }
     return $x;
 }
 
@@ -592,6 +602,18 @@ function sdSearchExtraWhere(array $x, string $text, string $c = 'c'): array
         $likes = SD_SEARCH_CAB_LIKE[$x['cab']];
         $w[] = '(' . implode(' OR ', array_fill(0, count($likes), "CONCAT(' ', {$c}.model, ' ', COALESCE({$c}.variant, ''), ' ') LIKE ?")) . ')';
         array_push($v, ...$likes);
+    }
+    if (!empty($x['dealer'])) {
+        require_once __DIR__ . '/dealer_directory.php';
+        $w[] = "{$c}.dealer_id = ?";
+        $v[] = (int) (sdDirFind($x['dealer'])['id'] ?? 0);
+    }
+    if (!empty($x['group']) && (require_once __DIR__ . '/dealer_directory.php') && sdSchemaHasTables('dealer_importers')) {
+        $g = sdDirGroupFromSlug($x['group']);
+        $keys = $g === SD_DIR_INDEPENDENT ? array_keys(SD_DIR_GROUPS) : [(string) $g];
+        $w[] = "{$c}.dealer_id " . ($g === SD_DIR_INDEPENDENT ? 'NOT IN' : 'IN')
+             . " (SELECT di_dir.dealer_id FROM dealer_importers di_dir WHERE di_dir.importer_key IN (" . implode(',', array_fill(0, count($keys), '?')) . '))';
+        array_push($v, ...$keys);
     }
     foreach (array_slice(array_filter(explode(' ', $text)), 0, 8) as $word) {
         $like = '%' . addcslashes($word, '%_\\') . '%';
@@ -672,5 +694,10 @@ function sdSearchExtraChips(array $x): array
     if (!empty($x['cab']))     $chips[] = [SD_SEARCH_CABS[$x['cab']], 'cab'];
     if (!empty($x['drive']))   $chips[] = ['4x4', 'drive'];
     if (!empty($x['gearbox'])) $chips[] = [$x['gearbox'] === 'auto' ? 'Automatic' : 'Manual', 'gearbox'];
+    if (!empty($x['dealer']) || !empty($x['group'])) {
+        require_once __DIR__ . '/dealer_directory.php';
+        if (!empty($x['dealer'])) $chips[] = [(string) (sdDirFind($x['dealer'])['name'] ?? $x['dealer']), 'dealer'];
+        if (!empty($x['group']))  $chips[] = [sdDirGroupName((string) sdDirGroupFromSlug($x['group'])) . ($x['group'] === SD_DIR_INDEPENDENT ? ' dealerships' : ' dealer group'), 'group'];
+    }
     return $chips;
 }

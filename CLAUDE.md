@@ -285,5 +285,12 @@ Cookie choices are Strictly necessary and Functional only (no analytics or adver
 email and the Midrand office (by appointment only; also the registered address in `SD_LEGAL`), hours with a live
 open/closed line (SA public holidays worked out in code), and a message form saved in Admin → Communications → Contact
 form and emailed to support@; messages kept 12 months (hourly job). Footer Help column on every public page.
+**Dealerships directory** (19 Dec 2026, `docs/decisions/dealerships-directory.md`, `includes/dealer_directory.php`, no
+migration): `/dealerships/` (search with suggestions, province chips, Near me, town / dealer group / brands / stock /
+budget filters, phone bottom sheet), `/dealerships/{province}/`, `/dealerships/group/{group}/` and one page per dealership
+(`/dealerships/{slug}/`: address, Google Maps directions, its cars; never a phone number). Only active dealerships with
+cars for sale are listed; offline ones 404. A dealer group is the importer (`SD_DIR_GROUPS`; a new importer needs a line
+there); others are Independent. `/cars-for-sale/?dealer=` / `?group=` filter the cars page. The homepage's "New, used or
+demo" section is now Dealer groups (six group cards).
 Before going live, see `docs/open-items.md`. Secrets were purged from git history on 30 Nov 2026; rotating the exposed
 passwords and the PayFast passphrase is still outstanding.

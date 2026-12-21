@@ -138,9 +138,12 @@ c/                    legacy /c/ redirect shims only
   menus, flush panels; `$navMode` is ignored), vehicle lists and labels only from `includes/vehicle_taxonomy.php`,
   car-search controls only from `views/partials/filter-fields.php`, section "see all" links as the ghost pill,
   thousands separated by a space, WCAG AA contrast. Every font size, colour and radius is a token (Admin → Public
-  UI kit shows them all); FAQs through `views/partials/faq.php`; how-it-works pages are built from the shared `sdHw*` components
-  (`includes/hiw_ui.php`, `hw.css`, `how-it-works.js`); only the Brokers and Dealers pages exist (9 Dec 2026: `/pricing`
-  and the sales exec page were removed and redirect); code one page uses lives in that page's file, not `public.js` / `public.css`; `browse.css` is opt-in
+  UI kit shows them all); FAQs through `views/partials/faq.php`; an audience strip on top of the header (Buyers · Brokers ·
+  Dealerships, pinned with it; on phones in the menu) leads to three homepages, `/`, `/brokers` and `/dealers` (21 Dec
+  2026, `docs/decisions/audience-homepages.md`: built from `includes/audience_ui.php`, `audience.css`, `audience.js`;
+  they replaced the how-it-works pages, `/pricing` and the sales exec page, which all redirect; one menu for everyone,
+  menu items without icons; **no prices, fees, plans or commission figures** on public pages); `--nav-h` is the whole
+  pinned header (`--bar-h` + `--aud-h`); code one page uses lives in that page's file, not `public.js` / `public.css`; `browse.css` is opt-in
   (`$includeBrowseCss`).
 - **What buyers see** (Sfiso, 2 Dec 2026): no commission on any public page or public API response (trade accounts
   only in `api/cars/search.php`); no broker phone or WhatsApp on desks (buyers enquire on a car, which makes the lead);
@@ -285,6 +288,9 @@ Cookie choices are Strictly necessary and Functional only (no analytics or adver
 email and the Midrand office (by appointment only; also the registered address in `SD_LEGAL`), hours with a live
 open/closed line (SA public holidays worked out in code), and a message form saved in Admin → Communications → Contact
 form and emailed to support@; messages kept 12 months (hourly job). Footer Help column on every public page.
+**Audience homepages** (21 Dec 2026, `docs/decisions/audience-homepages.md`, no migration): the Buyers · Brokers ·
+Dealerships strip on top of the header, and the Brokers (`/brokers`) and Dealerships (`/dealers`) homepages in place of
+the how-it-works pages (see the public design system line above).
 **Dealerships directory** (19 Dec 2026, `docs/decisions/dealerships-directory.md`, `includes/dealer_directory.php`, no
 migration): `/dealerships/` (search with suggestions, province chips, Near me, town / dealer group / brands / stock /
 budget filters, phone bottom sheet), `/dealerships/{province}/`, `/dealerships/group/{group}/` and one page per dealership

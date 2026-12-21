@@ -231,7 +231,7 @@ ob_start();
 
   <section class="puk-section" id="faq">
     <h2 class="pub-section__title pub-section__title--sm">FAQ</h2>
-    <p class="puk-note"><code>views/partials/faq.php</code>: pricing and the how-it-works pages.</p>
+    <p class="puk-note"><code>views/partials/faq.php</code>: the Brokers and Dealerships homepages and other public pages.</p>
     <?php
     $faqItems = [
         ['Is SalesDesk free to use?', 'Yes. Buyers never pay, and brokers and dealerships can start on the Free plan.'],

@@ -81,8 +81,8 @@ function renderBreadcrumbSchema(array $breadcrumbs, string $baseUrl): string
 }
 
 /**
- * FAQPage — takes the exact $faqs array shape already defined in
- * how-it-works/brokers.php, dealers.php, sales-exec.php:
+ * FAQPage — takes the $faqs array shape of the Brokers and Dealerships homepages
+ * (brokers.php, dealers.php):
  *   [['Question text?', 'Answer HTML/text'], ...]
  *
  * Answers are stripped of HTML tags for the schema (Google wants

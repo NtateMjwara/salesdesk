@@ -124,7 +124,7 @@ $faqItems = [
     ['Can I visit your office in Midrand?',
      'Yes, by appointment. Choose <a href="' . $self . '?topic=visit#message-form" data-ct-visit-link>Book a visit</a>, tell us which day and time suit you, and we’ll confirm by email. Please don’t come in before we’ve confirmed.'],
     ['How do I become a SalesDesk broker?',
-     'Sign up free and open your desk in a few minutes. You show dealership cars on your own online showroom and earn commission when the dealership sells a car to a buyer you brought. <a href="/how-it-works/brokers">How it works for brokers</a>'],
+     'Sign up free and open your desk in a few minutes. You show dealership cars on your own online showroom and earn commission when the dealership sells a car to a buyer you brought. <a href="/brokers">How it works for brokers</a>'],
     ['What do you do with the details I send?',
      'We use them only to reply to you. We keep your message for ' . SD_CONTACT_KEEP_MONTHS . ' months and then delete it. Our <a href="/privacy">privacy policy</a> explains your rights under POPIA.'],
 ];
@@ -373,8 +373,8 @@ ob_start();
         </div>
 
         <nav class="ct-card ct-links" aria-label="Other help">
-          <a href="/how-it-works/brokers">How it works for brokers <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
-          <a href="/how-it-works/dealers">How it works for dealerships <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+          <a href="/brokers">How it works for brokers <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+          <a href="/dealers">How it works for dealerships <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
           <a href="/cars-for-sale/">Browse cars for sale <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
         </nav>
       </aside>

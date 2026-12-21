@@ -659,8 +659,8 @@ ob_start();
     <div class="home-pro">
       <p class="home-pro__text"><strong>Selling cars for a living?</strong> See how SalesDesk works for brokers and dealerships.</p>
       <div class="home-pro__links">
-        <a class="pub-btn pub-btn-ghost pub-btn-sm" href="/how-it-works/brokers">For brokers</a>
-        <a class="pub-btn pub-btn-ghost pub-btn-sm" href="/how-it-works/dealers">For dealerships</a>
+        <a class="pub-btn pub-btn-ghost pub-btn-sm" href="/brokers">For brokers</a>
+        <a class="pub-btn pub-btn-ghost pub-btn-sm" href="/dealers">For dealerships</a>
       </div>
     </div>
   </div>

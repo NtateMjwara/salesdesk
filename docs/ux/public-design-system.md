@@ -18,8 +18,12 @@ Where this file and older notes disagree, this file wins. Branch `claude/public-
 
 ## 1. One header, everywhere
 - Every public page uses the same header: the one on the homepage, Cars for sale and car pages
-  (Buy a car · Finance & tools · For brokers & dealers · search · saved cars · Sign in · account menu).
+  (Buy a car · Finance & tools · search · saved cars · Sign in · account menu).
   The separate "pro" navigation of the how-it-works and pricing pages was retired; `$navMode` is ignored.
+- **Audience strip** (Sfiso, 21 Dec 2026, `docs/decisions/audience-homepages.md`): a thin ink band on top of the
+  header with **Buyers · Brokers · Dealerships** on the right, pinned with the header (`--nav-h` = `--bar-h` +
+  `--aud-h`). Each is a homepage: `/`, `/brokers`, `/dealers`. On phones its items open the phone menu, light weight,
+  on a grey band. The menu is the same for every audience, and menu items have **no icons**, with a thin line between.
 - The homepage hides the header search (`$hideNavSearch`) only because the hero search sits right under it.
 - Menus open **on click**, never on hover. A second click, a click outside or Escape closes them
   (`assets/js/public-nav.js` v4).
@@ -100,30 +104,24 @@ Replaces the 1 Dec 2026 hero (copy on the left, a fixed-height card with inner s
   body type icon `sdBodyTypeIcon()`, empty state `.pub-empty`, pagination, sort control and active-filter chips
   (`public.css`).
 - **FAQ:** `views/partials/faq.php` (`.pub-faq`, `public.css` §3b): set `$faqItems` ([question, answer] pairs),
-  `$faqAnswerHtml` (true when the answers carry links) and `$faqOpenFirst`, then include it. Pricing and the three
-  how-it-works pages use it (they had three copies before Dec 2026).
+  `$faqAnswerHtml` (true when the answers carry links) and `$faqOpenFirst`, then include it. The Brokers and
+  Dealerships homepages and the contact page use it.
 - No inline `<style>`, `<script>`, `style=""` or `on*=""`. The last public page with them, `/how-it-works/sales-exec`,
   was rebuilt in phase 4 (2 Dec 2026); no public page has any now.
 
 - Fonts: Sora (headings, `--font-d`), DM Sans (text, `--sans`), DM Mono (labels, `--mono`) on every public page.
 
-## 4b. How-it-works pages: shared components (Dec 2026)
-- **Brokers and dealerships are built from Sfiso's mockups on one set of components** (branches `claude/broker-hiw`,
-  `claude/dealer-hiw`): a light layout (soft grey and white sections, ink bands, cards with three ticks) on the site's
-  orange and fonts, green for money and for the second branch of a two-way choice.
-  - **Markup:** `includes/hiw_ui.php`, `sdHw*` helpers that return HTML. Pages are a list of helper calls; they
-    never write `.hw-*` classes by hand except inside one-off illustrations (the broker storefront's cars).
-    `sdHwHero`, `sdHwStrip`, `sdHwSection` (tone '' / soft / dark), `sdHwHead`, `sdHwIntro`, `sdHwSplit`,
-    `sdHwGrid`, `sdHwCard` (tag, icon, title, text, ticks), `sdHwFeatures`, `sdHwProfiles`, `sdHwStepBox`,
-    `sdHwConnector`, `sdHwSteps`, `sdHwNetwork`, `sdHwBrowser` + `sdHwMockHead`, `sdHwMetrics`, `sdHwChart`,
-    `sdHwTable`, `sdHwToast`, `sdHwPlans` (live plan cards, buttons follow the visitor), `sdHwFaq`, `sdHwCta`,
-    `sdHwNote`, `sdHwButton`. Titles take `*word*` for the orange highlight and `\n` for a line break.
-  - **Styles:** `assets/css/hw.css` (`.hw-*`, inside `<div class="hw-page">`), tokens only.
-  - **Calculators:** markup in the page, behaviour in `assets/js/how-it-works.js` (`data-hw-calc="earnings"` for
-    brokers, `"distribution"` for dealerships; inputs `data-hw-in`, outputs `data-hw-out`).
-  - The membership cards show three lines per plan, chosen with Sfiso; numbers come from the plan's limits.
-- **Sales execs still use the dark theme**, `assets/css/hiw.css` (`.hiw-*`, inside `<div class="hiw-page">`), now cut
-  down to that page's rules. When the sales exec page moves to the shared components, delete `hiw.css`.
+## 4b. Brokers and Dealerships homepages (21 Dec 2026)
+- `/brokers` and `/dealers` replaced the how-it-works pages (which redirect). Built from Sfiso's approved mockup
+  (`docs/decisions/audience-homepages.md`).
+  - **Markup:** `includes/audience_ui.php`, `sdAu*` helpers (`sdAuHead`, `sdAuList`, `sdAuFeatures`, `sdAuJump` (the
+    sticky section bar), `sdAuSteps` (one row of steps per way, with a switch), `sdAuWindow` + `sdAuMetrics` +
+    `sdAuTable` (illustrations), `sdAuCar`, `sdAuFaq`, `sdAuPhoneBar`).
+  - **Styles:** `assets/css/audience.css` (`.au-*`, inside `<div class="au-page">`), tokens only.
+  - **Behaviour:** `assets/js/audience.js` (the switch and the section bar's highlight).
+  - **No prices, fees, plan cards, calculators or commission figures** on either page (Sfiso, 21 Dec 2026).
+- The old shared how-it-works components (`includes/hiw_ui.php`, `hw.css`, `how-it-works.js`) were removed with them.
+  `assets/css/hiw.css` stays only for Admin → Public UI kit.
 
 ## 5. Words and numbers
 - Thousands are separated with a space, South African style: "1 412 cars", "R 349 900", "25 000"

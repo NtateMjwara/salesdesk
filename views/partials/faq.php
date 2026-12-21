@@ -2,7 +2,7 @@
 /**
  * SalesDesk — shared FAQ accordion (.pub-faq in public.css), Dec 2026.
  *
- * One FAQ for the public site: pricing and the three how-it-works pages (was .pr-faq, .bpv2-faq, .dpv2-faq
+ * One FAQ for the public site: the Brokers and Dealerships homepages, contact and the other public pages; was pricing and the three how-it-works pages (was .pr-faq, .bpv2-faq, .dpv2-faq
  * and the sales exec page's inline copy). Native <details>, so it works without JavaScript.
  *
  * Set before including:

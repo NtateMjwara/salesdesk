@@ -4,7 +4,7 @@
  * views/partials/public-nav-state.php
  *
  * What the public header needs to know: the visitor, whether someone is signed in (name, role, dashboard
- * link), the saved-cars count and the professional pages' links. Shared by views/layout-public.php and
+ * link), the saved-cars count and the audience strip. Shared by views/layout-public.php and
  * views/layout-auth.php, so sign-in and sign-up get the same header as the rest of the site.
  * Safe to require twice (it only fills what isn't set).
  */
@@ -12,13 +12,21 @@
 $hideNavSearch = $hideNavSearch ?? false;
 $navMode       = 'buyer';   // one header for the whole public site (Dec 2026)
 
-// The professional pages, for the pro navigation (also the buyer site's "For brokers & dealers" menu).
-// Brokers and dealers only (Sfiso, 9 Dec 2026): the sales exec and pricing pages are gone and redirect.
-$proLinks = [
-    ['/how-it-works/brokers',    'fa-solid fa-id-card',       'For brokers',      'Run an online showroom of dealer stock'],
-    ['/how-it-works/dealers',    'fa-solid fa-store',         'For dealerships',  'Put your stock in front of brokers'],
-];
 $navPath = $navPath ?? parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+
+// The audience strip on top of the header (Sfiso, 21 Dec 2026, docs/decisions/audience-homepages.md): one homepage
+// for each. Buyers is the site itself, so every page that isn't the Brokers or Dealerships homepage marks Buyers.
+// A page can set $navAudience itself. No sales exec tab: execs join through their dealership.
+$navAudiences = [
+    ['buyers',  '/',        'Buyers'],
+    ['brokers', '/brokers', 'Brokers'],
+    ['dealers', '/dealers', 'Dealerships'],
+];
+$navAudience = $navAudience ?? match (rtrim($navPath, '/')) {
+    '/brokers' => 'brokers',
+    '/dealers' => 'dealers',
+    default    => 'buyers',
+};
 
 // ── Visitor session (read only if the caller hasn't loaded it: the header never creates one; Dec 2026 audit) ──
 if (!isset($visitor) || empty($visitor['id'])) {

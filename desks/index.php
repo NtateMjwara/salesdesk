@@ -334,7 +334,7 @@ ob_start();
     </div>
     <div class="dk-cta__actions">
       <a href="/auth/register" class="pub-btn pub-btn-accent pub-btn-lg">Create your SalesDesk</a>
-      <a href="/how-it-works/brokers" class="pub-btn pub-btn-on-ink pub-btn-lg">How it works</a>
+      <a href="/brokers" class="pub-btn pub-btn-on-ink pub-btn-lg">How it works</a>
     </div>
   </section>
 

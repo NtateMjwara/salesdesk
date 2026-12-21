@@ -8,5 +8,5 @@
 
 declare(strict_types=1);
 
-header('Location: /how-it-works/dealers', true, 301);
+header('Location: /dealers', true, 301);   // the Dealerships homepage since 21 Dec 2026
 exit;

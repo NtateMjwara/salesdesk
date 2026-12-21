@@ -36,8 +36,8 @@ $xml = smCached('sitemap-static', SITEMAP_CACHE_TTL, function (): string {
         '/'                              => 'home',
 
         '/desks/'                        => 'directory',
-        '/how-it-works/brokers'          => 'info',
-        '/how-it-works/dealers'          => 'info',
+        '/brokers'                       => 'info',   // Brokers homepage (21 Dec 2026; was /how-it-works/brokers)
+        '/dealers'                       => 'info',   // Dealerships homepage (was /how-it-works/dealers)
         '/tools/compare/'                => 'info',
         '/tools/finance-calculator/'     => 'info',
         '/contact'                       => 'info',

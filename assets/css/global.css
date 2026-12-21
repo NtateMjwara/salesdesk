@@ -122,6 +122,11 @@
   --vip-b:        #fde68a;
   --vip-icon:     #ca8a04;
   --vip-star:     #facc15;   /* on the ink */
+  --tier-bronze:    #a8693d;   /* broker tier medals (Brokers homepage, Dec 2026) */
+  --tier-bronze-hi: #e7b48a;
+  --tier-silver:    #9aa6b8;
+  --tier-gold:      #c79a17;
+  --tier-gold-hi:   #ffe08a;
   --p-light-2:    #e0ebff;   /* hover on --p-light */
   --p-b-2:        #a9c6f7;
   --on-ink-link:  #93c5fd;   /* links on the ink (toasts) */
@@ -152,7 +157,12 @@
   --fs-4xl: clamp(32px, 3.6vw + 14px, 58px);
 
   /* Layout (TOK-2) */
-  --nav-h:       68px;
+  /* The public header (Sfiso, 21 Dec 2026): the audience strip (Buyers · Brokers · Dealerships) sits on top of the
+     header bar and both stay pinned, so --nav-h, which sticky bars and scroll offsets measure against, is the two
+     together. The strip moves into the phone menu where the menu button shows (≤ 1100px), so --aud-h is 0 there. */
+  --bar-h:       68px;
+  --aud-h:       40px;
+  --nav-h:       calc(var(--bar-h) + var(--aud-h));
   --container:   1360px;   /* v3: public content max width */
   --page-gutter: clamp(16px, 3.2vw, 40px);
 
@@ -279,7 +289,11 @@ strong {
    the token compacts the nav and everything that measures against it
    (sticky sidebars, section-nav offsets, scroll-margins). */
 @media (max-height: 520px) and (orientation: landscape) {
-  :root { --nav-h: 56px; }
+  :root { --bar-h: 56px; }
+}
+
+@media (max-width: 1100px) {
+  :root { --aud-h: 0px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

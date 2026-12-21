@@ -4,7 +4,7 @@
  *
  * One place that turns the live plan catalogue (plans + plan_limits, edited
  * in Admin → Plans) into what the public sees: the "what it costs" copy on
- * /how-it-works/brokers and /how-it-works/dealers, and the portal Plan pages.
+ * the portal Plan pages. (The public Brokers and Dealerships homepages show no prices since 21 Dec 2026.)
  * (/pricing itself was retired on 9 Dec 2026 and now redirects.)
  *
  * Nothing here is hard-coded per plan. Names, taglines, prices, limits and

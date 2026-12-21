@@ -174,8 +174,8 @@ ob_start();
       <?php if ($p['tagline']): ?><p class="adm-sub"><?= htmlspecialchars($p['tagline']) ?></p><?php endif; ?>
       <?php if ($p['code'] === SD_ELITE_PLAN_CODE): /* 0038 */ ?>
       <p class="plan-phase-note"><?= $p['is_active']
-          ? 'Offered: paid distribution is launched, so Elite and the paid listing settings show on the how-it-works and Plan pages.'
-          : 'Not offered yet. Ticking “Offered” launches paid distribution: Elite and the paid listing settings appear on the how-it-works and Plan pages.' ?>
+          ? 'Offered: paid distribution is launched, so Elite and the paid listing settings show on the Plan pages.'
+          : 'Not offered yet. Ticking “Offered” launches paid distribution: Elite and the paid listing settings appear on the Plan pages.' ?>
         <?= $npReady ? ' Under the new pricing this broker plan is retired; “Elite” then means the dealer plan.' : '' ?></p>
       <?php endif; ?>
       <?php if (!$npLive && $npRole($p) === 'new'): /* 0051 */ ?>
@@ -387,7 +387,7 @@ ob_start();
       <li>Brokers paying for Pro or Elite by card are cancelled (no more charges) and every broker goes onto their tier, Bronze, Silver or Gold, as worked out last night. Each broker with a desk is told.</li>
       <li>Bronze, Silver, Gold and Elite are offered; broker Free, Pro and Elite and business Enterprise are not. Bronze becomes the default for new brokers.</li>
       <li>Enterprise businesses move to Elite at the same R4 500. Invoiced ones get no more invoices: their plan runs to the date already paid, and their Plan page offers the monthly auto-debit in its last <?= SD_GOLIVE_AUTODEBIT_DAYS ?> days.</li>
-      <li>The how-it-works pages, the Plan pages, paid listings, listing credit, exec seats and the tier pages switch to the new pricing; business networks and VIP perks switch off.</li>
+      <li>The Plan pages, paid listings, listing credit, exec seats and the tier pages switch to the new pricing; business networks and VIP perks switch off.</li>
     </ul>
     <?php foreach ($npBlock as $b): ?>
     <div class="adm-viewnote np-golive-note"><i class="fa-solid fa-lock" aria-hidden="true"></i><div><?= htmlspecialchars($b) ?></div></div>

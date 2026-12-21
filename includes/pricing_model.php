@@ -56,8 +56,8 @@ const SD_RETIRED_AT_GO_LIVE_PLANS = ['broker_free', 'broker_pro', 'broker_elite'
  *
  * Followers are no longer a route (Sfiso, 9 Dec 2026): tiers follow unique desk visitors and confirmed leads only,
  * and verified followers are extra information for dealerships and sales execs. The followers numbers stay in
- * SD_TIER_THRESHOLD_DEFAULTS (and platform_config) only because the Brokers how-it-works page still reads them;
- * nothing promotes on them and Admin → Plans no longer shows them.
+ * SD_TIER_THRESHOLD_DEFAULTS (and platform_config) only because the Brokers how-it-works page read them (that page
+ * was replaced by the Brokers homepage on 21 Dec 2026, which shows no thresholds); nothing promotes on them and Admin → Plans no longer shows them.
  */
 const SD_TIER_ROUTES = [
     'visitors'  => 'Unique desk visitors, last 90 days',

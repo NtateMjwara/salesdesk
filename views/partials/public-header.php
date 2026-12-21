@@ -3,8 +3,10 @@
  * SalesDesk — Public header (Dec 2026)
  * views/partials/public-header.php
  *
- * The one header of the public site: skip link, nav bar (Buy a car · Finance & tools · For brokers & dealers,
- * search, saved cars, Sign in, account menu), the phone search sheet and the phone menu.
+ * The one header of the public site: skip link, the audience strip (Buyers · Brokers · Dealerships, Sfiso
+ * 21 Dec 2026, docs/decisions/audience-homepages.md), nav bar (Buy a car · Finance & tools, search, saved cars,
+ * Sign in, account menu), the phone search sheet and the phone menu (which carries the audience strip on phones).
+ * Menu items have no icons (Sfiso, 21 Dec 2026).
  * Used by views/layout-public.php and views/layout-auth.php. Needs views/partials/public-nav-state.php first.
  * Styles: assets/css/public-shell.css · Behaviour: assets/js/public-nav.js.
  */
@@ -16,6 +18,13 @@ require_once __DIR__ . '/../../includes/vehicle_taxonomy.php';   // body type la
      PUBLIC NAV   (styles: public-shell.css §2–7 · behaviour: public-nav.js)
      ══════════════════════════════════════════════════════ -->
 <header class="pub-nav" id="pubNav">
+  <nav class="pub-aud" aria-label="Who SalesDesk is for">
+    <div class="pub-aud__inner sd-container">
+      <?php foreach ($navAudiences as [$audKey, $audHref, $audLabel]): ?>
+      <a href="<?= $audHref ?>" class="pub-aud__link"<?= $audKey === $navAudience ? ' aria-current="page"' : '' ?>><?= htmlspecialchars($audLabel) ?></a>
+      <?php endforeach; ?>
+    </div>
+  </nav>
   <div class="pub-nav__inner sd-container">
 
     <!-- Brand -->
@@ -37,37 +46,31 @@ require_once __DIR__ . '/../../includes/vehicle_taxonomy.php';   // body type la
         <div class="pub-mega-panel pub-mega-panel--single" id="navBuyPanel">
           <div class="pub-mega-col">
             <a href="/cars-for-sale/?condition=new" class="pub-mega-item">
-              <span class="pub-mega-icon"><i class="fa-solid fa-star"></i></span>
               <span class="pub-mega-item-text">New cars
                 <span class="pub-mega-item-sub">Factory-fresh, full warranty</span>
               </span>
             </a>
             <a href="/cars-for-sale/?condition=used" class="pub-mega-item">
-              <span class="pub-mega-icon"><i class="fa-solid fa-car"></i></span>
               <span class="pub-mega-item-text">Used cars
                 <span class="pub-mega-item-sub">From verified dealerships</span>
               </span>
             </a>
             <a href="/cars-for-sale/?condition=demo" class="pub-mega-item">
-              <span class="pub-mega-icon"><i class="fa-solid fa-car-side"></i></span>
               <span class="pub-mega-item-text">Demo cars
                 <span class="pub-mega-item-sub">Low mileage, big savings</span>
               </span>
             </a>
             <a href="/cars-for-sale/?fuel_type[]=Electric" class="pub-mega-item">
-              <span class="pub-mega-icon"><i class="fa-solid fa-bolt"></i></span>
               <span class="pub-mega-item-text">Electric vehicles
                 <span class="pub-mega-item-sub">EVs &amp; plug-in hybrids</span>
               </span>
             </a>
             <a href="/dealerships/" class="pub-mega-item">
-              <span class="pub-mega-icon"><i class="fa-solid fa-building"></i></span>
               <span class="pub-mega-item-text">Find a dealership
                 <span class="pub-mega-item-sub">Search by town, group or brand</span>
               </span>
             </a>
             <a href="/desks/" class="pub-mega-item">
-              <span class="pub-mega-icon"><i class="fa-solid fa-store"></i></span>
               <span class="pub-mega-item-text">Find a SalesDesk
                 <span class="pub-mega-item-sub">Buy through a broker near you</span>
               </span>
@@ -90,39 +93,15 @@ require_once __DIR__ . '/../../includes/vehicle_taxonomy.php';   // body type la
         <div class="pub-mega-panel pub-mega-panel--single" id="navToolsPanel">
           <div class="pub-mega-col">
             <a href="/tools/finance-calculator/" class="pub-mega-item">
-              <span class="pub-mega-icon"><i class="fa-solid fa-calculator"></i></span>
               <span class="pub-mega-item-text">Finance calculator
                 <span class="pub-mega-item-sub">Estimate monthly repayments</span>
               </span>
             </a>
             <a href="/tools/compare/" class="pub-mega-item">
-              <span class="pub-mega-icon"><i class="fa-solid fa-scale-balanced"></i></span>
               <span class="pub-mega-item-text">Compare cars
                 <span class="pub-mega-item-sub">Up to 3 cars side by side</span>
               </span>
             </a>
-          </div>
-        </div>
-      </div>
-
-      <!-- ── The one way into the professional pages ──── -->
-      <div class="pub-nav__browse pub-nav__browse--pro">
-        <button class="pub-nav__trigger pub-nav__trigger--quiet" id="navProBtn" type="button"
-                aria-haspopup="true" aria-expanded="false" aria-controls="navProPanel">
-          For brokers &amp; dealers
-          <span class="pub-chevron" aria-hidden="true"><i class="fa-solid fa-chevron-down"></i></span>
-        </button>
-
-        <div class="pub-mega-panel pub-mega-panel--single" id="navProPanel">
-          <div class="pub-mega-col">
-            <?php foreach ($proLinks as [$href, $icon, $label, $sub]): ?>
-            <a href="<?= $href ?>" class="pub-mega-item">
-              <span class="pub-mega-icon"><i class="<?= $icon ?>"></i></span>
-              <span class="pub-mega-item-text"><?= htmlspecialchars($label) ?>
-                <span class="pub-mega-item-sub"><?= htmlspecialchars($sub) ?></span>
-              </span>
-            </a>
-            <?php endforeach; ?>
           </div>
         </div>
       </div>
@@ -260,6 +239,12 @@ require_once __DIR__ . '/../../includes/vehicle_taxonomy.php';   // body type la
     </div>
 
     <div class="pub-mobile-nav__body">
+      <nav class="pub-mobile-aud" aria-label="Who SalesDesk is for">
+        <?php foreach ($navAudiences as [$audKey, $audHref, $audLabel]): ?>
+        <a href="<?= $audHref ?>" class="pub-mobile-aud__link"<?= $audKey === $navAudience ? ' aria-current="page"' : '' ?>><?= htmlspecialchars($audLabel) ?></a>
+        <?php endforeach; ?>
+      </nav>
+
       <a href="/cars-for-sale/" class="pub-mobile-nav__primary">
         Browse all cars <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
       </a>
@@ -267,22 +252,22 @@ require_once __DIR__ . '/../../includes/vehicle_taxonomy.php';   // body type la
       <details class="pub-mobile-nav__group" open>
         <summary>Buy a car</summary>
         <div class="pub-mobile-nav__links">
-          <a href="/cars-for-sale/?condition=new"        class="pub-mobile-nav__item"><i class="fa-solid fa-star"></i> New cars</a>
-          <a href="/cars-for-sale/?condition=used"       class="pub-mobile-nav__item"><i class="fa-solid fa-car"></i> Used cars</a>
-          <a href="/cars-for-sale/?condition=demo"       class="pub-mobile-nav__item"><i class="fa-solid fa-car-side"></i> Demo cars</a>
-          <a href="/cars-for-sale/?body_type[]=Bakkie"   class="pub-mobile-nav__item"><i class="fa-solid fa-truck-pickup"></i> <?= htmlspecialchars(SD_TAX_BODY_TYPES['Bakkie'][1]) ?></a>
-          <a href="/cars-for-sale/?body_type[]=SUV"      class="pub-mobile-nav__item"><i class="fa-solid fa-truck-monster"></i> <?= htmlspecialchars(SD_TAX_BODY_TYPES['SUV'][1]) ?></a>
-          <a href="/cars-for-sale/?fuel_type[]=Electric" class="pub-mobile-nav__item"><i class="fa-solid fa-bolt"></i> Electric vehicles</a>
-          <a href="/dealerships/"                        class="pub-mobile-nav__item"><i class="fa-solid fa-building"></i> Find a dealership</a>
-          <a href="/desks/"                              class="pub-mobile-nav__item"><i class="fa-solid fa-store"></i> Find a SalesDesk</a>
+          <a href="/cars-for-sale/?condition=new"        class="pub-mobile-nav__item">New cars</a>
+          <a href="/cars-for-sale/?condition=used"       class="pub-mobile-nav__item">Used cars</a>
+          <a href="/cars-for-sale/?condition=demo"       class="pub-mobile-nav__item">Demo cars</a>
+          <a href="/cars-for-sale/?body_type[]=Bakkie"   class="pub-mobile-nav__item"><?= htmlspecialchars(SD_TAX_BODY_TYPES['Bakkie'][1]) ?></a>
+          <a href="/cars-for-sale/?body_type[]=SUV"      class="pub-mobile-nav__item"><?= htmlspecialchars(SD_TAX_BODY_TYPES['SUV'][1]) ?></a>
+          <a href="/cars-for-sale/?fuel_type[]=Electric" class="pub-mobile-nav__item">Electric vehicles</a>
+          <a href="/dealerships/"                        class="pub-mobile-nav__item">Find a dealership</a>
+          <a href="/desks/"                              class="pub-mobile-nav__item">Find a SalesDesk</a>
         </div>
       </details>
 
       <details class="pub-mobile-nav__group">
         <summary>Finance &amp; tools</summary>
         <div class="pub-mobile-nav__links">
-          <a href="/tools/finance-calculator/" class="pub-mobile-nav__item"><i class="fa-solid fa-calculator"></i> Finance calculator</a>
-          <a href="/tools/compare/"            class="pub-mobile-nav__item"><i class="fa-solid fa-scale-balanced"></i> Compare cars</a>
+          <a href="/tools/finance-calculator/" class="pub-mobile-nav__item">Finance calculator</a>
+          <a href="/tools/compare/"            class="pub-mobile-nav__item">Compare cars</a>
         </div>
       </details>
 
@@ -290,24 +275,16 @@ require_once __DIR__ . '/../../includes/vehicle_taxonomy.php';   // body type la
         <summary>My activity</summary>
         <div class="pub-mobile-nav__links">
           <?php if ($navLoggedIn): ?>
-          <a href="<?= htmlspecialchars($navDashLink) ?>" class="pub-mobile-nav__item"><i class="fa-solid fa-gauge"></i> My dashboard</a>
+          <a href="<?= htmlspecialchars($navDashLink) ?>" class="pub-mobile-nav__item">My dashboard</a>
           <?php endif; ?>
-          <a href="/account/wishlist/"        class="pub-mobile-nav__item"><i class="fa-regular fa-heart"></i> Saved cars <span data-wishlist-inline><?= $navWishlistCount ? '(' . $navWishlistCount . ')' : '' ?></span></a>
-          <a href="/account/recently-viewed/" class="pub-mobile-nav__item"><i class="fa-solid fa-clock-rotate-left"></i> Recently viewed</a>
+          <a href="/account/wishlist/"        class="pub-mobile-nav__item">Saved cars <span data-wishlist-inline><?= $navWishlistCount ? '(' . $navWishlistCount . ')' : '' ?></span></a>
+          <a href="/account/recently-viewed/" class="pub-mobile-nav__item">Recently viewed</a>
           <?php if ($navLoggedIn): ?>
-          <a href="/auth/logout" class="pub-mobile-nav__item pub-mobile-nav__item--danger"><i class="fa-solid fa-arrow-right-from-bracket"></i> Sign out</a>
+          <a href="/auth/logout" class="pub-mobile-nav__item pub-mobile-nav__item--danger">Sign out</a>
           <?php endif; ?>
         </div>
       </details>
 
-      <details class="pub-mobile-nav__group pub-mobile-nav__group--pro">
-        <summary>For brokers &amp; dealers</summary>
-        <div class="pub-mobile-nav__links">
-          <?php foreach ($proLinks as [$href, $icon, $label]): ?>
-          <a href="<?= $href ?>" class="pub-mobile-nav__item"><i class="<?= $icon ?>"></i> <?= htmlspecialchars($label) ?></a>
-          <?php endforeach; ?>
-        </div>
-      </details>
     </div>
 
     <div class="pub-mobile-nav__foot<?= $navLoggedIn ? ' pub-mobile-nav__foot--single' : '' ?>">

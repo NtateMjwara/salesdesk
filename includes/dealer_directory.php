@@ -42,6 +42,7 @@ const SD_DIR_GROUPS = [
     'supergroup' => ['Super Group', 'super-group'],
     'smg'        => ['SMG', 'smg'],
     'eastvaal'   => ['Eastvaal', 'eastvaal'],
+    'rola'       => ['Rola', 'rola'],
 ];
 const SD_DIR_INDEPENDENT = 'independent';
 const SD_DIR_PER_PAGE    = 24;

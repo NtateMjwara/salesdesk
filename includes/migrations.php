@@ -74,6 +74,7 @@ const SD_MIGRATIONS = [
     '0066_communications_messages.sql' => 'Communications part 3: two-way messages between brokers, dealer principals, sales execs and the SalesDesk team',
     '0067_client_locks.sql' => 'Client locks: a buyer who confirmed an enquiry through a broker stays that broker’s client for 6 months',
     '0068_contact_messages.sql' => 'Contact page: messages sent from the /contact form, answered in Communications → Contact form and deleted after 12 months',
+    '0069_rola_stock.sql'                   => 'Rola import: the nightly copy of Rola Motors\' new, used and demo cars, by dealership',
 ];
 
 /**

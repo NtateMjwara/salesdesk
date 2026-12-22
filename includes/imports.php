@@ -166,6 +166,16 @@ const SD_IMPORTERS = [
         'source'       => 'Your dealership’s stock on eastvaal.co.za (Eastvaal Motor Group)',
         'source_label' => 'the Eastvaal Motor Group website',
     ],
+    'rola' => [
+        'label'        => 'Rola',
+        'short'        => 'Bring in your dealership’s new, used and demo cars from rola.co.za. Kept up to date every night.',
+        'icon'         => 'fa-solid fa-car-side',
+        'page'         => '/app/dealer/import-rola',
+        'exec_page'    => '/app/exec/import-rola',
+        'scope'        => 'brand',
+        'source'       => 'Your dealership’s stock on rola.co.za (Rola Motors)',
+        'source_label' => 'the Rola Motors website',
+    ],
 ];
 
 /** Does dealer_importers exist (0029)? */

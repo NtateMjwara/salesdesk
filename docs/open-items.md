@@ -212,6 +212,13 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
       dealerships: type both commissions and Add (offline by default). The server must reach `www.eastvaal.co.za`, and
       buyers' browsers load the photos from `cdn.cmscloud.co.za`.
 - [ ] **Eastvaal: ask for a stock feed** once they're a customer. See `decisions/brand-importers.md`.
+- [ ] **Rola import go-live (0069, 22 Dec 2026):** upload the files, run **0069** in Admin → Database updates, add the
+      `rola-nightly.php` cron line from Admin → Scheduled jobs (daily 04:40). Run now on "Rola stock" (or the first
+      night) reads the stock list at once and the ~1 060 car pages in about 40 minutes (until a car's page is read it
+      shows one photo, without VIN). Then Admin → Dealerships → Rola dealerships: type both commissions and Add (offline by
+      default). The server must reach `www.rola.co.za`; buyers' browsers load the photos from `d2kns8mn2a7yzy.cloudfront.net`
+      (already used by Super Group).
+- [ ] **Rola: watch the photos** in the first weeks, and ask for a stock feed once they're a customer.
 - [ ] **Super Group: watch the photos** in the first weeks (signed links renewed as they expire; see
       `decisions/brand-importers.md`), and ask for a stock feed once they're a customer.
 - [ ] **Hatfield: run the Hatfield refresh once** after uploading the colour fix (`NormalizesVehicleFields.php`): ~65 cars

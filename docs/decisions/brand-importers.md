@@ -1,4 +1,4 @@
-# Brand importers (Motus Select, Westvaal, Hatfield, CFAO, NTT, CMH, NMI, Alpine, BB, Super Group, SMG, Eastvaal)
+# Brand importers (Motus Select, Westvaal, Hatfield, CFAO, NTT, CMH, NMI, Alpine, BB, Super Group, SMG, Eastvaal, Rola)
 
 Decided with Sfiso, 29 Nov 2026. Code: `includes/imports.php` (the list and the switches), one importer class each in
 `includes/importers/`, one page each in `app/dealer/import-<key>.php` and `app/exec/import-<key>.php`.
@@ -738,3 +738,46 @@ with a "Live straight away" choice, cars with no photos not listed.
 
 - Ask Eastvaal for a stock feed once they're a customer.
 - The 26 cars with no dealership on Eastvaal's site: only if Eastvaal fixes them on their side.
+
+## Rola Motors (0069, 22 Dec 2026)
+
+Sfiso: "Let's move on to integrate the next dealer group Rola Motors" (website: rola.co.za). **A copy of the Super Group
+importer**: Rola's site runs on the same platform (not BB).
+
+How the site works (checked 22 Dec 2026): the same platform as Super Group's (Hugo, CloudFront photos, the same
+robots.txt allowing everything but `/api/`, `/search/` and filtered or paged lists). One page, **/cars-for-sale/**, lists
+every car (the same embedded list as Super Group's /showroom/, with quoted field names): **1 063 cars at 29 dealerships,
+all in the Western Cape** (Toyota, VW, Ford, Mercedes-Benz, GWM Haval, BYD, Mahindra, Volvo, Stellantis, Mazda, Jetour,
+Mitsubishi, Honda, Omoda & Jaecoo; Somerset West, Stellenbosch, Hermanus, Malmesbury, Vredenburg, Bredasdorp, Caledon,
+Robertson, Riversdale): 446 new, 440 used and 177 "CPO" (53 with "DEM" in the stock number), each with its price, specs,
+description, first photo and dealership name and street address. Each car's page adds its VIN and all its photos; no
+M&M code. Photos are the same signed CloudFront links as Super Group's. Rola's stockId is rounded on its site
+("1.533499e+06"), so cars are keyed by the end of their address ("668-41d0064402").
+
+**Decided with Sfiso (22 Dec 2026):** build it now (ask Rola for a feed once they're a customer); new, used and demo;
+renew the photo links (as for Super Group); same as Super Group: one SalesDesk dealership per Rola dealership, each with
+its own business account and street address, two commissions typed in per dealership (new; used and demo), offline by
+default with a "Live straight away" choice, cars with no photos not listed. "CPO" with "DEM" in the stock number is
+demo, other "CPO" used (Super Group's rule).
+
+**How it's built (0069):** `includes/rola.php`, `RolaImporter`, `includes/rola_dealerships.php`,
+`app/admin/rola-dealerships.php`, the Import pages `/app/dealer/import-rola` and `/app/exec/import-rola`, and
+`cron/rola-nightly.php` (job `rola_nightly`, daily 04:40): copies of Super Group's, with the stock list at
+`/cars-for-sale/`, quoted field names, the address key, the list's description kept (a page's description only
+replaces it when it has one), the province always Western Cape, and Rola's own address split: Rola writes
+addresses freely ("Somerset Crossing, 20 Pacific Close", "Somerset Mall, Activity, Spline Road, Somerset West"), so the town
+is the known Rola town among the parts (else the one in the dealership's name) and the rest stays together as the street
+line. Car pages at ~2 s each: the first full read of
+~1 060 pages takes about 40 minutes (up to two nights); cars at dealerships on SalesDesk are read first, and adding
+dealerships reads their pages first. Tables `rola_dealers`, `rola_stock`, `rola_crawls`, `rola_dealer_branches`;
+`cars.source_external_id = '<address key>:<dealership id>'`. Rola is in the dealerships directory's groups
+(`SD_DIR_GROUPS`, `includes/dealer_directory.php`).
+
+Tested locally (22 Dec 2026): the full read took about 40 minutes (1 063 pages, no failures; every car has a VIN and a
+description, ~23 photos on average); 5 cars have no gallery on Rola's site (only "coming soon") and are listed with the
+stock list's one photo, as on Rola's own site.
+
+**Open:**
+
+- Ask Rola for a stock feed once they're a customer.
+- Watch the photos in the first weeks, as for Super Group (signed links renewed as they expire).

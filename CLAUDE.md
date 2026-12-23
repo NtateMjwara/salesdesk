@@ -306,8 +306,8 @@ buyer account can sell up to 2 of its own cars, free, no commission (`/account/s
 selling account" offers Private seller / Broker / Sales executive / Dealership. A private car is a `cars` row with
 `source_platform = 'private'` on a hidden `dealers` row (`private_account_id`); **never on desks, in the Marketplace, the
 dealerships directory or Admin → Dealerships** (use `sdNotPrivateCarSql()` / `sdNotPrivateDealerSql()` in any new list of
-cars brokers can add or of dealerships). Mobile confirmed by SMS (`includes/sms.php`, BulkSMS token in
-`includes/sms.config.php`, server only); every car checked in Admin → Private cars (superadmins); registration number
+cars brokers can add or of dealerships). No SMS: the seller's email is confirmed by the sign-in code, and their
+mobile number (asked once, unchecked) is for SalesDesk only; every car checked in Admin → Private cars (superadmins); registration number
 never shown; enquiries (`/api/private/enquire`, never a lead) go to the seller by email and My SalesDesk, the seller's
 number never shown; Sold by filter (`seller=private|dealer`) on the cars page; deposit warning on the car page.
 **Dealerships directory** (19 Dec 2026, `docs/decisions/dealerships-directory.md`, `includes/dealer_directory.php`, no

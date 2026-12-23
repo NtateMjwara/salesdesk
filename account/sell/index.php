@@ -3,8 +3,8 @@
  * SalesDesk — List your car, for private sellers (0071, docs/decisions/private-sellers.md).
  * URL: /account/sell/   (?edit={listing id} to change a car; ?sent={listing id} after sending)
  *
- *   1. Mobile check (once per seller): first name if missing, mobile number, then the SMS code. Without an SMS
- *      provider (includes/sms.config.php) the number is saved as not confirmed and admin checks it.
+ *   1. Your details (once per seller): first name if missing, and a mobile number for SalesDesk only (no SMS: the
+ *      seller's email is already confirmed by the code they signed in with).
  *   2. The form, in 4 steps (assets/js/sell.js shows one at a time; without JS all four show):
  *        The car (registration number, never shown; make, model, year, variant, mileage, gearbox, price, province,
  *        town) · Photos (at least 4, up to 12, made smaller in the browser before upload) · About the car
@@ -60,29 +60,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($name !== '') {
                 Database::getInstance()->prepare("UPDATE buyer_accounts SET first_name = ? WHERE id = ?")->execute([$name, $myId]);
             }
-            [$ok, $msg, $how] = sdPrivatePhoneStart($me, (string) ($_POST['phone'] ?? ''));
-            if ($ok && $how === 'sent') {
-                $_SESSION['sd_sell_sms'] = 1;
-                $_SESSION['flash_ok'] = $msg;
-            } elseif ($ok) {
+            [$ok, $msg] = sdPrivatePhoneSave($me, (string) ($_POST['phone'] ?? ''));
+            if ($ok) {
                 $_SESSION['flash_ok'] = 'You’re ready to sell. You can list up to ' . SD_PRIVATE_MAX_CARS . ' cars.';
             } else {
                 $_SESSION['flash_error'] = $msg;
             }
-            redirect($self);
-        }
-        if ($do === 'sms') {
-            [$ok, $msg] = sdPrivatePhoneVerify($me, (string) ($_POST['code'] ?? ''));
-            if ($ok) {
-                unset($_SESSION['sd_sell_sms']);
-                $_SESSION['flash_ok'] = 'Your mobile is confirmed. You can list up to ' . SD_PRIVATE_MAX_CARS . ' cars.';
-            } else {
-                $_SESSION['flash_error'] = $msg;
-            }
-            redirect($self);
-        }
-        if ($do === 'sms_change') {
-            unset($_SESSION['sd_sell_sms']);
             redirect($self);
         }
         if ($do === 'save') {
@@ -120,10 +103,9 @@ if ($editId && (!$editing || !in_array($editing['listing_status'], ['pending', '
 }
 $needName  = trim((string) ($me['first_name'] ?? '')) === '';
 $needPhone = sdPrivatePhoneNeeded($me) || $needName;
-$smsStep   = $needPhone && !empty($_SESSION['sd_sell_sms']) && !$needName;
 $openCount = sdPrivateOpenCount($myId);
 $atLimit   = !$editing && !$sent && $openCount >= SD_PRIVATE_MAX_CARS;
-$screen    = $sent ? 'sent' : ($needPhone ? ($smsStep ? 'sms' : 'mobile') : ($atLimit ? 'limit' : 'form'));
+$screen    = $sent ? 'sent' : ($needPhone ? 'mobile' : ($atLimit ? 'limit' : 'form'));
 
 $v    = $posted ?? sdPrivateFormValues($editing);
 $opts = sdCarFieldOptions();
@@ -159,13 +141,12 @@ ob_start();
     <a class="pub-btn pub-btn-accent pub-btn-lg" href="/account/?tab=cars">Go to My cars</a>
   </div>
 
-<?php elseif ($screen === 'mobile' || $screen === 'sms'): ?>
+<?php elseif ($screen === 'mobile'): ?>
   <div class="sl-card sl-narrow">
-    <h1 class="sl-title">Confirm your mobile number</h1>
+    <h1 class="sl-title">Your mobile number</h1>
     <?php if ($flashOk): ?><div class="pub-alert pub-alert--success sl-flash" role="status"><span><?= $e($flashOk) ?></span></div><?php endif; ?>
     <?php if ($flashError): ?><div class="pub-alert pub-alert--error sl-flash" role="alert"><span><?= $e($flashError) ?></span></div><?php endif; ?>
-    <?php if ($screen === 'mobile'): ?>
-    <p class="sl-lead">Once only. Buyers never see it: we use it to keep fake sellers out.</p>
+    <p class="sl-lead">Once only. Buyers never see it: SalesDesk uses it if we need to ask you about your car.</p>
     <form method="post" action="<?= $e($self) ?>" class="sl-form">
       <?= csrf_hidden_field() ?><input type="hidden" name="do" value="phone">
       <?php if ($needName): ?>
@@ -179,24 +160,9 @@ ob_start();
         <label class="pub-form-label" for="slPhone">Mobile number</label>
         <input class="pub-form-input" type="tel" id="slPhone" name="phone" value="<?= $e($me['phone'] ?? '') ?>" autocomplete="tel" inputmode="tel" placeholder="e.g. 082 555 1234" required>
       </div>
-      <button class="pub-btn pub-btn-accent pub-btn-lg pub-btn-full" type="submit"><?= sdSmsReady() ? 'SMS me a code' : 'Continue' ?></button>
+      <button class="pub-btn pub-btn-accent pub-btn-lg pub-btn-full" type="submit">Continue</button>
     </form>
     <p class="sl-hint">Your car is checked by SalesDesk before it shows. Your email and mobile number are never on your car’s page.</p>
-    <?php else: ?>
-    <p class="sl-lead">Type the 6-digit code we sent by SMS. It works for <?= SD_PRIVATE_PHONE_MINUTES ?> minutes.</p>
-    <form method="post" action="<?= $e($self) ?>" class="sl-form">
-      <?= csrf_hidden_field() ?><input type="hidden" name="do" value="sms">
-      <div class="pub-field">
-        <label class="pub-form-label" for="slCode">6-digit code</label>
-        <input class="pub-form-input sl-code" type="text" id="slCode" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required autofocus>
-      </div>
-      <button class="pub-btn pub-btn-accent pub-btn-lg pub-btn-full" type="submit">Confirm my mobile</button>
-    </form>
-    <form method="post" action="<?= $e($self) ?>" class="sl-form-inline">
-      <?= csrf_hidden_field() ?><input type="hidden" name="do" value="sms_change">
-      <button class="bx-link" type="submit">Change the number, or send the code again</button>
-    </form>
-    <?php endif; ?>
   </div>
 
 <?php elseif ($screen === 'limit'): ?>

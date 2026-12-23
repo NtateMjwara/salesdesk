@@ -330,7 +330,7 @@ ob_start();
     </div>
     <?php if (!empty($me['phone'])): ?>
     <div class="msd-card msd-card--soft">
-      Your mobile number (<?= $e(sdPrivateMaskPhone((string) $me['phone'])) ?>) is <?= !empty($me['phone_verified_at']) ? 'confirmed' : 'saved' ?>. Buyers never see it.
+      Your mobile number (<?= $e(sdPrivateMaskPhone((string) $me['phone'])) ?>) is for SalesDesk only. Buyers never see it.
     </div>
     <?php endif; ?>
     <?php elseif ($broker):

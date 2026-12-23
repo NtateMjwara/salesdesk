@@ -5,7 +5,7 @@
  *
  * Every private seller's car is checked here before buyers see it. Approve puts it live; Turn down (or Take down,
  * for a live car) needs a reason, which the seller is emailed. What to look at is listed for each car: the same
- * registration number listed before, whether the mobile is confirmed by SMS, words common in scams, a price far
+ * registration number listed before, a dealership car like it, the seller's other cars, words common in scams, a price far
  * below similar cars. Laid out like the Leads page (list, then the open car).
  */
 
@@ -58,10 +58,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $ready) {
         } else {
             $back = $url(['id' => null]);
         }
-    } elseif ($do === 'test_sms') {
-        [$ok, $err] = sdSmsSend((string) ($_POST['phone'] ?? ''), 'SalesDesk test SMS: your SMS settings work.');
-        $res = [$ok, $ok ? 'Test SMS sent.' : 'The test SMS wasn’t sent: ' . $err];
-        $back = $url();
     }
     $_SESSION[$res[0] ? 'flash_ok' : 'flash_error'] = $res[1];
     redirect($back);
@@ -127,19 +123,6 @@ ob_start();
     </div>
     <?php endif; ?>
 
-    <details class="pc-sms">
-      <summary>SMS settings</summary>
-      <p class="ui-field__help"><?= sdSmsReady()
-          ? 'An SMS provider is set up (includes/sms.config.php): sellers confirm their mobile number by SMS.'
-          : 'No SMS provider is set up yet (includes/sms.config.php). Sellers’ mobile numbers are saved as not confirmed: check them before approving.' ?></p>
-      <?php if (sdSmsReady()): ?>
-      <form method="post" action="<?= $e($url()) ?>" class="pc-sms__form">
-        <?= csrf_hidden_field() ?><input type="hidden" name="do" value="test_sms">
-        <?= sdUiField('Send a test SMS to', '<input class="ui-input" type="tel" id="pcTestSms" name="phone" required placeholder="082 555 1234">', 'pcTestSms') ?>
-        <?= sdUiButton('Send test SMS', null, 'secondary', 'fa-solid fa-paper-plane', ['type' => 'submit']) ?>
-      </form>
-      <?php endif; ?>
-    </details>
     <?php endif; ?>
   </section>
 
@@ -148,7 +131,7 @@ ob_start();
     $photos = json_decode((string) $open['image_urls'], true) ?: [];
     $acc    = null;
     if (!empty($open['account_id'])) {
-        $st = Database::getInstance()->prepare("SELECT first_name, email, phone, phone_verified_at, seller_since FROM buyer_accounts WHERE id = ?");
+        $st = Database::getInstance()->prepare("SELECT first_name, email, phone, seller_since FROM buyer_accounts WHERE id = ?");
         $st->execute([(int) $open['account_id']]);
         $acc = $st->fetch() ?: null;
     }
@@ -192,7 +175,7 @@ ob_start();
 
         <dl class="cl-facts">
           <div><dt>Seller</dt><dd><?= $acc ? $e(trim(($acc['first_name'] ?? '') . ' · ' . $acc['email'], ' ·')) . ($acc['seller_since'] ? ' · selling since ' . $e($date($acc['seller_since'], 'j M Y')) : '') : 'Account deleted' ?></dd></div>
-          <div><dt>Mobile</dt><dd><?= $acc && $acc['phone'] ? $e($acc['phone']) . ' · ' . ($acc['phone_verified_at'] ? 'confirmed by SMS' : '<strong>not confirmed</strong>') : '—' ?></dd></div>
+          <div><dt>Mobile</dt><dd><?= $acc && $acc['phone'] ? '<a href="tel:' . $e(preg_replace('/\D/', '', (string) $acc['phone'])) . '">' . $e($acc['phone']) . '</a>' : '—' ?></dd></div>
           <div><dt>Registration number</dt><dd><?= $e($open['reg_number'] ?: '— (cleared)') ?></dd></div>
           <div><dt>Finance</dt><dd><?= $open['finance_status'] === 'financed' ? 'Still being paid off' : 'Paid off' ?></dd></div>
           <div><dt>Service history</dt><dd><?= $e(sdCarFieldOptions()['service_history'][$open['service_history']] ?? '—') ?></dd></div>

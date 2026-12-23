@@ -18,5 +18,3 @@ app/dealer/fetch-test-results.txt
 # CSS bundles: build output of sdCssBundle() (includes/assets.php), written on the server on first use
 /assets/css/_bundle-*
 
-# SMS provider (private sellers, 0071)
-includes/sms.config.php

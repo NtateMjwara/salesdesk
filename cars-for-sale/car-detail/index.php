@@ -1026,9 +1026,7 @@ ob_start();
               </span>
             </div>
             <ul class="cd-private-checks">
-              <?php if (!empty($privSeller['phone_verified_at'])): ?>
-              <li><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Mobile number confirmed</li>
-              <?php endif; ?>
+              <li><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Email address confirmed</li>
               <li><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Car checked by SalesDesk</li>
             </ul>
             <p class="cd-seller__sub">Enquiries go through SalesDesk. The seller sees your name, number and email, and contacts you.</p>

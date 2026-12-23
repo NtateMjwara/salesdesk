@@ -11,8 +11,4 @@
 .pc-flag--warn { background: var(--red-bg); color: var(--red-text); }
 .pc-desc { margin: 0 0 8px; font-size: 14px; line-height: 1.55; color: var(--text); white-space: normal; }
 .pc-approve { margin-bottom: 16px; }
-.pc-sms { margin-top: 20px; font-size: 14px; }
-.pc-sms summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--text2); font-weight: 600; }
-.pc-sms__form { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; max-width: 360px; }
-.pc-sms__form .ui-field { width: 100%; }
 @media (max-width: 560px) { .pc-photos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

@@ -2,8 +2,8 @@
 /**
  * SalesDesk — private sellers, phase 1 (0071, Sfiso 23 Dec 2026, docs/decisions/private-sellers.md).
  *
- * A private seller is a buyer account (0070) that also sells. Before their first car they confirm their mobile number
- * once by SMS (includes/sms.php; without an SMS provider the number is saved as not confirmed and admin checks it).
+ * A private seller is a buyer account (0070) that also sells. Their email address is confirmed by the code they sign
+ * in with; before their first car they give a mobile number (no SMS check), which buyers never see.
  * They can have SD_PRIVATE_MAX_CARS cars at a time (being checked, live or turned down). No fee.
  *
  * Every car is checked by SalesDesk (Admin → Private cars) before buyers see it. Editing a car sends it back for
@@ -25,14 +25,10 @@ require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/functions.php';
 require_once __DIR__ . '/buyer_accounts.php';
 require_once __DIR__ . '/buyer_mail.php';
-require_once __DIR__ . '/sms.php';
 
 const SD_PRIVATE_MAX_CARS       = 2;    // cars a seller can have at a time (being checked, live or turned down)
 const SD_PRIVATE_PHOTOS_MIN     = 4;    // front, back, inside, dashboard
 const SD_PRIVATE_PHOTOS_MAX     = 12;
-const SD_PRIVATE_PHONE_MINUTES  = 10;   // an SMS code works this long
-const SD_PRIVATE_PHONE_TRIES    = 5;
-const SD_PRIVATE_PHONE_SENDS    = 3;    // SMS codes an account can be sent an hour
 const SD_PRIVATE_ENQ_PER_HOUR   = 10;   // enquiries from one IP address an hour
 const SD_PRIVATE_DECLINE_MAX    = 500;
 
@@ -43,8 +39,8 @@ function sdPrivateReady(): bool
     if ($ready === null) {
         try {
             $ready = sdBuyerAccountsReady()
-                && sdSchemaHasTables('private_listings', 'private_enquiries', 'buyer_phone_codes')
-                && sdSchemaHas('dealers', 'private_account_id') && sdSchemaHas('buyer_accounts', 'phone_verified_at');
+                && sdSchemaHasTables('private_listings', 'private_enquiries')
+                && sdSchemaHas('dealers', 'private_account_id') && sdSchemaHas('buyer_accounts', 'seller_since');
         } catch (Throwable) {
             $ready = false;
         }
@@ -77,76 +73,42 @@ function sdPrivateRegKey(string $reg): string
 }
 
 // ── The seller's mobile number ───────────────────────────────
+// No SMS (Sfiso, 23 Dec 2026: "We are not going to use SMS as yet, use emails"). The seller's email address is
+// confirmed by the code they sign in with; the mobile number is asked for once, kept for SalesDesk to call the seller
+// about a car, and never shown to buyers.
 
-/** Does this account still need to give (or confirm) a mobile number before listing? */
+/** A South African mobile number as people write it (082 555 1234), or null when it isn't one. */
+function sdPrivatePhoneNumber(string $phone): ?string
+{
+    $d = preg_replace('/\D/', '', $phone);
+    if (str_starts_with($d, '27') && strlen($d) === 11) {
+        $d = substr($d, 2);
+    } elseif (str_starts_with($d, '0') && strlen($d) === 10) {
+        $d = substr($d, 1);
+    }
+    // SA mobiles start 6, 7 or 8 after the leading 0.
+    return preg_match('/^[678]\d{8}$/', $d) ? '0' . substr($d, 0, 2) . ' ' . substr($d, 2, 3) . ' ' . substr($d, 5) : null;
+}
+
+/** Does this account still need to give a mobile number before listing? */
 function sdPrivatePhoneNeeded(array $account): bool
 {
-    if (empty($account['phone']) || sdSmsNumber((string) $account['phone']) === null) {
-        return true;
-    }
-    return sdSmsReady() && empty($account['phone_verified_at']);
+    return empty($account['phone']) || sdPrivatePhoneNumber((string) $account['phone']) === null;
 }
 
-/**
- * Step 1 of the mobile check: send an SMS code. Without an SMS provider the number is saved as not confirmed.
- * Returns [ok, message, 'sent' | 'saved' | ''].
- */
-function sdPrivatePhoneStart(array $account, string $phone): array
+/** Save the seller's mobile number (once, before the first car). Returns [ok, message]. */
+function sdPrivatePhoneSave(array $account, string $phone): array
 {
-    $num = sdSmsNumber($phone);
+    $num = sdPrivatePhoneNumber($phone);
     if ($num === null) {
-        return [false, 'Please enter a South African mobile number, e.g. 082 555 1234.', ''];
+        return [false, 'Please enter a South African mobile number, e.g. 082 555 1234.'];
     }
-    $pdo = Database::getInstance();
-    $id  = (int) $account['id'];
-    $pdo->prepare("UPDATE buyer_accounts SET seller_since = COALESCE(seller_since, NOW()) WHERE id = ?")->execute([$id]);
-    if (!sdSmsReady()) {
-        $pdo->prepare("UPDATE buyer_accounts SET phone = ?, phone_verified_at = NULL WHERE id = ?")->execute([sdSmsLocal($num), $id]);
-        writeAuditLog('seller.phone_saved', 'buyer_account', $id, null, ['confirmed' => false], null);
-        sdBuyerCurrent(true);
-        return [true, 'Your mobile number is saved.', 'saved'];
-    }
-    $st = $pdo->prepare("SELECT COUNT(*) FROM buyer_phone_codes WHERE account_id = ? AND created_at > NOW() - INTERVAL 1 HOUR");
-    $st->execute([$id]);
-    if ((int) $st->fetchColumn() >= SD_PRIVATE_PHONE_SENDS) {
-        return [false, 'We’ve sent a few codes already. Please use the latest one, or try again in an hour.', ''];
-    }
-    $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-    $pdo->prepare("INSERT INTO buyer_phone_codes (account_id, phone, code_hash, tries, expires_at, created_at)
-                   VALUES (?, ?, ?, 0, NOW() + INTERVAL " . SD_PRIVATE_PHONE_MINUTES . " MINUTE, NOW())")
-        ->execute([$id, $num, hash('sha256', $id . '|' . $num . '|' . $code)]);
-    [$ok] = sdSmsSend($num, 'Your SalesDesk code is ' . $code . '. It works for ' . SD_PRIVATE_PHONE_MINUTES . ' minutes. Never share it.');
-    if (!$ok) {
-        return [false, 'We couldn’t send the SMS right now. Please check the number, or try again in a minute.', ''];
-    }
-    return [true, 'We’ve sent a 6-digit code by SMS to ' . sdSmsLocal($num) . '.', 'sent'];
-}
-
-/** Step 2: check the SMS code. Returns [ok, message]. */
-function sdPrivatePhoneVerify(array $account, string $code): array
-{
-    $id   = (int) $account['id'];
-    $code = preg_replace('/\D/', '', $code);
-    $pdo  = Database::getInstance();
-    $st   = $pdo->prepare("SELECT * FROM buyer_phone_codes WHERE account_id = ? AND expires_at > NOW() ORDER BY id DESC LIMIT 1");
-    $st->execute([$id]);
-    $row = $st->fetch();
-    if (!$row) {
-        return [false, 'That code has run out. Please ask for a new one.'];
-    }
-    if ((int) $row['tries'] >= SD_PRIVATE_PHONE_TRIES) {
-        return [false, 'Too many tries. Please ask for a new code.'];
-    }
-    if (strlen($code) !== 6 || !hash_equals($row['code_hash'], hash('sha256', $id . '|' . $row['phone'] . '|' . $code))) {
-        $pdo->prepare("UPDATE buyer_phone_codes SET tries = tries + 1 WHERE id = ?")->execute([(int) $row['id']]);
-        return [false, 'That code isn’t right. Please check the SMS and try again.'];
-    }
-    $pdo->prepare("UPDATE buyer_accounts SET phone = ?, phone_verified_at = NOW(), seller_since = COALESCE(seller_since, NOW()) WHERE id = ?")
-        ->execute([sdSmsLocal((string) $row['phone']), $id]);
-    $pdo->prepare("DELETE FROM buyer_phone_codes WHERE account_id = ?")->execute([$id]);
-    writeAuditLog('seller.phone_confirmed', 'buyer_account', $id, null, null, null);
+    $id = (int) $account['id'];
+    Database::getInstance()->prepare("UPDATE buyer_accounts SET phone = ?, seller_since = COALESCE(seller_since, NOW()) WHERE id = ?")
+        ->execute([$num, $id]);
+    writeAuditLog('seller.phone_saved', 'buyer_account', $id, null, null, null);
     sdBuyerCurrent(true);
-    return [true, 'Your mobile number is confirmed.'];
+    return [true, 'Your mobile number is saved.'];
 }
 
 // ── The seller's cars ────────────────────────────────────────
@@ -251,7 +213,7 @@ function sdPrivateSave(array $account, ?int $listingId, array $post, array $file
         return [false, 'You have ' . SD_PRIVATE_MAX_CARS . ' cars on SalesDesk. Mark one sold or remove it to list another.', sdPrivateFormValues(null), 0];
     }
     if (sdPrivatePhoneNeeded($account)) {
-        return [false, 'Please confirm your mobile number first.', sdPrivateFormValues(null), 0];
+        return [false, 'Please give your mobile number first.', sdPrivateFormValues(null), 0];
     }
 
     [$d, $err] = sdCarParseDetails($post + ['condition' => 'used']);
@@ -424,14 +386,14 @@ function sdPrivateOnAccountDelete(int $accountId): void
 
 // ── What buyers see ──────────────────────────────────────────
 
-/** The seller panel on a private car's page: first name, town, mobile confirmed. Null when not a live private car. */
+/** The seller panel on a private car's page: first name and town. Null when not a live private car. */
 function sdPrivateCarSeller(int $carId): ?array
 {
     if (!sdPrivateReady()) {
         return null;
     }
     $st = Database::getInstance()->prepare("
-        SELECT pl.id AS listing_id, pl.status, ba.first_name, ba.phone_verified_at, a.city AS town, a.province
+        SELECT pl.id AS listing_id, pl.status, ba.first_name, a.city AS town, a.province
         FROM private_listings pl
         JOIN cars c ON c.id = pl.car_id
         JOIN dealers d ON d.id = c.dealer_id
@@ -618,9 +580,7 @@ function sdPrivateAdminFlags(array $l): array
         $acc = $st->fetch() ?: null;
     }
     if ($acc) {
-        $flags[] = !empty($acc['phone_verified_at'])
-            ? ['ok', 'Mobile ' . $acc['phone'] . ' confirmed by SMS.']
-            : ['warn', 'Mobile ' . ($acc['phone'] ?: '(none)') . ' not confirmed: no SMS provider was set up. Check it before approving.'];
+        $flags[] = ['ok', 'Email address ' . $acc['email'] . ' confirmed: the seller signs in with a code sent to it.'];
         $st = $pdo->prepare("SELECT COUNT(*) FROM private_listings WHERE account_id = ? AND id <> ?");
         $st->execute([(int) $acc['id'], (int) $l['listing_id']]);
         $n = (int) $st->fetchColumn();
@@ -726,7 +686,7 @@ function sdIsPrivateCarId(int $carId): bool
 }
 
 /**
- * Weekly clean-up (cron popia_scrub, through sdBuyerAccountsPrune()): used or expired SMS codes go, and a car left
+ * Weekly clean-up (cron popia_scrub, through sdBuyerAccountsPrune()): a car left
  * "not live" (turned down) for SD_PRIVATE_DECLINED_DAYS is removed (its registration number and buyers' details
  * cleared). Returns log lines.
  */
@@ -737,7 +697,6 @@ function sdPrivatePrune(): array
         return [];
     }
     $pdo   = Database::getInstance();
-    $codes = $pdo->exec("DELETE FROM buyer_phone_codes WHERE expires_at < NOW() - INTERVAL 1 DAY");
     // Buyers' details on a car that stays listed are cleared after the same time as dealership enquiries (POPIA).
     $days  = function_exists('getPlatformConfigInt')
         ? getPlatformConfigInt('popia_retention_days', defined('DEFAULT_POPIA_RETENTION_DAYS') ? (int) DEFAULT_POPIA_RETENTION_DAYS : 365) : 365;
@@ -750,6 +709,6 @@ function sdPrivatePrune(): array
         $pdo->prepare("UPDATE cars SET status = 'paused' WHERE id = ?")->execute([(int) $l['car_id']]);
         sdPrivateClose((int) $l['id'], 'removed');
     }
-    return ['Private sellers: ' . (int) $codes . ' old SMS code(s), ' . count($ids) . ' car(s) not live for '
+    return ['Private sellers: ' . count($ids) . ' car(s) not live for '
             . SD_PRIVATE_DECLINED_DAYS . ' days removed, ' . (int) $old . ' old enquiry detail(s) cleared.'];
 }

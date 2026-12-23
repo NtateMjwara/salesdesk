@@ -76,7 +76,7 @@ const SD_MIGRATIONS = [
     '0068_contact_messages.sql' => 'Contact page: messages sent from the /contact form, answered in Communications → Contact form and deleted after 12 months',
     '0069_rola_stock.sql'                   => 'Rola import: the nightly copy of Rola Motors\' new, used and demo cars, by dealership',
     '0070_buyer_accounts.sql' => 'Buyer accounts: My SalesDesk (sign in by emailed code, saved cars, alerts, enquiries); signing up on a broker’s desk makes the buyer their client',
-    '0071_private_sellers.sql' => 'Private sellers: a buyer account can sell up to 2 cars (mobile confirmed by SMS, every car checked in Admin → Private cars); enquiries go to the seller',
+    '0071_private_sellers.sql' => 'Private sellers: a buyer account can sell up to 2 cars (every car checked in Admin → Private cars); enquiries go to the seller',
 ];
 
 /**

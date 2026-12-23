@@ -177,7 +177,8 @@ ob_start();
         <p>You can list up to <?= (int) $f['private_cars'] ?> of your own cars at a time from your SalesDesk account. For
           that we keep, besides your account:</p>
         <ul>
-          <li><strong>Your mobile number</strong>, which we confirm once with a code by SMS. Buyers never see it.</li>
+          <li><strong>Your mobile number</strong>, so SalesDesk can contact you about your cars. Buyers never see it.
+            Your email address is confirmed by the code you sign in with.</li>
           <li><strong>The car’s details, photos, price and town</strong>, which buyers see with your first name.</li>
           <li><strong>The registration number and whether the car is paid off</strong>, which buyers never see. We use
             them to check the car and to stop the same car being listed twice. The registration number is cleared when
@@ -310,8 +311,6 @@ ob_start();
         <ul>
           <li><strong>Our hosting provider</strong>, whose servers are in South Africa.</li>
           <li><strong>Our email provider</strong>, which delivers the emails we send.</li>
-          <li><strong>Our SMS provider</strong>, which delivers the code that confirms a private seller’s mobile
-            number.</li>
           <li><strong>Stitch and PayFast</strong>, for payments by account holders.</li>
           <li><strong>WhatsApp, YouTube, TikTok, X, Facebook and Instagram</strong>, only when you choose to use them
             with SalesDesk. Those companies may process information outside South Africa under their own privacy
@@ -340,8 +339,6 @@ ob_start();
                   <td data-label="Kept for">Until the car is sold or taken off SalesDesk, or <?= $e($leadKeep) ?> at the latest</td></tr>
               <tr><td data-label="Information">A private seller’s registration number</td>
                   <td data-label="Kept for">Until the car is sold or taken off SalesDesk</td></tr>
-              <tr><td data-label="Information">SMS codes that confirm a mobile number (scrambled)</td>
-                  <td data-label="Kept for">Until used, and at most a day after they run out</td></tr>
               <tr><td data-label="Information">Car request email address</td>
                   <td data-label="Kept for">While the request is on</td></tr>
               <tr><td data-label="Information">Visitor records and car views (with IP address)</td>

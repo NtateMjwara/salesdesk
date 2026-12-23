@@ -49,7 +49,7 @@ if ($raw !== '' && str_starts_with($raw, '/')) {
 //   "Buying a car": a buyer signs in to My SalesDesk with an emailed code (the same code makes a new account).
 //   "Selling a car": private sellers, brokers, sales executives and dealerships. Password sign-in for the portal, or
 //   "Selling your own car? Email me a code instead" (?code=1). "Create a selling account" (?new=1) shows four cards:
-//   Private seller (the code sign-up, then /account/sell/ confirms their mobile), and Broker, Sales executive and
+//   Private seller (the code sign-up, then /account/sell/ asks their mobile number once), and Broker, Sales executive and
 //   Dealership (today's registration wizard with that role chosen). ?pick= chooses a card (Brokers and Dealerships
 //   homepages). Buyers' tab first, except for anything about the portal (an error, a timeout, a portal page to go
 //   back to) or arriving from the Brokers or Dealerships homepage. ?as=pro (0070 links) is the selling tab.

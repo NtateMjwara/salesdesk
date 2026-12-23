@@ -1,12 +1,13 @@
 -- ============================================================
 -- SalesDesk — 0071: private sellers, phase 1
 --
--- SAFE TO RE-RUN. Code: includes/private_sellers.php, includes/sms.php, account/sell/, account/index.php (My cars),
+-- SAFE TO RE-RUN. Code: includes/private_sellers.php, account/sell/, account/index.php (My cars),
 -- api/private/enquire.php, app/admin/private-cars.php.
 -- Decision: docs/decisions/private-sellers.md (Sfiso, 23 Dec 2026).
 --
--- A private seller is a buyer account (0070) that sells too. They confirm their mobile number once (SMS), then list up
--- to 2 cars at a time. SalesDesk checks every car before it goes live. Buyers enquire on the car; the enquiry goes to
+-- A private seller is a buyer account (0070) that sells too: their email address is confirmed by the code they sign in
+-- with (no SMS). They give a mobile number once (never shown to buyers), then list up to 2 cars at a time.
+-- SalesDesk checks every car before it goes live. Buyers enquire on the car; the enquiry goes to
 -- the seller in My SalesDesk and by email, never as a lead (no commission, no broker, no client lock).
 --
 -- A private car is an ordinary row in `cars` (so search, saved cars, compare, alerts and the sitemap work), with
@@ -14,9 +15,7 @@
 -- (company_name 'Private seller', the seller's town as its address), marked by dealers.private_account_id. Those rows
 -- are left out of the dealership directory, the dealership search, admin's dealership lists and brokers' Marketplace.
 --
---   buyer_accounts.phone_verified_at   when the seller confirmed their mobile by SMS (NULL: not confirmed)
 --   buyer_accounts.seller_since        when the account first chose to sell
---   buyer_phone_codes                  the SMS codes (hashes only), 10 minutes, 5 tries
 --   private_listings                   one per private car: the seller, the registration number (never shown to
 --                                      buyers), finance status, the check (pending / live / declined / sold / removed)
 --   private_enquiries                  buyers' enquiries on a private car; the buyer's details are cleared when the
@@ -24,12 +23,8 @@
 --   dealers.private_account_id         marks a private seller's hidden dealers row
 -- ============================================================
 
-SET @sd_sql = (SELECT IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'buyer_accounts' AND COLUMN_NAME = 'phone_verified_at') = 0,
-    'ALTER TABLE `buyer_accounts` ADD COLUMN `phone_verified_at` DATETIME NULL DEFAULT NULL COMMENT ''0071: mobile confirmed by SMS (private sellers)'' AFTER `phone`', 'DO 0'));
-PREPARE sd_stmt FROM @sd_sql; EXECUTE sd_stmt; DEALLOCATE PREPARE sd_stmt;
-
 SET @sd_sql = (SELECT IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'buyer_accounts' AND COLUMN_NAME = 'seller_since') = 0,
-    'ALTER TABLE `buyer_accounts` ADD COLUMN `seller_since` DATETIME NULL DEFAULT NULL COMMENT ''0071: first chose to sell a car'' AFTER `phone_verified_at`', 'DO 0'));
+    'ALTER TABLE `buyer_accounts` ADD COLUMN `seller_since` DATETIME NULL DEFAULT NULL COMMENT ''0071: first chose to sell a car'' AFTER `phone`', 'DO 0'));
 PREPARE sd_stmt FROM @sd_sql; EXECUTE sd_stmt; DEALLOCATE PREPARE sd_stmt;
 
 SET @sd_sql = (SELECT IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'dealers' AND COLUMN_NAME = 'private_account_id') = 0,
@@ -39,20 +34,6 @@ PREPARE sd_stmt FROM @sd_sql; EXECUTE sd_stmt; DEALLOCATE PREPARE sd_stmt;
 SET @sd_sql = (SELECT IF((SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'dealers' AND INDEX_NAME = 'idx_dealer_private_account') = 0,
     'ALTER TABLE `dealers` ADD KEY `idx_dealer_private_account` (`private_account_id`)', 'DO 0'));
 PREPARE sd_stmt FROM @sd_sql; EXECUTE sd_stmt; DEALLOCATE PREPARE sd_stmt;
-
-CREATE TABLE IF NOT EXISTS `buyer_phone_codes` (
-  `id`              INT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `account_id`      INT UNSIGNED NOT NULL,
-  `phone`           VARCHAR(30)  NOT NULL COMMENT 'The number the code went to',
-  `code_hash`       CHAR(64)     NOT NULL,
-  `tries`           TINYINT UNSIGNED NOT NULL DEFAULT 0,
-  `expires_at`      DATETIME     NOT NULL,
-  `created_at`      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`),
-  KEY `idx_phone_code_account` (`account_id`, `created_at`),
-  KEY `idx_phone_code_expires` (`expires_at`),
-  CONSTRAINT `fk_phone_code_account` FOREIGN KEY (`account_id`) REFERENCES `buyer_accounts` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `private_listings` (
   `id`              INT UNSIGNED NOT NULL AUTO_INCREMENT,

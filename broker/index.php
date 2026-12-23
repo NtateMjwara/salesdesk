@@ -680,6 +680,22 @@ echo renderLocalBusinessSchema(
   </section>
   <?php endif; ?>
 
+  <?php
+  // 0070: guests are offered a free account. Signing up here makes this broker theirs for 6 months (the sheet's small
+  // print says so; views/partials/buyer-signup.php).
+  require_once __DIR__ . '/../includes/buyer_accounts.php';
+  $buyerSignupDesk = ['id' => $salesdeskId, 'name' => (string) $desk['display_name'], 'slug' => (string) $desk['slug']];
+  if (empty($_SESSION['user_id']) && sdBuyerAccountsReady() && !sdBuyerId()): ?>
+  <div class="bx-prompt">
+    <span class="bx-prompt__icon" aria-hidden="true"><i class="fa-regular fa-heart"></i></span>
+    <div class="bx-prompt__text">
+      <p class="bx-prompt__title">Save cars and get alerts on any device</p>
+      <p class="bx-prompt__sub">Free. No password: we email you a code.</p>
+    </div>
+    <button class="pub-btn pub-btn-accent" type="button" data-buyer-signup>Sign up free</button>
+  </div>
+  <?php endif; ?>
+
   <!-- ══════════════════════════════════
        INVENTORY
        ══════════════════════════════════ -->

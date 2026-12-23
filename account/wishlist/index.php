@@ -49,76 +49,13 @@ $visitor = sdVisitorPeek();   // read only: no row or cookie for a first visit (
 
 $e = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 
-// ── Saved cars, newest save first ─────────────────────────────
-$rows = [];
-try {
-    $stmt = $pdo->prepare("
-        SELECT
-            vw.tracking_code       AS saved_ref,
-            vw.added_at            AS saved_at,
-            c.id, c.slug AS car_slug, c.make, c.model, c.variant, c.year, c.price,
-            c.mileage, c.condition_type, c.body_type, c.transmission, c.fuel_type,
-            c.image_urls, c.status,
-            d.company_name         AS dealer_name,
-            d.verification_status  AS dealer_verified,
-            d.is_active            AS dealer_active,
-            a.city                 AS dealer_city,
-            a.province             AS dealer_province,
-            ref_sd.slug            AS ref_desk_slug,
-            ref_sd.display_name    AS ref_desk_name
-        FROM visitor_wishlist vw
-        JOIN cars c                  ON c.id = vw.car_id
-        JOIN dealers d               ON d.id = c.dealer_id
-        LEFT JOIN addresses a        ON a.id = d.address_id
-        LEFT JOIN broker_inventory ref_bi
-               ON ref_bi.tracking_code = vw.tracking_code
-              AND ref_bi.car_id        = c.id
-        LEFT JOIN salesdesks ref_sd  ON ref_sd.id = ref_bi.salesdesk_id
-                                    AND ref_sd.is_active = 1
-        WHERE vw.visitor_session_id = ?
-        ORDER BY vw.added_at DESC, vw.id DESC
-        LIMIT 200
-    ");
-    $stmt->execute([(int) $visitor['id']]);
-    $rows = $stmt->fetchAll();
-} catch (Throwable $ex) {
-    error_log('[SalesDesk saved-cars] ' . $ex->getMessage());
-    $rows = [];
+// ── Saved cars, newest save first (includes/buyer_accounts.php) ─
+// 0070: a buyer signed in to My SalesDesk keeps their saved cars on their account, so this page sends them there.
+require_once '../../includes/buyer_accounts.php';
+if (sdBuyerId()) {
+    redirect('/account/?tab=saved');
 }
-
-$available   = [];
-$unavailable = [];
-foreach ($rows as $row) {
-    if (($row['status'] ?? '') === 'active' && (int) ($row['dealer_active'] ?? 0) === 1) {
-        $available[] = $row;
-    } else {
-        $unavailable[] = $row;
-    }
-}
-
-// Desk attribution: the sharing broker's desk first, else first desk to list it.
-if ($available) {
-    $needFirstDesk = array_values(array_filter($available, static fn ($c) => empty($c['ref_desk_slug'])));
-    $firstDesks    = [];
-    if ($needFirstDesk) {
-        try {
-            foreach (sdAttachFirstDesks($pdo, $needFirstDesk) as $c) {
-                $firstDesks[(int) $c['id']] = [$c['desk_slug'] ?? null, $c['desk_name'] ?? null];
-            }
-        } catch (Throwable) { /* platform route fallback */ }
-    }
-    foreach ($available as &$car) {
-        if (!empty($car['ref_desk_slug'])) {
-            $car['desk_slug'] = $car['ref_desk_slug'];
-            $car['desk_name'] = $car['ref_desk_name'];
-            $car['_ref']      = (string) $car['saved_ref'];
-        } else {
-            [$car['desk_slug'], $car['desk_name']] = $firstDesks[(int) $car['id']] ?? [null, null];
-            $car['_ref'] = '';
-        }
-    }
-    unset($car);
-}
+[$available, $unavailable] = sdBuyerSavedCars(null, (int) ($visitor['id'] ?? 0));
 
 $total = count($available) + count($unavailable);
 $countLabel = static fn (int $n): string => $n === 1 ? '1 car' : $n . ' cars';
@@ -149,7 +86,7 @@ ob_start();
           <strong class="acct-saved__count" data-wishlist-total><?= $e($countLabel(count($available) + count($unavailable))) ?></strong>
           saved on this device. Tap the heart on any car to remove it.
           <?php else: ?>
-          Tap the heart on any car to keep it here. No account needed.
+          Tap the heart on any car to keep it here.
           <?php endif; ?>
         </p>
       </div>
@@ -159,6 +96,17 @@ ob_start();
       </a>
       <?php endif; ?>
     </header>
+
+    <?php if (sdBuyerAccountsReady()): ?>
+    <div class="bx-prompt">
+      <span class="bx-prompt__icon" aria-hidden="true"><i class="fa-regular fa-heart"></i></span>
+      <div class="bx-prompt__text">
+        <p class="bx-prompt__title">Keep your saved cars on every device</p>
+        <p class="bx-prompt__sub">Free. No password: we email you a code.</p>
+      </div>
+      <button class="pub-btn pub-btn-accent" type="button" data-buyer-signup data-buyer-signup-title="Keep your saved cars on every device">Sign up free</button>
+    </div>
+    <?php endif; ?>
 
     <div data-wishlist-grid>
       <?php if ($available): ?>

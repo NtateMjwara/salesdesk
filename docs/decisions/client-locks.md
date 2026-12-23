@@ -102,6 +102,13 @@ consent and works only on one browser.)
   - Their existing leads stay theirs. The buyer's next enquiries follow the desk or link they use, and a later
     confirmed enquiry can lock them again.
 
+## Lock at sign-up (0070, 23 Dec 2026)
+A buyer who opens a SalesDesk account on a broker's desk, or through a broker's link, becomes that broker's client for
+6 months too (`docs/decisions/buyer-accounts.md`): `client_locks.started_via = 'signup'`, `buyer_account_id` set,
+`started_lead_id` empty, email hash only. The same rules hold: the first broker keeps the buyer, signing up straight on
+SalesDesk locks nobody, a broker's own email never locks to them, and only a new account starts a lock. Admin → Client
+locks shows "Started when they signed up for a SalesDesk account on the broker's desk".
+
 ## Open items
 - ~~**The privacy policy should say this**~~ Done 13 Dec 2026: `/privacy#clients` (`docs/decisions/legal-pages.md`). Was: after a buyer enquires through a broker, their enquiries
   for the next 6 months go to that broker.

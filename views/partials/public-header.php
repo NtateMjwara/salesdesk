@@ -156,7 +156,7 @@ require_once __DIR__ . '/../../includes/vehicle_taxonomy.php';   // body type la
             </span>
           </div>
           <a href="<?= htmlspecialchars($navDashLink) ?>" class="pub-acct-item">
-            <i class="fa-solid fa-gauge"></i> My dashboard
+            <i class="<?= $navBuyer ? 'fa-regular fa-user' : 'fa-solid fa-gauge' ?>"></i> <?= htmlspecialchars($navDashLabel) ?>
           </a>
           <div class="pub-acct-divider"></div>
           <?php endif; ?>
@@ -167,11 +167,11 @@ require_once __DIR__ . '/../../includes/vehicle_taxonomy.php';   // body type la
 
           <div class="pub-acct-divider"></div>
           <?php if ($navLoggedIn): ?>
-          <a href="/auth/logout" class="pub-acct-item danger"><i class="fa-solid fa-arrow-right-from-bracket"></i> Sign out</a>
+          <a href="<?= htmlspecialchars($navLogoutUrl) ?>" class="pub-acct-item danger"><i class="fa-solid fa-arrow-right-from-bracket"></i> Sign out</a>
           <?php else: ?>
           <div class="pub-acct-buttons">
             <a href="/auth/login" class="pub-btn pub-btn-ghost pub-btn-sm">Sign in</a>
-            <a href="/auth/register" class="pub-btn pub-btn-primary pub-btn-sm">Sign up</a>
+            <a href="<?= htmlspecialchars($navSignupUrl) ?>" class="pub-btn pub-btn-primary pub-btn-sm">Sign up</a>
           </div>
           <?php endif; ?>
         </div>
@@ -275,12 +275,12 @@ require_once __DIR__ . '/../../includes/vehicle_taxonomy.php';   // body type la
         <summary>My activity</summary>
         <div class="pub-mobile-nav__links">
           <?php if ($navLoggedIn): ?>
-          <a href="<?= htmlspecialchars($navDashLink) ?>" class="pub-mobile-nav__item">My dashboard</a>
+          <a href="<?= htmlspecialchars($navDashLink) ?>" class="pub-mobile-nav__item"><?= htmlspecialchars($navDashLabel) ?></a>
           <?php endif; ?>
           <a href="/account/wishlist/"        class="pub-mobile-nav__item">Saved cars <span data-wishlist-inline><?= $navWishlistCount ? '(' . $navWishlistCount . ')' : '' ?></span></a>
           <a href="/account/recently-viewed/" class="pub-mobile-nav__item">Recently viewed</a>
           <?php if ($navLoggedIn): ?>
-          <a href="/auth/logout" class="pub-mobile-nav__item pub-mobile-nav__item--danger">Sign out</a>
+          <a href="<?= htmlspecialchars($navLogoutUrl) ?>" class="pub-mobile-nav__item pub-mobile-nav__item--danger">Sign out</a>
           <?php endif; ?>
         </div>
       </details>
@@ -289,10 +289,10 @@ require_once __DIR__ . '/../../includes/vehicle_taxonomy.php';   // body type la
 
     <div class="pub-mobile-nav__foot<?= $navLoggedIn ? ' pub-mobile-nav__foot--single' : '' ?>">
       <?php if ($navLoggedIn): ?>
-      <a href="<?= htmlspecialchars($navDashLink) ?>" class="pub-btn pub-btn-ghost pub-btn-full"><i class="fa-solid fa-gauge"></i> My dashboard</a>
+      <a href="<?= htmlspecialchars($navDashLink) ?>" class="pub-btn pub-btn-ghost pub-btn-full"><i class="<?= $navBuyer ? 'fa-regular fa-user' : 'fa-solid fa-gauge' ?>"></i> <?= htmlspecialchars($navDashLabel) ?></a>
       <?php else: ?>
       <a href="/auth/login" class="pub-btn pub-btn-ghost pub-btn-full">Sign in</a>
-      <a href="/auth/register" class="pub-btn pub-btn-primary pub-btn-full">Sign up</a>
+      <a href="<?= htmlspecialchars($navSignupUrl) ?>" class="pub-btn pub-btn-primary pub-btn-full">Sign up</a>
       <?php endif; ?>
     </div>
 

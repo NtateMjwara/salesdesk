@@ -528,6 +528,13 @@ if (!isset($_SESSION[CSRF_TOKEN_NAME])) {
     $_SESSION[CSRF_TOKEN_NAME] = bin2hex(random_bytes(32));
 }
 $csrfToken = $_SESSION[CSRF_TOKEN_NAME];
+// 0070: a buyer signed in to My SalesDesk gets the enquiry form filled in (no code needed with their own email).
+require_once __DIR__ . '/../../includes/buyer_accounts.php';
+$enqBuyer = empty($_SESSION['user_id']) ? sdBuyerCurrent() : null;
+// The sign-up sheet's small print names the broker whose desk this car page belongs to (lock at sign-up).
+if (!$isPlatformCar && !empty($deskRow['salesdesk_id'])) {
+    $buyerSignupDesk = ['id' => (int) $deskRow['salesdesk_id'], 'name' => (string) ($deskRow['desk_name'] ?? ''), 'slug' => $deskSlug];
+}
 
 // ── Structured data (SEO-1, extended) ──────────────────────────
 // ENHANCEMENT to the existing SEO-1 implementation: added `image`
@@ -1101,13 +1108,13 @@ ob_start();
               <div class="pub-field">
                 <label class="pub-form-label" for="buyer_name">Name</label>
                 <input class="pub-form-input" type="text" id="buyer_name" name="buyer_name"
-                       autocomplete="name" required aria-describedby="nameError">
+                       autocomplete="name" required aria-describedby="nameError"<?= $enqBuyer && !empty($enqBuyer['first_name']) ? ' value="' . $e($enqBuyer['first_name']) . '"' : '' ?>>
                 <div class="pub-form-error" id="nameError"></div>
               </div>
               <div class="pub-field">
                 <label class="pub-form-label" for="buyer_phone">Phone</label>
                 <input class="pub-form-input" type="tel" id="buyer_phone" name="buyer_phone"
-                       inputmode="tel" autocomplete="tel" placeholder="082 000 0000" required aria-describedby="phoneError">
+                       inputmode="tel" autocomplete="tel" placeholder="082 000 0000" required aria-describedby="phoneError"<?= $enqBuyer && !empty($enqBuyer['phone']) ? ' value="' . $e($enqBuyer['phone']) . '"' : '' ?>>
                 <div class="pub-form-error" id="phoneError"></div>
               </div>
             </div>
@@ -1115,7 +1122,7 @@ ob_start();
             <div class="pub-field">
               <label class="pub-form-label" for="buyer_email">Email <small>(optional)</small></label>
               <input class="pub-form-input" type="email" id="buyer_email" name="buyer_email"
-                     autocomplete="email" inputmode="email" aria-describedby="emailError">
+                     autocomplete="email" inputmode="email" aria-describedby="emailError"<?= $enqBuyer ? ' value="' . $e($enqBuyer['email']) . '"' : '' ?>>
               <div class="pub-form-error" id="emailError"></div>
             </div>
 

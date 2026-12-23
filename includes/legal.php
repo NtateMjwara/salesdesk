@@ -27,7 +27,7 @@ const SD_LEGAL = [
 ];
 
 /** "Last updated" on /privacy and /terms. */
-const SD_LEGAL_UPDATED = '2026-12-18';
+const SD_LEGAL_UPDATED = '2026-12-23';
 
 /** "12 months", "2 years", "90 days": a number of days in words. */
 function sdLegalDuration(int $days): string
@@ -62,6 +62,9 @@ function sdLegalFacts(): array
         'ref_days'         => 90,    // the broker link (functional cookie)
         'audit_ip_months'  => 12,    // IP address and browser on the audit log
         'login_days'       => 30,    // failed sign-in attempts
+        'buyer_months'     => 24,    // a buyer account nobody signed in to for this long is deleted (0070)
+        'buyer_device_days'=> 180,   // a device stays signed in to a buyer account
+        'buyer_code_mins'  => 15,    // a sign-in code works this long
     ];
     $inc = __DIR__;
     try {
@@ -81,6 +84,9 @@ function sdLegalFacts(): array
         'request_days'    => [$inc . '/car_requests.php', 'SD_REQ_TTL_DAYS'],
         'request_pending' => [$inc . '/car_requests.php', 'SD_REQ_PENDING_DAYS'],
         'desk_visit_days' => [$inc . '/desk_visits.php', 'SD_DESK_VISIT_KEEP_DAYS'],
+        'buyer_months'      => [$inc . '/buyer_accounts.php', 'SD_BUYER_UNUSED_MONTHS'],
+        'buyer_device_days' => [$inc . '/buyer_accounts.php', 'SD_BUYER_SESSION_DAYS'],
+        'buyer_code_mins'   => [$inc . '/buyer_accounts.php', 'SD_BUYER_CODE_MINUTES'],
     ] as $k => [$file, $const]) {
         try {
             if (!defined($const)) {

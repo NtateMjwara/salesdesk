@@ -148,7 +148,7 @@ $waShareLink = 'https://wa.me/?text=' . urlencode($shareTitle . ' — ' . $share
 //   fonts.css (@font-face only) → icons.css → global.css (tokens, reset) → public-shell.css (nav, drawer, footer)
 //   → public.css (shared components) → cookie-consent.css → browse.css (opt-in) ; then the page's $extraCss.
 $publicCss = ['/assets/css/fonts.css', '/assets/css/icons.css', '/assets/css/global.css', '/assets/css/public-shell.css',
-              '/assets/css/public.css', '/assets/css/cookie-consent.css'];
+              '/assets/css/public.css', '/assets/css/cookie-consent.css', '/assets/css/buyer-account.css'];
 if ($includeBrowseCss) {
     $publicCss[] = '/assets/css/browse.css';
 }
@@ -236,7 +236,7 @@ foreach (array_slice(array_keys($GLOBALS['sdPreconnectOrigins'] ?? []), 0, 3) as
   <?= sdCssBundle('public' . ($includeBrowseCss ? '-browse' : ''), $publicCss) ?>
   <?= $extraCss ?>
 </head>
-<body class="<?= htmlspecialchars($bodyClass) ?>"<?= !empty($visitor['id']) ? ' data-visitor' : '' ?><?= $deskVisitId > 0 ? ' data-desk-visit="' . $deskVisitId . '"' : '' ?>><?php /* data-visitor: this browser has a visitor session, so public.js checks its saved cars */ ?>
+<body class="<?= htmlspecialchars($bodyClass) ?>"<?= !empty($visitor['id']) || !empty($navBuyer) ? ' data-visitor' : '' ?><?= $deskVisitId > 0 ? ' data-desk-visit="' . $deskVisitId . '"' : '' ?>><?php /* data-visitor: this browser has a visitor session, so public.js checks its saved cars */ ?>
 
 <?php require __DIR__ . '/partials/public-header.php';   // header, search sheet, phone menu (shared with layout-auth.php) ?>
 
@@ -416,6 +416,17 @@ if (in_array('/assets/js/share.js', $featureJs, true)): ?>
 </div>
 <?php endif; ?>
 
+<?php
+// 0070: the buyer sign-up sheet, for guests (nobody signed in as a buyer or in the portal).
+ob_start();
+if (!$navLoggedIn) {
+    require __DIR__ . '/partials/buyer-signup.php';
+}
+$buyerSheetHtml = (string) ob_get_clean();
+echo $buyerSheetHtml;
+$buyerAccountJs = $buyerSheetHtml !== '' || str_contains($pageContent, 'data-buyer-flow');
+?>
+
 <!-- Toasts (public.js §toast) -->
 <div class="pub-toasts" id="pubToasts" role="status" aria-live="polite"></div>
 
@@ -445,6 +456,9 @@ if (in_array('/assets/js/share.js', $featureJs, true)): ?>
 // CKC-1: cookie consent banner. Visibility is decided by its script (assets/js/cookie-consent.js).
 require_once __DIR__ . '/partials/cookie-consent-banner.php'; ?>
 <script src="<?= sdAsset('/assets/js/cookie-consent.js') ?>" defer></script>
+<?php if ($buyerAccountJs): ?>
+<script src="<?= sdAsset('/assets/js/buyer-account.js') ?>" defer></script>
+<?php endif; ?>
 
 </body>
 </html>

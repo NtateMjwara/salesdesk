@@ -66,13 +66,34 @@ if ($navLoggedIn) {
     };
 }
 
+// 0070: a buyer signed in to their personal account (My SalesDesk) gets the same signed-in header, with their own
+// links. A portal sign-in on the same browser wins (trade pages, commission figures).
+$navDashLabel = 'My dashboard';
+$navLogoutUrl = '/auth/logout';
+$navBuyer     = null;
+if (!$navLoggedIn) {
+    require_once __DIR__ . '/../../includes/buyer_accounts.php';
+    $navBuyer = sdBuyerCurrent();
+    if ($navBuyer) {
+        require_once __DIR__ . '/../../includes/csrf.php';
+        $navLoggedIn  = true;
+        $navUserRole  = 'buyer';
+        $navFirstName = (string) ($navBuyer['first_name'] ?? '');
+        $navDashLink  = '/account/';
+        $navDashLabel = 'My SalesDesk';
+        $navLogoutUrl = '/account/sign-out?t=' . rawurlencode(substr(generateCSRFToken(), 0, 16));
+    }
+}
+// Sign up: buyers open a personal account; the Brokers and Dealerships homepages keep the trade sign-up.
+$navSignupUrl = $navAudience === 'buyers' && sdSchemaHasTables('buyer_accounts') ? '/auth/login?signup=1' : '/auth/register';
+
 $navInitials = $navLoggedIn
-    ? strtoupper(substr($navFirstName ?: 'A', 0, 1))
+    ? strtoupper(mb_substr($navFirstName ?: ($navBuyer['email'] ?? 'A'), 0, 1))
     : '';
 
 // Saved-cars count for the nav heart (visitor-scoped, no login needed).
 $navWishlistCount = 0;
-if (!empty($visitor['id']) && function_exists('getWishlistCarIds')) {
+if ((!empty($visitor['id']) || $navBuyer) && function_exists('getWishlistCarIds')) {
     try { $navWishlistCount = count(getWishlistCarIds((int) $visitor['id'])); } catch (Throwable) {}
 }
 

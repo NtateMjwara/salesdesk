@@ -46,6 +46,14 @@ if (($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') !== 'XMLHttpRequest') {
     exit;
 }
 
+// 0070: a signed-in buyer's saved cars are on their account, whatever this browser's visitor cookie.
+require_once __DIR__ . '/../../includes/buyer_accounts.php';
+if (sdBuyerId()) {
+    $ids = array_map('intval', getWishlistCarIds(0));
+    echo json_encode(['ids' => $ids, 'count' => count($ids)]);
+    exit;
+}
+
 $token = $_COOKIE[VISITOR_COOKIE_NAME] ?? '';
 if (!preg_match('/^[a-f0-9]{64}$/', $token)) {
     echo json_encode(['ids' => [], 'count' => 0]);

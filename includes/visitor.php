@@ -285,6 +285,15 @@ function recordCarView(array $visitor, int $carId, ?string $trackingCode): void
 }
 
 /**
+ * The signed-in buyer's account id (0070), whose saved cars replace this browser's, or null.
+ */
+function sdWishlistAccountId(): ?int
+{
+    require_once __DIR__ . '/buyer_accounts.php';
+    return sdBuyerId();
+}
+
+/**
  * Check whether a car is in the visitor's wishlist.
  *
  * @param int $visitorSessionId
@@ -293,6 +302,9 @@ function recordCarView(array $visitor, int $carId, ?string $trackingCode): void
  */
 function isCarWishlisted(int $visitorSessionId, int $carId): bool
 {
+    if ($acct = sdWishlistAccountId()) {
+        return in_array($carId, getWishlistCarIds($visitorSessionId), true);
+    }
     try {
         $pdo  = Database::getInstance();
         $stmt = $pdo->prepare("
@@ -319,6 +331,16 @@ function isCarWishlisted(int $visitorSessionId, int $carId): bool
 function toggleWishlist(int $visitorSessionId, int $carId, ?string $trackingCode): bool
 {
     $pdo = Database::getInstance();
+    if ($acct = sdWishlistAccountId()) {   // 0070: a signed-in buyer's saved cars are on their account
+        $del = $pdo->prepare("DELETE FROM buyer_saved_cars WHERE account_id = ? AND car_id = ?");
+        $del->execute([$acct, $carId]);
+        if ($del->rowCount() > 0) {
+            return false;
+        }
+        $pdo->prepare("INSERT IGNORE INTO buyer_saved_cars (account_id, car_id, tracking_code, added_at) VALUES (?, ?, ?, NOW())")
+            ->execute([$acct, $carId, $trackingCode]);
+        return true;
+    }
 
     $check = $pdo->prepare("
         SELECT id FROM visitor_wishlist WHERE visitor_session_id = ? AND car_id = ? LIMIT 1
@@ -349,6 +371,15 @@ function toggleWishlist(int $visitorSessionId, int $carId, ?string $trackingCode
  */
 function getWishlistCarIds(int $visitorSessionId): array
 {
+    if ($acct = sdWishlistAccountId()) {   // 0070: the signed-in buyer's saved cars, on any device
+        try {
+            $st = Database::getInstance()->prepare("SELECT car_id FROM buyer_saved_cars WHERE account_id = ? ORDER BY added_at DESC");
+            $st->execute([$acct]);
+            return array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
+        } catch (Throwable) {
+            return [];
+        }
+    }
     if ($visitorSessionId <= 0) {
         return [];   // no visitor session yet (sdVisitorPeek()): nothing saved
     }

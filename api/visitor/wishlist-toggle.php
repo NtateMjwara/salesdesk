@@ -117,11 +117,14 @@ try {
     $trackingCode    = $pageRef ?? getActiveTrackingCode($visitor);
     $isNowWishlisted = toggleWishlist($visitorId, $carId, $trackingCode);
 
-    echo json_encode([
-        'wishlisted' => $isNowWishlisted,
-        'car_id'     => $carId,
-        'count'      => count(getWishlistCarIds($visitorId)),
-    ], JSON_THROW_ON_ERROR);
+    // 0070: a guest who saves a car is offered an account (public.js opens the sign-up sheet, once a visit).
+    require_once __DIR__ . '/../../includes/buyer_accounts.php';
+    echo json_encode(array_filter([
+        'wishlisted'    => $isNowWishlisted,
+        'car_id'        => $carId,
+        'count'         => count(getWishlistCarIds($visitorId)),
+        'offer_account' => $isNowWishlisted && sdBuyerAccountsReady() && !sdBuyerId() && empty($_SESSION['user_id']) ? true : null,
+    ], static fn($v) => $v !== null), JSON_THROW_ON_ERROR);
 
 } catch (Throwable $e) {
     error_log('[SalesDesk wishlist-toggle] ' . $e->getMessage());

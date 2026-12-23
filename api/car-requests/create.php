@@ -16,6 +16,7 @@ require_once '../../includes/csrf.php';
 require_once '../../includes/database.php';
 require_once '../../includes/functions.php';
 require_once '../../includes/car_requests.php';
+require_once '../../includes/buyer_accounts.php';
 
 applyCachePolicy('api');
 header('Content-Type: application/json; charset=utf-8');
@@ -44,6 +45,19 @@ if (trim((string) ($_POST['website'] ?? '')) !== '') {        // honeypot: looks
 }
 
 try {
+    // 0070: a signed-in buyer asking with their account's email: on at once, in their My SalesDesk (no confirm email).
+    $buyer = sdBuyerCurrent();
+    $email = (string) ($_POST['email'] ?? '');
+    if ($buyer && str_contains($email, '@') && sdBuyerEmailKey($email) === sdBuyerEmailKey((string) $buyer['email'])) {
+        [$ok, $msg] = !empty($_POST['consent'])
+            ? sdBuyerAlertCreate($buyer, $_POST)
+            : [false, 'Please tick the box so we may email you matching cars.'];
+        if (!$ok) {
+            http_response_code(422);
+        }
+        echo json_encode(['ok' => $ok, 'message' => $msg]);
+        exit;
+    }
     [$ok, $msg] = sdCarRequestCreate($_POST, (string) ($_POST['email'] ?? ''), !empty($_POST['consent']),
         isset($_POST['salesdesk_id']) && ctype_digit((string) $_POST['salesdesk_id']) ? (int) $_POST['salesdesk_id'] : null);
     if (!$ok) {

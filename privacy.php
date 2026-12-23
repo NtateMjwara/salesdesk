@@ -96,10 +96,28 @@ ob_start();
         <h2>If you’re looking for a car</h2>
 
         <h3>Browsing</h3>
-        <p>You can browse without an account and without telling us who you are. When you save a car or look at
+        <p>You can browse and enquire without an account and without telling us who you are. When you save a car or look at
           a car’s page, we set a cookie on your device (see <a href="#cookies">Cookies</a>) and keep a visitor record
           with your IP address, so your saved and recently viewed cars work and so we can count a desk’s visitors
           once.</p>
+
+        <h3>Your SalesDesk account (My SalesDesk)</h3>
+        <p>You can open a free account to keep your saved cars, alerts and enquiries on every device. We keep:</p>
+        <ul>
+          <li>your email address, and your first name and mobile number if you give them;</li>
+          <li>the cars you save, your alerts, and which of your enquiries belong to the account;</li>
+          <li>the broker’s desk you signed up on, if you signed up on one (see
+            <a href="#clients">Staying with your broker</a>);</li>
+          <li>for each device you’re signed in on, a scrambled code that keeps you signed in for up to
+            <?= $e(sdLegalDuration($f['buyer_device_days'])) ?> after you last used it.</li>
+        </ul>
+        <p>There’s no password: we email you a code each time you sign in, which works for <?= $e($f['buyer_code_mins']) ?>
+          minutes and is kept only in scrambled form. In My SalesDesk your enquiries show only the car, the dealership,
+          the date and whether the car is still for sale.</p>
+        <p>You can change your details, sign out on every device, or delete your account in My SalesDesk at any time.
+          Deleting it removes your saved cars and alerts at once; enquiries you sent stay with the dealership as they
+          would without an account. An account nobody has signed in to for <strong><?= $e($f['buyer_months']) ?>
+          months</strong> is deleted.</p>
 
         <h3>Enquiring about a car</h3>
         <p>When you enquire, we collect:</p>
@@ -109,7 +127,8 @@ ob_start();
           <li>the car, and the desk or broker link you came through;</li>
           <li>that you agreed to share your details, and when.</li>
         </ul>
-        <p>We email you a code to confirm the enquiry is really yours.</p>
+        <p>We email you a code to confirm the enquiry is really yours. If you’re signed in to your SalesDesk account and
+          use its email address, the enquiry counts as confirmed without a code.</p>
         <p>Who sees it:</p>
         <ul>
           <li><strong>The dealership selling the car</strong> and its sales team get your details so they can contact
@@ -152,6 +171,9 @@ ob_start();
         <ul>
           <li>When you confirm an enquiry made through a broker’s desk or link, you become that broker’s client for
             <strong><?= $e($f['lock_months']) ?> months</strong> from your latest enquiry.</li>
+          <li>When you open a SalesDesk account on a broker’s desk, or through a broker’s link, you become that
+            broker’s client for <?= $e($f['lock_months']) ?> months too. Opening an account straight on SalesDesk
+            doesn’t tie you to any broker, and if you’re already a broker’s client, you stay theirs.</li>
           <li>During that time, if you enquire about a car through another desk or straight on SalesDesk, that
             enquiry goes to your broker. This doesn’t apply to paid listings on another broker’s desk.</li>
           <li>To recognise you, we keep a scrambled code (a hash) made from your phone number and email address, not
@@ -281,6 +303,10 @@ ob_start();
                   (car, desk, dates, outcome, commission) is kept without your details for accounting.</td></tr>
               <tr><td data-label="Information">Scrambled phone and email codes for staying with your broker</td>
                   <td data-label="Kept for"><?= $e($f['lock_months']) ?> months after your latest enquiry</td></tr>
+              <tr><td data-label="Information">Your SalesDesk account (email, name, mobile, saved cars, alerts)</td>
+                  <td data-label="Kept for">Until you delete it, or <?= $e($f['buyer_months']) ?> months after you last signed in</td></tr>
+              <tr><td data-label="Information">Sign-in codes for your SalesDesk account (scrambled)</td>
+                  <td data-label="Kept for">Until used, and at most a day after they run out</td></tr>
               <tr><td data-label="Information">Car request email address</td>
                   <td data-label="Kept for">While the request is on</td></tr>
               <tr><td data-label="Information">Visitor records and car views (with IP address)</td>

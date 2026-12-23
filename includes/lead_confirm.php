@@ -243,6 +243,8 @@ function sdLeadConfirmMark(int $leadId, string $via): void
         writeAuditLog('lead.buyer_confirmed', 'lead', $leadId, null, ['via' => $via], null);
         require_once __DIR__ . '/client_locks.php';
         sdClientLockOnConfirm($leadId);   // 0067: the buyer becomes this broker's client for 6 months
+        require_once __DIR__ . '/buyer_accounts.php';
+        sdBuyerLinkConfirmedLead($leadId);   // 0070: shown in their My SalesDesk, if they have an account
     }
 }
 

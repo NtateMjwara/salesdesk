@@ -403,6 +403,9 @@ function sdClientLockReleaseReason(int $lockId): string
 /** The buyer's first name on the lead that started the lock (details may have been removed by the POPIA clean-up). */
 function sdClientLockBuyerFirst(array $lock): string
 {
+    if (($lock['started_via'] ?? 'lead') === 'signup' && trim((string) ($lock['buyer_name'] ?? '')) === '') {
+        return 'A buyer who signed up';   // 0070: started at sign-up, no lead yet
+    }
     $first = strtok(trim((string) ($lock['buyer_name'] ?? '')), ' ');
     return $first !== false && $first !== '' ? $first : 'This buyer';
 }

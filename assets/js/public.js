@@ -422,6 +422,16 @@
         var item = btn.closest('[data-wishlist-grid] [data-wish-item]');
         if (item && !data.wishlisted) { removeFromSavedPage(item, carId); return; }
 
+        // 0070: a guest saved a car: buyer-account.js offers an account to keep it on every device (once a visit);
+        // the sheet says it's saved, so no toast on top of it.
+        if (data.offer_account && data.wishlisted && document.querySelector('[data-buyer-sheet]')) {
+          var offered = false;
+          try { offered = !!sessionStorage.getItem('sdBxOffered'); } catch (x) { /* private mode */ }
+          if (!offered) {
+            document.dispatchEvent(new CustomEvent('sd:wishlist-offer', { detail: { carId: carId } }));
+            return;
+          }
+        }
         window.sdToast(data.wishlisted ? 'Saved to your cars' : 'Removed from saved cars', {
           icon: data.wishlisted ? 'fa-heart' : 'fa-heart-crack',
           href: data.wishlisted ? SAVED_URL : null,

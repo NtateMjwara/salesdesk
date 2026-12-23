@@ -37,6 +37,7 @@
           .then(function (r) { return r.json(); })
           .then(function (res) {
             say(res.message || (res.ok ? 'Check your email to confirm.' : 'Something went wrong.'), !!res.ok);
+            if (res.ok && form.hasAttribute('data-car-request-reload')) { window.location.reload(); return; }   // My SalesDesk → Alerts
             if (res.ok) { var box = form.closest('.creq-form'); if (box) box.classList.add('is-done'); }
             else if (btn) btn.disabled = false;
           })

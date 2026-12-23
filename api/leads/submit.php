@@ -65,6 +65,7 @@ require_once '../../includes/enquiry.php';     // 0035: WhatsApp enquiries (phas
 require_once '../../includes/pushes.php';      // 0041: no commission on a pushed placement
 require_once '../../includes/lead_confirm.php'; // 0054: verified leads (the buyer confirms their email)
 require_once '../../includes/client_locks.php'; // 0067: a buyer stays with the broker who brought them
+require_once '../../includes/buyer_accounts.php'; // 0070: a signed-in buyer's enquiry is confirmed at once
 
 applyCachePolicy('api');
 header('Content-Type: application/json; charset=utf-8');
@@ -627,9 +628,18 @@ try {
         'car_year'    => $track['year'],
     ];
     // 0054: the same email, with a code and a button to confirm it's really the buyer's address.
+    // 0070: a buyer signed in to their account, enquiring with its email address, already proved it: confirmed now,
+    // and the enquiry shows in their My SalesDesk.
     $confirming = false;
+    $buyerAcct  = sdBuyerCurrent();
     try {
-        $confirming = sdLeadConfirmStart($leadId);
+        if ($buyerAcct && $buyerEmail !== '' && sdLeadConfirmReady()
+            && sdBuyerEmailKey($buyerEmail) === sdBuyerEmailKey((string) $buyerAcct['email'])) {
+            $pdo->prepare("UPDATE leads SET buyer_account_id = ? WHERE id = ?")->execute([(int) $buyerAcct['id'], $leadId]);
+            sdLeadConfirmMark($leadId, 'account');
+        } else {
+            $confirming = sdLeadConfirmStart($leadId);
+        }
     } catch (Throwable $e) {
         error_log('[SalesDesk leads/submit confirm] ' . $e->getMessage());
     }

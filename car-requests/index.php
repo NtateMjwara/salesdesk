@@ -85,6 +85,16 @@ ob_start();
       </form>
     </div>
 
+    <?php elseif ($req['status'] === 'paused'): ?>
+    <p class="creq__text">This request is paused: we don’t email about it until you start it again in
+      <a href="/account/?tab=alerts">My SalesDesk</a>.</p>
+    <div class="creq__actions">
+      <a class="pub-btn pub-btn-primary" href="<?= $e(sdCarRequestBrowsePath($req)) ?>">See matching cars now</a>
+      <form method="post" action="/car-requests/"><?= $hidden ?>
+        <button class="pub-btn pub-btn-ghost creq__stop" type="submit" name="action" value="stop">Stop it for good</button>
+      </form>
+    </div>
+
     <?php else: ?>
     <p class="creq__text">This request is <?= $req['status'] === 'expired' ? 'over' : 'stopped' ?>: we don’t email about it any more and we’ve removed the email address.</p>
     <a class="pub-btn pub-btn-primary" href="<?= $e(sdCarRequestBrowsePath($req)) ?>">See matching cars</a>

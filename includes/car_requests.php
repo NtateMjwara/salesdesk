@@ -26,7 +26,7 @@ require_once __DIR__ . '/buyer_mail.php';
 
 const SD_REQ_TTL_DAYS       = 90;
 const SD_REQ_PENDING_DAYS   = 7;
-const SD_REQ_PER_EMAIL      = 5;     // open requests (waiting or active) one address may have
+const SD_REQ_PER_EMAIL      = 5;     // open requests (waiting, active or paused) one address may have
 const SD_REQ_CARS_PER_EMAIL = 6;
 const SD_REQ_PER_RUN        = 400;   // requests checked per run of the daily job
 const SD_REQ_PROVINCES      = SD_TAX_PROVINCES;   // the taxonomy's list and order (includes/vehicle_taxonomy.php)
@@ -150,7 +150,7 @@ function sdCarRequestCreate(array $in, string $email, bool $consent, ?int $deskI
         return [false, $c];
     }
     $pdo = Database::getInstance();
-    $st  = $pdo->prepare("SELECT COUNT(*) FROM car_requests WHERE email = ? AND status IN ('pending', 'active')");
+    $st  = $pdo->prepare("SELECT COUNT(*) FROM car_requests WHERE email = ? AND status IN ('pending', 'active', 'paused')");
     $st->execute([$email]);
     if ((int) $st->fetchColumn() >= SD_REQ_PER_EMAIL) {
         return [false, 'This email already has ' . SD_REQ_PER_EMAIL . ' car requests. Stop one from its email first.'];

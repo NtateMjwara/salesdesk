@@ -47,6 +47,11 @@ terms page; drop the unused cookie choices.
 - The footer's POPIA link goes to `/privacy#popia`. Sign-up's first step says "By continuing you agree to the
   SalesDesk Terms and confirm you've read our Privacy policy" (`auth/register.php`).
 
+- **23 Dec 2026 (0070, buyer accounts):** `/privacy` gained "Your SalesDesk account (My SalesDesk)", the
+  signed-in enquiry, lock at sign-up under "Staying with your broker", and two rows in the retention table (accounts
+  deleted 24 months after the last sign-in; sign-in codes). `/terms` §5 covers buyer accounts. `sdLegalFacts()` reads
+  `SD_BUYER_UNUSED_MONTHS`, `SD_BUYER_SESSION_DAYS` and `SD_BUYER_CODE_MINUTES`. "Last updated" is 23 December 2026.
+
 ## Made true while writing it
 - **Old IP addresses are cleared** by the weekly POPIA job (`sdPopiaClearOldIps()`, `includes/popia.php`): visitor
   records and car views 90 days after last use, the audit log's IP and browser after 12 months, failed sign-ins after

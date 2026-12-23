@@ -146,7 +146,8 @@ ob_start();
           <h2 class="lead-detail__name"><?= $e($buyer) ?> <span class="cl-detail__to">is <?= $state === 'active' ? '' : 'no longer ' ?><?= $e($broker) ?>’s client</span></h2>
           <a class="ui-iconbtn lead-detail__close" href="<?= $e($url(['id' => null])) ?>" aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></a>
         </div>
-        <p class="lead-detail__car"><?= $carOf($open) !== '' ? $e('First enquiry: ' . $carOf($open) . ' · ' . ($open['dealer_name'] ?? '')) : 'The first lead was removed.' ?></p>
+        <p class="lead-detail__car"><?= ($open['started_via'] ?? 'lead') === 'signup' ? 'Started when they signed up for a SalesDesk account on the broker’s desk.'
+            : ($carOf($open) !== '' ? $e('First enquiry: ' . $carOf($open) . ' · ' . ($open['dealer_name'] ?? '')) : 'The first lead was removed.') ?></p>
         <div class="lead-detail__pills"><?= $statePill($open) ?></div>
       </header>
 
@@ -173,7 +174,7 @@ ob_start();
         <section class="cl-section" aria-labelledby="clLeads">
           <h3 class="cl-section__title" id="clLeads">Leads</h3>
           <?php if (!$leads): ?>
-          <p class="ui-field__help">No leads left: they may have been removed.</p>
+          <p class="ui-field__help"><?= ($open['started_via'] ?? 'lead') === 'signup' ? 'No enquiries yet.' : 'No leads left: they may have been removed.' ?></p>
           <?php else: ?>
           <div class="ui-list">
             <?php foreach ($leads as $l):

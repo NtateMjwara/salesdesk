@@ -156,8 +156,8 @@ c/                    legacy /c/ redirect shims only
 
 **Database**
 - New migration = `db/00NN_name.sql`, idempotent (safe to re-run). Register it in `SD_MIGRATIONS` in
-  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0069** (Rola Motors stock).
-  The next new one is 0070.
+  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0070** (buyer accounts).
+  The next new one is 0071.
 - Never drop tables holding real data without Sfiso's say-so. The October 2026 lean-up removed features but kept their tables.
 - Never run anything against production. Use a local copy.
 
@@ -293,6 +293,14 @@ form and emailed to support@; messages kept 12 months (hourly job). Footer Help 
 **Audience homepages** (21 Dec 2026, `docs/decisions/audience-homepages.md`, no migration): the Buyers · Brokers ·
 Dealerships strip on top of the header, and the Brokers (`/brokers`) and Dealerships (`/dealers`) homepages in place of
 the how-it-works pages (see the public design system line above).
+**Buyer accounts, My SalesDesk** (0070, 23 Dec 2026, `docs/decisions/buyer-accounts.md`, `includes/buyer_accounts.php`):
+a free personal account for buyers, signed in by a 6-digit emailed code (no password; own cookie `SD_BUYER`, 180 days);
+saved cars (all wishlist functions follow the account when signed in), alerts (car requests, pause/start) and their
+enquiries (car, dealership, date, Still for sale / Sold only) at `/account/`. **Signing up on a broker's desk or link
+locks the buyer to that broker for 6 months** (`client_locks.started_via = 'signup'`; first broker keeps them; straight
+on SalesDesk locks nobody). A signed-in buyer's enquiry with their account email is confirmed without a code. Sign in
+page: "Buying a car" / "Broker or dealership" tabs. Accounts unused 24 months are deleted (weekly POPIA job). Enquiring
+never needs an account. Private sellers: later, a separate project.
 **Dealerships directory** (19 Dec 2026, `docs/decisions/dealerships-directory.md`, `includes/dealer_directory.php`, no
 migration): `/dealerships/` (search with suggestions, province chips, Near me, town / dealer group / brands / stock /
 budget filters, phone bottom sheet), `/dealerships/{province}/`, `/dealerships/group/{group}/` and one page per dealership

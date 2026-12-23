@@ -122,11 +122,13 @@ ob_start();
 
       <section class="lg-sec" id="accounts">
         <h2>5. Accounts</h2>
-        <p>Brokers, dealership staff and sales executives need an account. You agree to:</p>
+        <p>Brokers, dealership staff and sales executives need an account. Buyers don’t need one to browse or
+          enquire; a buyer can open a free personal account (My SalesDesk) to keep saved cars, alerts and enquiries on
+          every device, and signs in with a code we email. With any account, you agree to:</p>
         <ul>
           <li>be at least 18 and give true, up-to-date details;</li>
-          <li>use the account yourself, keep your password safe and tell us at once if you think someone else has
-            used it;</li>
+          <li>use the account yourself, keep your password and sign-in codes safe and tell us at once if you think
+            someone else has used it;</li>
           <li>take responsibility for what is done with your account.</li>
         </ul>
         <p>You must keep buyers’ personal information you see in SalesDesk confidential and use it only for the sale

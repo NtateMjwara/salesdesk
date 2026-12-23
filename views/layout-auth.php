@@ -41,7 +41,7 @@ require __DIR__ . '/partials/public-nav-state.php';
 // Shared CSS as one file (sdCssBundle(), Dec 2026 audit). fonts.css: the public site's fonts (Sora, DM Sans, DM Mono)
 // plus Fraunces for the auth headings, self-hosted.
 $authCss = ['/assets/css/fonts.css', '/assets/css/global.css', '/assets/css/components.css', '/assets/css/public-shell.css',
-            '/assets/css/public.css', '/assets/css/icons.css', '/assets/css/auth.css'];
+            '/assets/css/public.css', '/assets/css/icons.css', '/assets/css/auth.css', '/assets/css/buyer-account.css'];
 ?>
 <!DOCTYPE html>
 <html lang="en-ZA">
@@ -85,6 +85,9 @@ $authCss = ['/assets/css/fonts.css', '/assets/css/global.css', '/assets/css/comp
 <script src="<?= sdAsset('/assets/js/public-nav.js') ?>" defer></script>
 <script src="<?= sdAsset('/assets/js/auth-loading.js') ?>" defer></script>
 <script src="<?= sdAsset('/assets/js/auth-pages.js') ?>" defer></script>
+<?php if (str_contains((string) $cardContent, 'data-buyer-flow')): ?>
+<script src="<?= sdAsset('/assets/js/buyer-account.js') ?>" defer></script>
+<?php endif; ?>
 
 </body>
 </html>

@@ -65,6 +65,8 @@ function sdLegalFacts(): array
         'buyer_months'     => 24,    // a buyer account nobody signed in to for this long is deleted (0070)
         'buyer_device_days'=> 180,   // a device stays signed in to a buyer account
         'buyer_code_mins'  => 15,    // a sign-in code works this long
+        'private_cars'     => 2,     // a private seller lists at most this many cars at a time (0071)
+        'private_declined_days' => 90, // a private car turned down and not changed is removed after this (0071)
     ];
     $inc = __DIR__;
     try {

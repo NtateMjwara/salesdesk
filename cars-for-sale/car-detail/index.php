@@ -74,6 +74,7 @@ require_once '../../includes/desk-seo.php';
 require_once '../../includes/vip_network.php';   // 4a: network-only cars
 require_once '../../includes/enquiry.php';       // phase 3: WhatsApp enquiries go to the dealership side
 require_once '../../includes/price_context.php'; // phase 3: price against similar cars on SalesDesk
+require_once '../../includes/private_sellers.php'; // 0071: a private seller's car
 require_once '../../includes/vehicle_taxonomy.php'; // condition labels
 
 applyCachePolicy('public');
@@ -210,7 +211,7 @@ $carStmt = $pdo->prepare("
         c.service_plan_expiry_date, c.service_plan_expiry_km,
         c.vat_inclusive,
         c.commission_type, c.commission_value,
-        c.image_urls, c.status, c.created_at,
+        c.image_urls, c.status, c.created_at, c.source_platform,
         d.id                    AS dealer_id,
         d.company_name          AS dealer_name,
         d.slug                  AS dealer_slug,
@@ -231,6 +232,15 @@ $carStmt->execute([$carSlug]);
 $car = $carStmt->fetch();
 
 if (!$car) {
+    http_response_code(404);
+    exit('This listing was not found or has been removed.');
+}
+
+// 0071 (docs/decisions/private-sellers.md): a private seller's car. Buyers see it only once SalesDesk has approved it
+// (and after it's sold); never on a broker's desk. The seller panel shows their first name and town, never a number.
+$isPrivate  = sdIsPrivateCar($car);
+$privSeller = $isPrivate ? sdPrivateCarSeller((int) $car['id']) : null;
+if ($isPrivate && (!$privSeller || !in_array($privSeller['status'], ['live', 'sold'], true) || !$isPlatformCar)) {
     http_response_code(404);
     exit('This listing was not found or has been removed.');
 }
@@ -579,7 +589,7 @@ $vehicleJsonLd = [
         'priceCurrency' => 'ZAR',
         'availability'  => $isAvailable ? 'https://schema.org/InStock' : 'https://schema.org/SoldOut',
         'url'           => $canonicalUrl,
-        'seller'        => [
+        'seller'        => $isPrivate ? ['@type' => 'Person', 'name' => $privSeller['name']] : [
             '@type' => 'AutoDealer',
             'name'  => $car['dealer_name'],
         ],
@@ -607,14 +617,14 @@ $mileageDisp = $car['mileage'] !== null && $car['mileage'] !== ''
 
 // Phase 3 (Sfiso, 30 Nov 2026): WhatsApp enquiries are saved as leads first, then open WhatsApp to the sales exec
 // who works the car, or the dealer; never the broker. The number isn't in the page: the lead API returns the link.
-$waContact = $isAvailable ? sdEnquiryWhatsAppContact((int) $car['id']) : null;
+$waContact = $isAvailable && !$isPrivate ? sdEnquiryWhatsAppContact((int) $car['id']) : null;   // 0071: private cars: no WhatsApp
 $waWho     = $waContact === null ? '' : (
     $waContact['role'] === 'exec'
         ? trim(($waContact['first_name'] !== '' ? $waContact['first_name'] . ', ' : '') . 'sales executive at ' . $car['dealer_name'])
         : trim(($waContact['first_name'] !== '' ? $waContact['first_name'] . ' at ' : '') . $car['dealer_name'])
 );
 
-$sellerName = $isPlatformCar ? $car['dealer_name'] : $deskRow['desk_name'];
+$sellerName = $isPrivate ? $privSeller['name'] : ($isPlatformCar ? $car['dealer_name'] : $deskRow['desk_name']);
 
 // Key spec tiles (first 8 that have data)
 $keyTiles = array_values(array_filter([
@@ -668,7 +678,7 @@ $specs = array_filter([
     ['Torque',           $car['torque_nm'] ? (int) $car['torque_nm'] . ' Nm' : null],
     ['Fuel consumption', $car['fuel_consumption_l100km'] ? $car['fuel_consumption_l100km'] . ' L/100km' : null],
     ['CO₂ emissions',    $car['co2_emissions_gkm'] ? (int) $car['co2_emissions_gkm'] . ' g/km' : null],
-    ['VAT',              $car['vat_inclusive'] ? 'VAT inclusive' : 'Second-hand goods scheme (margin VAT)'],
+    ['VAT',              $isPrivate ? null : ($car['vat_inclusive'] ? 'VAT inclusive' : 'Second-hand goods scheme (margin VAT)')],
 ], fn($row) => $row[1] !== null && $row[1] !== '');
 
 // Phase 3: how the price compares with similar cars on SalesDesk (null when there aren't enough of them).
@@ -680,7 +690,7 @@ $sectionNav = array_filter([
     'features' => 'Features',
     'history'  => 'History',
     'finance'  => 'Finance',
-    'seller'   => 'Seller',
+    'seller'   => $isPrivate ? 'Sold by' : 'Seller',
 ]);
 
 $galleryImages = array_values(array_filter($images, 'is_string'));
@@ -693,7 +703,7 @@ $assetVersion         = $assetVersion ?? date('Ymd');
 require_once __DIR__ . '/../../includes/assets.php';   // CACHE-2: content-hash URLs, never a date
 $extraCss             = ($coverImg ? '<link rel="preload" as="image" href="' . $e($coverImg) . '">' . "\n" : '')   // the cover photo first
                       . sdCssBundle('car', ['/assets/css/finance-estimator.css', '/assets/css/car-detail.css']) . "\n";   // one file (Dec 2026 audit)
-$extraJs              = ['/assets/js/car-detail.js'];   // phase 6: gallery, enquiry form, sticky bar, section nav (out of public.js)
+$extraJs              = $isPrivate ? ['/assets/js/car-detail.js', '/assets/js/private-enquiry.js'] : ['/assets/js/car-detail.js'];   // phase 6: gallery, enquiry form, sticky bar, section nav (out of public.js)
 $deskVisitId          = !$isPlatformCar ? (int) $deskRow['salesdesk_id'] : 0;   // 0053: a desk's car page counts towards its visitors
 $includeBrowseCss     = false;
 $bodyClass            = 'cd-page';
@@ -732,7 +742,9 @@ ob_start();
         <?php else: ?>
         <span class="pub-badge pub-badge-<?= $e($car['status']) ?>"><?= $e(ucfirst($car['status'])) ?></span>
         <?php endif; ?>
-        <?php if ($car['dealer_verification'] === 'verified'): ?>
+        <?php if ($isPrivate): ?>
+        <span class="pub-badge"><i class="fa-solid fa-user" aria-hidden="true"></i> Private seller</span>
+        <?php elseif ($car['dealer_verification'] === 'verified'): ?>
         <span class="pub-badge pub-badge-verified"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Verified dealer</span>
         <?php endif; ?>
       </div>
@@ -996,6 +1008,34 @@ ob_start();
       </section>
 
       <!-- Seller -->
+      <?php if ($isPrivate): ?>
+      <section class="cd-card" id="seller" aria-labelledby="cdSellerTitle">
+        <h2 class="cd-card__title" id="cdSellerTitle">Sold by</h2>
+        <div class="pub-alert pub-alert--warn cd-private-warn" role="note">
+          <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+          <span><strong>Never pay a deposit before you’ve seen the car and its papers.</strong> Meet somewhere public, check that
+            the registration papers match the seller’s ID, and pay only by bank transfer once you’re sure.</span>
+        </div>
+        <div class="cd-sellers">
+          <div class="cd-seller">
+            <div class="cd-seller__head">
+              <span class="cd-avatar"><?= $e(mb_strtoupper(mb_substr($privSeller['name'], 0, 1))) ?></span>
+              <span class="cd-seller__id">
+                <span class="cd-seller__role">Private seller</span>
+                <span class="cd-seller__name"><?= $e($privSeller['name']) ?>, a private seller<?= $privSeller['town'] ? ' in ' . $e($privSeller['town']) : '' ?></span>
+              </span>
+            </div>
+            <ul class="cd-private-checks">
+              <?php if (!empty($privSeller['phone_verified_at'])): ?>
+              <li><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Mobile number confirmed</li>
+              <?php endif; ?>
+              <li><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Car checked by SalesDesk</li>
+            </ul>
+            <p class="cd-seller__sub">Enquiries go through SalesDesk. The seller sees your name, number and email, and contacts you.</p>
+          </div>
+        </div>
+      </section>
+      <?php else: ?>
       <section class="cd-card" id="seller" aria-labelledby="cdSellerTitle">
         <h2 class="cd-card__title" id="cdSellerTitle">Who you’ll deal with</h2>
         <div class="cd-sellers">
@@ -1047,6 +1087,7 @@ ob_start();
 
         </div>
       </section>
+      <?php endif; ?>
 
     </div><!-- /cd-main -->
 
@@ -1066,6 +1107,59 @@ ob_start();
         </div>
 
         <div class="cd-enquiry__body">
+          <?php if ($isPrivate): ?>
+          <div class="cd-enquiry__who">
+            <span class="cd-avatar cd-avatar--sm"><?= $e(mb_strtoupper(mb_substr($privSeller['name'], 0, 1))) ?></span>
+            <span><span class="cd-enquiry__who-label">Private seller<?= $privSeller['town'] ? ' in ' . $e($privSeller['town']) : '' ?></span><strong>Ask <?= $e($privSeller['name']) ?> about this car</strong></span>
+          </div>
+          <?php if (!$isAvailable): ?>
+          <div class="pub-alert pub-alert--warn">
+            <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+            <span>This car is sold.</span>
+          </div>
+          <a class="pub-btn pub-btn-primary pub-btn-full" href="/cars-for-sale/?make=<?= urlencode($car['make']) ?>">See similar cars</a>
+          <?php else: ?>
+          <form class="cd-form" id="privateEnquiryForm" action="/api/private/enquire" method="post" novalidate data-private-enquiry>
+            <input type="hidden" name="csrf_token" value="<?= $e($csrfToken) ?>">
+            <input type="hidden" name="car_id" value="<?= (int) $car['id'] ?>">
+            <p class="pub-alert pub-alert--error cd-enquiry__error" role="alert" hidden data-pe-error></p>
+            <div class="pub-field">
+              <label class="pub-form-label" for="peName">Your name</label>
+              <input class="pub-form-input" type="text" id="peName" name="name" autocomplete="name" required maxlength="120"<?= $enqBuyer && !empty($enqBuyer['first_name']) ? ' value="' . $e($enqBuyer['first_name']) . '"' : '' ?>>
+            </div>
+            <div class="pub-field">
+              <label class="pub-form-label" for="pePhone">Mobile number</label>
+              <input class="pub-form-input" type="tel" id="pePhone" name="phone" inputmode="tel" autocomplete="tel" placeholder="082 000 0000" required<?= $enqBuyer && !empty($enqBuyer['phone']) ? ' value="' . $e($enqBuyer['phone']) . '"' : '' ?>>
+            </div>
+            <div class="pub-field">
+              <label class="pub-form-label" for="peEmail">Email <small>(optional)</small></label>
+              <input class="pub-form-input" type="email" id="peEmail" name="email" inputmode="email" autocomplete="email"<?= $enqBuyer ? ' value="' . $e($enqBuyer['email']) . '"' : '' ?>>
+            </div>
+            <div class="pub-field">
+              <label class="pub-form-label" for="peMsg">Message</label>
+              <textarea class="pub-form-input" id="peMsg" name="message" rows="3" maxlength="1000">Is it still available?</textarea>
+            </div>
+            <div class="pub-form-consent">
+              <input type="checkbox" id="peConsent" name="consent" value="1" required>
+              <label for="peConsent">Send my name, number and email to <?= $e($privSeller['name']) ?>, a private person, so they can contact me about this car.
+                <a href="/privacy" target="_blank" rel="noopener">Privacy policy</a></label>
+            </div>
+            <button class="pub-btn pub-btn-primary pub-btn-lg pub-btn-full cd-form__submit" type="submit">
+              <i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Send to <?= $e($privSeller['name']) ?>
+            </button>
+          </form>
+          <div class="cd-success" tabindex="-1" hidden data-pe-success>
+            <span class="cd-success__icon"><i class="fa-solid fa-check" aria-hidden="true"></i></span>
+            <h3 class="cd-success__title">Sent to <?= $e($privSeller['name']) ?></h3>
+            <p><?= $e($privSeller['name']) ?> has your enquiry and will contact you.<?= $enqBuyer ? ' It’s in My SalesDesk → Enquiries too.' : '' ?></p>
+            <a class="pub-link" href="/cars-for-sale/?make=<?= urlencode($car['make']) ?>">Keep browsing <?= $e($car['make']) ?> <i class="fa-solid fa-arrow-right"></i></a>
+          </div>
+          <?php endif; ?>
+          <ul class="cd-trust">
+            <li><i class="fa-solid fa-lock" aria-hidden="true"></i> Your details go only to this seller, for this car</li>
+            <li><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> The seller’s number is never shown: they contact you</li>
+          </ul>
+          <?php else: ?>
           <div class="cd-enquiry__who">
             <?php if (!$isPlatformCar): ?>
             <span class="cd-avatar cd-avatar--sm">
@@ -1202,6 +1296,7 @@ ob_start();
             <li><i class="fa-solid fa-lock" aria-hidden="true"></i> Details only go to this car’s seller</li>
             <li><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> POPIA compliant · no cost to you</li>
           </ul>
+          <?php endif; ?>
         </div>
       </div>
     </aside>

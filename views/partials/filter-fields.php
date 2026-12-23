@@ -109,6 +109,17 @@ function sdFfCondition(string $value, array $o = []): string
     return sdFfSection('Condition', $body . '</div>', $o);
 }
 
+/** Sold by: All · Dealerships · Private sellers (0071, private sellers). URL value seller=dealer|private. */
+function sdFfSoldBy(string $value, array $o = []): string
+{
+    $body = '<div class="pub-segment filter-segment" role="radiogroup" aria-label="Sold by">';
+    foreach (['' => 'All', 'dealer' => 'Dealerships', 'private' => 'Private sellers'] as $v => $label) {
+        $body .= '<label class="pub-segment__opt"><input type="radio" name="seller" value="' . sdFfE($v) . '"'
+               . sdFfAuto($o) . ($value === $v ? ' checked' : '') . '><span>' . sdFfE($label) . '</span></label>';
+    }
+    return sdFfSection('Sold by', $body . '</div>', $o);
+}
+
 /** Price: No min – No max. */
 function sdFfPrice(?int $min, ?int $max, array $o = []): string
 {

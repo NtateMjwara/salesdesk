@@ -334,6 +334,15 @@ try {
         }
     }
 
+    // 0071: a private seller's car is never a lead (no commission, no broker): its page posts to /api/private/enquire.
+    if ($track) {
+        $pv = $pdo->prepare("SELECT source_platform FROM cars WHERE id = ?");
+        $pv->execute([(int) $track['car_id']]);
+        if ($pv->fetchColumn() === 'private') {
+            $track = null;
+        }
+    }
+
     if (!$track) {
         $pdo->rollBack();
         echo json_encode(['not_found' => true]);

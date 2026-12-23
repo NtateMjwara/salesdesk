@@ -250,6 +250,15 @@ try {
         $params[] = $condition;
     }
 
+    // ── Sold by (0071): dealerships or private sellers ─────────
+    require_once __DIR__ . '/../../includes/private_sellers.php';
+    $soldBy = (string) ($_GET['seller'] ?? '');
+    if (sdPrivateReady() && $soldBy === 'private') {
+        $where[] = "c.source_platform = 'private'";
+    } elseif (sdPrivateReady() && $soldBy === 'dealer') {
+        $where[] = sdNotPrivateCarSql('c');
+    }
+
     // ── Price range ────────────────────────────────────────────
     if ($priceMin !== null) {
         $where[]  = "c.price >= ?";
@@ -349,6 +358,7 @@ try {
             c.id,
             c.uuid,
             c.slug,
+            c.source_platform,
             c.make,
             c.model,
             c.year,
@@ -420,8 +430,10 @@ try {
             'dealer_city'           =>          $row['dealer_city'],
             'dealer_province'       =>          $row['dealer_province'],
             'on_desk'               =>          (bool)((int)$row['on_desk']),
+            'private_seller'        =>          ($row['source_platform'] ?? '') === 'private',   // 0071
         ];
-        if ($isTradeViewer) {   // trade accounts only (see the top of this file)
+        // Trade accounts only (see the top of this file). A private seller's car has no commission and can't go on a desk.
+        if ($isTradeViewer && ($row['source_platform'] ?? '') !== 'private') {
             $car += [
                 'commission_type'       =>          $row['commission_type'],
                 'commission_value'      => (float) $row['commission_value'],

@@ -212,3 +212,44 @@ html.bx-open { overflow: hidden; }
 .bx-tabs__tab:hover { color: var(--text); }
 .bx-tabs__tab[aria-current="page"] { background: var(--white); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
 .bx-signin .bx-sheet__lead { margin-top: 0; }
+
+/* ══════════════════════════════════════
+   5. SELLING TAB  (auth/login.php, 0071)
+   ══════════════════════════════════════ */
+.sl-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin: -8px 0 6px;
+  color: var(--text2);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  text-decoration: none;
+}
+.sl-back:hover { color: var(--text); }
+.sl-roles { border: 0; margin: 0 0 16px; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.sl-role { position: relative; display: block; cursor: pointer; }
+.sl-role input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.sl-role__card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  height: 100%;
+  padding: 14px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--white);
+  transition: border-color var(--dur-2) var(--ease), background var(--dur-2) var(--ease);
+}
+.sl-role:hover .sl-role__card { border-color: var(--border2); }
+.sl-role input:checked + .sl-role__card { border-color: var(--text); background: var(--accent-bg); }
+.sl-role input:focus-visible + .sl-role__card { outline: 3px solid var(--p); outline-offset: 2px; }
+.sl-role__icon { color: var(--accent-text); font-size: var(--fs-lg); margin-bottom: 4px; }
+.sl-role__label { color: var(--text); font-weight: 700; font-size: var(--fs-md); }
+.sl-role__text { color: var(--muted); font-size: var(--fs-sm); line-height: 1.45; }
+.sl-switch { margin: 16px 0 0; text-align: center; color: var(--muted); font-size: var(--fs-md); }
+.sl-code-btn { margin-top: 12px; text-align: center; }
+@media (max-width: 420px) {
+  .sl-roles { grid-template-columns: minmax(0, 1fr); }
+}

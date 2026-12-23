@@ -16,8 +16,8 @@
 - **Enquiries show only the car, the dealership, the date and "Still for sale" / "Sold"**: never the dealership's
   notes, stages or who is working the lead.
 - **Accounts unused for 24 months are deleted.**
-- **Private sellers come later**, as a separate project. They'll probably share this personal account. Open
-  questions for it: the money model, whether brokers can list private cars, and verification.
+- **Private sellers came next** (0071, `docs/decisions/private-sellers.md`): they use this same account, and the Sign
+  in page's tabs became "Buying a car" / "Selling a car".
 
 ## How it works
 
@@ -38,7 +38,7 @@
     the trade sign-up.
   - **Sign in page** has two tabs:
     - "Buying a car": the email code. It says that signing up here ties you to no broker.
-    - "Broker or dealership": email and password as before.
+    - "Selling a car" (called "Broker or dealership" until 0071): email and password as before, plus private sellers (`docs/decisions/private-sellers.md`).
     - The trade tab opens first when the visit is clearly about the portal: an error, a timeout, a portal page to go
       back to, or arriving from `/brokers` or `/dealers`.
 - **On signing in:**
@@ -98,4 +98,3 @@
   notification, or a count on the broker dashboard, would be Sfiso's call.
 - **The Brokers page could promise it:** "Buyers who sign up on your desk stay yours for 6 months" (Sfiso's call;
   no figures).
-- **Private sellers** (see above).

@@ -17,6 +17,7 @@ require_once '../../includes/security.php';
 require_once '../../includes/session.php';
 require_once '../../includes/database.php';
 require_once '../../includes/functions.php';
+require_once '../../includes/private_sellers.php';   // 0071
 require_once '../../includes/csrf.php';
 require_once '../../includes/ui.php';
 require_once '../../includes/admin_scope.php';
@@ -121,8 +122,9 @@ $sql = "
     LEFT JOIN addresses a   ON a.id = d.address_id
 ";
 $params = [$adminId];
+$sql .= ' WHERE ' . sdNotPrivateDealerSql('d');   // 0071: private sellers' hidden rows are in Admin → Private cars
 if ($search !== '') {
-    $sql     .= " WHERE d.company_name LIKE ?";
+    $sql     .= " AND d.company_name LIKE ?";
     $params[] = '%' . $search . '%';
 }
 $sql .= " ORDER BY pending_execs DESC, d.company_name ASC";

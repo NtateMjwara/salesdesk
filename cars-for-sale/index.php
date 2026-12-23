@@ -227,6 +227,9 @@ $bodyTypesSelected = array_values(array_intersect(
     array_unique(array_merge($bodyTypes, sdVocabBodyTypes()))
 ));
 $searchX = sdSearchExtraParams($_GET, $make);   // model, gearbox, 4x4, cab
+// 0071: Sold by (dealerships or private sellers). No boost either way: private cars sort with the rest.
+require_once __DIR__ . '/../includes/private_sellers.php';
+$soldBy = sdPrivateReady() && in_array($_GET['seller'] ?? '', ['dealer', 'private'], true) ? (string) $_GET['seller'] : '';
 
 /**
  * SEARCH-2 (this pass): fuel_type / transmission / drivetrain
@@ -317,6 +320,7 @@ $where  = array_merge($where, $searchW);
 $params = array_merge($params, $searchP);
 if ($make)      { $where[] = 'c.make = ?';               $params[] = $make; }
 if ($condition) { $where[] = 'c.condition_type = ?';      $params[] = $condition; }
+if ($soldBy)    { $where[] = $soldBy === 'private' ? "c.source_platform = 'private'" : sdNotPrivateCarSql('c'); }
 if ($province)  { $where[] = 'a.province = ?';            $params[] = $province; }
 if ($deskSlug)  { $where[] = 'first_desk.desk_slug = ?';  $params[] = $deskSlug; }
 
@@ -391,7 +395,7 @@ $carsSql    = "
         c.mileage, c.condition_type, c.body_type, c.colour,
         c.transmission, c.fuel_type, c.drivetrain,
         c.commission_type, c.commission_value,
-        c.image_urls, c.created_at,
+        c.image_urls, c.created_at, c.source_platform,
         ({$commExpr})          AS commission_rand,
         d.id                   AS dealer_id,
         d.company_name         AS dealer_name,
@@ -419,6 +423,7 @@ $activeFilterCount = 0;
 if ($q)                              $activeFilterCount++;
 if ($make)                           $activeFilterCount++;
 if ($condition)                      $activeFilterCount++;
+if ($soldBy)                         $activeFilterCount++;
 if ($province)                       $activeFilterCount++;
 if ($deskSlug)                       $activeFilterCount++;
 if ($priceMin !== null || $priceMax !== null)     $activeFilterCount++;
@@ -461,6 +466,7 @@ $filterQs = http_build_query(array_filter([
     'q'            => $q ?: null,
     'make'         => $make ?: null,
     'condition'    => $condition ?: null,
+    'seller'       => $soldBy ?: null,
     'body_type'    => $bodyTypesSelected ?: null,
     'fuel_type'    => $fuelTypes         ?: null,
     'transmission' => $transmissions     ?: null,
@@ -628,6 +634,7 @@ $currentParams = array_filter([
     'q'            => $q ?: null,
     'make'         => $make ?: null,
     'condition'    => $condition ?: null,
+    'seller'       => $soldBy ?: null,
     'body_type'    => $bodyTypesSelected ?: null,
     'fuel_type'    => $fuelTypes ?: null,
     'transmission' => $transmissions ?: null,
@@ -703,6 +710,7 @@ $fmtKm = 'sdTaxKmLabel';
 $chips = [];
 if ($q)         $chips[] = ['“' . $q . '”', $browseUrl(['q' => null])];
 if ($condition) $chips[] = [SD_TAX_CONDITIONS[$condition] ?? ucfirst($condition), $browseUrl(['condition' => null])];
+if ($soldBy)    $chips[] = [$soldBy === 'private' ? 'Private sellers' : 'Dealerships', $browseUrl(['seller' => null])];
 if ($make)      $chips[] = [$make, $browseUrl(['make' => null, 'model' => null])];
 foreach (sdSearchExtraChips($searchX) as [$label, $key]) $chips[] = [$label, $browseUrl([$key => null])];
 foreach ($bodyTypesSelected as $v) $chips[] = [sdTaxBodyLabel($v), $browseUrl([], ['body_type' => $v])];
@@ -836,6 +844,9 @@ ob_start();
           foreach ($makes as $m) { $makeOpts[$m] = (int) ($makeCounts[$m] ?? 0); }
           echo sdFfKeyword($q, ['id' => 'sidebarSearch']);
           echo sdFfCondition($condition, $ff + ['open' => $openSection['condition']]);
+          if (sdPrivateReady()) {
+              echo sdFfSoldBy($soldBy, $ff + ['open' => true]);
+          }
           echo sdFfPrice($priceMin, $priceMax, $ff + ['open' => $openSection['price']]);
           echo sdFfMake($makeOpts, $make, $ff + ['open' => $openSection['make']]);
           echo sdFfBodyTypes($bodyTypes, $bodyTypesSelected, $ff + ['open' => $openSection['body']]);

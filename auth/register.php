@@ -169,6 +169,11 @@ if (empty($_SESSION['wz'])) {
 }
 
 $wz          = &$_SESSION['wz'];
+// 0071: "Create a selling account" on the sign-in page sends ?role= (broker, dealer or sales_exec), chosen already.
+if ((int) ($wz['step'] ?? 1) === 1 && empty($wz['user_id'])
+    && in_array($_GET['role'] ?? '', ['broker', 'dealer', 'sales_exec'], true)) {
+    $wz['role'] = $_GET['role'];
+}
 $step        = (int) ($wz['step'] ?? 1);
 $role        = $wz['role'] ?? 'broker';
 $isSalesExec = ($role === 'sales_exec');

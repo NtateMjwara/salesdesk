@@ -148,7 +148,8 @@ function sdDirAll(): array
 function sdDirLoad(): array
 {
     $pdo  = Database::getInstance();
-    $pub  = "c.status = 'active' AND " . sdPublicCarSql('c');
+    require_once __DIR__ . '/private_sellers.php';   // 0071: private sellers aren't dealerships
+    $pub  = "c.status = 'active' AND " . sdPublicCarSql('c') . ' AND ' . sdNotPrivateCarSql('c');
     // One pass over the public cars (one subquery, never a join of two growing tables: CLAUDE.md "Speed").
     $rows = $pdo->query("
         SELECT d.id, d.slug, d.company_name, d.logo_url, d.verification_status,
@@ -161,7 +162,8 @@ function sdDirLoad(): array
               FROM cars c WHERE {$pub} GROUP BY c.dealer_id) s
         JOIN dealers d ON d.id = s.dealer_id AND d.is_active = 1
         LEFT JOIN addresses a ON a.id = d.address_id
-        WHERE d.slug IS NOT NULL AND d.slug <> ''
+        WHERE d.slug IS NOT NULL AND d.slug <> '' AND " . sdNotPrivateDealerSql('d') . "
+
     ")->fetchAll(PDO::FETCH_ASSOC);
     if (!$rows) {
         return [];

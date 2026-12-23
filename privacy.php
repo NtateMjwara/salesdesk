@@ -142,6 +142,14 @@ ob_start();
           dealership or its sales executive, never the broker. WhatsApp handles that chat under its own privacy
           policy.</p>
 
+        <h3>Enquiring about a private seller’s car</h3>
+        <p>Some cars are sold by private people, not dealerships, and are marked “Private seller”. When you enquire
+          about one, we send your name, mobile number, email address (if you give it) and message to that seller by
+          email and in their SalesDesk account, so they can contact you. You tick a box to agree to this first. There’s
+          no broker and no commission on these cars, and the seller’s own number is never shown. We clear your details
+          from the enquiry when the car is sold or taken off SalesDesk, or after
+          <?= $e($leadKeep) ?> at the latest. The seller is responsible for what they keep from it.</p>
+
         <h3>Car requests</h3>
         <p>If you ask us to email you cars that match what you’re looking for, we keep only your email address and
           the search. We send a link to confirm first; a request that isn’t confirmed is deleted after
@@ -162,6 +170,25 @@ ob_start();
         <h3>On your device only</h3>
         <p>If you tick “Remember my details on this device” on an enquiry form, your details are stored in your
           browser, not by SalesDesk. Untick it, or clear your browser’s site data, to remove them.</p>
+      </section>
+
+      <section class="lg-sec" id="selling">
+        <h2>If you sell your own car</h2>
+        <p>You can list up to <?= (int) $f['private_cars'] ?> of your own cars at a time from your SalesDesk account. For
+          that we keep, besides your account:</p>
+        <ul>
+          <li><strong>Your mobile number</strong>, which we confirm once with a code by SMS. Buyers never see it.</li>
+          <li><strong>The car’s details, photos, price and town</strong>, which buyers see with your first name.</li>
+          <li><strong>The registration number and whether the car is paid off</strong>, which buyers never see. We use
+            them to check the car and to stop the same car being listed twice. The registration number is cleared when
+            the car is sold or taken off SalesDesk.</li>
+          <li><strong>The enquiries buyers send you</strong>, with the buyer’s details, which we show you and email to
+            you.</li>
+        </ul>
+        <p>SalesDesk checks every car before it goes live, and may turn one down or take it off, telling you why. A car
+          that was turned down and not changed is removed after <?= $e(sdLegalDuration($f['private_declined_days'])) ?>.
+          Buyers’ details we send you are for this car only: don’t use them for anything else or pass them on, and
+          delete them once the car is sold.</p>
       </section>
 
       <section class="lg-sec" id="clients">
@@ -283,6 +310,8 @@ ob_start();
         <ul>
           <li><strong>Our hosting provider</strong>, whose servers are in South Africa.</li>
           <li><strong>Our email provider</strong>, which delivers the emails we send.</li>
+          <li><strong>Our SMS provider</strong>, which delivers the code that confirms a private seller’s mobile
+            number.</li>
           <li><strong>Stitch and PayFast</strong>, for payments by account holders.</li>
           <li><strong>WhatsApp, YouTube, TikTok, X, Facebook and Instagram</strong>, only when you choose to use them
             with SalesDesk. Those companies may process information outside South Africa under their own privacy
@@ -306,6 +335,12 @@ ob_start();
               <tr><td data-label="Information">Your SalesDesk account (email, name, mobile, saved cars, alerts)</td>
                   <td data-label="Kept for">Until you delete it, or <?= $e($f['buyer_months']) ?> months after you last signed in</td></tr>
               <tr><td data-label="Information">Sign-in codes for your SalesDesk account (scrambled)</td>
+                  <td data-label="Kept for">Until used, and at most a day after they run out</td></tr>
+              <tr><td data-label="Information">A buyer’s details on an enquiry to a private seller</td>
+                  <td data-label="Kept for">Until the car is sold or taken off SalesDesk, or <?= $e($leadKeep) ?> at the latest</td></tr>
+              <tr><td data-label="Information">A private seller’s registration number</td>
+                  <td data-label="Kept for">Until the car is sold or taken off SalesDesk</td></tr>
+              <tr><td data-label="Information">SMS codes that confirm a mobile number (scrambled)</td>
                   <td data-label="Kept for">Until used, and at most a day after they run out</td></tr>
               <tr><td data-label="Information">Car request email address</td>
                   <td data-label="Kept for">While the request is on</td></tr>

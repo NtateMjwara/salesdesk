@@ -235,9 +235,9 @@ function sdCarValidFeatureIds(array $ids): array
  * $already: photos the car keeps, which count towards the platform's photo limit.
  * Returns [new URLs, error message or ''].
  */
-function sdCarSaveUploads(array $files, int $already): array
+function sdCarSaveUploads(array $files, int $already, ?int $maxOverride = null): array
 {
-    $max      = getPlatformConfigInt('max_images_per_car', 10);
+    $max      = $maxOverride ?? getPlatformConfigInt('max_images_per_car', 10);   // 0071: private sellers have their own limit
     $maxBytes = defined('MAX_IMAGE_SIZE_BYTES') ? MAX_IMAGE_SIZE_BYTES : 2097152;
     $dir      = (defined('UPLOADS_PATH') ? UPLOADS_PATH : dirname(__DIR__) . '/uploads') . '/cars/';
     $urls     = [];

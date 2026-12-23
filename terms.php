@@ -105,7 +105,7 @@ ob_start();
       </section>
 
       <section class="lg-sec" id="buyers">
-        <h2>4. Buyers</h2>
+        <h2>4. Buyers and private sellers</h2>
         <ul>
           <li>Browsing and enquiring are free. SalesDesk never charges buyers.</li>
           <li>When you enquire, you agree that we pass your details to the dealership selling the car, and show the
@@ -117,6 +117,21 @@ ob_start();
           <li>The dealership is responsible for the car, its condition, the price it agrees with you, any warranty and
             any finance. Your rights under the Consumer Protection Act are against the dealership that sells you the
             car.</li>
+          <li>A car marked “Private seller” is sold by a private person, not a dealership. The sale is between you and
+            the seller; the Consumer Protection Act generally doesn’t cover private sales, so see the car and its
+            papers before you pay anything.</li>
+        </ul>
+
+        <h3 id="private">Private sellers</h3>
+        <ul>
+          <li>A SalesDesk account holder may list up to <?= (int) $f['private_cars'] ?> of their own cars at a time, free
+            and without commission. Private sellers’ cars aren’t on brokers’ desks.</li>
+          <li>You may list only a car that is yours to sell (or that your bank has agreed you may sell), with true
+            details and your own photos. The registration number must be the car’s.</li>
+          <li>SalesDesk checks every car before it goes live and may turn it down, or take it off at any time, with a
+            reason. Checking a car isn’t a promise about it: buyers must see the car and its papers themselves.</li>
+          <li>Buyers’ enquiries come through SalesDesk. Use a buyer’s details only to talk about that car.</li>
+          <li>The sale is between you and the buyer. SalesDesk isn’t a party to it and doesn’t hold any money.</li>
         </ul>
       </section>
 

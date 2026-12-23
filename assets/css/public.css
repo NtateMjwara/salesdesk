@@ -480,6 +480,7 @@
 .vc__badge--demo { color: #fff; background: var(--ink); }
 .vc__badge--ev   { color: var(--ev); background: var(--ev-bg); }
 .vc__badge--sold { color: #fff; background: var(--red); }
+.vc__badge--private { color: var(--text); }   /* 0071: a private seller's car (white badge, the default) */
 
 .vc__save {
   position: absolute;

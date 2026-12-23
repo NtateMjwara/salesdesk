@@ -129,7 +129,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $carStmt->execute(array_merge([$carId], $brandParams));
             $carFound = (bool) $carStmt->fetch();
             if ($carFound && !sdBrokerMayListCar($userId, $carId)) {
-                $msg = 'That car is for its business’s network brokers only.';   // 4a
+                $msg = sdIsPrivateCarId($carId) ? 'That car is sold by a private seller: it can’t go on a desk.'   // 0071
+                                                : 'That car is for its business’s network brokers only.';   // 4a
             } elseif (!$carFound) {
                 $msg = $brands
                     ? 'As an agent at ' . $rules['org']['org_name'] . ' you can only add ' . implode(', ', $brands) . ' cars.'

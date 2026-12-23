@@ -611,6 +611,10 @@ function sdSearchExtraWhere(array $x, string $text, string $c = 'c'): array
     if (!empty($x['group']) && (require_once __DIR__ . '/dealer_directory.php') && sdSchemaHasTables('dealer_importers')) {
         $g = sdDirGroupFromSlug($x['group']);
         $keys = $g === SD_DIR_INDEPENDENT ? array_keys(SD_DIR_GROUPS) : [(string) $g];
+        if ($g === SD_DIR_INDEPENDENT) {   // 0071: independent dealerships, not private sellers
+            require_once __DIR__ . '/private_sellers.php';
+            $w[] = sdNotPrivateCarSql($c);
+        }
         $w[] = "{$c}.dealer_id " . ($g === SD_DIR_INDEPENDENT ? 'NOT IN' : 'IN')
              . " (SELECT di_dir.dealer_id FROM dealer_importers di_dir WHERE di_dir.importer_key IN (" . implode(',', array_fill(0, count($keys), '?')) . '))';
         array_push($v, ...$keys);

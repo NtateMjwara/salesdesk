@@ -45,24 +45,49 @@ if ($raw !== '' && str_starts_with($raw, '/')) {
     $redirectAfterLogin = $raw;
 }
 
-// 0070 (docs/decisions/buyer-accounts.md): two tabs. "Buying a car" signs a buyer in to My SalesDesk with an emailed
-// code (the same code makes a new account); "Broker or dealership" is the portal sign-in as before. Buyers' tab first,
-// except for anything about the portal (an error, a timeout, a portal page to go back to) or arriving from the
-// Brokers or Dealerships homepage.
+// 0070 / 0071 (docs/decisions/buyer-accounts.md, private-sellers.md): two tabs.
+//   "Buying a car": a buyer signs in to My SalesDesk with an emailed code (the same code makes a new account).
+//   "Selling a car": private sellers, brokers, sales executives and dealerships. Password sign-in for the portal, or
+//   "Selling your own car? Email me a code instead" (?code=1). "Create a selling account" (?new=1) shows four cards:
+//   Private seller (the code sign-up, then /account/sell/ confirms their mobile), and Broker, Sales executive and
+//   Dealership (today's registration wizard with that role chosen). ?pick= chooses a card (Brokers and Dealerships
+//   homepages). Buyers' tab first, except for anything about the portal (an error, a timeout, a portal page to go
+//   back to) or arriving from the Brokers or Dealerships homepage. ?as=pro (0070 links) is the selling tab.
 require_once '../includes/buyer_accounts.php';
 $buyerReady = sdBuyerAccountsReady();
+require_once '../includes/private_sellers.php';
+$sellReady  = sdPrivateReady();
 if ($buyerReady && sdBuyerCurrent()) {
-    redirect('/account/');
+    redirect(!empty($_GET['code']) || ($_GET['role'] ?? '') === 'private' ? '/account/?tab=cars' : '/account/');
 }
+$as       = (string) ($_GET['as'] ?? '');
 $cameFrom = (string) parse_url((string) ($_SERVER['HTTP_REFERER'] ?? ''), PHP_URL_PATH);
-$asPro    = !$buyerReady || ($_GET['as'] ?? '') === 'pro'
-         || (($_GET['as'] ?? '') !== 'buyer' && ($error !== '' || $info !== '' || $timeout || $reset || $verified
+$asPro    = !$buyerReady || in_array($as, ['pro', 'sell'], true)
+         || ($as !== 'buyer' && ($error !== '' || $info !== '' || $timeout || $reset || $verified
              || str_starts_with($redirectAfterLogin, '/app') || in_array(rtrim($cameFrom, '/'), ['/brokers', '/dealers'], true)));
 $signup   = !$asPro && !empty($_GET['signup']);
 $buyerAfter = str_starts_with($redirectAfterLogin, '/') && !str_starts_with($redirectAfterLogin, '/app') && !str_starts_with($redirectAfterLogin, '//')
             ? $redirectAfterLogin : '/account/';
 
-$pageTitle    = $signup ? 'Create your free account' : 'Sign in';
+// The selling tab's screens.
+$sellRoles = [
+    'private'    => ['Private seller', 'Sell your own car. Up to ' . SD_PRIVATE_MAX_CARS . ' cars at a time.', 'fa-user'],
+    'broker'     => ['Broker', 'Run your own online showroom and earn commission.', 'fa-id-card'],
+    'sales_exec' => ['Sales executive', 'Join your dealership’s team.', 'fa-user-tie'],
+    'dealer'     => ['Dealership', 'List your stock and work your leads.', 'fa-building'],
+];
+if (!$sellReady) {
+    unset($sellRoles['private']);
+}
+$sellNew   = $asPro && $buyerReady && !empty($_GET['new']);
+$sellRole  = $sellNew && isset($sellRoles[$_GET['role'] ?? '']) ? (string) $_GET['role'] : '';
+$sellPick  = $sellRole ?: (isset($sellRoles[$_GET['pick'] ?? '']) ? (string) $_GET['pick'] : '');
+$sellCode  = $asPro && $sellReady && ($sellRole === 'private' || (!$sellNew && !empty($_GET['code'])));
+$codeFlow  = !$asPro || $sellCode;
+$codeAfter = $sellRole === 'private' ? '/account/sell/' : ($sellCode ? '/account/?tab=cars' : $buyerAfter);
+$back      = $sellRole !== '' ? '/auth/login?as=sell&new=1&pick=' . $sellRole : ($sellCode ? '/auth/login?as=sell' : '');
+
+$pageTitle = $signup ? 'Create your free account' : ($sellNew ? 'Create a selling account' : 'Sign in');
 $cardMaxWidth = '460px';
 
 ob_start();
@@ -70,28 +95,40 @@ ob_start();
 
 <?php if ($buyerReady): ?>
 <div class="login-heading">
-  <h1><?= $signup ? 'Create your free account' : 'Sign in' ?></h1>
+  <h1><?= htmlspecialchars($pageTitle) ?></h1>
 </div>
 <nav class="bx-tabs" aria-label="Who’s signing in">
   <a class="bx-tabs__tab" href="/auth/login?as=buyer<?= $redirectAfterLogin ? '&amp;redirect=' . rawurlencode($redirectAfterLogin) : '' ?>"<?= !$asPro ? ' aria-current="page"' : '' ?>>Buying a car</a>
-  <a class="bx-tabs__tab" href="/auth/login?as=pro<?= $redirectAfterLogin ? '&amp;redirect=' . rawurlencode($redirectAfterLogin) : '' ?>"<?= $asPro ? ' aria-current="page"' : '' ?>>Broker or dealership</a>
+  <a class="bx-tabs__tab" href="/auth/login?as=sell<?= $redirectAfterLogin ? '&amp;redirect=' . rawurlencode($redirectAfterLogin) : '' ?>"<?= $asPro ? ' aria-current="page"' : '' ?>>Selling a car</a>
 </nav>
 <?php endif; ?>
 
-<?php if (!$asPro): ?>
-<div class="bx-signin" data-buyer-flow data-after="<?= htmlspecialchars($buyerAfter) ?>">
+<?php if ($back !== ''): ?>
+<a class="sl-back" href="<?= htmlspecialchars($back) ?>"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back</a>
+<?php endif; ?>
+
+<?php if ($codeFlow): ?>
+<div class="bx-signin" data-buyer-flow data-after="<?= htmlspecialchars($codeAfter) ?>">
   <form class="bx-step" data-bx-step="email" novalidate>
     <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
+    <?php if ($sellRole === 'private'): ?>
+    <p class="bx-sheet__lead">Your email, and we’ll send a 6-digit code. Already buying on SalesDesk? Use the same email: selling is added to your account.</p>
+    <?php else: ?>
     <p class="bx-sheet__lead">Enter your email and we’ll send you a 6-digit code. New here? The same code creates your account.</p>
-    <?php if ($signup): ?>
-    <label class="pub-form-label" for="bxName">First name <span class="bx-opt">(optional)</span></label>
-    <input class="pub-form-input bx-input" type="text" id="bxName" name="first_name" autocomplete="given-name" maxlength="<?= SD_BUYER_NAME_MAX ?>">
+    <?php endif; ?>
+    <?php if ($signup || $sellRole === 'private'): ?>
+    <label class="pub-form-label" for="bxName">First name<?= $sellRole === 'private' ? '' : ' <span class="bx-opt">(optional)</span>' ?></label>
+    <input class="pub-form-input bx-input" type="text" id="bxName" name="first_name" autocomplete="given-name" maxlength="<?= SD_BUYER_NAME_MAX ?>"<?= $sellRole === 'private' ? ' required' : '' ?>>
     <?php endif; ?>
     <label class="pub-form-label" for="bxEmail">Email address</label>
     <input class="pub-form-input bx-input" type="email" id="bxEmail" name="email" autocomplete="email" inputmode="email" required autofocus>
     <p class="bx-error" data-bx-error role="alert" hidden></p>
     <button class="pub-btn pub-btn-accent pub-btn-lg pub-btn-full bx-submit" type="submit">Email me a code</button>
+    <?php if ($sellRole === 'private'): ?>
+    <p class="bx-small">Your car is checked by SalesDesk before it shows. Your email and mobile number are never on your car’s page. See our <a href="/privacy">Privacy Policy</a>.</p>
+    <?php elseif (!$asPro): ?>
     <p class="bx-small">Signing up here, straight on SalesDesk, doesn’t tie you to any broker. See our <a href="/privacy">Privacy Policy</a>.</p>
+    <?php endif; ?>
   </form>
   <form class="bx-step" data-bx-step="code" novalidate hidden>
     <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
@@ -99,13 +136,43 @@ ob_start();
     <label class="pub-form-label" for="bxCode">Code</label>
     <input class="pub-form-input bx-input bx-code" type="text" id="bxCode" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
     <p class="bx-error" data-bx-error role="alert" hidden></p>
-    <button class="pub-btn pub-btn-accent pub-btn-lg pub-btn-full bx-submit" type="submit">Confirm</button>
+    <button class="pub-btn pub-btn-accent pub-btn-lg pub-btn-full bx-submit" type="submit"><?= $sellRole === 'private' ? 'Continue' : 'Sign in' ?></button>
     <div class="bx-links">
       <button class="bx-link" type="button" data-bx-back>Change email</button>
       <button class="bx-link" type="button" data-bx-resend>Send it again</button>
     </div>
   </form>
 </div>
+
+<?php elseif ($sellNew && $sellRole === ''): ?>
+<p class="bx-sheet__lead">How do you sell?</p>
+<form method="GET" action="/auth/login" class="sl-roles-form">
+  <input type="hidden" name="as" value="sell">
+  <input type="hidden" name="new" value="1">
+  <fieldset class="sl-roles">
+    <legend class="sr-only">How do you sell?</legend>
+    <?php foreach ($sellRoles as $id => [$label, $text, $icon]): ?>
+    <label class="sl-role">
+      <input type="radio" name="role" value="<?= $id ?>"<?= $sellPick === $id ? ' checked' : '' ?> required>
+      <span class="sl-role__card">
+        <i class="fa-solid <?= $icon ?> sl-role__icon" aria-hidden="true"></i>
+        <span class="sl-role__label"><?= htmlspecialchars($label) ?></span>
+        <span class="sl-role__text"><?= htmlspecialchars($text) ?></span>
+      </span>
+    </label>
+    <?php endforeach; ?>
+  </fieldset>
+  <button class="pub-btn pub-btn-accent pub-btn-lg pub-btn-full" type="submit">Continue</button>
+</form>
+<p class="sl-switch">Already selling on SalesDesk? <a href="/auth/login?as=sell">Sign in</a></p>
+
+<?php elseif ($sellNew): ?>
+<?php
+  $proNext = match ($sellRole) { 'sales_exec' => 'the dealership you work for', 'dealer' => 'your dealership’s details', default => 'your desk’s name' };
+?>
+<p class="bx-sheet__lead">Next is the registration you know today, with <strong><?= htmlspecialchars($sellRoles[$sellRole][0]) ?></strong> already chosen: your details, then <?= $proNext ?>.</p>
+<a class="pub-btn pub-btn-accent pub-btn-lg pub-btn-full" href="/auth/register?role=<?= $sellRole ?>">Continue to registration</a>
+
 <?php else: ?>
 
 <?php if (!$buyerReady): ?>
@@ -114,7 +181,7 @@ ob_start();
   <p>Welcome back. Enter your credentials to continue.</p>
 </div>
 <?php else: ?>
-<p class="bx-sheet__lead">For brokers, dealerships and sales executives.</p>
+<p class="bx-sheet__lead"><?= $sellReady ? 'For private sellers, brokers, sales executives and dealerships.' : 'For brokers, dealerships and sales executives.' ?></p>
 <?php endif; ?>
 
 <?php if ($timeout): ?>
@@ -189,9 +256,15 @@ ob_start();
 
   <div class="login-footer">
     <a href="/auth/reset_password.php">Forgot password?</a>
-    <a href="/auth/register.php"><?= $buyerReady ? 'Register as a broker or dealership' : 'Create account' ?></a>
+    <?php if (!$buyerReady): ?><a href="/auth/register.php">Create account</a><?php endif; ?>
   </div>
 </form>
+<?php if ($buyerReady): ?>
+<?php if ($sellReady): ?>
+<a class="pub-btn pub-btn-ghost pub-btn-full sl-code-btn" href="/auth/login?as=sell&amp;code=1">Selling your own car? Email me a code instead</a>
+<?php endif; ?>
+<p class="sl-switch">New to SalesDesk? <a href="/auth/login?as=sell&amp;new=1">Create a selling account</a></p>
+<?php endif; ?>
 <?php endif; ?>
 
 <?php

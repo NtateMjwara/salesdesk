@@ -113,6 +113,14 @@ if (!function_exists('sdVehicleCardUrl')) {
         ]));
 
         $seller = !empty($car['desk_name']) ? (string) $car['desk_name'] : (string) ($car['dealer_name'] ?? '');
+        // 0071: a private seller's car (its hidden dealers row is named "Private seller"; not every list selects
+        // source_platform, so the name counts too). Labelled on the photo and in the foot, never "verified".
+        $isPrivate = ($car['source_platform'] ?? '') === 'private'
+                  || (empty($car['desk_name']) && ($car['dealer_name'] ?? '') === 'Private seller');
+        if ($isPrivate) {
+            $seller   = 'Private seller';
+            $verified = false;
+        }
 
         $specs = [];
         if ($mileage !== null) {
@@ -134,6 +142,7 @@ if (!function_exists('sdVehicleCardUrl')) {
     <div class="vc__badges">
       <?php if ($cond === 'new'): ?><span class="vc__badge vc__badge--new">New</span><?php endif; ?>
       <?php if ($cond === 'demo'): ?><span class="vc__badge vc__badge--demo">Demo</span><?php endif; ?>
+      <?php if ($isPrivate): ?><span class="vc__badge vc__badge--private"><i class="fa-solid fa-user" aria-hidden="true"></i> Private seller</span><?php endif; ?>
       <?php if ($isEV): ?><span class="vc__badge vc__badge--ev"><i class="fa-solid fa-bolt" aria-hidden="true"></i> EV</span><?php endif; ?>
     </div>
 
@@ -188,7 +197,7 @@ if (!function_exists('sdVehicleCardUrl')) {
       <span class="vc__loc"><?php if ($loc !== ''): ?><i class="fa-solid fa-location-dot" aria-hidden="true"></i> <?= $e($loc) ?><?php endif; ?></span>
       <?php if ($seller !== ''): ?>
       <span class="vc__seller<?= $verified ? ' vc__seller--verified' : '' ?>" title="<?= $verified ? 'Verified dealer' : '' ?>">
-        <i class="fa-solid <?= $verified ? 'fa-circle-check' : (!empty($car['desk_name']) ? 'fa-id-card' : 'fa-shop') ?>" aria-hidden="true"></i>
+        <i class="fa-solid <?= $verified ? 'fa-circle-check' : ($isPrivate ? 'fa-user' : (!empty($car['desk_name']) ? 'fa-id-card' : 'fa-shop')) ?>" aria-hidden="true"></i>
         <span><?= $e($seller) ?></span>
       </span>
       <?php endif; ?>

@@ -1131,3 +1131,9 @@
 }
 
 
+
+/* ── 0071: a private seller's car ─────────────────────────── */
+.cd-private-warn { margin-bottom: 16px; align-items: flex-start; }
+.cd-private-warn i { margin-top: 3px; }
+.cd-private-checks { list-style: none; margin: 4px 0 10px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.cd-private-checks li { display: flex; align-items: center; gap: 6px; color: var(--green); font-size: var(--fs-sm); font-weight: 600; }

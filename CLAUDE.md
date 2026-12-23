@@ -156,8 +156,8 @@ c/                    legacy /c/ redirect shims only
 
 **Database**
 - New migration = `db/00NN_name.sql`, idempotent (safe to re-run). Register it in `SD_MIGRATIONS` in
-  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0070** (buyer accounts).
-  The next new one is 0071.
+  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0071** (private sellers).
+  The next new one is 0072.
 - Never drop tables holding real data without Sfiso's say-so. The October 2026 lean-up removed features but kept their tables.
 - Never run anything against production. Use a local copy.
 
@@ -299,8 +299,17 @@ saved cars (all wishlist functions follow the account when signed in), alerts (c
 enquiries (car, dealership, date, Still for sale / Sold only) at `/account/`. **Signing up on a broker's desk or link
 locks the buyer to that broker for 6 months** (`client_locks.started_via = 'signup'`; first broker keeps them; straight
 on SalesDesk locks nobody). A signed-in buyer's enquiry with their account email is confirmed without a code. Sign in
-page: "Buying a car" / "Broker or dealership" tabs. Accounts unused 24 months are deleted (weekly POPIA job). Enquiring
-never needs an account. Private sellers: later, a separate project.
+page: "Buying a car" / "Selling a car" tabs (since 0071). Accounts unused 24 months are deleted (weekly POPIA job).
+Enquiring never needs an account.
+**Private sellers, phase 1** (0071, 23 Dec 2026, `docs/decisions/private-sellers.md`, `includes/private_sellers.php`): a
+buyer account can sell up to 2 of its own cars, free, no commission (`/account/sell/`, My SalesDesk → My cars). "Create a
+selling account" offers Private seller / Broker / Sales executive / Dealership. A private car is a `cars` row with
+`source_platform = 'private'` on a hidden `dealers` row (`private_account_id`); **never on desks, in the Marketplace, the
+dealerships directory or Admin → Dealerships** (use `sdNotPrivateCarSql()` / `sdNotPrivateDealerSql()` in any new list of
+cars brokers can add or of dealerships). Mobile confirmed by SMS (`includes/sms.php`, BulkSMS token in
+`includes/sms.config.php`, server only); every car checked in Admin → Private cars (superadmins); registration number
+never shown; enquiries (`/api/private/enquire`, never a lead) go to the seller by email and My SalesDesk, the seller's
+number never shown; Sold by filter (`seller=private|dealer`) on the cars page; deposit warning on the car page.
 **Dealerships directory** (19 Dec 2026, `docs/decisions/dealerships-directory.md`, `includes/dealer_directory.php`, no
 migration): `/dealerships/` (search with suggestions, province chips, Near me, town / dealer group / brands / stock /
 budget filters, phone bottom sheet), `/dealerships/{province}/`, `/dealerships/group/{group}/` and one page per dealership

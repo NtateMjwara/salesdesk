@@ -105,19 +105,31 @@ function sdBrokerVerifiedOrgIds(int $userId): array
  */
 function sdMarketplaceNetworkSql(int $userId, string $c = 'c', string $d = 'd'): array
 {
+    // 0071: private sellers' cars are never in the Marketplace (no commission, never on a desk).
+    require_once __DIR__ . '/private_sellers.php';
+    $notPrivate = sdNotPrivateCarSql($c);
     if (!sdVipReady() || sdNetworksRetired()) {
-        return ['1=1', []];
+        return [$notPrivate, []];
     }
     $orgs = sdBrokerVerifiedOrgIds($userId);
     if (!$orgs) {
-        return ["{$c}.network_exclusive = 0", []];
+        return ["{$c}.network_exclusive = 0 AND {$notPrivate}", []];
     }
-    return ["({$c}.network_exclusive = 0 OR {$d}.organization_id IN (" . implode(',', array_fill(0, count($orgs), '?')) . '))', $orgs];
+    return ["({$c}.network_exclusive = 0 OR {$d}.organization_id IN (" . implode(',', array_fill(0, count($orgs), '?')) . ")) AND {$notPrivate}", $orgs];
 }
 
 /** May this broker list this car (network-only rule only)? */
 function sdBrokerMayListCar(int $userId, int $carId): bool
 {
+    // 0071: a private seller's car can't go on a desk.
+    require_once __DIR__ . '/private_sellers.php';
+    if (sdPrivateReady()) {
+        $p = Database::getInstance()->prepare("SELECT source_platform FROM cars WHERE id = ?");
+        $p->execute([$carId]);
+        if ($p->fetchColumn() === 'private') {
+            return false;
+        }
+    }
     if (!sdVipReady() || sdNetworksRetired()) {
         return true;
     }

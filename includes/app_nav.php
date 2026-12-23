@@ -36,6 +36,16 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
     $badge  = static fn(array $item, int $n): array => $n > 0 ? $item + ['badge' => $n] : $item;
     $msgs   = !empty($flags['messages'])
         ? [$badge($i('/app/messages', 'Messages', 'fa-solid fa-comments'), (int) ($flags['messages_unread'] ?? 0))] : [];
+    // 0071: Private cars for superadmins once the database update has run, with the number waiting to be checked.
+    $privCars = [];
+    if ($superadmin && sdSchemaHasTables('private_listings')) {
+        $waiting = 0;
+        try {
+            $waiting = (int) Database::getInstance()->query("SELECT COUNT(*) FROM private_listings WHERE status = 'pending'")->fetchColumn();
+        } catch (Throwable) {
+        }
+        $privCars = [$badge($i('/app/admin/private-cars', 'Private cars', 'fa-solid fa-user'), $waiting)];
+    }
     $comms  = $badge(!empty($flags['comms_messages'])
         ? $i('/app/admin/comms-messages', 'Communications', 'fa-solid fa-envelope', false, ['/app/admin/comms'])
         : $i('/app/admin/comms', 'Communications', 'fa-solid fa-envelope'), (int) ($flags['comms_waiting'] ?? 0));
@@ -123,6 +133,7 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
                     $i('/app/admin/workspace', 'Workspaces', 'fa-solid fa-briefcase'),
                     $i('/app/admin/leads', 'SalesDesk leads', 'fa-solid fa-inbox'),   // 0057 audit, D4: the Platform's leads
                     $i('/app/admin/client-locks', 'Client locks', 'fa-solid fa-lock'),   // 0067: superadmins only
+                    ...$privCars,   // 0071
                     $i('/app/admin/approvals', 'Approvals', 'fa-solid fa-circle-check'),
                 ]],
                 ['label' => 'Money', 'items' => [

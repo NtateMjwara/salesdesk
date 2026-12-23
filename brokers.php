@@ -19,6 +19,7 @@ require_once 'includes/security.php';
 require_once 'includes/visitor.php';
 require_once 'includes/functions.php';
 require_once 'includes/session.php';
+require_once 'includes/schema.php';
 require_once 'includes/assets.php';   // sdAsset()
 require_once 'includes/audience_ui.php';
 require_once 'includes/structured-data.php';   // renderFaqSchema()
@@ -33,7 +34,7 @@ $canonicalUrl  = (defined('SITE_URL') ? rtrim((string) SITE_URL, '/') : 'https:/
 $layoutVariant = 'wide';
 $navAudience   = 'brokers';
 
-$signUp = '/auth/register';
+$signUp = sdSchemaHasTables('buyer_accounts') ? '/auth/login?as=sell&new=1&pick=broker' : '/auth/register';
 
 $faqs = [
     ['How do I earn money on SalesDesk?',

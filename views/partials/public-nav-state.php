@@ -84,8 +84,13 @@ if (!$navLoggedIn) {
         $navLogoutUrl = '/account/sign-out?t=' . rawurlencode(substr(generateCSRFToken(), 0, 16));
     }
 }
-// Sign up: buyers open a personal account; the Brokers and Dealerships homepages keep the trade sign-up.
-$navSignupUrl = $navAudience === 'buyers' && sdSchemaHasTables('buyer_accounts') ? '/auth/login?signup=1' : '/auth/register';
+// Sign up: buyers open a personal account; the Brokers and Dealerships homepages open "Create a selling account" with
+// their card chosen (0071).
+$navSignupUrl = !sdSchemaHasTables('buyer_accounts') ? '/auth/register' : match ($navAudience) {
+    'brokers' => '/auth/login?as=sell&new=1&pick=broker',
+    'dealers' => '/auth/login?as=sell&new=1&pick=dealer',
+    default   => '/auth/login?signup=1',
+};
 
 $navInitials = $navLoggedIn
     ? strtoupper(mb_substr($navFirstName ?: ($navBuyer['email'] ?? 'A'), 0, 1))

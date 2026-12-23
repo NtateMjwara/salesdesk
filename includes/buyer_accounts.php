@@ -630,6 +630,9 @@ function sdBuyerUpdateDetails(int $accountId, string $firstName, string $phone):
 function sdBuyerDeleteAccount(int $accountId, string $by = 'buyer'): void
 {
     $pdo = Database::getInstance();
+    // 0071: a private seller's open cars come off SalesDesk (buyers' details on their enquiries are cleared).
+    require_once __DIR__ . '/private_sellers.php';
+    sdPrivateOnAccountDelete($accountId);
     $pdo->prepare("UPDATE car_requests SET status = 'stopped', email = NULL, stopped_at = NOW(), buyer_account_id = NULL
                    WHERE buyer_account_id = ? AND status IN ('pending', 'active', 'paused')")->execute([$accountId]);
     $pdo->prepare("UPDATE car_requests SET buyer_account_id = NULL WHERE buyer_account_id = ?")->execute([$accountId]);
@@ -743,6 +746,7 @@ function sdBuyerAccountsPrune(): array
     }
     $codes    = $pdo->exec("DELETE FROM buyer_login_codes WHERE expires_at < NOW() - INTERVAL 1 DAY");
     $sessions = $pdo->exec("DELETE FROM buyer_sessions WHERE expires_at < NOW()");
-    return ['Buyer accounts: deleted ' . count($ids) . ' unused for ' . SD_BUYER_UNUSED_MONTHS . ' months, '
-            . (int) $codes . ' old sign-in code(s), ' . (int) $sessions . ' signed-out device(s).'];
+    require_once __DIR__ . '/private_sellers.php';   // 0071
+    return array_merge(['Buyer accounts: deleted ' . count($ids) . ' unused for ' . SD_BUYER_UNUSED_MONTHS . ' months, '
+            . (int) $codes . ' old sign-in code(s), ' . (int) $sessions . ' signed-out device(s).'], sdPrivatePrune());
 }

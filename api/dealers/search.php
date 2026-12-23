@@ -29,6 +29,7 @@ require_once '../../includes/security.php';
 require_once '../../includes/response.php';
 require_once '../../includes/database.php';
 require_once '../../includes/functions.php';
+require_once '../../includes/private_sellers.php';   // 0071
 
 // Cache policy — API: no-store.
 applyCachePolicy('api');
@@ -90,6 +91,7 @@ try {
         FROM dealers d
         LEFT JOIN addresses a ON a.id = d.address_id
         WHERE d.is_active = 1
+          AND " . sdNotPrivateDealerSql('d') . "   -- 0071: not private sellers
           AND d.company_name LIKE ?
         ORDER BY
             CASE d.verification_status WHEN 'verified' THEN 0 ELSE 1 END ASC,

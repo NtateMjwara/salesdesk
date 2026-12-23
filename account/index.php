@@ -1,11 +1,13 @@
 <?php
 /**
  * SalesDesk — My SalesDesk, a buyer's personal account (0070, docs/decisions/buyer-accounts.md).
- * URL: /account/  (?tab=saved | alerts | enquiries | details)
+ * URL: /account/  (?tab=saved | alerts | enquiries | cars | details)
  *
  *   Saved cars  the account's saved cars (any device): Enquire, Remove. Sold ones stay with a "Sold" label until removed.
  *   Alerts      car requests on the account: Pause / Start, Delete, New alert (up to SD_REQ_PER_EMAIL).
  *   Enquiries   only the car, the dealership, the date and Still for sale / Sold: never the dealership's notes or stages.
+ *   My cars     0071 (docs/decisions/private-sellers.md): the cars a private seller is selling (Live / Being checked /
+ *               Not live / Sold), each with its enquiries (Call, Email), Edit, Mark as sold, Remove; List a car.
  *   My details  first name, email (changing it sends a code to the new address), optional mobile, Sign out on every
  *               device, Delete my account.
  *   Sidebar     "Your broker" (their active client lock) with a link to the broker's desk.
@@ -27,12 +29,16 @@ require_once '../includes/listing-helpers.php';
 require_once '../includes/car_thumbs.php';
 require_once '../includes/car_requests.php';
 require_once '../includes/buyer_accounts.php';
+require_once '../includes/private_sellers.php';
 require_once '../includes/assets.php';
 
 applyCachePolicy('auth');
 header('X-Robots-Tag: noindex, nofollow', true);
 
-$tabs = ['saved' => 'Saved cars', 'alerts' => 'Alerts', 'enquiries' => 'Enquiries', 'details' => 'My details'];
+$tabs = ['saved' => 'Saved cars', 'alerts' => 'Alerts', 'enquiries' => 'Enquiries', 'cars' => 'My cars', 'details' => 'My details'];
+if (!sdPrivateReady()) {
+    unset($tabs['cars']);
+}
 $tab  = (string) ($_GET['tab'] ?? 'saved');
 $tab  = isset($tabs[$tab]) ? $tab : 'saved';
 
@@ -55,6 +61,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         switch ($do) {
             case 'details':
                 $res = sdBuyerUpdateDetails($myId, (string) ($_POST['first_name'] ?? ''), (string) ($_POST['phone'] ?? ''));
+                break;
+            case 'private':
+                $res = sdPrivateSellerAction($myId, (int) ($_POST['id'] ?? 0), (string) ($_POST['action'] ?? ''));
                 break;
             case 'alert':
                 $res = sdBuyerAlertAction($myId, (int) ($_POST['id'] ?? 0), (string) ($_POST['action'] ?? ''));
@@ -87,13 +96,19 @@ $broker = sdBuyerBroker($me);
 $first  = (string) ($me['first_name'] ?? '');
 
 // ── This tab's data ───────────────────────────────────────────
-$available = $unavailable = $alerts = $enquiries = [];
+$available = $unavailable = $alerts = $enquiries = $myCars = [];
+$myCarCount = sdPrivateReady() ? sdPrivateOpenCount($myId) : 0;
 if ($tab === 'saved') {
     [$available, $unavailable] = sdBuyerSavedCars($myId, 0);
 } elseif ($tab === 'alerts') {
     $alerts = sdBuyerAlerts($myId);
 } elseif ($tab === 'enquiries') {
     $enquiries = sdBuyerEnquiries($myId);
+    // 0071: enquiries on private sellers' cars, in date order with the dealership ones.
+    $enquiries = array_merge($enquiries, sdPrivateBuyerEnquiries($myId));
+    usort($enquiries, static fn($a, $b) => strcmp((string) $b['created_at'], (string) $a['created_at']));
+} elseif ($tab === 'cars') {
+    $myCars = sdPrivateListings($myId);
 }
 $carName = static fn(array $c, bool $year = true): string => trim(($year ? ($c['year'] ?? '') . ' ' : '') . ($c['make'] ?? '') . ' ' . ($c['model'] ?? '') . ' ' . ($c['variant'] ?? ''));
 $carMeta = static function (array $c): string {
@@ -127,7 +142,7 @@ ob_start();
     <p class="msd-head__sub">Hi<?= $first !== '' ? ' ' . $e($first) : '' ?> · signed in as <?= $e($me['email']) ?></p>
     <nav class="msd-tabs" aria-label="My SalesDesk">
       <?php foreach ($tabs as $k => $label): ?>
-      <a class="msd-tabs__tab" href="/account/?tab=<?= $e($k) ?>"<?= $k === $tab ? ' aria-current="page"' : '' ?>><?= $e($label) ?></a>
+      <a class="msd-tabs__tab" href="/account/?tab=<?= $e($k) ?>"<?= $k === $tab ? ' aria-current="page"' : '' ?>><?= $e($label) ?><?php if ($k === 'cars' && $myCarCount > 0): ?> <span class="msd-tabs__count"><?= $myCarCount ?></span><?php endif; ?></a>
       <?php endforeach; ?>
     </nav>
   </div>
@@ -232,7 +247,7 @@ ob_start();
       <li class="msd-row">
         <div class="msd-row__text">
           <p class="msd-row__title"><?php if ($forSale): ?><a href="<?= $e($href) ?>"><?= $e($carName($q)) ?></a><?php else: ?><?= $e($carName($q)) ?><?php endif; ?></p>
-          <p class="msd-row__sub">Sent to <?= $e($q['dealer_name']) ?> · <?= $e(date('j M Y', strtotime((string) $q['created_at']))) ?></p>
+          <p class="msd-row__sub">Sent to <?= !empty($q['is_private']) ? 'a private seller' : $e($q['dealer_name']) ?> · <?= $e(date('j M Y', strtotime((string) $q['created_at']))) ?></p>
         </div>
         <span class="msd-tag <?= $forSale ? 'msd-tag--on' : 'msd-tag--off' ?>"><?= $forSale ? 'Still for sale' : (($q['car_status'] ?? '') === 'sold' ? 'Sold' : 'No longer listed') ?></span>
       </li>
@@ -245,7 +260,10 @@ ob_start();
       <p class="pub-empty__sub">When you enquire about a car with <?= $e($me['email']) ?>, it shows here.</p>
     </div>
     <?php endif; ?>
-    <p class="msd-note">The dealership contacts you by phone or email. Signed in, your next enquiry is filled in for you and needs no code.</p>
+    <p class="msd-note">The dealership (or private seller) contacts you by phone or email. Signed in, your next enquiry is filled in for you and needs no code.</p>
+
+    <?php elseif ($tab === 'cars'): ?>
+    <?php require __DIR__ . '/../views/partials/account-my-cars.php'; ?>
 
     <?php else: ?>
     <h2 class="sr-only">My details</h2>
@@ -300,8 +318,22 @@ ob_start();
     <?php endif; ?>
   </main>
 
-  <aside class="msd-side" aria-label="Your broker">
-    <?php if ($broker):
+  <aside class="msd-side" aria-label="<?= $tab === 'cars' ? 'Selling safely' : 'Your broker' ?>">
+    <?php if ($tab === 'cars'): ?>
+    <div class="msd-card">
+      <p class="msd-card__label">Selling safely</p>
+      <ul class="msd-safe">
+        <li>Meet buyers in daylight, somewhere public.</li>
+        <li>Hand over the car and papers only once the money has cleared in your account.</li>
+        <li>Never pay anyone a fee to “release” a payment.</li>
+      </ul>
+    </div>
+    <?php if (!empty($me['phone'])): ?>
+    <div class="msd-card msd-card--soft">
+      Your mobile number (<?= $e(sdPrivateMaskPhone((string) $me['phone'])) ?>) is <?= !empty($me['phone_verified_at']) ? 'confirmed' : 'saved' ?>. Buyers never see it.
+    </div>
+    <?php endif; ?>
+    <?php elseif ($broker):
         $bName = trim(($broker['first_name'] ?? '') . ' ' . ($broker['last_name'] ?? ''));
         $bInit = strtoupper(mb_substr((string) $broker['desk_name'], 0, 1) . mb_substr((string) (explode(' ', (string) $broker['desk_name'])[1] ?? ''), 0, 1)); ?>
     <div class="msd-card">
@@ -317,7 +349,9 @@ ob_start();
       <a class="pub-btn pub-btn-ghost pub-btn-full" href="/<?= $e(rawurlencode((string) $broker['desk_slug'])) ?>/">Browse their desk</a>
     </div>
     <?php endif; ?>
+    <?php if ($tab !== 'cars'): ?>
     <div class="msd-card msd-card--soft">Signed in, your saved cars, alerts and enquiries follow you to any phone or computer.</div>
+    <?php endif; ?>
   </aside>
 </div>
 <?php

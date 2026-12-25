@@ -418,3 +418,52 @@
   .msd-body { gap: 24px; }
 }
 @media (prefers-reduced-motion: reduce) { .msd-car { transition: none; } }
+
+/* 0072: private sellers, phase 2 — still for sale?, figures, dealership offers */
+.msd-tag--info { background: var(--p-light); color: var(--p); }
+.msd-still {
+  display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center; margin: 0 0 14px; padding: 16px 18px;
+  border-radius: var(--r-lg); background: var(--amb-bg); border: 1px solid var(--amb-b);
+}
+.msd-still--hidden { background: var(--red-bg); border-color: var(--red-b); }
+.msd-still__text { flex: 1 1 320px; min-width: 0; }
+.msd-still__q { margin: 0; font-weight: 700; font-size: var(--fs-lg); color: var(--amb-text); }
+.msd-still__sub { margin: 4px 0 0; font-size: var(--fs-md); line-height: 1.45; color: var(--amb-text); }
+.msd-still--hidden .msd-still__q, .msd-still--hidden .msd-still__sub { color: var(--red-text); }
+.msd-still__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.msd-still__actions form { margin: 0; }
+.msd-still__actions .pub-btn, .msd-won__actions .pub-btn, .msd-offer__actions .pub-btn { --btn-h: 44px; }
+.msd-stats {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); margin: 14px -14px 0; padding: 0;
+  border-top: 1px solid var(--border);
+}
+.msd-stat { padding: 12px 16px; border-right: 1px solid var(--border); display: flex; flex-direction: column-reverse; gap: 2px; }
+.msd-stat:last-child { border-right: 0; }
+.msd-stat dd { margin: 0; font-size: var(--fs-xl); font-weight: 700; color: var(--text); }
+.msd-stat dt { font-size: var(--fs-sm); color: var(--muted); }
+.msd-sell__note--tip { display: flex; gap: 10px; align-items: flex-start; }
+.msd-sell__note--tip .fa-solid { color: var(--p); margin-top: 3px; }
+.msd-won { margin-top: 14px; padding: 16px; border-radius: var(--r-md); background: var(--gr-bg); color: var(--text); }
+.msd-won__title { margin: 0; font-weight: 700; font-size: var(--fs-lg); color: var(--green); }
+.msd-won__text { margin: 6px 0 0; font-size: var(--fs-md); line-height: 1.5; color: var(--text2); }
+.msd-won__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.msd-won__actions form { margin: 0; }
+.msd-won__actions .pub-btn-ghost { background: var(--white); }
+.msd-offers .msd-hint { margin: 0 0 10px; }
+.msd-offer { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: flex-start; padding: 14px; border-radius: var(--r-md); background: var(--white); border: 1px solid var(--border); }
+.msd-offer--closed { background: var(--bg); }
+.msd-offer__main { flex: 1 1 240px; min-width: 0; }
+.msd-offer__amount { margin: 0; font-size: var(--fs-xl); font-weight: 700; color: var(--text); }
+.msd-offer--closed .msd-offer__amount { color: var(--muted); }
+.msd-offer__who { margin: 2px 0 0; font-size: var(--fs-md); color: var(--text2); }
+.msd-offer__actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+.msd-offer__actions form { margin: 0; }
+.msd-offer__accept > summary { list-style: none; cursor: pointer; }
+.msd-offer__accept > summary::-webkit-details-marker { display: none; }
+.msd-offer__accept[open] { flex-basis: 100%; order: 2; }
+.msd-offer__confirm { margin-top: 10px; padding: 14px; border-radius: var(--r-md); background: var(--p-light); border: 1px solid var(--p-b); }
+.msd-offer__confirm-q { margin: 0; font-weight: 700; font-size: var(--fs-md); color: var(--text); }
+.msd-offer__confirm .msd-hint { margin: 6px 0 10px; }
+@media (max-width: 560px) {
+  .msd-stat { border-right: 0; border-bottom: 1px solid var(--border); }
+}

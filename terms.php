@@ -132,6 +132,13 @@ ob_start();
             reason. Checking a car isn’t a promise about it: buyers must see the car and its papers themselves.</li>
           <li>Buyers’ enquiries come through SalesDesk. Use a buyer’s details only to talk about that car.</li>
           <li>The sale is between you and the buyer. SalesDesk isn’t a party to it and doesn’t hold any money.</li>
+          <li>SalesDesk asks every <?= (int) $f['private_still_days'] ?> days whether your car is still for sale, and
+            hides it if you don’t answer within <?= (int) $f['private_answer_days'] ?> days.</li>
+          <li>If you take offers from dealerships, an offer is subject to inspection and binds no one until you and the
+            dealership sign. Accepting one shares your first name, mobile number and registration number with that
+            dealership, takes the car off SalesDesk while it inspects, and ends the other offers. There’s no fee.</li>
+          <li>A dealership that makes an offer must honour it as made, subject to the inspection, and use the seller’s
+            details only to buy that car.</li>
         </ul>
       </section>
 

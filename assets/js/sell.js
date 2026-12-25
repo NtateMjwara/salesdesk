@@ -164,7 +164,14 @@
     ph.textContent = '';
     if (src) { var i = document.createElement('img'); i.src = src; i.alt = ''; ph.appendChild(i); }
     else { var ic = document.createElement('i'); ic.className = 'fa-solid fa-car-side'; ph.appendChild(ic); }
+    // 0072: who sees it.
+    var who = form.querySelector('[data-sell-preview-who]');
+    var way = form.querySelector('[data-sell-way]:checked');
+    if (who && way) { who.textContent = way.getAttribute('data-sell-way'); }
   }
+  form.addEventListener('change', function (e) {
+    if (e.target && e.target.hasAttribute && e.target.hasAttribute('data-sell-way')) { preview(); }
+  });
   function go(n) {
     current = Math.max(1, Math.min(4, n));
     reached = Math.max(reached, current);

@@ -18,6 +18,11 @@
  * Buyers enquire on the car (api/private/enquire.php): the enquiry goes to the seller in My SalesDesk and by email,
  * never as a lead. No commission, no broker, no client lock, no WhatsApp; the seller's number is never shown. When
  * the car is sold or removed, the buyers' details on its enquiries are cleared (POPIA).
+ *
+ * Phase 2 (0072, Sfiso 25 Dec 2026): the still-for-sale question every SD_PRIVATE_STILL_EVERY_DAYS (no answer in
+ * SD_PRIVATE_STILL_ANSWER_DAYS: the car is 'hidden'), the seller's figures, and offers from dealerships
+ * (includes/private_offers.php). The seller chooses the audience: buyers only, buyers and dealerships, or dealerships
+ * only (the car is then never shown to buyers: cars.status stays 'paused'). An accepted offer makes the car 'reserved'.
  */
 
 require_once __DIR__ . '/schema.php';
@@ -31,6 +36,11 @@ const SD_PRIVATE_PHOTOS_MIN     = 4;    // front, back, inside, dashboard
 const SD_PRIVATE_PHOTOS_MAX     = 12;
 const SD_PRIVATE_ENQ_PER_HOUR   = 10;   // enquiries from one IP address an hour
 const SD_PRIVATE_DECLINE_MAX    = 500;
+// Statuses that count towards the limit and stay in My cars (0072 adds hidden and reserved).
+const SD_PRIVATE_OPEN           = ['pending', 'live', 'declined', 'hidden', 'reserved'];
+const SD_PRIVATE_OPEN_SQL       = "'pending','live','declined','hidden','reserved'";
+// Who sees the car (0072): buyers only, buyers and dealerships, or dealerships only.
+const SD_PRIVATE_AUDIENCES      = ['buyers' => 'Buyers only', 'both' => 'Buyers and dealership offers', 'offers' => 'Dealership offers only'];
 
 /** True once 0071 has run (and 0070, which it builds on). */
 function sdPrivateReady(): bool
@@ -46,6 +56,28 @@ function sdPrivateReady(): bool
         }
     }
     return $ready;
+}
+
+/** True once 0072 has run: the still-for-sale check, audiences and dealership offers. */
+function sdPrivateOffersReady(): bool
+{
+    static $ready = null;
+    if ($ready === null) {
+        try {
+            $ready = sdPrivateReady() && sdSchemaHasTables('private_offers', 'private_dealer_views')
+                && sdSchemaHas('private_listings', 'audience', 'still_due_at', 'dealers_told_at')
+                && sdSchemaHas('dealers', 'private_cars_email');
+        } catch (Throwable) {
+            $ready = false;
+        }
+    }
+    return $ready;
+}
+
+/** The cars row's status for a listing: buyers see it only when it's live and not for dealerships only. */
+function sdPrivateCarStatusFor(string $listingStatus, string $audience): string
+{
+    return $listingStatus === 'live' && $audience !== 'offers' ? 'active' : 'paused';
 }
 
 /** SQL: this dealers row is a real dealership, not a private seller's hidden row. */
@@ -132,8 +164,8 @@ function sdPrivateListings(int $accountId): array
 {
     $st = Database::getInstance()->prepare(sdPrivateListingSelect() . "
         WHERE pl.account_id = ?
-          AND (pl.status IN ('pending', 'live', 'declined') OR (pl.status = 'sold' AND pl.closed_at > NOW() - INTERVAL 30 DAY))
-        ORDER BY FIELD(pl.status, 'declined', 'live', 'pending', 'sold'), pl.created_at DESC");
+          AND (pl.status IN (" . SD_PRIVATE_OPEN_SQL . ") OR (pl.status = 'sold' AND pl.closed_at > NOW() - INTERVAL 30 DAY))
+        ORDER BY FIELD(pl.status, 'declined', 'hidden', 'reserved', 'live', 'pending', 'sold'), pl.created_at DESC");
     $st->execute([$accountId]);
     return $st->fetchAll();
 }
@@ -141,7 +173,7 @@ function sdPrivateListings(int $accountId): array
 /** Cars that count towards the limit: being checked, live or turned down. */
 function sdPrivateOpenCount(int $accountId): int
 {
-    $st = Database::getInstance()->prepare("SELECT COUNT(*) FROM private_listings WHERE account_id = ? AND status IN ('pending', 'live', 'declined')");
+    $st = Database::getInstance()->prepare("SELECT COUNT(*) FROM private_listings WHERE account_id = ? AND status IN (" . SD_PRIVATE_OPEN_SQL . ")");
     $st->execute([$accountId]);
     return (int) $st->fetchColumn();
 }
@@ -191,6 +223,7 @@ function sdPrivateFormValues(?array $l): array
         'description'     => (string) ($l['description'] ?? ''),
         'service_history' => (string) ($l['service_history'] ?? 'unknown'),
         'finance_status'  => (string) ($l['finance_status'] ?? 'paid_off'),
+        'audience'        => (string) ($l['audience'] ?? 'both'),
         'photos'          => json_decode((string) ($l['image_urls'] ?? '[]'), true) ?: [],
     ];
 }
@@ -206,8 +239,10 @@ function sdPrivateSave(array $account, ?int $listingId, array $post, array $file
     $pdo       = Database::getInstance();
     $accountId = (int) $account['id'];
     $existing  = $listingId ? sdPrivateListingForSeller($accountId, $listingId) : null;
-    if ($listingId && (!$existing || !in_array($existing['listing_status'], ['pending', 'live', 'declined'], true))) {
-        return [false, 'That car can’t be changed any more.', sdPrivateFormValues(null), 0];
+    if ($listingId && (!$existing || !in_array($existing['listing_status'], ['pending', 'live', 'declined', 'hidden'], true))) {
+        return [false, $existing && $existing['listing_status'] === 'reserved'
+            ? 'You accepted a dealership’s offer on this car. If the deal falls through, you can change it again.'
+            : 'That car can’t be changed any more.', sdPrivateFormValues(null), 0];
     }
     if (!$existing && sdPrivateOpenCount($accountId) >= SD_PRIVATE_MAX_CARS) {
         return [false, 'You have ' . SD_PRIVATE_MAX_CARS . ' cars on SalesDesk. Mark one sold or remove it to list another.', sdPrivateFormValues(null), 0];
@@ -230,7 +265,9 @@ function sdPrivateSave(array $account, ?int $listingId, array $post, array $file
         'town'            => mb_substr(trim(strip_tags((string) ($post['town'] ?? ''))), 0, 80),
         'service_history' => in_array($post['service_history'] ?? '', ['full', 'partial', 'none', 'unknown'], true) ? (string) $post['service_history'] : 'unknown',
         'finance_status'  => ($post['finance_status'] ?? '') === 'financed' ? 'financed' : 'paid_off',
+        'audience'        => isset(SD_PRIVATE_AUDIENCES[$post['audience'] ?? '']) ? (string) $post['audience'] : 'both',
     ]);
+    $offersOn = sdPrivateOffersReady();
     // Photos kept: the car's own (editing) and those this browser uploaded on an earlier try that came back with an
     // error (remembered in the session, so they aren't lost), less any the seller took off, in their order.
     $pendingKey = 'sd_sell_photos_' . (int) $listingId;
@@ -266,7 +303,7 @@ function sdPrivateSave(array $account, ?int $listingId, array $post, array $file
     if (empty($post['own_it'])) {
         return [false, 'Please confirm the car is yours to sell and what you wrote is true.', $v, 0];
     }
-    $dupe = $pdo->prepare("SELECT COUNT(*) FROM private_listings WHERE reg_key = ? AND status IN ('pending', 'live', 'declined') AND id <> ?");
+    $dupe = $pdo->prepare("SELECT COUNT(*) FROM private_listings WHERE reg_key = ? AND status IN (" . SD_PRIVATE_OPEN_SQL . ") AND id <> ?");
     $dupe->execute([$regKey, (int) $listingId]);
     if ((int) $dupe->fetchColumn() > 0) {
         return [false, 'A car with this registration number is already on SalesDesk. If it’s yours and you didn’t list it, please contact us.', $v, 0];
@@ -296,6 +333,12 @@ function sdPrivateSave(array $account, ?int $listingId, array $post, array $file
             $pdo->prepare("UPDATE private_listings SET reg_number = ?, reg_key = ?, finance_status = ?, status = 'pending', decline_reason = NULL,
                                   submitted_at = NOW(), reviewed_at = NULL, reviewed_by = NULL WHERE id = ?")
                 ->execute([$v['reg_number'], $regKey, $v['finance_status'], (int) $listingId]);
+            if ($offersOn) {
+                // Back for checking: any open offers end (the car may have changed), and the question waits.
+                $pdo->prepare("UPDATE private_listings SET audience = ?, still_due_at = NULL, still_token = NULL, hidden_at = NULL WHERE id = ?")
+                    ->execute([$v['audience'], (int) $listingId]);
+                sdPrivateEndOpenOffers((int) $listingId);
+            }
             $id = (int) $listingId;
             writeAuditLog('private_car.edited', 'private_listing', $id, ['status' => $existing['listing_status']], ['status' => 'pending'], null);
         } else {
@@ -319,6 +362,9 @@ function sdPrivateSave(array $account, ?int $listingId, array $post, array $file
                            VALUES (?, ?, ?, ?, ?, 'pending', NOW(), NOW())")
                 ->execute([$carId, $accountId, $v['reg_number'], $regKey, $v['finance_status']]);
             $id = (int) $pdo->lastInsertId();
+            if ($offersOn) {
+                $pdo->prepare("UPDATE private_listings SET audience = ? WHERE id = ?")->execute([$v['audience'], $id]);
+            }
             $pdo->prepare("UPDATE buyer_accounts SET seller_since = COALESCE(seller_since, NOW()) WHERE id = ?")->execute([$accountId]);
             writeAuditLog('private_car.submitted', 'private_listing', $id, null, ['car_id' => $carId], null);
         }
@@ -341,19 +387,34 @@ function sdPrivateClose(int $listingId, string $status): void
     $pdo->prepare("UPDATE private_enquiries SET buyer_name = NULL, buyer_phone = NULL, buyer_email = NULL, buyer_message = NULL,
                           phone_key = NULL, cleared_at = NOW()
                    WHERE listing_id = ? AND cleared_at IS NULL")->execute([$listingId]);
+    sdPrivateEndOpenOffers($listingId);
+}
+
+/** Open offers on a listing end (it was sold, removed, hidden, sent back for checking or another offer was accepted). */
+function sdPrivateEndOpenOffers(int $listingId): void
+{
+    if (!sdPrivateOffersReady()) {
+        return;
+    }
+    Database::getInstance()->prepare("UPDATE private_offers SET status = 'ended' WHERE listing_id = ? AND status = 'open'")
+        ->execute([$listingId]);
 }
 
 /** The seller marks a car sold or removes it. Returns [ok, message]. */
 function sdPrivateSellerAction(int $accountId, int $listingId, string $action): array
 {
     $l = sdPrivateListingForSeller($accountId, $listingId);
-    if (!$l || !in_array($l['listing_status'], ['pending', 'live', 'declined'], true)) {
+    if (!$l || !in_array($l['listing_status'], SD_PRIVATE_OPEN, true)) {
         return [false, 'That car isn’t on SalesDesk any more.'];
     }
     $pdo = Database::getInstance();
     if ($action === 'sold') {
-        if ($l['listing_status'] !== 'live') {
+        if (!in_array($l['listing_status'], ['live', 'hidden', 'reserved'], true)) {
             return [false, 'Only a live car can be marked sold. Remove it instead.'];
+        }
+        if ($l['listing_status'] === 'reserved') {
+            require_once __DIR__ . '/private_offers.php';
+            sdPrivateAcceptedOfferBought($listingId, 'seller');
         }
         $pdo->prepare("UPDATE cars SET status = 'sold', sold_at = NOW() WHERE id = ?")->execute([(int) $l['car_id']]);
         sdPrivateClose($listingId, 'sold');
@@ -361,6 +422,9 @@ function sdPrivateSellerAction(int $accountId, int $listingId, string $action): 
         return [true, 'Marked sold. It comes off SalesDesk now, and you can list another car.'];
     }
     if ($action === 'remove') {
+        if ($l['listing_status'] === 'reserved') {
+            return [false, 'You accepted a dealership’s offer on this car. Say whether it sold or fell through first.'];
+        }
         $pdo->prepare("UPDATE cars SET status = 'paused' WHERE id = ?")->execute([(int) $l['car_id']]);
         sdPrivateClose($listingId, 'removed');
         writeAuditLog('private_car.removed', 'private_listing', $listingId, null, ['by' => 'seller'], null);
@@ -376,7 +440,7 @@ function sdPrivateOnAccountDelete(int $accountId): void
         return;
     }
     $pdo = Database::getInstance();
-    $st  = $pdo->prepare("SELECT id, car_id FROM private_listings WHERE account_id = ? AND status IN ('pending', 'live', 'declined')");
+    $st  = $pdo->prepare("SELECT id, car_id FROM private_listings WHERE account_id = ? AND status IN (" . SD_PRIVATE_OPEN_SQL . ")");
     $st->execute([$accountId]);
     foreach ($st->fetchAll() as $l) {
         $pdo->prepare("UPDATE cars SET status = 'paused' WHERE id = ?")->execute([(int) $l['car_id']]);
@@ -506,7 +570,7 @@ function sdPrivateAdminCounts(): array
         return $out;
     }
     foreach (Database::getInstance()->query("SELECT status, COUNT(*) n FROM private_listings GROUP BY status")->fetchAll() as $r) {
-        $k = in_array($r['status'], ['sold', 'removed'], true) ? 'closed' : $r['status'];
+        $k = in_array($r['status'], ['sold', 'removed'], true) ? 'closed' : (in_array($r['status'], ['hidden', 'reserved'], true) ? 'live' : $r['status']);
         $out[$k] += (int) $r['n'];
     }
     return $out;
@@ -516,11 +580,11 @@ function sdPrivateAdminCounts(): array
 function sdPrivateAdminList(string $view, string $q = ''): array
 {
     $statuses = match ($view) {
-        'live' => ['live'], 'declined' => ['declined'], 'closed' => ['sold', 'removed'], default => ['pending'],
+        'live' => ['live', 'hidden', 'reserved'], 'declined' => ['declined'], 'closed' => ['sold', 'removed'], default => ['pending'],
     };
     $in   = implode(',', array_fill(0, count($statuses), '?'));
     $args = $statuses;
-    $sql  = "SELECT pl.id, pl.status, pl.submitted_at, pl.closed_at, pl.reg_key, c.year, c.make, c.model, c.variant, c.price, c.mileage,
+    $sql  = "SELECT pl.*, pl.id, pl.status, pl.submitted_at, pl.closed_at, pl.reg_key, c.year, c.make, c.model, c.variant, c.price, c.mileage,
                     a.city AS town, ba.first_name, ba.email
              FROM private_listings pl
              JOIN cars c ON c.id = pl.car_id
@@ -605,7 +669,12 @@ function sdPrivateApprove(int $listingId, int $adminId): array
     $pdo = Database::getInstance();
     $pdo->prepare("UPDATE private_listings SET status = 'live', reviewed_at = NOW(), reviewed_by = ?, live_at = COALESCE(live_at, NOW()) WHERE id = ?")
         ->execute([$adminId, $listingId]);
-    $pdo->prepare("UPDATE cars SET status = 'active' WHERE id = ?")->execute([(int) $l['car_id']]);
+    if (sdPrivateOffersReady()) {
+        $pdo->prepare("UPDATE private_listings SET still_confirmed_at = NOW(), still_due_at = NULL, still_token = NULL, hidden_at = NULL WHERE id = ?")
+            ->execute([$listingId]);
+    }
+    $pdo->prepare("UPDATE cars SET status = ? WHERE id = ?")
+        ->execute([sdPrivateCarStatusFor('live', (string) ($l['audience'] ?? 'buyers')), (int) $l['car_id']]);
     writeAuditLog('private_car.approved', 'private_listing', $listingId, null, null, $adminId);
     sdPrivateEmailSeller($l, 'live', '');
     return [true, 'Approved: it’s live, and the seller has been emailed.'];
@@ -620,16 +689,18 @@ function sdPrivateDecline(int $listingId, int $adminId, string $reason): array
     }
     $reason = mb_substr($reason, 0, SD_PRIVATE_DECLINE_MAX);
     $l = sdPrivateListing($listingId);
-    if (!$l || !in_array($l['listing_status'], ['pending', 'live'], true)) {
-        return [false, 'That car can’t be turned down now.'];
+    if (!$l || !in_array($l['listing_status'], ['pending', 'live', 'hidden'], true)) {
+        return [false, $l && $l['listing_status'] === 'reserved'
+            ? 'The seller accepted a dealership’s offer on this car. Wait for the outcome.' : 'That car can’t be turned down now.'];
     }
     $pdo = Database::getInstance();
     $pdo->prepare("UPDATE private_listings SET status = 'declined', decline_reason = ?, reviewed_at = NOW(), reviewed_by = ? WHERE id = ?")
         ->execute([$reason, $adminId, $listingId]);
     $pdo->prepare("UPDATE cars SET status = 'paused' WHERE id = ?")->execute([(int) $l['car_id']]);
+    sdPrivateEndOpenOffers($listingId);
     writeAuditLog('private_car.declined', 'private_listing', $listingId, ['status' => $l['listing_status']], ['reason' => $reason], $adminId);
     sdPrivateEmailSeller($l, 'declined', $reason);
-    return [true, $l['listing_status'] === 'live' ? 'Taken down. The seller has been emailed the reason.' : 'Turned down. The seller has been emailed the reason.'];
+    return [true, $l['listing_status'] !== 'pending' ? 'Taken down. The seller has been emailed the reason.' : 'Turned down. The seller has been emailed the reason.'];
 }
 
 /** Tell the seller their car is live, or why it was turned down. */
@@ -648,10 +719,17 @@ function sdPrivateEmailSeller(array $l, string $what, string $reason): void
     $car = trim($l['year'] . ' ' . $l['make'] . ' ' . $l['model']);
     if ($what === 'live') {
         $url  = sdSiteUrl('/cars-for-sale/car/' . rawurlencode((string) $l['car_slug']) . '/');
+        $aud  = (string) ($l['audience'] ?? 'buyers');
+        $who  = ['buyers' => 'buyers can see it now. Enquiries come to My SalesDesk and to this email address.',
+                 'both'   => 'buyers and dealerships can see it now. Buyers’ enquiries and dealerships’ offers come to My SalesDesk and to this email address.',
+                 'offers' => 'dealerships near you can see it now and make offers (buyers don’t see it). Offers come to My SalesDesk and to this email address.'][$aud] ?? '';
+        if ($aud === 'offers') {
+            $url = sdSiteUrl('/account/?tab=cars');
+        }
         $subj = 'Your ' . $car . ' is live on SalesDesk';
         $body = '<h1 style="font-size:20px;color:#0f172a;margin:0 0 10px;">Your ' . $e($car) . ' is live</h1>'
-              . '<p style="font-size:15px;color:#334155;line-height:1.6;margin:0 0 14px;">We’ve checked it, and buyers can see it now. Enquiries come to My SalesDesk and to this email address.</p>'
-              . '<p style="margin:0 0 16px;"><a href="' . $e($url) . '" style="display:inline-block;background:#f26b1d;color:#222;font-weight:700;padding:12px 20px;border-radius:999px;text-decoration:none;">See your car</a></p>';
+              . '<p style="font-size:15px;color:#334155;line-height:1.6;margin:0 0 14px;">We’ve checked it, and ' . $e($who) . '</p>'
+              . '<p style="margin:0 0 16px;"><a href="' . $e($url) . '" style="display:inline-block;background:#f26b1d;color:#222;font-weight:700;padding:12px 20px;border-radius:999px;text-decoration:none;">' . ($aud === 'offers' ? 'Go to My cars' : 'See your car') . '</a></p>';
     } else {
         $url  = sdSiteUrl('/account/?tab=cars');
         $subj = 'Your ' . $car . ' needs a change';
@@ -709,6 +787,11 @@ function sdPrivatePrune(): array
         $pdo->prepare("UPDATE cars SET status = 'paused' WHERE id = ?")->execute([(int) $l['car_id']]);
         sdPrivateClose((int) $l['id'], 'removed');
     }
-    return ['Private sellers: ' . count($ids) . ' car(s) not live for '
+    $out = ['Private sellers: ' . count($ids) . ' car(s) not live for '
             . SD_PRIVATE_DECLINED_DAYS . ' days removed, ' . (int) $old . ' old enquiry detail(s) cleared.'];
+    if (sdPrivateOffersReady()) {
+        require_once __DIR__ . '/private_offers.php';
+        $out = array_merge($out, sdPrivateOffersPrune());
+    }
+    return $out;
 }

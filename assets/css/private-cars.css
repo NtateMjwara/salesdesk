@@ -12,3 +12,31 @@
 .pc-desc { margin: 0 0 8px; font-size: 14px; line-height: 1.55; color: var(--text); white-space: normal; }
 .pc-approve { margin-bottom: 16px; }
 @media (max-width: 560px) { .pc-photos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* 0072: Private cars in the dealership portal (views/partials/private-dealer.php). */
+.pdc-mail { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin: 0 0 14px; padding: 6px 6px 6px 14px;
+  border: 1px solid var(--border); border-radius: var(--r-md, 8px); background: var(--white); font-size: 14px; color: var(--text2); }
+.pdc-mail i { color: var(--muted); margin-right: 4px; }
+.pdc-desc { padding: 12px 14px; border-radius: var(--r-md, 8px); background: var(--bg); font-style: italic; }
+.pdc-sent { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 14px; padding: 12px 14px; border-radius: var(--r-md, 8px);
+  background: var(--gr-bg); color: var(--green); font-size: 14px; line-height: 1.5; }
+.pdc-sent i { margin-top: 3px; }
+.pdc-sent span { color: var(--text); }
+.pdc-note { margin: 12px 0 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.pdc-form-wrap > summary { list-style: none; }
+.pdc-form-wrap > summary::-webkit-details-marker { display: none; }
+.pdc-form-wrap[open] > summary { display: none; }
+.pdc-form { display: flex; flex-direction: column; gap: 14px; align-items: stretch; }
+.pdc-form .ui-btn--primary { align-self: flex-start; }
+.pdc-days { border: 0; margin: 0; padding: 0; }
+.pdc-days__opts { display: flex; gap: 8px; }
+.pdc-day { position: relative; flex: 1 1 0; }
+.pdc-day input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.pdc-day span { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 12px; border: 1px solid var(--border2, var(--border));
+  border-radius: var(--r-md, 8px); background: var(--white); font-size: 14px; font-weight: 600; color: var(--text2); }
+.pdc-day input:checked + span { border-color: var(--p); background: var(--p-light); color: var(--p); }
+.pdc-day input:focus-visible + span { outline: 3px solid var(--p); outline-offset: 2px; }
+.pdc-won { margin: 0 0 14px; padding: 14px 16px; border-radius: var(--r-md, 8px); background: var(--gr-bg); }
+.pdc-won__title { margin: 0; font-size: 16px; font-weight: 700; color: var(--green); }
+.pdc-won__text { margin: 4px 0 0; font-size: 14px; line-height: 1.5; color: var(--text); }
+.pdc-outcome { display: flex; flex-wrap: wrap; gap: 8px; }

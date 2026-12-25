@@ -22,6 +22,7 @@ require_once '../../includes/car_thumbs.php';
 require_once '../../includes/price_context.php';
 require_once '../../includes/car_listing.php';      // sdCarFieldOptions()
 require_once '../../includes/private_sellers.php';
+require_once '../../includes/private_offers.php';   // 0072
 
 applyCachePolicy('auth');
 requireSuperadmin();
@@ -77,8 +78,13 @@ $statusPill = static fn(string $s): string => match ($s) {
     'live'     => sdUiPill('active', 'Live', 'green'),
     'declined' => sdUiPill('declined', 'Turned down', 'red'),
     'sold'     => sdUiPill('sold', 'Sold', 'grey'),
+    'hidden'   => sdUiPill('hidden', 'Hidden: no answer', 'amber'),          // 0072: still for sale? not answered
+    'reserved' => sdUiPill('reserved', 'Offer accepted', 'blue'),            // 0072: a dealership is inspecting it
     default    => sdUiPill('removed', 'Removed', 'grey'),
 };
+// 0072: how the seller sells it, and the dealerships' offers.
+$offersOn = function_exists('sdPrivateOffersReady') && sdPrivateOffersReady();
+$audText  = static fn(?string $a): string => SD_PRIVATE_AUDIENCES[$a ?? 'buyers'] ?? '';
 
 ob_start();
 ?>
@@ -180,6 +186,10 @@ ob_start();
           <div><dt>Finance</dt><dd><?= $open['finance_status'] === 'financed' ? 'Still being paid off' : 'Paid off' ?></dd></div>
           <div><dt>Service history</dt><dd><?= $e(sdCarFieldOptions()['service_history'][$open['service_history']] ?? '—') ?></dd></div>
           <div><dt>Enquiries</dt><dd><?= $enqs ?></dd></div>
+          <?php if ($offersOn): $pcOffers = sdPrivateSellerOffers((int) $open['listing_id']); ?>
+          <div><dt>Selling to</dt><dd><?= $e($audText($open['audience'] ?? 'buyers')) ?></dd></div>
+          <div><dt>Dealership offers</dt><dd><?= $pcOffers ? $e(implode('; ', array_map(static fn($o) => sdRand($o['amount']) . ' from ' . $o['company_name'] . ' (' . $o['label'] . ')', $pcOffers))) : 'None' ?></dd></div>
+          <?php endif; ?>
           <?php if ($open['decline_reason'] && $st === 'declined'): ?>
           <div><dt>Turned down because</dt><dd><?= $e($open['decline_reason']) ?></dd></div>
           <?php endif; ?>
@@ -187,12 +197,12 @@ ob_start();
         <section class="cl-section">
           <h3 class="cl-section__title">Description</h3>
           <p class="pc-desc"><?= $open['description'] ? nl2br($e($open['description'])) : '<span class="adm-muted">No description.</span>' ?></p>
-          <?php if ($st === 'live'): ?>
+          <?php if ($st === 'live' && ($open['audience'] ?? 'buyers') !== 'offers'): ?>
           <p><a href="/cars-for-sale/car/<?= $e(rawurlencode((string) $open['car_slug'])) ?>/" target="_blank" rel="noopener">See it on SalesDesk <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a></p>
           <?php endif; ?>
         </section>
 
-        <?php if (in_array($st, ['pending', 'live'], true)): ?>
+        <?php if (in_array($st, ['pending', 'live', 'hidden'], true)): ?>
         <section class="cl-section" aria-labelledby="pcDecide">
           <h3 class="cl-section__title" id="pcDecide"><?= $st === 'pending' ? 'Your check' : 'Take it down' ?></h3>
           <?php if ($st === 'pending'): ?>

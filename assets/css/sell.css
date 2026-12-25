@@ -127,3 +127,14 @@
 @media (max-width: 420px) {
   .sl-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* 0072: How do you want to sell it? */
+.sl-ways { border: 0; margin: 0 0 16px; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.sl-ways__title { padding: 0; margin: 0 0 4px; font-family: var(--font-d); font-size: var(--fs-lg); font-weight: 600; color: var(--text); }
+.sl-way { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border: 2px solid var(--border); border-radius: var(--r-lg); cursor: pointer; background: var(--white); }
+.sl-way:has(input:checked) { border-color: var(--p); background: var(--p-light); }
+.sl-way input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; accent-color: var(--p); }
+.sl-way__text { display: flex; flex-direction: column; gap: 3px; }
+.sl-way__label { font-size: var(--fs-md); color: var(--text); }
+.sl-way__sub { font-size: var(--fs-sm); color: var(--muted); line-height: 1.45; }
+.sl-preview__who { margin: 2px 0 0; font-size: var(--fs-sm); font-weight: 600; color: var(--p); }

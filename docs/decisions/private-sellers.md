@@ -1,4 +1,6 @@
-# Private sellers (phase 1)
+# Private sellers (phases 1 and 2)
+
+Phase 2 (0072, 25 Dec 2026) is described in [Phase 2](#phase-2-still-for-sale-figures-and-dealership-offers) below.
 
 **Decided and built:** 23 December 2026 (Sfiso: "Build it as shown"; approved mockup "SalesDesk private sellers,
 phase 1"). Migration **0071**. Branch `claude/private-sellers`. Builds on buyer accounts
@@ -30,7 +32,7 @@ phase 1"). Migration **0071**. Branch `claude/private-sellers`. Builds on buyer 
     that the registration papers match the seller's ID, and pay only by bank transfer once you're sure."
 - **Search:** private cars are in the main results, with a **Sold by** filter (All / Dealerships / Private sellers)
   and no boost.
-- **Phase 2 (later):** offers from dealerships, paid boosts.
+- **Phase 2:** built 25 Dec 2026 (see below). Paid boosts are left for a later phase.
 
 ## How it works
 
@@ -78,5 +80,68 @@ vehicle card and filter fields.
 
 - **SMS** (later, Sfiso's call): confirming the seller's mobile by SMS was built and then taken out before release.
   Adding it back needs an SMS provider (e.g. BulkSMS), a code table and a "Mobile number confirmed" line.
-- **Phase 2:** dealership offers on private cars, paid boosts (Sfiso's call on pricing).
+- **Boosts** (later phases, Sfiso 25 Dec 2026): paid boosts for private cars.
+- **Fees on dealership offers** (Sfiso: "Nothing for now"): none. Brokers stay out of private cars until the money
+  rules are reworked (Sfiso: "We have a lot of work to do on the money rules").
 - Sellers can't reply in the portal; they call or email the buyer.
+
+## Phase 2: still for sale, figures and dealership offers
+
+**Decided and built:** 25 December 2026 (Sfiso: "Build it as shown"; approved mockup "SalesDesk private sellers,
+phase 2"). Migration **0072**. Branch `claude/private-sellers-2`. Logic in `includes/private_offers.php`.
+
+### What Sfiso decided
+
+1. **Every dealership** can make offers (principals, workspace admins with write access, and verified sales execs).
+2. **No fee** for now, on either side.
+3. **Seller details on accepted offers** are cleared 30 days after the outcome.
+4. **Brokers stay out** of private cars for now (money rules are being reworked).
+5. **No boosts** yet.
+6. **Still-for-sale check and seller figures:** yes.
+
+### How it works
+
+- **How do you want to sell it?** Last step of List your car: *Buyers and dealership offers* (the default), *Buyers
+  only*, or *Dealership offers only*. An offers-only car is never shown to buyers (its `cars.status` stays `paused`,
+  so it's on no public page, desk or sitemap); `private_listings.audience` = `both` / `buyers` / `offers`.
+- **Still for sale?** Every 14 days after the car went live or was last confirmed, the daily job emails the seller
+  with three one-click links (`/account/sell/still?t=…&a=yes|sold|remove`, no sign-in, valid 7 days, used once) and
+  My cars shows the same question. "Yes" works on the click; "Sold" and "Take it off" ask once more with a button, so
+  a mail scanner opening links can't take a car down. No answer in 7 days: the car is **hidden** (status `hidden`,
+  off SalesDesk, nothing deleted, the seller is emailed) until they say it's still for sale; hidden for 60 days, it's
+  removed. Hidden and reserved cars count towards the 2-car limit.
+- **Figures** on each car in My cars: views in the last 14 days, saves, enquiries, dealership offers (made in the last
+  14 days, or accepted), and for offers-only cars the dealerships that looked. A car buyers see that has had 50+ views
+  in 14 days, no enquiries, and been live a week shows a hint with the middle price of similar cars.
+- **Private cars** in the portal (`/app/dealer/private-cars`, `/app/exec/private-cars`, one partial
+  `views/partials/private-dealer.php`; "Buy → Private cars" in the menu, badged with cars in the dealership's
+  province nobody there has opened): *Near you* (the dealership's province by default; filters province, make,
+  price), *Offers sent* (90 days), *Accepted*. A car shows its photos, details, town, asking price, similar cars'
+  middle price, service history and finance, **never the seller**. Opening a car records that the dealership looked.
+- **Offers:** an amount (R1 000 up to the asking price), standing 1, 3 or 7 days (3 by default), an optional note.
+  One open offer per dealership per car; it can only be raised. The seller is emailed each offer and raise.
+- **The seller accepts or declines** in My cars (Accept asks first). Accepting copies the seller's first name, mobile
+  and registration number onto that offer for the dealership, shows the seller the dealership's name and street
+  address, puts the car on `reserved` (off SalesDesk), ends the other offers (their dealerships are told) and emails
+  and notifies the dealership.
+- **Outcome:** the dealership marks *We bought it* (the car is sold) or *It fell through* (it goes back on SalesDesk);
+  the seller can do the same (Sold to them / It fell through). 14 days after acceptance the still-for-sale question
+  asks the seller whether it sold. An accepted offer with no outcome has the seller's details cleared after 90 days.
+- **Daily email** to each active dealership's principal: up to 10 new private cars in its province (each car once),
+  switched off on the Private cars page.
+- **Daily job:** `cron/private-sellers-daily.php` (09:20, `private_daily` in Admin → Scheduled jobs): ends offers that
+  ran out, hides cars with no answer, asks the question, sends the dealership email. The weekly POPIA clean-up
+  (`sdPrivatePrune()` → `sdPrivateOffersPrune()`) removes cars hidden 60 days and clears seller details on offers.
+- **Admin → Private cars** shows Hidden / Offer accepted, how the seller sells it and the offers. Taking a car down ends
+  its open offers.
+- Privacy policy (`#selling`, retention table) and terms (`#private`) updated; `SD_LEGAL_UPDATED` 25 Dec 2026.
+
+### Files (phase 2)
+
+`db/0072_private_sellers_2.sql`, `includes/private_offers.php`, `cron/private-sellers-daily.php`,
+`account/sell/still.php`, `app/dealer/private-cars.php`, `app/exec/private-cars.php`,
+`views/partials/private-dealer.php`; changes in `includes/private_sellers.php`, `includes/cron.php`,
+`includes/migrations.php`, `includes/app_nav.php`, `views/layout-app.php`, `account/index.php`,
+`account/sell/index.php`, `views/partials/account-my-cars.php`, `app/admin/private-cars.php`, `privacy.php`,
+`terms.php`, `includes/legal.php`, `assets/css/account.css`, `assets/css/sell.css`, `assets/css/private-cars.css`,
+`assets/js/sell.js`.

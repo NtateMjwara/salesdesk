@@ -185,7 +185,19 @@ ob_start();
             the car is sold or taken off SalesDesk.</li>
           <li><strong>The enquiries buyers send you</strong>, with the buyer’s details, which we show you and email to
             you.</li>
+          <li><strong>Your car’s figures</strong>: how often it was viewed and saved, and which dealerships looked at
+            it. We show you the totals, never who the buyers were.</li>
         </ul>
+        <p>Every <?= (int) $f['private_still_days'] ?> days we email to ask whether the car is still for sale. With no
+          answer in <?= (int) $f['private_answer_days'] ?> days the car is hidden until you answer, and a car hidden for
+          <?= $e(sdLegalDuration($f['private_hidden_days'])) ?> is taken off SalesDesk.</p>
+        <h3>Offers from dealerships</h3>
+        <p>If you choose to take offers from dealerships, dealerships on SalesDesk see your car with its town and
+          province, never your name or number. Only when you <strong>accept a dealership’s offer</strong> do we give that
+          dealership your first name, mobile number and the car’s registration number, so it can book an inspection,
+          and give you the dealership’s name and address. The dealership may use your details only for buying that car.
+          We clear them from the offer <?= $e(sdLegalDuration($f['private_offer_days'])) ?> after the deal is marked
+          bought or fell through.</p>
         <p>SalesDesk checks every car before it goes live, and may turn one down or take it off, telling you why. A car
           that was turned down and not changed is removed after <?= $e(sdLegalDuration($f['private_declined_days'])) ?>.
           Buyers’ details we send you are for this car only: don’t use them for anything else or pass them on, and
@@ -339,6 +351,8 @@ ob_start();
                   <td data-label="Kept for">Until the car is sold or taken off SalesDesk, or <?= $e($leadKeep) ?> at the latest</td></tr>
               <tr><td data-label="Information">A private seller’s registration number</td>
                   <td data-label="Kept for">Until the car is sold or taken off SalesDesk</td></tr>
+              <tr><td data-label="Information">A private seller’s first name, mobile number and registration number on an accepted dealership offer</td>
+                  <td data-label="Kept for"><?= $e(sdLegalDuration($f['private_offer_days'])) ?> after the deal is marked bought or fell through</td></tr>
               <tr><td data-label="Information">Car request email address</td>
                   <td data-label="Kept for">While the request is on</td></tr>
               <tr><td data-label="Information">Visitor records and car views (with IP address)</td>

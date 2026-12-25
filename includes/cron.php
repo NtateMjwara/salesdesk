@@ -226,6 +226,16 @@ const SD_CRON_JOBS = [
         'lock'   => 'sd_cron_car_requests',
         'log'    => 'car-requests.log',
     ],
+    'private_daily' => [
+        'label'  => 'Private sellers (daily)',
+        'what'   => 'Asks private sellers every 2 weeks whether their car is still for sale, hides cars with no answer after 7 days, ends dealership offers that ran out, and emails each dealership the new private cars taking offers in its province.',
+        'script' => 'cron/private-sellers-daily.php',
+        'cron'   => '20 9 * * *',
+        'when'   => 'Daily at 09:20',
+        'every'  => 1440,
+        'lock'   => 'sd_cron_private_daily',
+        'log'    => 'private-sellers.log',
+    ],
     'reach_nightly' => [
         'label'  => 'Reach and broker tiers (nightly)',
         'what'   => 'Works out each broker’s reach (verified followers plus desk views) and leads over 90 days, and their Silver, Gold or Platinum badge. Sends verified accounts back for their 90-day check. Works out each broker’s tier (Bronze, Silver, Gold) from unique desk visitors and confirmed leads (followers are information for dealers only), with the monthly check on the 1st, and forgets desk visitors not seen for 180 days and expired lead confirmation codes. Once the new pricing is live, tiers replace the badges.',
@@ -378,6 +388,9 @@ function sdCronJobWork(string $job, string $operator): array
         case 'car_requests_daily':
             require_once $inc . '/car_requests.php';
             return sdCarRequestsRun();
+        case 'private_daily':
+            require_once $inc . '/private_offers.php';   // 0072
+            return sdPrivateDailyRun();
         case 'reach_nightly':
             require_once $inc . '/reach.php';
             require_once $inc . '/tiers.php';   // 0053: broker tiers (Bronze / Silver / Gold) and desk visitors

@@ -27,7 +27,7 @@ const SD_LEGAL = [
 ];
 
 /** "Last updated" on /privacy and /terms. */
-const SD_LEGAL_UPDATED = '2026-12-23';
+const SD_LEGAL_UPDATED = '2026-12-25';
 
 /** "12 months", "2 years", "90 days": a number of days in words. */
 function sdLegalDuration(int $days): string
@@ -67,6 +67,10 @@ function sdLegalFacts(): array
         'buyer_code_mins'  => 15,    // a sign-in code works this long
         'private_cars'     => 2,     // a private seller lists at most this many cars at a time (0071)
         'private_declined_days' => 90, // a private car turned down and not changed is removed after this (0071)
+        'private_still_days'  => 14,   // a private seller is asked "still for sale?" this often (0072)
+        'private_answer_days' => 7,    // no answer in this long and the car is hidden (0072)
+        'private_hidden_days' => 60,   // a car hidden this long is removed (0072)
+        'private_offer_days'  => 30,   // a seller's details on an accepted offer are cleared this long after the outcome (0072)
     ];
     $inc = __DIR__;
     try {

@@ -55,7 +55,7 @@ c/                    legacy /c/ redirect shims only
 - `php -S` ignores `.htaccess`, so clean URLs and desk slugs won't route. Test through Apache (or a local
   Apache/MariaDB container) when routing matters.
 - Cron: `php cron/crm-alerts.php` (every 15 minutes), `billing-daily.php` (daily 02:15), `nudge-check.php` (daily
-  08:00), `popia-scrub.php` (Sundays 02:00), `motus-nightly.php` (daily 04:10), `westvaal-nightly.php` (daily 01:30), `broker-stock-weekly.php` (Mondays hourly 07:00–17:00), `car-requests.php` (daily 07:40), `reach-nightly.php` (daily 03:20), `pushes-hourly.php` (hourly at :07), `push-payouts-monthly.php` (1st of the month, 05:40), `car-thumbs.php` (daily 03:50), `hatfield-nightly.php` (daily 00:50), `cfao-nightly.php` (daily 23:10), `ntt-nightly.php` (daily 21:40), `cmh-nightly.php` (daily 22:20), `nmi-nightly.php` (daily 20:50), `alpine-nightly.php` (daily 00:20), `bb-nightly.php` (daily 19:50), `supergroup-nightly.php` (daily 02:40), `smg-nightly.php` (daily 03:10), `eastvaal-nightly.php` (daily 01:50), `rola-nightly.php` (daily 04:40), `comms-hourly.php` (hourly at :27). All run through `includes/cron.php`; Admin → Scheduled jobs shows their runs,
+  08:00), `popia-scrub.php` (Sundays 02:00), `motus-nightly.php` (daily 04:10), `westvaal-nightly.php` (daily 01:30), `broker-stock-weekly.php` (Mondays hourly 07:00–17:00), `car-requests.php` (daily 07:40), `reach-nightly.php` (daily 03:20), `pushes-hourly.php` (hourly at :07), `push-payouts-monthly.php` (1st of the month, 05:40), `car-thumbs.php` (daily 03:50), `hatfield-nightly.php` (daily 00:50), `cfao-nightly.php` (daily 23:10), `ntt-nightly.php` (daily 21:40), `cmh-nightly.php` (daily 22:20), `nmi-nightly.php` (daily 20:50), `alpine-nightly.php` (daily 00:20), `bb-nightly.php` (daily 19:50), `supergroup-nightly.php` (daily 02:40), `smg-nightly.php` (daily 03:10), `eastvaal-nightly.php` (daily 01:50), `rola-nightly.php` (daily 04:40), `comms-hourly.php` (hourly at :27), `private-sellers-daily.php` (daily 09:20). All run through `includes/cron.php`; Admin → Scheduled jobs shows their runs,
   the exact crontab lines, and has "Run now".
 
 ## Conventions (follow these)
@@ -156,8 +156,8 @@ c/                    legacy /c/ redirect shims only
 
 **Database**
 - New migration = `db/00NN_name.sql`, idempotent (safe to re-run). Register it in `SD_MIGRATIONS` in
-  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0071** (private sellers).
-  The next new one is 0072.
+  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0072** (private sellers, phase 2).
+  The next new one is 0073.
 - Never drop tables holding real data without Sfiso's say-so. The October 2026 lean-up removed features but kept their tables.
 - Never run anything against production. Use a local copy.
 
@@ -310,6 +310,14 @@ cars brokers can add or of dealerships). No SMS: the seller's email is confirmed
 mobile number (asked once, unchecked) is for SalesDesk only; every car checked in Admin → Private cars (superadmins); registration number
 never shown; enquiries (`/api/private/enquire`, never a lead) go to the seller by email and My SalesDesk, the seller's
 number never shown; Sold by filter (`seller=private|dealer`) on the cars page; deposit warning on the car page.
+**Private sellers, phase 2** (0072, 25 Dec 2026, same doc, `includes/private_offers.php`): sellers choose who sees the car
+(buyers and dealership offers / buyers only / dealership offers only; an offers-only car stays `paused`, never public);
+"still for sale?" every 14 days by email (one-click links, `/account/sell/still`) and in My cars, no answer in 7 days
+hides the car (`hidden`), removed after 60; per-car figures and a price hint; **Private cars** in the dealer and exec
+portal (Buy → Private cars): every dealership can make one offer per car (1/3/7 days, raise only, up to the asking price);
+accepting shares the seller's first name, mobile and registration number with that dealership only (car `reserved`, other
+offers end), then bought / fell through; seller details cleared 30 days after the outcome; daily email of new cars in the
+dealership's province (switch on the page). No fee, no brokers, no boosts (Sfiso).
 **Dealerships directory** (19 Dec 2026, `docs/decisions/dealerships-directory.md`, `includes/dealer_directory.php`, no
 migration): `/dealerships/` (search with suggestions, province chips, Near me, town / dealer group / brands / stock /
 budget filters, phone bottom sheet), `/dealerships/{province}/`, `/dealerships/group/{group}/` and one page per dealership

@@ -77,6 +77,7 @@ const SD_MIGRATIONS = [
     '0069_rola_stock.sql'                   => 'Rola import: the nightly copy of Rola Motors\' new, used and demo cars, by dealership',
     '0070_buyer_accounts.sql' => 'Buyer accounts: My SalesDesk (sign in by emailed code, saved cars, alerts, enquiries); signing up on a broker’s desk makes the buyer their client',
     '0071_private_sellers.sql' => 'Private sellers: a buyer account can sell up to 2 cars (every car checked in Admin → Private cars); enquiries go to the seller',
+    '0072_private_sellers_2.sql' => 'Private sellers, phase 2: the still-for-sale check every 2 weeks, sellers’ figures, and offers from dealerships (Private cars in the dealership portal)',
 ];
 
 /**

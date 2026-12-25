@@ -166,6 +166,21 @@ try {
 } catch (Throwable $sdErr) {
     error_log('[SalesDesk messages] nav: ' . $sdErr->getMessage());
 }
+// 0072: Private cars (offers on private sellers' cars) for dealerships and their execs, with how many cars in the
+// dealership's province nobody there has opened yet.
+try {
+    if (in_array($navRole, ['dealer', 'sales_exec'], true)) {
+        require_once __DIR__ . '/../includes/private_offers.php';
+        if (sdPrivateOffersReady()) {
+            $pcDealer = $navRole === 'dealer' ? (int) ($sdWorkspace['dealer_id'] ?? 0) : sdPrivateExecDealer($currentUserId);
+            if ($pcDealer > 0) {
+                $navFlags['private_cars'] = sdPrivateNewForDealer($pcDealer);
+            }
+        }
+    }
+} catch (Throwable $sdErr) {
+    error_log('[SalesDesk private offers] nav: ' . $sdErr->getMessage());
+}
 $nav         = sdAppNav($navRole, $isSuper, $navFlags);
 $currentPath = (string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
 $navItems    = array_merge(...array_map(static fn(array $g): array => $g['items'], $nav['groups'] ?: [['items' => []]]));

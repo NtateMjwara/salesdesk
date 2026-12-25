@@ -10,6 +10,8 @@
  *        town) · Photos (at least 4, up to 12, made smaller in the browser before upload) · About the car
  *        (description, service history, finance, "the car is mine to sell") · Check and send (a preview).
  *   3. Sent: "Sent to SalesDesk for checking", usually within one working day, plus a safety tip.
+ *   0072 (phase 2): step 4 asks "How do you want to sell it?": buyers and dealership offers, buyers only, or dealership
+ *   offers only (not shown to buyers).
  *
  * Up to SD_PRIVATE_MAX_CARS cars at a time. Editing a car sends it back for checking. Not signed in: to the Sign in
  * page's selling tab ("Create a selling account" → Private seller), and back here after.
@@ -27,6 +29,7 @@ require_once '../../includes/car_listing.php';
 require_once '../../includes/vehicle_taxonomy.php';
 require_once '../../includes/buyer_accounts.php';
 require_once '../../includes/private_sellers.php';
+require_once '../../includes/private_offers.php';
 require_once '../../includes/assets.php';
 
 applyCachePolicy('auth');
@@ -97,8 +100,10 @@ $e = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8')
 $sentId   = (int) ($_GET['sent'] ?? 0);
 $sent     = $sentId ? sdPrivateListingForSeller($myId, $sentId) : null;
 $editing  = $editId ? sdPrivateListingForSeller($myId, $editId) : null;
-if ($editId && (!$editing || !in_array($editing['listing_status'], ['pending', 'live', 'declined'], true))) {
-    $_SESSION['flash_error'] = 'That car can’t be changed any more.';
+if ($editId && (!$editing || !in_array($editing['listing_status'], ['pending', 'live', 'declined', 'hidden'], true))) {
+    $_SESSION['flash_error'] = $editing && $editing['listing_status'] === 'reserved'
+        ? 'You accepted a dealership’s offer on this car. If the deal falls through, you can change it again.'
+        : 'That car can’t be changed any more.';
     redirect('/account/?tab=cars');
 }
 $needName  = trim((string) ($me['first_name'] ?? '')) === '';
@@ -114,6 +119,13 @@ foreach ($opts['makes'] as $mk) {
     $modelLists[$mk] = sdVocabModels($mk);
 }
 $carNo = $editing ? 0 : $openCount + 1;
+$offersOn = sdPrivateOffersReady();
+$ways = [
+    'both'   => ['Buyers and dealership offers', 'Buyers see your car and enquire. Dealerships near you can also make an offer.', 'Shown to buyers · dealerships can make offers'],
+    'buyers' => ['Buyers only', 'Buyers see your car and enquire. No dealership offers.', 'Shown to buyers'],
+    'offers' => ['Dealership offers only', 'Not shown to buyers. Only dealerships see it, and they make offers. A quick, quiet sale.', 'Not shown to buyers · dealership offers only'],
+];
+$sentAud = $sent ? (string) ($sent['audience'] ?? 'buyers') : 'buyers';
 
 // ── Layout ────────────────────────────────────────────────────
 $pageTitle         = ($editing ? 'Change your car' : 'List your car') . ' | SalesDesk';
@@ -136,7 +148,7 @@ ob_start();
   <div class="sl-card sl-done" role="status">
     <span class="sl-done__icon" aria-hidden="true"><i class="fa-solid fa-circle-check"></i></span>
     <h1 class="sl-title">Sent to SalesDesk for checking</h1>
-    <p class="sl-lead">We check every private car before it goes live, usually within one working day. We’ll email you as soon as buyers can see your <?= $e(trim($sent['make'] . ' ' . $sent['model'])) ?>.</p>
+    <p class="sl-lead">We check every private car before it goes live, usually within one working day. We’ll email you as soon as <?= $sentAud === 'offers' ? 'dealerships' : ($sentAud === 'both' ? 'buyers and dealerships' : 'buyers') ?> can see your <?= $e(trim($sent['make'] . ' ' . $sent['model'])) ?>.</p>
     <p class="sl-tip"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Stay safe: never hand over the car or its papers until the money is in your account and has cleared.</p>
     <a class="pub-btn pub-btn-accent pub-btn-lg" href="/account/?tab=cars">Go to My cars</a>
   </div>
@@ -314,7 +326,18 @@ ob_start();
       <!-- 4. Check and send -->
       <fieldset class="sl-step" data-sell-step="4">
         <legend class="sl-step__title">Check and send</legend>
-        <p class="sl-hint">This is how buyers will see your car once SalesDesk has checked it.</p>
+        <?php if ($offersOn): ?>
+        <fieldset class="sl-ways">
+          <legend class="sl-ways__title">How do you want to sell it?</legend>
+          <?php foreach ($ways as $k => [$label, $text, $who]): ?>
+          <label class="sl-way">
+            <input type="radio" name="audience" value="<?= $e($k) ?>"<?= $v['audience'] === $k ? ' checked' : '' ?> data-sell-way="<?= $e($who) ?>">
+            <span class="sl-way__text"><strong class="sl-way__label"><?= $e($label) ?></strong><span class="sl-way__sub"><?= $e($text) ?></span></span>
+          </label>
+          <?php endforeach; ?>
+        </fieldset>
+        <?php endif; ?>
+        <p class="sl-hint">This is how your car will show once SalesDesk has checked it.</p>
         <div class="sl-preview" data-sell-preview>
           <div class="sl-preview__photo" data-sell-preview-photo><i class="fa-solid fa-car-side" aria-hidden="true"></i></div>
           <div class="sl-preview__body">
@@ -322,9 +345,10 @@ ob_start();
             <p class="sl-preview__meta" data-sell-preview-meta></p>
             <p class="sl-preview__name" data-sell-preview-name></p>
             <p class="sl-preview__price" data-sell-preview-price></p>
+            <?php if ($offersOn): ?><p class="sl-preview__who" data-sell-preview-who><?= $e($ways[$v['audience']][2] ?? '') ?></p><?php endif; ?>
           </div>
         </div>
-        <p class="sl-hint">Buyers see your first name and town, never your mobile number or email. Enquiries come to My SalesDesk and by email.</p>
+        <p class="sl-hint">Buyers see your first name and town, never your mobile number or email. Enquiries<?= $offersOn ? ' and offers' : '' ?> come to My SalesDesk and by email.<?= $offersOn ? ' Dealerships see your town, never your name or number, until you accept an offer.' : '' ?></p>
       </fieldset>
 
       <div class="sl-actions">
@@ -341,6 +365,7 @@ ob_start();
           <li>SalesDesk checks your car, usually within one working day.</li>
           <li>Buyers enquire on it. Their name, number and email come to My SalesDesk and by email.</li>
           <li>You call them back, show the car, and sell. No fees, no commission.</li>
+          <?php if ($offersOn): ?><li>Or let dealerships near you make offers. Accept one and they call you to inspect the car.</li><?php endif; ?>
         </ol>
       </div>
     </aside>

@@ -36,6 +36,9 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
     $badge  = static fn(array $item, int $n): array => $n > 0 ? $item + ['badge' => $n] : $item;
     $msgs   = !empty($flags['messages'])
         ? [$badge($i('/app/messages', 'Messages', 'fa-solid fa-comments'), (int) ($flags['messages_unread'] ?? 0))] : [];
+    // 0072: Private cars for dealerships and execs ($flags['private_cars'] = cars in their province not opened yet).
+    $buy = static fn(string $href): array => isset($flags['private_cars'])
+        ? [['label' => 'Buy', 'items' => [$badge($i($href, 'Private cars', 'fa-solid fa-user-tag'), (int) $flags['private_cars'])]]] : [];
     // 0071: Private cars for superadmins once the database update has run, with the number waiting to be checked.
     $privCars = [];
     if ($superadmin && sdSchemaHasTables('private_listings')) {
@@ -61,6 +64,7 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
                     $i('/app/dealer/import', 'Import', 'fa-solid fa-file-import', false, ['/app/dealer/import-']),
                     ...($pushLive ? [$i('/app/dealer/push', 'Paid listings', 'fa-solid fa-paper-plane')] : []),
                 ]],
+                ...$buy('/app/dealer/private-cars'),
                 ['label' => 'Dealership', 'items' => [
                     $i('/app/dealer/team', 'Team', 'fa-solid fa-users', true),
                     $i('/app/dealer/brokers', 'Brokers', 'fa-solid fa-handshake'),   // 0057 audit (E1): who carries your cars
@@ -84,6 +88,7 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
                     ...(!empty($flags['exec_import']) ? [$i((string) $flags['exec_import'], 'Import', 'fa-solid fa-file-import', false, ['/app/exec/import-'])] : []),
                     ...($pushLive ? [$i('/app/exec/push', 'Paid listings', 'fa-solid fa-paper-plane')] : []),
                 ]],
+                ...$buy('/app/exec/private-cars'),
                 ['label' => 'You', 'items' => [
                     $i('/app/exec/analytics', 'Analytics', 'fa-solid fa-chart-column'),
                     ...($pushLive ? [$i('/app/exec/credit', 'Listing credit', 'fa-solid fa-wallet')] : []),

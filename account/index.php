@@ -30,6 +30,7 @@ require_once '../includes/car_thumbs.php';
 require_once '../includes/car_requests.php';
 require_once '../includes/buyer_accounts.php';
 require_once '../includes/private_sellers.php';
+require_once '../includes/private_offers.php';   // 0072: still for sale?, figures, dealership offers
 require_once '../includes/assets.php';
 
 applyCachePolicy('auth');
@@ -64,6 +65,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 break;
             case 'private':
                 $res = sdPrivateSellerAction($myId, (int) ($_POST['id'] ?? 0), (string) ($_POST['action'] ?? ''));
+                break;
+            case 'still':   // 0072: still for sale? yes / sold
+                $l   = sdPrivateOffersReady() ? sdPrivateListingForSeller($myId, (int) ($_POST['id'] ?? 0)) : null;
+                $res = $l ? sdPrivateStillAnswer($l, (string) ($_POST['action'] ?? '')) : [false, 'That car isn’t on SalesDesk any more.'];
+                break;
+            case 'offer':   // 0072: accept / decline a dealership's offer
+                $act = (string) ($_POST['action'] ?? '');
+                $res = !sdPrivateOffersReady() ? $res
+                    : ($act === 'accept' ? sdPrivateAcceptOffer($myId, (int) ($_POST['id'] ?? 0))
+                    : ($act === 'decline' ? sdPrivateDeclineOffer($myId, (int) ($_POST['id'] ?? 0)) : $res));
+                break;
+            case 'fell':    // 0072: the deal with the dealership fell through
+                $l   = sdPrivateOffersReady() ? sdPrivateListingForSeller($myId, (int) ($_POST['id'] ?? 0)) : null;
+                $res = $l ? sdPrivateOfferFellThrough((int) $l['listing_id'], 'seller') : [false, 'That car isn’t on SalesDesk any more.'];
                 break;
             case 'alert':
                 $res = sdBuyerAlertAction($myId, (int) ($_POST['id'] ?? 0), (string) ($_POST['action'] ?? ''));
@@ -108,7 +123,8 @@ if ($tab === 'saved') {
     $enquiries = array_merge($enquiries, sdPrivateBuyerEnquiries($myId));
     usort($enquiries, static fn($a, $b) => strcmp((string) $b['created_at'], (string) $a['created_at']));
 } elseif ($tab === 'cars') {
-    $myCars = sdPrivateListings($myId);
+    $myCars  = sdPrivateListings($myId);
+    $myStats = sdPrivateStats($myCars);   // 0072
 }
 $carName = static fn(array $c, bool $year = true): string => trim(($year ? ($c['year'] ?? '') . ' ' : '') . ($c['make'] ?? '') . ' ' . ($c['model'] ?? '') . ' ' . ($c['variant'] ?? ''));
 $carMeta = static function (array $c): string {

@@ -783,6 +783,47 @@
 
 .cd-success__title { font: 700 var(--fs-xl)/1.2 var(--font-d); color: var(--text); }
 
+/* Private sellers, phase 3 (0073): after an enquiry, "Got a car to trade in?" */
+.cd-trade {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  margin: 8px 0 4px;
+  padding: 14px;
+  text-align: left;
+  background: var(--accent-bg);
+  border: 1px solid var(--accent-b);
+  border-radius: var(--r-md);
+}
+.cd-trade__title { margin: 0; font-weight: 700; color: var(--text); }
+.cd-trade__title i { margin-right: 6px; color: var(--accent-text); }
+.cd-trade__text { margin: 0; font-size: var(--fs-sm); color: var(--muted); }
+.cd-trade__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.cd-trade__actions .pub-btn { min-height: 44px; }
+.cd-was { margin-left: 8px; font-size: var(--fs-sm); font-weight: 400; color: var(--muted); }
+.cd-msg__hint { margin: 0; font-size: var(--fs-sm); color: var(--muted); }
+.cd-report { margin-top: 4px; }
+.cd-report__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0;
+  font: inherit;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  text-decoration: underline;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+summary.cd-report__toggle { list-style: none; }
+summary.cd-report__toggle::-webkit-details-marker { display: none; }
+.cd-report__form { display: grid; gap: 10px; padding-top: 6px; }
+.cd-report__reasons { display: grid; gap: 4px; margin: 0; padding: 0; border: 0; }
+.cd-report__reason { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: var(--fs-sm); color: var(--text); }
+.cd-report-done { margin-top: 8px; }
+
 /* New pricing phase 4 (0054): confirm the buyer's email with the code from the email. */
 .cd-confirm {
   display: grid;

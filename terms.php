@@ -130,15 +130,26 @@ ob_start();
             details and your own photos. The registration number must be the car’s.</li>
           <li>SalesDesk checks every car before it goes live and may turn it down, or take it off at any time, with a
             reason. Checking a car isn’t a promise about it: buyers must see the car and its papers themselves.</li>
-          <li>Buyers’ enquiries come through SalesDesk. Use a buyer’s details only to talk about that car.</li>
+          <li>Buyers’ enquiries and messages come through SalesDesk. Use a buyer’s details only to talk about that car.</li>
+          <li>Messages are for talking about the car. Don’t ask for or offer deposits, couriers, “release fees” or
+            payment links, and don’t send anything abusive. Either side can report the other; SalesDesk may read a
+            reported conversation, close it, or take the car off.</li>
+          <li>You may lower your price at any time without a new check; buyers who saved the car or whose alerts match
+            are told. Any other change, a higher price included, is checked again.</li>
           <li>The sale is between you and the buyer. SalesDesk isn’t a party to it and doesn’t hold any money.</li>
           <li>SalesDesk asks every <?= (int) $f['private_still_days'] ?> days whether your car is still for sale, and
             hides it if you don’t answer within <?= (int) $f['private_answer_days'] ?> days.</li>
           <li>If you take offers from dealerships, an offer is subject to inspection and binds no one until you and the
             dealership sign. Accepting one shares your first name, mobile number and registration number with that
             dealership, takes the car off SalesDesk while it inspects, and ends the other offers. There’s no fee.</li>
+          <li>You may answer a dealership’s offer once with a counter-offer, between the offer and your price. If the
+            dealership accepts your counter-offer, it’s as if you had accepted an offer at that amount.</li>
           <li>A dealership that makes an offer must honour it as made, subject to the inspection, and use the seller’s
             details only to buy that car.</li>
+          <li>A car put up for offers after an enquiry on a dealership’s car (a trade-in) is shown first, for
+            <?= (int) $f['trade_hours'] ?> hours from SalesDesk’s check, only to that dealership, then to other
+            dealerships. It counts towards your <?= (int) $f['private_cars'] ?> cars.</li>
+          <li>The checklist shown when you mark a car sold is a guide, not legal advice.</li>
         </ul>
       </section>
 

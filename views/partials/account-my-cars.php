@@ -10,12 +10,21 @@
  * figures (views and enquiries in 14 days, saves, offers, dealerships that looked), a hint when a car buyers see gets
  * views but no enquiries, and dealerships' offers with Accept (asks first) / Decline. An accepted offer shows the
  * dealership's name and address, with "Sold to them" and "It fell through".
+ * 0073 (phase 3): Lower the price (only lower, no new check; buyers who saved it and matching alerts are told), Counter
+ * on a dealership's offer (once), the car's Messages (thread list and the open conversation, ?thread=), and on a sold
+ * car the sold checklist (5 ticks, a guide).
  */
 if (!isset($myId, $myCars)) {
     http_response_code(404);
     exit;
 }
 $offersOn = sdPrivateOffersReady();
+$p3       = sdPrivatePhase3Ready();
+$openTid  = $p3 ? (int) ($_GET['thread'] ?? 0) : 0;
+$openT    = $openTid ? sdPrivateThreadFor($myId, $openTid) : null;
+if ($openT && $openT['side'] !== 'seller') {
+    $openT = null;
+}
 $myStats  = $myStats ?? [];
 $canList  = $myCarCount < SD_PRIVATE_MAX_CARS;
 $when = static function (string $at): string {
@@ -101,8 +110,16 @@ $asks = $offersOn ? array_values(array_filter($myCars, static fn($c) => $c['list
       $offers = $offersOn && $aud !== 'buyers' ? sdPrivateSellerOffers($lid) : [];
       $openOf = array_values(array_filter($offers, static fn($o) => $o['is_open']));
       $won    = $offersOn && $st === 'reserved' ? sdPrivateAcceptedOffer($lid) : null;
-      $nudge  = $s && $offersOn ? sdPrivateNudge($c, $s) : null; ?>
-  <li class="msd-sell">
+      $nudge  = $s && $offersOn ? sdPrivateNudge($c, $s) : null;
+      // 0073
+      $talks  = $p3 ? sdPrivateListingThreads($lid) : [];
+      $talkNew = array_sum(array_map(static fn($t) => (int) $t['seller_unread'], $talks));
+      $was    = $p3 ? sdPrivateWasPrice($c, (float) $c['price']) : null;
+      $canLow = $p3 && $st === 'live';
+      if ($was) {
+          $meta = str_replace(sdRand($c['price']), sdRand($c['price']) . ' (was ' . sdRand($was) . ')', $meta);
+      } ?>
+  <li class="msd-sell" id="car-<?= $lid ?>">
     <div class="msd-sell__row">
       <span class="msd-sell__photo" aria-hidden="true">
         <?php if ($thumb): ?><img src="<?= $e($thumb) ?>" alt="" width="200" height="130" decoding="async"><?php else: ?><i class="fa-solid fa-car-side"></i><?php endif; ?>
@@ -132,12 +149,34 @@ $asks = $offersOn ? array_values(array_filter($myCars, static fn($c) => $c['list
       </div>
     </div>
 
+    <?php if ($canLow):
+        $reach = sdPrivatePriceReach($c);
+        $mid   = sdPrivateSimilarMedian($c); ?>
+    <details class="msd-lower" id="lower-<?= $lid ?>">
+      <summary class="pub-btn pub-btn-ghost pub-btn-sm">Lower the price</summary>
+      <form class="msd-lower__form" method="post" action="/account/?tab=cars">
+        <?= csrf_hidden_field() ?><input type="hidden" name="do" value="lower_price"><input type="hidden" name="id" value="<?= $lid ?>">
+        <label class="pub-form-label" for="low<?= $lid ?>">New price (R)</label>
+        <div class="msd-lower__row">
+          <input class="pub-form-input" type="number" id="low<?= $lid ?>" name="price" min="<?= (int) ceil((float) $c['price'] / 2) ?>" max="<?= (int) $c['price'] - 1 ?>" step="1" inputmode="numeric" required>
+          <button class="pub-btn pub-btn-accent pub-btn-sm" type="submit">Lower it</button>
+        </div>
+        <p class="msd-hint">Lower than today’s <?= $e(sdRand($c['price'])) ?>.
+          <?php if ($aud === 'offers'): ?>Dealerships see the new price straight away.
+          <?php elseif ($reach['saved'] + $reach['alerts'] > 0): ?>We’ll tell the <strong><?= $num($reach['saved']) ?> <?= $reach['saved'] === 1 ? 'person' : 'people' ?> who saved it</strong> and <strong><?= $num($reach['alerts']) ?> buyer<?= $reach['alerts'] === 1 ? '' : 's' ?> whose alerts match</strong>.
+          <?php else: ?>Buyers see it straight away, with “was <?= $e(sdRand($c['price'])) ?>”.<?php endif; ?>
+          <?php if ($mid['median']): ?>Similar cars’ middle price: <?= $e(sdRand($mid['median'])) ?>.<?php endif; ?>
+          To raise the price, use Edit: the car is checked again.</p>
+      </form>
+    </details>
+    <?php endif; ?>
+
     <?php if ($showS): ?>
     <dl class="msd-stats">
       <?php if ($aud !== 'offers'): ?>
       <div class="msd-stat"><dt>views, last <?= SD_PRIVATE_STATS_DAYS ?> days</dt><dd><?= $num($s['views']) ?></dd></div>
       <div class="msd-stat"><dt>saved it</dt><dd><?= $num($s['saves']) ?></dd></div>
-      <div class="msd-stat"><dt>enquiries</dt><dd><?= $num($s['enquiries']) ?></dd></div>
+      <div class="msd-stat"><dt><?= $p3 ? 'buyers messaged' : 'enquiries' ?></dt><dd><?= $num($s['enquiries']) ?></dd></div>
       <?php else: ?>
       <div class="msd-stat"><dt>dealerships looked, last <?= SD_PRIVATE_STATS_DAYS ?> days</dt><dd><?= $num($s['dealers_seen']) ?></dd></div>
       <?php endif; ?>
@@ -160,6 +199,24 @@ $asks = $offersOn ? array_values(array_filter($myCars, static fn($c) => $c['list
     <p class="msd-sell__note">SalesDesk is checking this car, usually within one working day. We’ll email you when it’s live.</p>
     <?php elseif ($st === 'declined'): ?>
     <p class="msd-sell__note msd-sell__note--bad"><strong>Why it isn’t live:</strong> <?= $e($c['decline_reason']) ?> Change it with Edit, and it’s checked again.</p>
+    <?php elseif ($st === 'sold' && $p3):
+        $ticks = (int) ($c['checklist'] ?? 0);
+        $done  = 0;
+        foreach (array_keys(SD_PRIVATE_CHECKLIST) as $b) { $done += ($ticks & $b) ? 1 : 0; } ?>
+    <form class="msd-check-list" method="post" action="/account/?tab=cars" data-autosubmit>
+      <?= csrf_hidden_field() ?><input type="hidden" name="do" value="checklist"><input type="hidden" name="id" value="<?= $lid ?>">
+      <p class="msd-check-list__title">Before you hand over the car</p>
+      <?php foreach (SD_PRIVATE_CHECKLIST as $bit => [$t, $txt]): ?>
+      <label class="msd-check-list__item">
+        <input type="checkbox" name="ticks[]" value="<?= $bit ?>"<?= ($ticks & $bit) ? ' checked' : '' ?>>
+        <span><strong><?= $e($t) ?></strong> <?= $e($txt) ?></span>
+      </label>
+      <?php endforeach; ?>
+      <div class="msd-check-list__foot">
+        <p class="msd-hint"><?= $done ?> of <?= count(SD_PRIVATE_CHECKLIST) ?> done. This list is a guide, not legal advice.</p>
+        <button class="pub-btn pub-btn-ghost pub-btn-sm" type="submit" data-autosubmit-button>Save</button>
+      </div>
+    </form>
     <?php elseif ($st === 'sold'): ?>
     <p class="msd-sell__note">Sold. It’s off SalesDesk, and you can list another car.</p>
     <?php endif; ?>
@@ -191,9 +248,32 @@ $asks = $offersOn ? array_values(array_filter($myCars, static fn($c) => $c['list
             <p class="msd-offer__amount"><?= $e(sdRand($o['amount'])) ?></p>
             <p class="msd-offer__who"><?= $e($o['company_name'] . ($o['city'] ? ', ' . $o['city'] : '')) ?><?php if ($o['is_open']): ?> · <?= $e(sdPrivateEndsText((string) $o['expires_at'])) ?><?php endif; ?></p>
             <?php if ($o['note']): ?><p class="msd-enq__msg">“<?= $e($o['note']) ?>”</p><?php endif; ?>
+            <?php if ($p3 && $o['is_open'] && !empty($o['counter_amount'])): ?>
+            <p class="msd-offer__counter">You said you’d take <strong><?= $e(sdRand($o['counter_amount'])) ?></strong>. Waiting for <?= $e($o['company_name']) ?>: they accept it or make a new offer while theirs stands.</p>
+            <?php elseif ($p3 && $o['is_open'] && (int) $o['counter_used'] === 1): ?>
+            <p class="msd-offer__counter">They answered your counter-offer with this new offer. Accept or decline it.</p>
+            <?php endif; ?>
           </div>
-          <?php if ($o['is_open'] && $st === 'live'): ?>
+          <?php $countered = $p3 && !empty($o['counter_amount']);
+                $canCounter = $p3 && (int) ($o['counter_used'] ?? 0) === 0 && (float) $o['amount'] < (float) $c['price']; ?>
+          <?php if ($o['is_open'] && $st === 'live' && $countered): ?>
           <div class="msd-offer__actions">
+            <?= $post((int) $o['id'], 'offer', 'decline', 'Decline', 'pub-btn pub-btn-ghost pub-btn-sm', 'Decline ' . sdRand($o['amount']) . ' from ' . $o['company_name']) ?>
+          </div>
+          <?php elseif ($o['is_open'] && $st === 'live'): ?>
+          <div class="msd-offer__actions">
+            <?php if ($canCounter): ?>
+            <details class="msd-offer__accept msd-offer__counter-box">
+              <summary class="pub-btn pub-btn-ghost pub-btn-sm">Counter</summary>
+              <form class="msd-offer__confirm" method="post" action="/account/?tab=cars">
+                <?= csrf_hidden_field() ?><input type="hidden" name="do" value="counter"><input type="hidden" name="id" value="<?= (int) $o['id'] ?>">
+                <label class="pub-form-label" for="ctr<?= (int) $o['id'] ?>">I’d take (R)</label>
+                <input class="pub-form-input" type="number" id="ctr<?= (int) $o['id'] ?>" name="amount" min="<?= (int) $o['amount'] + 1 ?>" max="<?= (int) $c['price'] ?>" step="1" inputmode="numeric" required>
+                <p class="msd-hint">Between their <?= $e(sdRand($o['amount'])) ?> and your <?= $e(sdRand($c['price'])) ?>. You can counter once. They accept it, or make a new offer.</p>
+                <button class="pub-btn pub-btn-accent pub-btn-sm" type="submit">Send counter</button>
+              </form>
+            </details>
+            <?php endif; ?>
             <details class="msd-offer__accept">
               <summary class="pub-btn pub-btn-primary pub-btn-sm">Accept</summary>
               <div class="msd-offer__confirm">
@@ -210,6 +290,38 @@ $asks = $offersOn ? array_values(array_filter($myCars, static fn($c) => $c['list
         </li>
         <?php endforeach; ?>
       </ul>
+    </details>
+    <?php endif; ?>
+
+    <?php if ($talks):
+        $openHere = $openT && (int) $openT['listing_id'] === $lid ? $openT : null; ?>
+    <details class="msd-enq msd-talk"<?= $openHere || $talkNew > 0 ? ' open' : '' ?>>
+      <summary class="msd-enq__toggle">Messages · <?= count($talks) ?> buyer<?= count($talks) === 1 ? '' : 's' ?><?= $talkNew > 0 ? ' · ' . $talkNew . ' new' : '' ?></summary>
+      <div class="msd-chat msd-chat--car<?= $openHere ? ' has-open' : '' ?>">
+        <ul class="msd-chat__list" aria-label="Buyers who messaged about your <?= $e($short($c)) ?>">
+          <?php foreach ($talks as $t):
+              $on = $openHere && (int) $openHere['id'] === (int) $t['id']; ?>
+          <li>
+            <a class="msd-chat__row<?= $on ? ' is-on' : '' ?>" href="/account/?tab=cars&amp;thread=<?= (int) $t['id'] ?>#car-<?= $lid ?>"<?= $on ? ' aria-current="true"' : '' ?>>
+              <span class="msd-chat__name"><?= $e($t['buyer_name']) ?><?php if ((int) $t['seller_unread'] > 0 && !$on): ?> <span class="msd-tabs__count msd-tabs__count--new"><?= (int) $t['seller_unread'] ?> new</span><?php endif; ?></span>
+              <span class="msd-chat__last"><?= (int) $t['flagged'] === 1 ? '<span class="pmsg__flag">check this</span> · ' : '' ?><?= $e($t['last_text']) ?></span>
+            </a>
+          </li>
+          <?php endforeach; ?>
+        </ul>
+        <div class="msd-chat__open">
+          <?php if ($openHere):
+              $thr = $openHere; $thrMsgs = sdPrivateThreadMessages((int) $thr['id']);
+              sdPrivateThreadRead($thr); ?>
+          <a class="msd-chat__back" href="/account/?tab=cars#car-<?= $lid ?>"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> All buyers</a>
+          <header class="msd-chat__head"><p class="msd-chat__who"><?= $e($thr['buyer_name']) ?></p></header>
+          <?php require __DIR__ . '/private-thread.php'; ?>
+          <?php else: ?>
+          <p class="msd-chat__pick">Choose a buyer to read and answer.</p>
+          <?php endif; ?>
+        </div>
+      </div>
+      <p class="msd-hint">Numbers stay hidden until one of you shares. We email you when there’s a new message.</p>
     </details>
     <?php endif; ?>
 

@@ -163,6 +163,17 @@
   /* ═══════════════════════════════════════════
      6. ENQUIRY FORM
      ═══════════════════════════════════════════ */
+  // 0073: after an enquiry on a dealership's car, offer to put the buyer's own car up for offers (a trade-in).
+  function showTradeIn(url) {
+    var box = document.querySelector('[data-trade-box]');
+    if (!box || typeof url !== 'string' || url.indexOf('/account/sell/?trade=') !== 0) return;
+    var link = box.querySelector('[data-trade-link]');
+    if (link) link.setAttribute('href', url);
+    var no = box.querySelector('[data-trade-no]');
+    if (no) no.addEventListener('click', function () { box.hidden = true; });
+    box.hidden = false;
+  }
+
   function initEnquiryForm() {
     var form = document.getElementById('enquiryForm');
     if (!form) return;
@@ -354,6 +365,7 @@
             if (res.whatsapp_url && waText) { waText.hidden = false; if (formText) formText.hidden = true; }
             if (successEl) { successEl.hidden = false; successEl.focus(); }
             if (res.confirm) showConfirm(res.lead_id, res.confirm.email || '');
+            showTradeIn(res.trade_in);
             document.querySelectorAll('[data-enquiry-hide-on-success]').forEach(function (el) { el.hidden = true; });
             if (res.whatsapp_url) openWhatsApp(res.whatsapp_url, waWin);
             else if (waWin) waWin.close();

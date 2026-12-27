@@ -40,3 +40,24 @@
 .pdc-won__title { margin: 0; font-size: 16px; font-weight: 700; color: var(--green); }
 .pdc-won__text { margin: 4px 0 0; font-size: 14px; line-height: 1.5; color: var(--text); }
 .pdc-outcome { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* 0073: trade-ins from the dealership's own leads, and the seller's counter-offer. */
+.pdc-trade { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 14px; padding: 12px 14px; border-radius: var(--r-md, 8px);
+  background: var(--amb-bg); border: 1px solid var(--amb-b); color: var(--amb-text); font-size: 14px; line-height: 1.5; }
+.pdc-trade i { margin-top: 3px; }
+.pdc-trade p { margin: 0; color: var(--text); }
+.pdc-trade a { font-weight: 600; }
+.pdc-counter { margin: 0 0 14px; padding: 14px; border-radius: var(--r-md, 8px); background: var(--amb-bg); border: 1px solid var(--amb-b); }
+.pdc-counter p { margin: 0 0 12px; font-size: 14px; line-height: 1.5; color: var(--text); }
+.pdc-counter form { margin: 0; }
+.pdc-form .ui-btn--secondary { align-self: flex-start; }
+
+/* 0073: Admin → Private cars → Reports: the reported conversation. */
+.pc-thread { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.pc-thread__m { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: var(--r-md, 8px); background: var(--bg); }
+.pc-thread__m--seller { background: var(--p-light); }
+.pc-thread__m--system { background: transparent; border: 1px dashed var(--border); }
+.pc-thread__who { font-size: 12px; color: var(--muted); }
+.pc-thread__text { font-size: 14px; line-height: 1.5; color: var(--text); overflow-wrap: anywhere; }
+.pc-report-form { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+.pc-check { display: flex; gap: 8px; align-items: center; min-height: 44px; font-size: 14px; color: var(--text); }

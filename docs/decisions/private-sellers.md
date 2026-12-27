@@ -1,6 +1,7 @@
-# Private sellers (phases 1 and 2)
+# Private sellers (phases 1, 2 and 3)
 
-Phase 2 (0072, 25 Dec 2026) is described in [Phase 2](#phase-2-still-for-sale-figures-and-dealership-offers) below.
+Phase 2 (0072, 25 Dec 2026) is described in [Phase 2](#phase-2-still-for-sale-figures-and-dealership-offers) below,
+phase 3 (0073, 27 Dec 2026) in [Phase 3](#phase-3-messages-counter-offers-lower-the-price-sold-checklist-trade-ins).
 
 **Decided and built:** 23 December 2026 (Sfiso: "Build it as shown"; approved mockup "SalesDesk private sellers,
 phase 1"). Migration **0071**. Branch `claude/private-sellers`. Builds on buyer accounts
@@ -145,3 +146,82 @@ phase 2"). Migration **0072**. Branch `claude/private-sellers-2`. Logic in `incl
 `account/sell/index.php`, `views/partials/account-my-cars.php`, `app/admin/private-cars.php`, `privacy.php`,
 `terms.php`, `includes/legal.php`, `assets/css/account.css`, `assets/css/sell.css`, `assets/css/private-cars.css`,
 `assets/js/sell.js`.
+
+## Phase 3: messages, counter-offers, lower the price, sold checklist, trade-ins
+
+**Decided and built:** 27 December 2026 (Sfiso: "Build it as shown"; approved mockup "SalesDesk private sellers,
+phase 3"). Migration **0073**. Branch `claude/private-sellers-3`.
+
+### What Sfiso decided
+
+1. **Messages: "Only once shared".** Buyers and sellers talk in SalesDesk. Neither sees the other's number until they
+   press "Share my number with …" (one way: sharing yours doesn't show you theirs).
+2. **Counter-offers: yes.** One counter per offer.
+3. **Trade-in: "48Hr before other dealerships see it".**
+4. **Agreement of sale: skipped** ("we are not getting involved that far"). The sold checklist is a guide, not legal
+   advice.
+5. **Seller checks (ID / papers badge): left out.**
+6. **Boosts: left out for now.** Still no fees, no brokers, no SMS.
+
+### How it works
+
+- **Messages** (`includes/private_messages.php`, `views/partials/private-thread.php`).
+  - Only a buyer signed in to My SalesDesk can message. Not signed in, "Message the seller" opens the sign-up sheet.
+  - One conversation per buyer per car (`private_threads`, `private_messages`). The seller can't message their own car.
+  - The buyer reads them in **My SalesDesk → Messages**; the seller inside each car's card in **My cars** (buyers on
+    the left, the open conversation on the right; on a phone, one then the other).
+  - Email: the other side gets one email when a message arrives and nothing was waiting unread for them.
+  - Messages mentioning deposits, couriers, payment links, "release fees" and similar are flagged ("check this"), and
+    both sides see a warning. Limits: 30 messages an hour per account, 10 new conversations a day per buyer.
+  - When the car comes off SalesDesk, its conversations close and shared numbers are cleared; they're deleted 30 days
+    later, or after 12 months with no message (daily job). The system note "X shared their number" never holds the
+    number.
+  - The old enquiry form (name, phone, email to the seller) shows only before 0073; old enquiries stay in My cars.
+  - Seller figures count buyers who messaged with the old enquiries ("buyers messaged").
+- **Reports** (`private_reports`). "Report this car" on the car page and in the conversation (buyer); "Report this
+  buyer" in the conversation (seller). Reasons: scam, wrong details or photos, already sold (buyer), rude or spam
+  (seller), something else. Superadmins are notified; **Admin → Private cars → Reports** shows the report and the
+  reported conversation (only that one), with "Close the conversation" and "Mark done" with a note. Nobody is told who
+  reported them. A report's text is cleared 12 months after it's handled.
+- **Counter-offers** (`sdPrivateCounterOffer()`, `sdPrivateAcceptCounter()` in `includes/private_offers.php`).
+  - The seller presses **Counter** on an open offer and types "I'd take R …" (more than the offer, up to the asking
+    price). The offer then stands at least another day.
+  - The dealership sees "Counter-offer: R …" (Near you and Offers sent) and either **Accept R …** (works like the
+    seller accepting: details shared, car reserved, other offers end; the seller is emailed) or **makes a new offer**
+    (more than its old one, less than the counter). No second counter: the seller accepts or declines the new offer.
+- **Lower the price** (`sdPrivateLowerPrice()` in `includes/private_tools.php`). On a live car, in My cars: only a lower
+  price (at least half the current one), no new check. The form shows who will be told and the middle price of similar
+  cars. Signed-in buyers who saved the car and confirmed car alerts it now matches are emailed (at most once a week per
+  car, at most 100 emails). Buyers see "was R …" on the car page for 30 days. A higher price still goes through Edit.
+- **Sold checklist.** On a sold car in My cars, five ticks (change of ownership within 21 days; settlement letter;
+  money cleared; keys and papers; insurance), saved as you tick. "x of 5 done. This list is a guide, not legal advice."
+- **Trade-ins.**
+  - After an enquiry on a dealership's car, the success box asks "Got a car to trade in?" → "Get offers for my car" →
+    `/account/sell/?trade={lead}`. The link works for the browser that enquired, or the account with that email, for
+    30 days.
+  - The car is listed with the List your car form (it needs the gearbox, province and town for dealerships), set to
+    dealership offers only. It needs a buyer account, is checked by SalesDesk and counts towards the 2 cars.
+  - From SalesDesk's approval, **only the enquired dealership sees it for 48 hours** (`first_look_until`), whatever its
+    province; the principal is notified and emailed, and so is the person working the lead (notification). The
+    dealer sees "Trade-in from your lead · only you, N h left" with a link to the lead. Then every dealership can make
+    offers, and it goes in the daily email.
+  - My SalesDesk → Enquiries shows "Trade in a car" on recent dealership enquiries.
+
+### Files (phase 3)
+
+- `db/0073_private_sellers_3.sql`, `includes/migrations.php`
+- `includes/private_messages.php` (new), `includes/private_tools.php` (new), `includes/private_offers.php`,
+  `includes/private_sellers.php`, `includes/legal.php`
+- `account/index.php`, `account/sell/index.php`, `views/partials/account-messages.php` (new),
+  `views/partials/private-thread.php` (new), `views/partials/account-my-cars.php`, `views/partials/private-dealer.php`
+- `cars-for-sale/car-detail/index.php`, `api/leads/submit.php`, `app/admin/private-cars.php`
+- `assets/js/account-talk.js` (new), `assets/js/car-detail.js`, `assets/css/account.css`, `assets/css/sell.css`,
+  `assets/css/car-detail.css`, `assets/css/private-cars.css`
+- `privacy.php`, `terms.php`
+
+### Open items (phase 3)
+
+- The mockup's trade-in form was shorter (make and model, year, km, price, registration, photos). The build uses the
+  full List your car form because dealerships need the gearbox and the town. It could be trimmed later.
+- Messages are text only (no photos).
+

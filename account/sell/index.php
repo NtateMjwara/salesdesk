@@ -12,6 +12,8 @@
  *   3. Sent: "Sent to SalesDesk for checking", usually within one working day, plus a safety tip.
  *   0072 (phase 2): step 4 asks "How do you want to sell it?": buyers and dealership offers, buyers only, or dealership
  *   offers only (not shown to buyers).
+ *   0073 (phase 3): ?trade={lead id} lists a trade-in after an enquiry on a dealership's car: dealership offers only,
+ *   and that dealership sees it alone for 48 hours from SalesDesk's check (includes/private_tools.php).
  *
  * Up to SD_PRIVATE_MAX_CARS cars at a time. Editing a car sends it back for checking. Not signed in: to the Sign in
  * page's selling tab ("Create a selling account" → Private seller), and back here after.
@@ -30,6 +32,7 @@ require_once '../../includes/vehicle_taxonomy.php';
 require_once '../../includes/buyer_accounts.php';
 require_once '../../includes/private_sellers.php';
 require_once '../../includes/private_offers.php';
+require_once '../../includes/private_tools.php';
 require_once '../../includes/assets.php';
 
 applyCachePolicy('auth');
@@ -38,13 +41,32 @@ header('X-Robots-Tag: noindex, nofollow', true);
 if (!sdPrivateReady()) {
     redirect('/account/');
 }
-$me = sdBuyerCurrent();
+$me      = sdBuyerCurrent();
+$editId  = (int) ($_GET['edit'] ?? 0);
+$tradeId = $editId ? 0 : (int) ($_GET['trade'] ?? 0);
 if (!$me) {
-    redirect('/auth/login?as=sell&new=1&role=private');
+    redirect($tradeId > 0
+        ? '/auth/login?as=buyer&redirect=' . rawurlencode('/account/sell/?trade=' . $tradeId)
+        : '/auth/login?as=sell&new=1&role=private');
 }
 $myId   = (int) $me['id'];
-$editId = (int) ($_GET['edit'] ?? 0);
-$self   = '/account/sell/' . ($editId ? '?edit=' . $editId : '');
+$self   = '/account/sell/' . ($editId ? '?edit=' . $editId : ($tradeId ? '?trade=' . $tradeId : ''));
+
+// 0073: a trade-in, from an enquiry on a dealership's car (this browser's, or this account's, in the last 30 days).
+$trade = null;
+if ($tradeId > 0 && !isset($_GET['sent'])) {
+    $trade = sdPrivateTradeLead($tradeId, $me);
+    if (!$trade) {
+        $_SESSION['flash_error'] = 'That trade-in link has expired. You can still list your car for dealership offers.';
+        redirect('/account/sell/');
+    }
+    $st = Database::getInstance()->prepare("SELECT id FROM private_listings WHERE trade_in_lead_id = ? AND account_id = ? AND status IN (" . SD_PRIVATE_OPEN_SQL . ")");
+    $st->execute([$tradeId, $myId]);
+    if ($had = (int) $st->fetchColumn()) {
+        $_SESSION['flash_ok'] = 'Your trade-in for that enquiry is already in My cars.';
+        redirect('/account/?tab=cars#car-' . $had);
+    }
+}
 
 // ── Actions ───────────────────────────────────────────────────
 $formError = '';
@@ -72,8 +94,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             redirect($self);
         }
         if ($do === 'save') {
-            [$ok, $msg, $posted, $id] = sdPrivateSave($me, $editId ?: null, $_POST, $_FILES['photos'] ?? []);
+            $post = $_POST;
+            if ($trade || ($editId && sdPrivatePhase3Ready() && !empty(sdPrivateListingForSeller($myId, $editId)['trade_in_dealer_id']))) {
+                $post['audience'] = 'offers';   // a trade-in is for dealership offers only
+            }
+            [$ok, $msg, $posted, $id] = sdPrivateSave($me, $editId ?: null, $post, $_FILES['photos'] ?? []);
             if ($ok) {
+                if ($trade && !$editId) {
+                    sdPrivateTradeAttach((int) $id, $trade);
+                }
                 redirect('/account/sell/?sent=' . $id);
             }
             $formError = $msg;
@@ -126,9 +155,26 @@ $ways = [
     'offers' => ['Dealership offers only', 'Not shown to buyers. Only dealerships see it, and they make offers. A quick, quiet sale.', 'Not shown to buyers · dealership offers only'],
 ];
 $sentAud = $sent ? (string) ($sent['audience'] ?? 'buyers') : 'buyers';
+$p3      = sdPrivatePhase3Ready();
+$isTrade = $trade !== null || ($editing && $p3 && !empty($editing['trade_in_dealer_id']));
+$tradeDealer = $trade['dealer_name'] ?? '';
+if ($isTrade && $tradeDealer === '' && $editing) {
+    $st = Database::getInstance()->prepare("SELECT company_name FROM dealers WHERE id = ?");
+    $st->execute([(int) $editing['trade_in_dealer_id']]);
+    $tradeDealer = (string) $st->fetchColumn();
+}
+$sentTrade = null;
+if ($sent && $p3 && !empty($sent['trade_in_dealer_id'])) {
+    $st = Database::getInstance()->prepare("SELECT company_name FROM dealers WHERE id = ?");
+    $st->execute([(int) $sent['trade_in_dealer_id']]);
+    $sentTrade = (string) $st->fetchColumn();
+}
+if ($isTrade) {
+    $v['audience'] = 'offers';
+}
 
 // ── Layout ────────────────────────────────────────────────────
-$pageTitle         = ($editing ? 'Change your car' : 'List your car') . ' | SalesDesk';
+$pageTitle         = ($editing ? 'Change your car' : ($isTrade ? 'Your trade-in' : 'List your car')) . ' | SalesDesk';
 $ogDescription     = 'Sell your own car on SalesDesk.';
 $metaRobotsNoindex = true;
 $layoutVariant     = 'wide';
@@ -144,7 +190,20 @@ ob_start();
 <div class="sd-container sl-wrap">
   <a class="sl-backlink" href="/account/?tab=cars"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> My cars</a>
 
-<?php if ($screen === 'sent'): ?>
+<?php if ($screen === 'sent' && $sentTrade !== null): ?>
+  <div class="sl-card sl-done" role="status">
+    <span class="sl-done__icon" aria-hidden="true"><i class="fa-solid fa-circle-check"></i></span>
+    <h1 class="sl-title">Your <?= $e($sent['model']) ?> is with SalesDesk</h1>
+    <ol class="sl-trade-steps">
+      <li>SalesDesk checks it, usually within one working day.</li>
+      <li><?= $e($sentTrade !== '' ? $sentTrade : 'The dealership') ?> sees it first, for <?= SD_PRIVATE_FIRST_LOOK_HOURS ?> hours, and can make an offer.</li>
+      <li>Then other dealerships in <?= $e($sent['province'] ?: 'your province') ?> can make offers too.</li>
+      <li>You accept the offer you like, or none. Offers come to My SalesDesk and by email.</li>
+    </ol>
+    <a class="pub-btn pub-btn-accent pub-btn-lg" href="/account/?tab=cars">Open My SalesDesk</a>
+  </div>
+
+<?php elseif ($screen === 'sent'): ?>
   <div class="sl-card sl-done" role="status">
     <span class="sl-done__icon" aria-hidden="true"><i class="fa-solid fa-circle-check"></i></span>
     <h1 class="sl-title">Sent to SalesDesk for checking</h1>
@@ -186,11 +245,17 @@ ob_start();
 
 <?php else: ?>
   <header class="sl-head">
-    <h1 class="sl-title"><?= $editing ? 'Change your car' : 'List your car' ?></h1>
+    <h1 class="sl-title"><?= $editing ? 'Change your car' : ($isTrade ? 'Your trade-in' : 'List your car') ?></h1>
+    <?php if ($isTrade && !$editing): ?>
+    <p class="sl-lead">For <?= $e($tradeDealer) ?>, who you enquired with about the <?= $e($trade['car']) ?>. Only dealerships see it, never buyers. Your name and number stay hidden until you accept an offer.</p>
+    <p class="sl-hint">It’s saved in your free SalesDesk account as <?= $e($me['email']) ?>, and counts as car <?= $carNo ?> of the <?= SD_PRIVATE_MAX_CARS ?> you can list.</p>
+    <?php else: ?>
     <p class="sl-lead"><?= $editing
         ? 'Saving sends it to SalesDesk to be checked again' . ($editing['listing_status'] === 'live' ? ': buyers don’t see it until then.' : '.')
         : 'Car ' . $carNo . ' of ' . SD_PRIVATE_MAX_CARS . '. SalesDesk checks every car before buyers see it.' ?></p>
+    <?php endif; ?>
   </header>
+  <?php if ($flashError): ?><div class="pub-alert pub-alert--error sl-flash" role="alert"><span><?= $e($flashError) ?></span></div><?php endif; ?>
   <?php if ($flashOk): ?><div class="pub-alert pub-alert--success sl-flash" role="status"><span><?= $e($flashOk) ?></span></div><?php endif; ?>
 
   <div class="sl-layout" data-sell data-start="<?= $formStep ?>">
@@ -326,7 +391,11 @@ ob_start();
       <!-- 4. Check and send -->
       <fieldset class="sl-step" data-sell-step="4">
         <legend class="sl-step__title">Check and send</legend>
-        <?php if ($offersOn): ?>
+        <?php if ($isTrade): ?>
+        <p class="sl-trade-note"><i class="fa-solid fa-handshake" aria-hidden="true"></i>
+          <span><strong>Dealership offers only.</strong> <?= $e($tradeDealer !== '' ? $tradeDealer : 'The dealership you enquired with') ?> sees it first, for <?= SD_PRIVATE_FIRST_LOOK_HOURS ?> hours from SalesDesk’s check. Then other dealerships in your province can make offers too. No fees.</span></p>
+        <input type="hidden" name="audience" value="offers">
+        <?php elseif ($offersOn): ?>
         <fieldset class="sl-ways">
           <legend class="sl-ways__title">How do you want to sell it?</legend>
           <?php foreach ($ways as $k => [$label, $text, $who]): ?>
@@ -348,25 +417,38 @@ ob_start();
             <?php if ($offersOn): ?><p class="sl-preview__who" data-sell-preview-who><?= $e($ways[$v['audience']][2] ?? '') ?></p><?php endif; ?>
           </div>
         </div>
-        <p class="sl-hint">Buyers see your first name and town, never your mobile number or email. Enquiries<?= $offersOn ? ' and offers' : '' ?> come to My SalesDesk and by email.<?= $offersOn ? ' Dealerships see your town, never your name or number, until you accept an offer.' : '' ?></p>
+        <p class="sl-hint">Buyers see your first name and town, never your mobile number or email<?= $p3 ? ' unless you share your number in a conversation' : '' ?>. <?= $p3 ? 'Messages' : 'Enquiries' ?><?= $offersOn ? ' and offers' : '' ?> come to My SalesDesk and by email.<?= $offersOn ? ' Dealerships see your town, never your name or number, until you accept an offer.' : '' ?></p>
       </fieldset>
 
       <div class="sl-actions">
         <button class="pub-btn pub-btn-ghost pub-btn-lg" type="button" hidden data-sell-prev>Back</button>
         <button class="pub-btn pub-btn-accent pub-btn-lg" type="button" hidden data-sell-next>Next</button>
-        <button class="pub-btn pub-btn-accent pub-btn-lg" type="submit" data-sell-submit><?= $editing ? 'Send for checking again' : 'Send for checking' ?></button>
+        <button class="pub-btn pub-btn-accent pub-btn-lg" type="submit" data-sell-submit><?= $editing ? 'Send for checking again' : ($isTrade ? 'Send for offers' : 'Send for checking') ?></button>
       </div>
     </form>
 
     <aside class="sl-side">
       <div class="msd-card">
         <p class="msd-card__label">How it works</p>
+        <?php if ($isTrade): ?>
         <ol class="sl-how">
           <li>SalesDesk checks your car, usually within one working day.</li>
+          <li><?= $e($tradeDealer !== '' ? $tradeDealer : 'The dealership') ?> sees it first, for <?= SD_PRIVATE_FIRST_LOOK_HOURS ?> hours, and can make an offer.</li>
+          <li>Then other dealerships in your province can make offers too.</li>
+          <li>You accept the offer you like, or none. Offers come to My SalesDesk and by email.</li>
+        </ol>
+        <?php else: ?>
+        <ol class="sl-how">
+          <li>SalesDesk checks your car, usually within one working day.</li>
+          <?php if ($p3): ?>
+          <li>Buyers message you in My SalesDesk. Neither of you sees the other’s number until you choose to share it.</li>
+          <?php else: ?>
           <li>Buyers enquire on it. Their name, number and email come to My SalesDesk and by email.</li>
+          <?php endif; ?>
           <li>You call them back, show the car, and sell. No fees, no commission.</li>
           <?php if ($offersOn): ?><li>Or let dealerships near you make offers. Accept one and they call you to inspect the car.</li><?php endif; ?>
         </ol>
+        <?php endif; ?>
       </div>
     </aside>
   </div>

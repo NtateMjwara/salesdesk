@@ -662,10 +662,23 @@ try {
     }
     $waUrl = $channel === 'whatsapp' ? sdLeadWhatsAppUrl((int) $track['car_id'], $assigneeId ?? null, $buyerName, $deskSlug, $track) : null;
 
+    // 0073: "Got a car to trade in?" The buyer can put their own car up for offers, this dealership first for 48 hours.
+    $tradeUrl = null;
+    try {
+        require_once __DIR__ . '/../../includes/private_tools.php';
+        if (sdPrivatePhase3Ready()) {
+            sdPrivateTradeRemember((int) $leadId);
+            $tradeUrl = sdPrivateTradeLink((int) $leadId);
+        }
+    } catch (Throwable $e) {
+        error_log('[SalesDesk leads/submit trade-in] ' . $e->getMessage());
+    }
+
     echo json_encode(array_filter([
         'success'      => true,
         'lead_id'      => $leadId,
         'whatsapp_url' => $waUrl,
+        'trade_in'     => $tradeUrl,
         'confirm'      => $confirming ? ['email' => sdLeadMaskEmail($buyerEmail)] : null,   // 0054: show the code box
     ], static fn($v) => $v !== null), JSON_THROW_ON_ERROR);
 

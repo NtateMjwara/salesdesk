@@ -6,6 +6,9 @@
  * Views: Near you (cars taking offers, the dealership's province by default; ?id= opens one, with the offer form),
  * Offers sent (last 90 days), Accepted (?offer= opens one: the seller's first name, mobile and registration number,
  * then "We bought it" / "It fell through"). Never the seller's name or number before they accept.
+ * 0073 (phase 3): trade-ins from the dealership's own leads (only this dealership sees them for 48 hours from
+ * SalesDesk's check, whatever the province; with a link to the lead), and the seller's counter-offer (Accept R …, or a
+ * new offer between the two).
  */
 if (!isset($pd)) {
     http_response_code(404);
@@ -14,6 +17,19 @@ if (!isset($pd)) {
 $self     = (string) $pd['self'];
 $dealerId = (int) $pd['dealer_id'];
 $ready    = sdPrivateOffersReady() && $dealerId > 0;
+$p3       = sdPrivatePhase3Ready();
+if ($p3) {
+    require_once __DIR__ . '/../../includes/private_tools.php';
+}
+$leadsUrl = str_replace('private-cars', 'leads', $self);
+// 0073: this dealership's own trade-in (from one of its leads): "only you, 41 h left".
+$tradeFlag = static function (array $c) use ($p3, $dealerId): ?string {
+    if (!$p3 || (int) ($c['trade_in_dealer_id'] ?? 0) !== $dealerId) {
+        return null;
+    }
+    $h = sdPrivateFirstLookHours($c, $dealerId);
+    return $h > 0 ? 'Trade-in from your lead · only you, ' . $h . ' h left' : 'Trade-in from your lead';
+};
 $e        = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 $num      = static fn($n): string => number_format((int) $n, 0, '.', ' ');
 $carOf    = static fn(array $r): string => trim($r['year'] . ' ' . $r['make'] . ' ' . $r['model'] . ' ' . ($r['variant'] ?? ''));
@@ -66,7 +82,9 @@ $hasDetail = $open || $openOffer;
 <div class="lead-screen pdc<?= $hasDetail ? ' has-detail' : '' ?>">
 
   <section class="lead-screen__list" aria-label="Private cars">
-    <?= sdUiPageHeader('Private *cars*', 'Cars private sellers want to sell, checked by SalesDesk. Make an offer: if the seller accepts, you get their name, mobile and registration number to book an inspection. No fees.') ?>
+    <?= sdUiPageHeader('Private *cars*', $p3
+        ? 'Cars private sellers want to sell, and trade-ins from buyers who enquired with you. Make an offer: if the seller accepts, you get their name, mobile and registration number. No fees.'
+        : 'Cars private sellers want to sell, checked by SalesDesk. Make an offer: if the seller accepts, you get their name, mobile and registration number to book an inspection. No fees.') ?>
 
     <?php if (!$ready): ?>
     <?= sdUiEmpty('Private cars aren’t open yet', 'They open soon. Check back in a few days.', [], 'fa-solid fa-car-side') ?>
@@ -75,7 +93,7 @@ $hasDetail = $open || $openOffer;
       $seg = [];
       foreach ($views as $k => $label) {
           $seg[$k] = ['label' => $label, 'href' => $self . ($k === 'near' ? '' : '?view=' . $k),
-                      'count' => $k === 'near' ? sdPrivateDealerCarCount($myProv) : $counts[$k]];
+                      'count' => $k === 'near' ? sdPrivateDealerCarCount($myProv, $dealerId) : $counts[$k]];
       }
       echo sdUiSegmented($seg, $view, 'Private cars');
     ?>
@@ -110,7 +128,11 @@ $hasDetail = $open || $openOffer;
     <?php else: ?>
     <div class="ui-list">
       <?php foreach ($cars as $c):
+          $trade = $tradeFlag($c);
           $flag = $c['my_offer'] !== null ? null : ($c['audience'] === 'offers' ? 'Offers only · not shown to buyers' : (!$c['seen'] ? 'New' : null));
+          if ($trade !== null) {
+              $flag = null;
+          }
           echo sdUiRow([
               'href'   => $url(['id' => (int) $c['listing_id']]),
               'icon'   => 'fa-solid fa-car-side',
@@ -118,7 +140,9 @@ $hasDetail = $open || $openOffer;
               'title'  => $carOf($c),
               'sub'    => implode(' · ', array_filter([$c['mileage'] !== null ? $num($c['mileage']) . ' km' : '', sdRand($c['price']), (string) $c['town']])),
               'meta'   => array_values(array_filter([$flag, 'listed ' . $ago($c['live_at'] ?? $c['reviewed_at'])])),
-              'pill'   => $c['my_offer'] !== null ? sdUiPill('mine', 'Your offer: ' . sdRand($c['my_offer']), 'green') : '',
+              'pill'   => $c['my_offer'] !== null
+                  ? (!empty($c['my_counter']) ? sdUiPill('mine', 'Counter-offer: ' . sdRand($c['my_counter']), 'amber') : sdUiPill('mine', 'Your offer: ' . sdRand($c['my_offer']), 'green'))
+                  : ($trade !== null ? sdUiPill('trade', $trade, 'amber') : ''),
               'active' => $open && (int) $open['listing_id'] === (int) $c['listing_id'],
           ]);
       endforeach; ?>
@@ -178,11 +202,23 @@ $hasDetail = $open || $openOffer;
         <p class="lead-detail__car"><?= $e(implode(' · ', array_filter([
             $open['mileage'] !== null ? $num($open['mileage']) . ' km' : '', (string) $open['transmission'],
             trim($open['town'] . ', ' . $open['province'], ', '), 'listed ' . $ago($open['live_at'] ?? $open['reviewed_at'])]))) ?></p>
-        <?php if ($open['audience'] === 'offers'): ?>
+        <?php $openTrade = $tradeFlag($open); ?>
+        <?php if ($openTrade !== null): ?>
+        <div class="lead-detail__pills"><?= sdUiPill('trade', $openTrade, 'amber') ?></div>
+        <?php elseif ($open['audience'] === 'offers'): ?>
         <div class="lead-detail__pills"><?= sdUiPill('offers', 'Offers only · not shown to buyers', 'amber') ?></div>
         <?php endif; ?>
       </header>
       <div class="lead-detail__body">
+        <?php if ($openTrade !== null && ($tl = sdPrivateTradeLeadInfo((int) $open['trade_in_lead_id'], $dealerId))): ?>
+        <div class="pdc-trade" role="note">
+          <i class="fa-solid fa-handshake" aria-hidden="true"></i>
+          <p><strong>The buyer on your lead</strong> <a href="<?= $e($leadsUrl . '?id=' . (int) $tl['id']) ?>"><?= $e($tl['first']) ?> · <?= $e($tl['car']) ?></a>
+            wants to trade this car in. <?= sdPrivateFirstLookHours($open, $dealerId) > 0
+                ? 'Only your dealership sees it for ' . SD_PRIVATE_FIRST_LOOK_HOURS . ' hours; then other dealerships in ' . $e($open['province'] ?: 'the province') . ' can make offers too.'
+                : 'Other dealerships can make offers on it now too.' ?></p>
+        </div>
+        <?php endif; ?>
         <?php if ($photos): ?>
         <div class="pc-photos">
           <?php foreach ($photos as $i => $p): ?>
@@ -206,7 +242,18 @@ $hasDetail = $open || $openOffer;
 
         <section class="cl-section" aria-labelledby="pdcOffer">
           <h3 class="cl-section__title" id="pdcOffer"><?= $mine ? 'Your offer' : 'Make an offer' ?></h3>
-          <?php if ($mine): ?>
+          <?php $counter = $p3 && $mine && !empty($mine['counter_amount']) ? (int) round((float) $mine['counter_amount']) : 0; ?>
+          <?php if ($counter > 0): ?>
+          <div class="pdc-counter" role="status">
+            <p><strong>The seller would take <?= $e(sdRand($counter)) ?>.</strong> You offered <?= $e(sdRand($mine['amount'])) ?>. Accept it, or make a new offer while yours stands (until <?= $e(date('j M, H:i', strtotime((string) $mine['expires_at']))) ?>). The seller can’t counter again.</p>
+            <?php if (!empty($pd['can_write'])): ?>
+            <form method="post" action="<?= $e($url(['id' => (int) $open['listing_id']])) ?>">
+              <?= csrf_hidden_field() ?><input type="hidden" name="do" value="counter_accept"><input type="hidden" name="offer_id" value="<?= (int) $mine['id'] ?>"><input type="hidden" name="listing_id" value="<?= (int) $open['listing_id'] ?>">
+              <?= sdUiButton('Accept ' . sdRand($counter), null, 'primary', 'fa-solid fa-handshake', ['type' => 'submit']) ?>
+            </form>
+            <?php endif; ?>
+          </div>
+          <?php elseif ($mine): ?>
           <p class="pdc-sent" role="status"><i class="fa-solid fa-circle-check" aria-hidden="true"></i>
             <span><strong>Offer sent: <?= $e(sdRand($mine['amount'])) ?></strong>, standing until <?= $e(date('j M, H:i', strtotime((string) $mine['expires_at']))) ?>.
             We’ll tell you when the seller answers. You can raise it while it stands.</span></p>
@@ -214,9 +261,10 @@ $hasDetail = $open || $openOffer;
           <?php if (empty($pd['can_write'])): ?>
           <p class="pdc-note">You can look at these cars, but making offers is for the dealer principal and the dealership’s team.</p>
           <?php else: ?>
-          <?php $amountHelp = $mine ? 'More than ' . sdRand($mine['amount']) . ', up to the asking price.' : 'Up to the asking price of ' . sdRand($open['price']) . '.'; ?>
+          <?php $amountHelp = $counter > 0 ? 'More than ' . sdRand($mine['amount']) . ', less than the seller’s ' . sdRand($counter) . '.'
+                : ($mine ? 'More than ' . sdRand($mine['amount']) . ', up to the asking price.' : 'Up to the asking price of ' . sdRand($open['price']) . '.'); ?>
           <?php $fold = $mine && !$k; ?>
-          <?= $fold ? '<details class="pdc-form-wrap"><summary class="ui-btn ui-btn--secondary pdc-raise">Raise the offer</summary>' : '<div class="pdc-form-wrap">' ?>
+          <?= $fold ? '<details class="pdc-form-wrap"><summary class="ui-btn ui-btn--secondary pdc-raise">' . ($counter > 0 ? 'Or make a new offer' : 'Raise the offer') . '</summary>' : '<div class="pdc-form-wrap">' ?>
             <form method="post" action="<?= $e($url(['id' => (int) $open['listing_id']])) ?>" class="pdc-form">
               <?= csrf_hidden_field() ?><input type="hidden" name="do" value="offer"><input type="hidden" name="listing_id" value="<?= (int) $open['listing_id'] ?>">
               <?= sdUiField('Your offer (R)', '<input class="ui-input" id="pdcAmount" name="amount" inputmode="numeric" autocomplete="off" required placeholder="e.g. 300 000" value="' . $e($k['amount'] ?? '') . '">',
@@ -231,7 +279,7 @@ $hasDetail = $open || $openOffer;
               </fieldset>
               <?= sdUiField('A note to the seller (optional)', '<textarea class="ui-input" id="pdcNote" name="note" rows="3" maxlength="' . SD_PRIVATE_OFFER_NOTE_MAX . '" placeholder="e.g. We can inspect on Saturday and pay the same day.">' . $e($k['note'] ?? '') . '</textarea>',
                   'pdcNote', 'Every offer is subject to inspection. The seller sees your dealership’s name and town, your offer and your note.') ?>
-              <?= sdUiButton($mine ? 'Raise the offer' : 'Send offer', null, 'primary', 'fa-solid fa-paper-plane', ['type' => 'submit']) ?>
+              <?= sdUiButton($counter > 0 ? 'Send new offer' : ($mine ? 'Raise the offer' : 'Send offer'), null, $counter > 0 ? 'secondary' : 'primary', 'fa-solid fa-paper-plane', ['type' => 'submit']) ?>
             </form>
           <?= $fold ? '</details>' : '</div>' ?>
           <?php endif; ?>

@@ -7,6 +7,9 @@
  * for a live car) needs a reason, which the seller is emailed. What to look at is listed for each car: the same
  * registration number listed before, a dealership car like it, the seller's other cars, words common in scams, a price far
  * below similar cars. Laid out like the Leads page (list, then the open car).
+ * 0073 (phase 3): Reports (?view=reports, ?report= opens one): what a buyer or seller reported, the reported
+ * conversation (only that one), "Close the conversation" and "Mark done" with a note. A trade-in shows which
+ * dealership has the 48-hour first look, which starts when it's approved.
  */
 
 declare(strict_types=1);
@@ -23,6 +26,8 @@ require_once '../../includes/price_context.php';
 require_once '../../includes/car_listing.php';      // sdCarFieldOptions()
 require_once '../../includes/private_sellers.php';
 require_once '../../includes/private_offers.php';   // 0072
+require_once '../../includes/private_messages.php'; // 0073: reports
+require_once '../../includes/private_tools.php';    // 0073: trade-ins
 
 applyCachePolicy('auth');
 requireSuperadmin();
@@ -31,9 +36,14 @@ $adminId = (int) $_SESSION['user_id'];
 $self    = '/app/admin/private-cars';
 $ready   = sdPrivateReady();
 $views   = ['pending' => 'To check', 'live' => 'Live', 'declined' => 'Turned down', 'closed' => 'Sold or removed'];
+$p3      = sdPrivatePhase3Ready();
+if ($p3) {
+    $views['reports'] = 'Reports';
+}
 $view    = isset($views[$_GET['view'] ?? '']) ? (string) $_GET['view'] : 'pending';
 $q       = trim((string) ($_GET['q'] ?? ''));
-$openId  = max(0, (int) ($_GET['id'] ?? 0));
+$openId  = $view === 'reports' ? 0 : max(0, (int) ($_GET['id'] ?? 0));
+$reportId = $view === 'reports' ? max(0, (int) ($_GET['report'] ?? 0)) : 0;
 
 $url = static function (array $set = []) use ($self, $view, $q): string {
     $p = array_merge(['view' => $view === 'pending' ? null : $view, 'q' => $q], $set);
@@ -52,6 +62,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $ready) {
         if ($res[0]) {
             $back = $url(['id' => null]);   // on to the next car to check
         }
+    } elseif ($do === 'report' && $p3) {
+        $rid  = (int) ($_POST['report_id'] ?? 0);
+        $res  = sdPrivateReportHandle($rid, $adminId, (string) ($_POST['outcome'] ?? ''), !empty($_POST['close_thread']));
+        $back = $self . '?view=reports&report=' . $rid;
     } elseif ($do === 'decline') {
         $res = sdPrivateDecline($id, $adminId, (string) ($_POST['reason'] ?? ''));
         if (!$res[0]) {
@@ -68,7 +82,13 @@ $kept = isset($_SESSION['pc_reason']) && (int) ($_SESSION['pc_reason']['id'] ?? 
 unset($_SESSION['pc_reason']);
 
 $counts = sdPrivateAdminCounts();
-$rows   = $ready ? sdPrivateAdminList($view, $q) : [];
+if ($p3) {
+    $counts['reports'] = sdPrivateReportCount();
+}
+$rows    = $ready && $view !== 'reports' ? sdPrivateAdminList($view, $q) : [];
+$reports = $p3 && $view === 'reports' ? sdPrivateReports() : [];
+$report  = $reportId ? sdPrivateReportRow($reportId) : null;
+$reasonText = static fn(array $r): string => SD_PREPORT_REASONS[$r['by_role']][$r['reason']] ?? $r['reason'];
 $open   = $ready && $openId > 0 ? sdPrivateListing($openId) : null;
 $e      = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 $date   = static fn(?string $d, string $f = 'j M Y, H:i'): string => $d ? date($f, strtotime($d)) : '—';
@@ -88,7 +108,7 @@ $audText  = static fn(?string $a): string => SD_PRIVATE_AUDIENCES[$a ?? 'buyers'
 
 ob_start();
 ?>
-<div class="lead-screen<?= $open ? ' has-detail' : '' ?>">
+<div class="lead-screen<?= $open || $report ? ' has-detail' : '' ?>">
 
   <section class="lead-screen__list" aria-label="Private cars">
     <?= sdUiPageHeader('Private *cars*', 'Every private seller’s car is checked here before buyers see it. Turning one down tells the seller why.') ?>
@@ -103,6 +123,26 @@ ob_start();
       }
     ?>
     <?= sdUiSegmented($seg, $view, 'Private cars') ?>
+    <?php if ($view === 'reports'): ?>
+    <?php if (!$reports): ?>
+    <?= sdUiEmpty('No reports', 'When a buyer reports a car, or a seller reports a buyer, it shows here.', [], 'fa-solid fa-flag', 'done') ?>
+    <?php else: ?>
+    <div class="ui-list">
+      <?php foreach ($reports as $r):
+        echo sdUiRow([
+            'href'   => $self . '?view=reports&report=' . (int) $r['id'],
+            'icon'   => 'fa-solid fa-flag',
+            'tone'   => $r['status'] === 'open' ? '' : 'grey',
+            'title'  => trim($r['year'] . ' ' . $carOf($r)),
+            'sub'    => ($r['by_role'] === 'buyer' ? 'A buyer reported the car: ' : 'The seller reported a buyer: ') . $reasonText($r),
+            'meta'   => [$date($r['created_at'])],
+            'pill'   => $r['status'] === 'open' ? sdUiPill('open', 'To look at', 'amber') : sdUiPill('done', 'Done', 'grey'),
+            'active' => $report && (int) $report['id'] === (int) $r['id'],
+        ]);
+      endforeach; ?>
+    </div>
+    <?php endif; ?>
+    <?php else: ?>
     <?= sdUiFilterBar(['action' => $self, 'params' => $_GET, 'search' => ['name' => 'q', 'placeholder' => 'Car, town, seller’s name or email, registration number'],
         'fields' => [], 'keep' => ['view'], 'count' => count($rows), 'noun' => ['car', 'cars']]) ?>
 
@@ -128,9 +168,78 @@ ob_start();
       endforeach; ?>
     </div>
     <?php endif; ?>
+    <?php endif; /* reports / cars */ ?>
 
     <?php endif; ?>
   </section>
+
+  <?php if ($report):
+    $thrRows = !empty($report['thread_id']) ? sdPrivateThreadMessages((int) $report['thread_id']) : [];
+    $thrSt   = null;
+    if (!empty($report['thread_id'])) {
+        $s = Database::getInstance()->prepare("SELECT t.status, t.buyer_name, ba.first_name AS seller_name FROM private_threads t
+                                               JOIN private_listings pl ON pl.id = t.listing_id LEFT JOIN buyer_accounts ba ON ba.id = pl.account_id WHERE t.id = ?");
+        $s->execute([(int) $report['thread_id']]);
+        $thrSt = $s->fetch() ?: null;
+    }
+  ?>
+  <section class="lead-screen__detail" aria-label="Report">
+    <article class="lead-detail pc-detail">
+      <header class="lead-detail__head">
+        <a class="ui-back lead-detail__back" href="<?= $e($self . '?view=reports') ?>"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i> Reports</a>
+        <div class="lead-detail__title-row">
+          <h2 class="lead-detail__name"><?= $e($report['by_role'] === 'buyer' ? 'Report on a car' : 'Report on a buyer') ?></h2>
+          <a class="ui-iconbtn lead-detail__close" href="<?= $e($self . '?view=reports') ?>" aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></a>
+        </div>
+        <p class="lead-detail__car"><?= $e(trim($report['year'] . ' ' . $carOf($report))) ?> · reported <?= $e($date($report['created_at'])) ?></p>
+        <div class="lead-detail__pills"><?= $report['status'] === 'open' ? sdUiPill('open', 'To look at', 'amber') : sdUiPill('done', 'Done', 'grey') ?> <?= $statusPill((string) $report['listing_status']) ?></div>
+      </header>
+      <div class="lead-detail__body">
+        <dl class="cl-facts">
+          <div><dt>What’s wrong</dt><dd><strong><?= $e($reasonText($report)) ?></strong></dd></div>
+          <div><dt>More detail</dt><dd><?= $report['detail'] !== null && $report['detail'] !== '' ? nl2br($e($report['detail'])) : '<span class="adm-muted">None</span>' ?></dd></div>
+          <div><dt>Reported by</dt><dd><?= $e(($report['by_role'] === 'buyer' ? 'A buyer' : 'The seller') . ($report['reporter_name'] ? ', ' . $report['reporter_name'] : '')) ?><?= $report['reporter_email'] ? ' · ' . $e($report['reporter_email']) : '' ?></dd></div>
+          <div><dt>The car</dt><dd><a href="<?= $e($self . '?view=' . (in_array($report['listing_status'], ['live', 'hidden', 'reserved'], true) ? 'live' : ($report['listing_status'] === 'pending' ? 'pending' : 'closed')) . '&id=' . (int) $report['listing_id']) ?>">Open it in Private cars</a> (to take it down, with a reason the seller is told)</dd></div>
+          <?php if ($report['status'] === 'done'): ?>
+          <div><dt>Handled</dt><dd><?= $e($date($report['handled_at'])) ?><?= $report['outcome'] ? ': ' . $e($report['outcome']) : '' ?></dd></div>
+          <?php endif; ?>
+        </dl>
+
+        <?php if ($thrRows): ?>
+        <section class="cl-section" aria-labelledby="pcThread">
+          <h3 class="cl-section__title" id="pcThread">The conversation<?= $thrSt && $thrSt['status'] === 'closed' ? ' (closed)' : '' ?></h3>
+          <ol class="pc-thread">
+            <?php foreach ($thrRows as $m): ?>
+            <li class="pc-thread__m pc-thread__m--<?= $e($m['sender']) ?>">
+              <span class="pc-thread__who"><?= $e($m['sender'] === 'system' ? 'SalesDesk' : ($m['sender'] === 'buyer' ? 'Buyer' . ($thrSt && $thrSt['buyer_name'] ? ' (' . $thrSt['buyer_name'] . ')' : '') : 'Seller' . ($thrSt && $thrSt['seller_name'] ? ' (' . $thrSt['seller_name'] . ')' : ''))) ?> · <?= $e($date($m['created_at'])) ?><?= (int) $m['flagged'] === 1 ? ' · flagged' : '' ?></span>
+              <span class="pc-thread__text"><?= nl2br($e($m['body'])) ?></span>
+            </li>
+            <?php endforeach; ?>
+          </ol>
+        </section>
+        <?php elseif (!empty($report['thread_id'])): ?>
+        <p class="adm-muted">The conversation has been deleted.</p>
+        <?php endif; ?>
+
+        <?php if ($report['status'] === 'open' || ($thrSt && $thrSt['status'] === 'open')): ?>
+        <section class="cl-section" aria-labelledby="pcHandle">
+          <h3 class="cl-section__title" id="pcHandle">What you did</h3>
+          <form method="post" action="<?= $e($self . '?view=reports&report=' . (int) $report['id']) ?>" class="pc-report-form">
+            <?= csrf_hidden_field() ?><input type="hidden" name="do" value="report"><input type="hidden" name="report_id" value="<?= (int) $report['id'] ?>">
+            <?php if ($report['status'] === 'open'): ?>
+            <?= sdUiField('A note for the record (optional)', '<textarea class="ui-input" id="pcOutcome" name="outcome" rows="2" maxlength="300" placeholder="e.g. Took the car down: the photos are from another listing."></textarea>', 'pcOutcome', 'Neither side is told who reported whom.') ?>
+            <?php endif; ?>
+            <?php if ($thrSt && $thrSt['status'] === 'open'): ?>
+            <label class="pc-check"><input type="checkbox" name="close_thread" value="1"> Close the conversation (both sides see “SalesDesk closed this conversation”)</label>
+            <?php endif; ?>
+            <?= sdUiButton($report['status'] === 'open' ? 'Mark done' : 'Close the conversation', null, 'primary', 'fa-solid fa-check', ['type' => 'submit']) ?>
+          </form>
+        </section>
+        <?php endif; ?>
+      </div>
+    </article>
+  </section>
+  <?php endif; ?>
 
   <?php if ($open):
     $flags  = sdPrivateAdminFlags($open);
@@ -186,6 +295,13 @@ ob_start();
           <div><dt>Finance</dt><dd><?= $open['finance_status'] === 'financed' ? 'Still being paid off' : 'Paid off' ?></dd></div>
           <div><dt>Service history</dt><dd><?= $e(sdCarFieldOptions()['service_history'][$open['service_history']] ?? '—') ?></dd></div>
           <div><dt>Enquiries</dt><dd><?= $enqs ?></dd></div>
+          <?php if ($p3 && !empty($open['trade_in_dealer_id'])):
+              $tdn = Database::getInstance()->prepare("SELECT company_name FROM dealers WHERE id = ?");
+              $tdn->execute([(int) $open['trade_in_dealer_id']]); ?>
+          <div><dt>Trade-in</dt><dd>From an enquiry with <?= $e((string) $tdn->fetchColumn()) ?>. <?= empty($open['first_look_until'])
+              ? 'They see it alone for ' . SD_PRIVATE_FIRST_LOOK_HOURS . ' hours from your approval, then other dealerships do.'
+              : (strtotime((string) $open['first_look_until']) > time() ? 'Their first look ends ' . $e($date($open['first_look_until'])) . '.' : 'Their first look ended ' . $e($date($open['first_look_until'])) . '.') ?></dd></div>
+          <?php endif; ?>
           <?php if ($offersOn): $pcOffers = sdPrivateSellerOffers((int) $open['listing_id']); ?>
           <div><dt>Selling to</dt><dd><?= $e($audText($open['audience'] ?? 'buyers')) ?></dd></div>
           <div><dt>Dealership offers</dt><dd><?= $pcOffers ? $e(implode('; ', array_map(static fn($o) => sdRand($o['amount']) . ' from ' . $o['company_name'] . ' (' . $o['label'] . ')', $pcOffers))) : 'None' ?></dd></div>
@@ -208,7 +324,7 @@ ob_start();
           <?php if ($st === 'pending'): ?>
           <form method="post" action="<?= $e($url(['id' => (int) $open['listing_id']])) ?>" class="pc-approve">
             <?= csrf_hidden_field() ?><input type="hidden" name="do" value="approve"><input type="hidden" name="listing_id" value="<?= (int) $open['listing_id'] ?>">
-            <?= sdUiButton('Approve: put it live', null, 'primary', 'fa-solid fa-check', ['type' => 'submit']) ?>
+            <?= sdUiButton($p3 && !empty($open['trade_in_dealer_id']) ? 'Approve: start the 48-hour first look' : 'Approve: put it live', null, 'primary', 'fa-solid fa-check', ['type' => 'submit']) ?>
           </form>
           <?php endif; ?>
           <form method="post" action="<?= $e($url(['id' => (int) $open['listing_id']])) ?>" class="cl-end"

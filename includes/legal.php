@@ -27,7 +27,7 @@ const SD_LEGAL = [
 ];
 
 /** "Last updated" on /privacy and /terms. */
-const SD_LEGAL_UPDATED = '2026-12-25';
+const SD_LEGAL_UPDATED = '2026-12-27';
 
 /** "12 months", "2 years", "90 days": a number of days in words. */
 function sdLegalDuration(int $days): string
@@ -71,6 +71,10 @@ function sdLegalFacts(): array
         'private_answer_days' => 7,    // no answer in this long and the car is hidden (0072)
         'private_hidden_days' => 60,   // a car hidden this long is removed (0072)
         'private_offer_days'  => 30,   // a seller's details on an accepted offer are cleared this long after the outcome (0072)
+        'pmsg_days'           => 30,   // conversations with a private seller are deleted this long after the car comes off (0073)
+        'pmsg_idle_months'    => 12,   // ... or after this long with no message (0073)
+        'preport_months'      => 12,   // a report's detail is cleared this long after it's handled (0073)
+        'trade_hours'         => 48,   // a trade-in's first look for the dealership the buyer enquired with (0073)
     ];
     $inc = __DIR__;
     try {

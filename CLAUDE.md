@@ -156,8 +156,8 @@ c/                    legacy /c/ redirect shims only
 
 **Database**
 - New migration = `db/00NN_name.sql`, idempotent (safe to re-run). Register it in `SD_MIGRATIONS` in
-  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0072** (private sellers, phase 2).
-  The next new one is 0073.
+  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0073** (private sellers, phase 3).
+  The next new one is 0074.
 - Never drop tables holding real data without Sfiso's say-so. The October 2026 lean-up removed features but kept their tables.
 - Never run anything against production. Use a local copy.
 
@@ -318,6 +318,14 @@ portal (Buy → Private cars): every dealership can make one offer per car (1/3/
 accepting shares the seller's first name, mobile and registration number with that dealership only (car `reserved`, other
 offers end), then bought / fell through; seller details cleared 30 days after the outcome; daily email of new cars in the
 dealership's province (switch on the page). No fee, no brokers, no boosts (Sfiso).
+**Private sellers, phase 3** (0073, 27 Dec 2026, same doc, `includes/private_messages.php`, `includes/private_tools.php`):
+buyers signed in to My SalesDesk message the seller (My SalesDesk → Messages; sellers answer in My cars); **neither
+sees the other's number until they press "Share my number"**; scam words flagged with a warning; Report this car /
+Report this buyer go to Admin → Private cars → Reports; conversations deleted 30 days after the car comes off. The
+seller can counter a dealership's offer once (the dealership accepts it or offers between the two), lower the price
+without a new check (savers and matching alerts emailed, "was R …" for 30 days), and tick the sold checklist (a guide,
+no agreement of sale). Trade-ins: after a dealership enquiry, "Got a car to trade in?" lists the buyer's car for
+dealership offers only; **that dealership sees it alone for 48 hours from SalesDesk's check**, then everyone.
 **Dealerships directory** (19 Dec 2026, `docs/decisions/dealerships-directory.md`, `includes/dealer_directory.php`, no
 migration): `/dealerships/` (search with suggestions, province chips, Near me, town / dealer group / brands / stock /
 budget filters, phone bottom sheet), `/dealerships/{province}/`, `/dealerships/group/{group}/` and one page per dealership

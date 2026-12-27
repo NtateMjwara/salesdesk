@@ -150,6 +150,23 @@ ob_start();
           from the enquiry when the car is sold or taken off SalesDesk, or after
           <?= $e($leadKeep) ?> at the latest. The seller is responsible for what they keep from it.</p>
 
+        <h3>Messages with a private seller</h3>
+        <p>When you’re signed in to your SalesDesk account, you can message a private seller about their car instead.
+          We keep the messages, and show them to you and the seller in your accounts; we email the other side when a new
+          message arrives. <strong>Neither of you sees the other’s number</strong> unless you press “Share my number”, which
+          shows your mobile number to that person, in that conversation only. Messages that mention things like
+          deposits, couriers or payment links are marked, and both of you see a warning. Either side can report the
+          other: SalesDesk then reads that conversation (and only that one) to decide what to do, and may close it. Shared
+          numbers are cleared when the car comes off SalesDesk, and the conversation is deleted
+          <?= $e(sdLegalDuration($f['pmsg_days'])) ?> later, or after <?= (int) $f['pmsg_idle_months'] ?> months with no
+          message.</p>
+
+        <h3>Trading in your car</h3>
+        <p>After you enquire about a dealership’s car, you can put your own car up for offers from dealerships. It’s
+          listed from your SalesDesk account like any car you sell (see below), for dealerships only. The dealership you
+          enquired with sees it first, for <?= (int) $f['trade_hours'] ?> hours, and knows it’s from your enquiry; then
+          other dealerships can make offers too.</p>
+
         <h3>Car requests</h3>
         <p>If you ask us to email you cars that match what you’re looking for, we keep only your email address and
           the search. We send a link to confirm first; a request that isn’t confirmed is deleted after
@@ -183,8 +200,8 @@ ob_start();
           <li><strong>The registration number and whether the car is paid off</strong>, which buyers never see. We use
             them to check the car and to stop the same car being listed twice. The registration number is cleared when
             the car is sold or taken off SalesDesk.</li>
-          <li><strong>The enquiries buyers send you</strong>, with the buyer’s details, which we show you and email to
-            you.</li>
+          <li><strong>The enquiries and messages buyers send you</strong>, which we show you and email to you. Your number
+            is shown to a buyer only if you share it in your conversation with them.</li>
           <li><strong>Your car’s figures</strong>: how often it was viewed and saved, and which dealerships looked at
             it. We show you the totals, never who the buyers were.</li>
         </ul>
@@ -198,6 +215,8 @@ ob_start();
           and give you the dealership’s name and address. The dealership may use your details only for buying that car.
           We clear them from the offer <?= $e(sdLegalDuration($f['private_offer_days'])) ?> after the deal is marked
           bought or fell through.</p>
+        <p>If you lower your car’s price, we email the buyers who saved it and those whose car alerts match it. They
+          don’t get your name or number.</p>
         <p>SalesDesk checks every car before it goes live, and may turn one down or take it off, telling you why. A car
           that was turned down and not changed is removed after <?= $e(sdLegalDuration($f['private_declined_days'])) ?>.
           Buyers’ details we send you are for this car only: don’t use them for anything else or pass them on, and
@@ -349,6 +368,10 @@ ob_start();
                   <td data-label="Kept for">Until used, and at most a day after they run out</td></tr>
               <tr><td data-label="Information">A buyer’s details on an enquiry to a private seller</td>
                   <td data-label="Kept for">Until the car is sold or taken off SalesDesk, or <?= $e($leadKeep) ?> at the latest</td></tr>
+              <tr><td data-label="Information">Messages between a buyer and a private seller, and numbers shared in them</td>
+                  <td data-label="Kept for">Numbers until the car comes off SalesDesk; messages <?= $e(sdLegalDuration($f['pmsg_days'])) ?> after that, or <?= (int) $f['pmsg_idle_months'] ?> months after the last message</td></tr>
+              <tr><td data-label="Information">A report on a private car or a buyer (what was written)</td>
+                  <td data-label="Kept for"><?= (int) $f['preport_months'] ?> months after SalesDesk handles it</td></tr>
               <tr><td data-label="Information">A private seller’s registration number</td>
                   <td data-label="Kept for">Until the car is sold or taken off SalesDesk</td></tr>
               <tr><td data-label="Information">A private seller’s first name, mobile number and registration number on an accepted dealership offer</td>

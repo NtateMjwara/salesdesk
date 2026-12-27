@@ -8,6 +8,9 @@
  *   Enquiries   only the car, the dealership, the date and Still for sale / Sold: never the dealership's notes or stages.
  *   My cars     0071 (docs/decisions/private-sellers.md): the cars a private seller is selling (Live / Being checked /
  *               Not live / Sold), each with its enquiries (Call, Email), Edit, Mark as sold, Remove; List a car.
+ *   Messages    0073 (phase 3): the buyer's conversations with private sellers (numbers shared only by choice; Report).
+ *               Sellers answer in My cars, inside each car's card. My cars also gains Lower the price, Counter (a
+ *               dealership's offer) and, on a sold car, the sold checklist. Enquiries gain "Trade in a car".
  *   My details  first name, email (changing it sends a code to the new address), optional mobile, Sign out on every
  *               device, Delete my account.
  *   Sidebar     "Your broker" (their active client lock) with a link to the broker's desk.
@@ -31,14 +34,20 @@ require_once '../includes/car_requests.php';
 require_once '../includes/buyer_accounts.php';
 require_once '../includes/private_sellers.php';
 require_once '../includes/private_offers.php';   // 0072: still for sale?, figures, dealership offers
+require_once '../includes/private_messages.php'; // 0073: messages, reports
+require_once '../includes/private_tools.php';    // 0073: lower the price, sold checklist, trade-ins
 require_once '../includes/assets.php';
 
 applyCachePolicy('auth');
 header('X-Robots-Tag: noindex, nofollow', true);
 
-$tabs = ['saved' => 'Saved cars', 'alerts' => 'Alerts', 'enquiries' => 'Enquiries', 'cars' => 'My cars', 'details' => 'My details'];
+$tabs = ['saved' => 'Saved cars', 'alerts' => 'Alerts', 'enquiries' => 'Enquiries', 'messages' => 'Messages', 'cars' => 'My cars', 'details' => 'My details'];
 if (!sdPrivateReady()) {
     unset($tabs['cars']);
+}
+$talk = sdPrivatePhase3Ready();
+if (!$talk) {
+    unset($tabs['messages']);
 }
 $tab  = (string) ($_GET['tab'] ?? 'saved');
 $tab  = isset($tabs[$tab]) ? $tab : 'saved';
@@ -80,6 +89,51 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $l   = sdPrivateOffersReady() ? sdPrivateListingForSeller($myId, (int) ($_POST['id'] ?? 0)) : null;
                 $res = $l ? sdPrivateOfferFellThrough((int) $l['listing_id'], 'seller') : [false, 'That car isn’t on SalesDesk any more.'];
                 break;
+            // ── 0073 (phase 3) ──
+            case 'msg_start':   // from the car page
+                $carId = (int) ($_POST['car_id'] ?? 0);
+                [$ok, $msg, $tid] = sdPrivateMessageStart($me, $carId, (string) ($_POST['body'] ?? ''));
+                $res  = [$ok, $msg];
+                $back = $ok && $tid ? '/account/?tab=messages&t=' . $tid : sdPrivateCarPagePath($carId);
+                break;
+            case 'msg_send':
+            case 'msg_share':
+                $tid = (int) ($_POST['thread'] ?? 0);
+                $thr = sdPrivateThreadFor($myId, $tid);
+                $res = !$thr ? [false, 'That conversation isn’t there any more.']
+                     : ($do === 'msg_send' ? sdPrivateMessageSend($myId, $tid, (string) ($_POST['body'] ?? ''))
+                                           : sdPrivateShareNumber($myId, $tid, (string) ($_POST['phone'] ?? '')));
+                if ($thr) {
+                    $back = $thr['side'] === 'buyer' ? '/account/?tab=messages&t=' . $tid
+                          : '/account/?tab=cars&thread=' . $tid . '#car-' . (int) $thr['listing_id'];
+                }
+                break;
+            case 'report':      // Report this car (car page or conversation) / Report this buyer (conversation)
+                $tid   = (int) ($_POST['thread'] ?? 0);
+                $carId = (int) ($_POST['car_id'] ?? 0);
+                $thr   = $tid ? sdPrivateThreadFor($myId, $tid) : null;
+                $role  = $thr ? $thr['side'] : 'buyer';
+                $res   = sdPrivateReport($myId, $role, $carId, $tid, (string) ($_POST['reason'] ?? ''), (string) ($_POST['detail'] ?? ''));
+                if ($thr) {
+                    $back = $role === 'buyer' ? '/account/?tab=messages&t=' . $tid : '/account/?tab=cars&thread=' . $tid . '#car-' . (int) $thr['listing_id'];
+                } elseif ($res[0]) {
+                    $back = sdPrivateCarPagePath($carId, 'reported=1') . '#report';
+                    $res  = [true, ''];
+                } else {
+                    $back = sdPrivateCarPagePath($carId);
+                }
+                break;
+            case 'counter':     // the seller counters a dealership's offer once
+                $res = sdPrivateCounterOffer($myId, (int) ($_POST['id'] ?? 0), (string) ($_POST['amount'] ?? ''));
+                break;
+            case 'lower_price':
+                $res = sdPrivateLowerPrice($myId, (int) ($_POST['id'] ?? 0), (string) ($_POST['price'] ?? ''));
+                $back .= '#car-' . (int) ($_POST['id'] ?? 0);
+                break;
+            case 'checklist':
+                $res = sdPrivateChecklistSave($myId, (int) ($_POST['id'] ?? 0), (array) ($_POST['ticks'] ?? []));
+                $back .= '#car-' . (int) ($_POST['id'] ?? 0);
+                break;
             case 'alert':
                 $res = sdBuyerAlertAction($myId, (int) ($_POST['id'] ?? 0), (string) ($_POST['action'] ?? ''));
                 break;
@@ -99,7 +153,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         error_log('[SalesDesk my salesdesk] ' . $ex->getMessage());
         $res = [false, 'Something went wrong. Please try again.'];
     }
-    $_SESSION[$res[0] ? 'flash_ok' : 'flash_error'] = $res[1];
+    if ($res[1] !== '') {
+        $_SESSION[$res[0] ? 'flash_ok' : 'flash_error'] = $res[1];
+    }
     redirect($back);
 }
 $flashOk    = $_SESSION['flash_ok'] ?? '';
@@ -111,8 +167,12 @@ $broker = sdBuyerBroker($me);
 $first  = (string) ($me['first_name'] ?? '');
 
 // ── This tab's data ───────────────────────────────────────────
-$available = $unavailable = $alerts = $enquiries = $myCars = [];
+$available = $unavailable = $alerts = $enquiries = $myCars = $threads = [];
 $myCarCount = sdPrivateReady() ? sdPrivateOpenCount($myId) : 0;
+$unread     = sdPrivateUnread($myId);   // 0073: messages waiting, as a buyer and as a seller
+$tradeable  = [];
+$openThread = null;
+$threadMsgs = [];
 if ($tab === 'saved') {
     [$available, $unavailable] = sdBuyerSavedCars($myId, 0);
 } elseif ($tab === 'alerts') {
@@ -122,6 +182,21 @@ if ($tab === 'saved') {
     // 0071: enquiries on private sellers' cars, in date order with the dealership ones.
     $enquiries = array_merge($enquiries, sdPrivateBuyerEnquiries($myId));
     usort($enquiries, static fn($a, $b) => strcmp((string) $b['created_at'], (string) $a['created_at']));
+    $tradeable = sdPrivateTradeableLeads($me);   // 0073: "Trade in a car" on recent dealership enquiries
+} elseif ($tab === 'messages') {
+    $threads = sdPrivateBuyerThreads($myId);
+    $tid     = (int) ($_GET['t'] ?? 0);
+    if ($tid > 0) {
+        $openThread = sdPrivateThreadFor($myId, $tid);
+        if ($openThread && $openThread['side'] !== 'buyer') {
+            redirect('/account/?tab=cars&thread=' . $tid . '#car-' . (int) $openThread['listing_id']);
+        }
+    }
+    if ($openThread) {
+        $threadMsgs = sdPrivateThreadMessages((int) $openThread['id']);
+        sdPrivateThreadRead($openThread);
+        $unread['buyer'] = max(0, $unread['buyer'] - (int) $openThread['buyer_unread']);
+    }
 } elseif ($tab === 'cars') {
     $myCars  = sdPrivateListings($myId);
     $myStats = sdPrivateStats($myCars);   // 0072
@@ -148,6 +223,9 @@ $metaRobotsNoindex = true;
 $layoutVariant     = 'wide';
 $bodyClass         = 'page-my-salesdesk';
 $extraCss          = '<link rel="stylesheet" href="' . sdAsset('/assets/css/account.css') . '">' . "\n";
+if ($talk && in_array($tab, ['messages', 'cars'], true)) {
+    $extraJs = ['/assets/js/account-talk.js'];   // 0073: the sold checklist saves as you tick; a conversation opens at its latest message
+}
 $includeBrowseCss  = $tab === 'alerts';   // the New alert form's styles (.creq-form) live in browse.css
 
 ob_start();
@@ -158,7 +236,7 @@ ob_start();
     <p class="msd-head__sub">Hi<?= $first !== '' ? ' ' . $e($first) : '' ?> · signed in as <?= $e($me['email']) ?></p>
     <nav class="msd-tabs" aria-label="My SalesDesk">
       <?php foreach ($tabs as $k => $label): ?>
-      <a class="msd-tabs__tab" href="/account/?tab=<?= $e($k) ?>"<?= $k === $tab ? ' aria-current="page"' : '' ?>><?= $e($label) ?><?php if ($k === 'cars' && $myCarCount > 0): ?> <span class="msd-tabs__count"><?= $myCarCount ?></span><?php endif; ?></a>
+      <a class="msd-tabs__tab" href="/account/?tab=<?= $e($k) ?>"<?= $k === $tab ? ' aria-current="page"' : '' ?>><?= $e($label) ?><?php if ($k === 'cars' && $myCarCount > 0): ?> <span class="msd-tabs__count"><?= $myCarCount ?></span><?php endif; ?><?php if ($k === 'messages' && $unread['buyer'] > 0): ?> <span class="msd-tabs__count msd-tabs__count--new" aria-label="<?= $unread['buyer'] ?> new"><?= $unread['buyer'] ?></span><?php endif; ?><?php if ($k === 'cars' && $unread['seller'] > 0): ?> <span class="msd-tabs__count msd-tabs__count--new"><?= $unread['seller'] ?> new</span><?php endif; ?></a>
       <?php endforeach; ?>
     </nav>
   </div>
@@ -266,6 +344,9 @@ ob_start();
           <p class="msd-row__sub">Sent to <?= !empty($q['is_private']) ? 'a private seller' : $e($q['dealer_name']) ?> · <?= $e(date('j M Y', strtotime((string) $q['created_at']))) ?></p>
         </div>
         <span class="msd-tag <?= $forSale ? 'msd-tag--on' : 'msd-tag--off' ?>"><?= $forSale ? 'Still for sale' : (($q['car_status'] ?? '') === 'sold' ? 'Sold' : 'No longer listed') ?></span>
+        <?php if (empty($q['is_private']) && isset($tradeable[(int) $q['id']])): ?>
+        <a class="pub-btn pub-btn-ghost pub-btn-sm msd-row__trade" href="/account/sell/?trade=<?= (int) $q['id'] ?>"><i class="fa-solid fa-handshake" aria-hidden="true"></i> Trade in a car</a>
+        <?php endif; ?>
       </li>
       <?php endforeach; ?>
     </ul>
@@ -277,6 +358,9 @@ ob_start();
     </div>
     <?php endif; ?>
     <p class="msd-note">The dealership (or private seller) contacts you by phone or email. Signed in, your next enquiry is filled in for you and needs no code.</p>
+
+    <?php elseif ($tab === 'messages'): ?>
+    <?php require __DIR__ . '/../views/partials/account-messages.php'; ?>
 
     <?php elseif ($tab === 'cars'): ?>
     <?php require __DIR__ . '/../views/partials/account-my-cars.php'; ?>
@@ -334,14 +418,28 @@ ob_start();
     <?php endif; ?>
   </main>
 
-  <aside class="msd-side" aria-label="<?= $tab === 'cars' ? 'Selling safely' : 'Your broker' ?>">
-    <?php if ($tab === 'cars'): ?>
+  <aside class="msd-side" aria-label="<?= $tab === 'cars' ? 'Selling safely' : ($tab === 'messages' ? 'Buying safely' : 'Your broker') ?>">
+    <?php if ($tab === 'messages'): ?>
+    <div class="msd-card">
+      <p class="msd-card__label">Buying safely</p>
+      <ul class="msd-safe">
+        <li>See the car and its papers before you pay anything.</li>
+        <li>Never pay a deposit to “hold” a car, a courier, or a “release fee”.</li>
+        <li>Check that the registration papers match the seller’s ID.</li>
+      </ul>
+    </div>
+    <?php elseif ($tab === 'cars'): ?>
     <div class="msd-card">
       <p class="msd-card__label">Selling safely</p>
       <ul class="msd-safe">
+        <?php if ($talk): ?>
+        <li>Talk in Messages until you’re ready to share your number.</li>
+        <li>Nobody needs a courier, a “release fee” or a deposit to buy a car.</li>
+        <?php else: ?>
         <li>Meet buyers in daylight, somewhere public.</li>
-        <li>Hand over the car and papers only once the money has cleared in your account.</li>
         <li>Never pay anyone a fee to “release” a payment.</li>
+        <?php endif; ?>
+        <li>Hand over the car and papers only once the money has cleared in your account.</li>
       </ul>
     </div>
     <?php if (!empty($me['phone'])): ?>

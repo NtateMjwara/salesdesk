@@ -74,6 +74,22 @@ function sdPrivateOffersReady(): bool
     return $ready;
 }
 
+/** True once 0073 has run: messages, reports, counter-offers, lowering the price, the sold checklist, trade-ins. */
+function sdPrivatePhase3Ready(): bool
+{
+    static $ready = null;
+    if ($ready === null) {
+        try {
+            $ready = sdPrivateOffersReady() && sdSchemaHasTables('private_threads', 'private_messages', 'private_reports')
+                && sdSchemaHas('private_listings', 'price_before', 'checklist', 'trade_in_dealer_id', 'first_look_until')
+                && sdSchemaHas('private_offers', 'counter_amount', 'counter_used');
+        } catch (Throwable) {
+            $ready = false;
+        }
+    }
+    return $ready;
+}
+
 /** The cars row's status for a listing: buyers see it only when it's live and not for dealerships only. */
 function sdPrivateCarStatusFor(string $listingStatus, string $audience): string
 {
@@ -150,7 +166,7 @@ function sdPrivateListingSelect(): string
 {
     return "SELECT pl.*, pl.id AS listing_id, pl.status AS listing_status,
                    c.id AS car_id, c.slug AS car_slug, c.make, c.model, c.variant, c.year, c.price, c.mileage, c.transmission,
-                   c.fuel_type, c.body_type, c.colour, c.service_history, c.description, c.image_urls, c.status AS car_status,
+                   c.fuel_type, c.body_type, c.condition_type, c.colour, c.service_history, c.description, c.image_urls, c.status AS car_status,
                    c.dealer_id, a.city AS town, a.province,
                    (SELECT COUNT(*) FROM private_enquiries pe WHERE pe.listing_id = pl.id) AS enquiry_count
             FROM private_listings pl
@@ -388,6 +404,11 @@ function sdPrivateClose(int $listingId, string $status): void
                           phone_key = NULL, cleared_at = NOW()
                    WHERE listing_id = ? AND cleared_at IS NULL")->execute([$listingId]);
     sdPrivateEndOpenOffers($listingId);
+    if (sdPrivatePhase3Ready()) {
+        // 0073: its conversations close and shared numbers are cleared (deleted 30 days later by the daily job).
+        $pdo->prepare("UPDATE private_threads SET status = 'closed', closed_reason = COALESCE(closed_reason, 'car_closed'),
+                              buyer_phone = NULL, seller_phone = NULL WHERE listing_id = ?")->execute([$listingId]);
+    }
 }
 
 /** Open offers on a listing end (it was sold, removed, hidden, sent back for checking or another offer was accepted). */
@@ -457,7 +478,7 @@ function sdPrivateCarSeller(int $carId): ?array
         return null;
     }
     $st = Database::getInstance()->prepare("
-        SELECT pl.id AS listing_id, pl.status, ba.first_name, a.city AS town, a.province
+        SELECT pl.id AS listing_id, pl.status, pl.account_id, ba.first_name, a.city AS town, a.province
         FROM private_listings pl
         JOIN cars c ON c.id = pl.car_id
         JOIN dealers d ON d.id = c.dealer_id
@@ -677,6 +698,12 @@ function sdPrivateApprove(int $listingId, int $adminId): array
         ->execute([sdPrivateCarStatusFor('live', (string) ($l['audience'] ?? 'buyers')), (int) $l['car_id']]);
     writeAuditLog('private_car.approved', 'private_listing', $listingId, null, null, $adminId);
     sdPrivateEmailSeller($l, 'live', '');
+    if (sdPrivatePhase3Ready() && !empty($l['trade_in_dealer_id'])) {
+        // 0073: a trade-in's 48-hour first look starts now, and the dealership is told.
+        require_once __DIR__ . '/private_tools.php';
+        sdPrivateTradeStart($listingId);
+        return [true, 'Approved: the seller has been emailed, and the dealership they enquired with has it to themselves for 48 hours.'];
+    }
     return [true, 'Approved: it’s live, and the seller has been emailed.'];
 }
 
@@ -725,6 +752,12 @@ function sdPrivateEmailSeller(array $l, string $what, string $reason): void
                  'offers' => 'dealerships near you can see it now and make offers (buyers don’t see it). Offers come to My SalesDesk and to this email address.'][$aud] ?? '';
         if ($aud === 'offers') {
             $url = sdSiteUrl('/account/?tab=cars');
+        }
+        if (sdPrivatePhase3Ready() && !empty($l['trade_in_dealer_id'])) {
+            // 0073: a trade-in: the dealership the buyer enquired with sees it first.
+            $dn = Database::getInstance()->prepare("SELECT company_name FROM dealers WHERE id = ?");
+            $dn->execute([(int) $l['trade_in_dealer_id']]);
+            $who = ((string) $dn->fetchColumn() ?: 'The dealership you enquired with') . ' can see it now and make an offer. It’s theirs alone for 48 hours; then other dealerships near you can make offers too (buyers don’t see it). Offers come to My SalesDesk and to this email address.';
         }
         $subj = 'Your ' . $car . ' is live on SalesDesk';
         $body = '<h1 style="font-size:20px;color:#0f172a;margin:0 0 10px;">Your ' . $e($car) . ' is live</h1>'

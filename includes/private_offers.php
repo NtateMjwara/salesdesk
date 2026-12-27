@@ -241,6 +241,10 @@ function sdPrivateStats(array $listings): array
     $add("SELECT car_id k, COUNT(*) n FROM buyer_saved_cars WHERE car_id IN ($cIn) GROUP BY car_id", $cars, 'saves', false);
     $add("SELECT listing_id k, COUNT(*) n FROM private_enquiries WHERE listing_id IN ($lIn) GROUP BY listing_id", $lids, 'enquiries', true);
     $add("SELECT listing_id k, COUNT(*) n FROM private_enquiries WHERE listing_id IN ($lIn) AND created_at > NOW() - INTERVAL $days DAY GROUP BY listing_id", $lids, 'enquiries_recent', true);
+    if (sdPrivatePhase3Ready()) {   // 0073: buyers who wrote (one conversation each) count as enquiries
+        $add("SELECT listing_id k, COUNT(*) n FROM private_threads WHERE listing_id IN ($lIn) GROUP BY listing_id", $lids, 'enquiries', true);
+        $add("SELECT listing_id k, COUNT(*) n FROM private_threads WHERE listing_id IN ($lIn) AND created_at > NOW() - INTERVAL $days DAY GROUP BY listing_id", $lids, 'enquiries_recent', true);
+    }
     if (sdPrivateOffersReady()) {
         $add("SELECT listing_id k, COUNT(*) n FROM private_offers WHERE listing_id IN ($lIn)
               AND (created_at > NOW() - INTERVAL $days DAY OR status IN ('accepted', 'bought')) GROUP BY listing_id", $lids, 'offers', true);
@@ -269,10 +273,18 @@ function sdPrivateNudge(array $l, array $stats): ?array
 
 // ── 3. Dealership offers ─────────────────────────────────────
 
-/** SQL: dealerships can see this car and make offers. */
-function sdPrivateOfferableSql(string $pl = 'pl'): string
+/**
+ * SQL: dealerships can see this car and make offers. 0073: a trade-in in its first look is only for the dealership the
+ * buyer enquired with ($dealerId: the dealership looking; null: every dealership, e.g. counts and the daily email).
+ */
+function sdPrivateOfferableSql(string $pl = 'pl', ?int $dealerId = null): string
 {
-    return "{$pl}.status = 'live' AND {$pl}.audience IN ('both', 'offers') AND {$pl}.account_id IS NOT NULL";
+    $sql = "{$pl}.status = 'live' AND {$pl}.audience IN ('both', 'offers') AND {$pl}.account_id IS NOT NULL";
+    if (sdPrivatePhase3Ready()) {
+        $sql .= " AND ({$pl}.trade_in_dealer_id IS NULL OR ({$pl}.first_look_until IS NOT NULL AND {$pl}.first_look_until <= NOW())"
+              . ($dealerId ? " OR {$pl}.trade_in_dealer_id = " . (int) $dealerId : '') . ")";
+    }
+    return $sql;
 }
 
 /** The dealership's province, or null. */
@@ -294,20 +306,31 @@ function sdPrivateDealerSelect(): string
                      AND po.expires_at > NOW() ORDER BY po.id DESC LIMIT 1) AS my_offer,
                    (SELECT po.expires_at FROM private_offers po WHERE po.listing_id = pl.id AND po.dealer_id = ? AND po.status = 'open'
                      AND po.expires_at > NOW() ORDER BY po.id DESC LIMIT 1) AS my_offer_until,
-                   (SELECT 1 FROM private_dealer_views v WHERE v.listing_id = pl.id AND v.dealer_id = ?) AS seen
+                   (SELECT 1 FROM private_dealer_views v WHERE v.listing_id = pl.id AND v.dealer_id = ?) AS seen" . (sdPrivatePhase3Ready() ? ",
+                   pl.trade_in_dealer_id, pl.trade_in_lead_id, pl.first_look_until, pl.price_before, pl.price_lowered_at,
+                   (SELECT po.counter_amount FROM private_offers po WHERE po.listing_id = pl.id AND po.dealer_id = " . '?' . " AND po.status = 'open'
+                     AND po.expires_at > NOW() ORDER BY po.id DESC LIMIT 1) AS my_counter" : '') . "
             FROM private_listings pl
             JOIN cars c ON c.id = pl.car_id
             JOIN dealers d ON d.id = c.dealer_id
             LEFT JOIN addresses a ON a.id = d.address_id";
 }
 
+/** The values for sdPrivateDealerSelect()'s placeholders. */
+function sdPrivateDealerSelectArgs(int $dealerId): array
+{
+    return array_fill(0, sdPrivatePhase3Ready() ? 4 : 3, $dealerId);
+}
+
 /** Cars dealerships can make offers on, filtered: province, make, max_price. Newest first. */
 function sdPrivateDealerCars(int $dealerId, array $f): array
 {
-    $sql  = sdPrivateDealerSelect() . " WHERE " . sdPrivateOfferableSql();
-    $args = [$dealerId, $dealerId, $dealerId];
+    $p3   = sdPrivatePhase3Ready();
+    $sql  = sdPrivateDealerSelect() . " WHERE " . sdPrivateOfferableSql('pl', $dealerId);
+    $args = sdPrivateDealerSelectArgs($dealerId);
     if (!empty($f['province'])) {
-        $sql .= " AND a.province = ?";
+        // 0073: the dealership's own trade-ins show whatever the province.
+        $sql .= $p3 ? " AND (a.province = ? OR pl.trade_in_dealer_id = " . (int) $dealerId . ")" : " AND a.province = ?";
         $args[] = (string) $f['province'];
     }
     if (!empty($f['make'])) {
@@ -318,7 +341,8 @@ function sdPrivateDealerCars(int $dealerId, array $f): array
         $sql .= " AND c.price <= ?";
         $args[] = (int) $f['max_price'];
     }
-    $sql .= " ORDER BY COALESCE(pl.still_confirmed_at, pl.reviewed_at) DESC, pl.id DESC LIMIT 100";
+    $sql .= " ORDER BY " . ($p3 ? "(pl.trade_in_dealer_id = " . (int) $dealerId . " AND pl.first_look_until > NOW()) DESC, " : '')
+          . "COALESCE(pl.still_confirmed_at, pl.reviewed_at) DESC, pl.id DESC LIMIT 100";
     $st = Database::getInstance()->prepare($sql);
     $st->execute($args);
     return $st->fetchAll();
@@ -327,8 +351,8 @@ function sdPrivateDealerCars(int $dealerId, array $f): array
 /** One car a dealership can make an offer on, or null. */
 function sdPrivateDealerCar(int $dealerId, int $listingId): ?array
 {
-    $st = Database::getInstance()->prepare(sdPrivateDealerSelect() . " WHERE pl.id = ? AND " . sdPrivateOfferableSql());
-    $st->execute([$dealerId, $dealerId, $dealerId, $listingId]);
+    $st = Database::getInstance()->prepare(sdPrivateDealerSelect() . " WHERE pl.id = ? AND " . sdPrivateOfferableSql('pl', $dealerId));
+    $st->execute(array_merge(sdPrivateDealerSelectArgs($dealerId), [$listingId]));
     return $st->fetch() ?: null;
 }
 
@@ -353,8 +377,9 @@ function sdPrivateNewForDealer(int $dealerId): int
         $st = Database::getInstance()->prepare("
             SELECT COUNT(*) FROM private_listings pl
             JOIN cars c ON c.id = pl.car_id JOIN dealers d ON d.id = c.dealer_id LEFT JOIN addresses a ON a.id = d.address_id
-            WHERE " . sdPrivateOfferableSql() . "
-              AND a.province = (SELECT a2.province FROM dealers d2 JOIN addresses a2 ON a2.id = d2.address_id WHERE d2.id = ?)
+            WHERE " . sdPrivateOfferableSql('pl', $dealerId) . "
+              AND (a.province = (SELECT a2.province FROM dealers d2 JOIN addresses a2 ON a2.id = d2.address_id WHERE d2.id = ?)"
+              . (sdPrivatePhase3Ready() ? " OR pl.trade_in_dealer_id = " . (int) $dealerId : '') . ")
               AND NOT EXISTS (SELECT 1 FROM private_dealer_views v WHERE v.listing_id = pl.id AND v.dealer_id = ?)");
         $st->execute([$dealerId, $dealerId]);
         return $memo[$dealerId] = (int) $st->fetchColumn();
@@ -419,8 +444,16 @@ function sdPrivateMakeOffer(int $dealerId, int $userId, int $listingId, string $
         if ($amount <= (int) $mine['amount']) {
             return [false, 'Your offer stands at ' . sdRand($mine['amount']) . '. To change it, offer more.'];
         }
+        $counter = sdPrivatePhase3Ready() && !empty($mine['counter_amount']) ? (int) round((float) $mine['counter_amount']) : 0;
+        if ($counter > 0 && $amount >= $counter) {
+            return [false, 'The seller would take ' . sdRand($counter) . '. To pay that, accept their counter-offer.'];
+        }
         $pdo->prepare("UPDATE private_offers SET amount = ?, note = ?, user_id = ?, expires_at = NOW() + INTERVAL $days DAY WHERE id = ?")
             ->execute([$amount, $note !== '' ? $note : $mine['note'], $userId, (int) $mine['id']]);
+        if ($counter > 0) {
+            // A new offer answers the counter: the seller accepts or declines it (one counter per offer).
+            $pdo->prepare("UPDATE private_offers SET counter_amount = NULL WHERE id = ?")->execute([(int) $mine['id']]);
+        }
         $offerId = (int) $mine['id'];
         writeAuditLog('private_offer.raised', 'private_offer', $offerId, ['amount' => (int) $mine['amount']], ['amount' => $amount], $userId);
     } else {
@@ -572,7 +605,20 @@ function sdPrivateAcceptOffer(int $accountId, int $offerId): array
     if ($o['listing_status'] !== 'live') {
         return [false, 'Your car isn’t live, so offers can’t be accepted now.'];
     }
-    $st = Database::getInstance()->prepare("SELECT first_name, phone FROM buyer_accounts WHERE id = ?");
+    if (sdPrivatePhase3Ready() && !empty($o['counter_amount'])) {
+        return [false, 'You said you’d take ' . sdRand($o['counter_amount']) . '. Wait for the dealership to answer.'];
+    }
+    return sdPrivateAcceptCore($o, $accountId, null, 'seller');
+}
+
+/**
+ * An offer is accepted: by the seller, or by the dealership accepting the seller's counter-offer ($amount: the counter).
+ * The seller's first name, mobile and registration number go to that dealership; the car is reserved; other offers end.
+ */
+function sdPrivateAcceptCore(array $o, int $accountId, ?int $amount, string $by, ?int $actorId = null): array
+{
+    $offerId = (int) $o['id'];
+    $st = Database::getInstance()->prepare("SELECT first_name, phone, email FROM buyer_accounts WHERE id = ?");
     $st->execute([$accountId]);
     $acc = $st->fetch() ?: [];
     $lid = (int) $o['listing_id'];
@@ -583,6 +629,10 @@ function sdPrivateAcceptOffer(int $accountId, int $offerId): array
                              WHERE id = ? AND status = 'open'");
         $up->execute([mb_substr((string) ($acc['first_name'] ?? ''), 0, 80), mb_substr((string) ($acc['phone'] ?? ''), 0, 30),
                       $o['listing_reg'], $offerId]);
+        if ($amount !== null && $up->rowCount() === 1) {
+            $pdo->prepare("UPDATE private_offers SET amount = ?, counter_amount = NULL WHERE id = ?")->execute([$amount, $offerId]);
+            $o['amount'] = $amount;
+        }
         if ($up->rowCount() !== 1) {
             $pdo->rollBack();
             return [false, 'That offer has ended.'];
@@ -600,17 +650,33 @@ function sdPrivateAcceptOffer(int $accountId, int $offerId): array
         error_log('[SalesDesk private offers] accept: ' . $e->getMessage());
         return [false, 'Something went wrong. Please try again.'];
     }
-    writeAuditLog('private_offer.accepted', 'private_offer', $offerId, null, ['listing_id' => $lid], null);
+    writeAuditLog('private_offer.accepted', 'private_offer', $offerId, null, ['listing_id' => $lid, 'by' => $by] + ($amount !== null ? ['counter' => $amount] : []), $actorId);
     $l   = sdPrivateListing($lid);
     $car = $l ? sdPrivateCarTitle($l) : 'the car';
     $row = sdPrivateOfferRow($offerId);
+    foreach ($ended as $x) {
+        sdPrivateTellDealer($x, 'Offer ended: ' . $car, ($by === 'dealer' ? 'The seller agreed a price with another dealership' : 'The seller accepted another dealership’s offer') . ' for the ' . $car . '.', false);
+    }
+    if ($by === 'dealer') {
+        // The dealership accepted the seller's counter-offer: the seller is told by email.
+        if (!empty($acc['email'])) {
+            $e = static fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
+            $who = (string) ($row['company_name'] ?? 'The dealership');
+            $addr = $row ? sdPrivateDealerAddress($row) : '';
+            sdPrivateMail((string) $acc['email'], $who . ' accepted ' . sdRand((int) $o['amount']) . ' for your ' . ($l['model'] ?? $car),
+                '<h1 style="font-size:20px;color:#0f172a;margin:0 0 10px;">' . $e($who) . ' accepted your counter-offer</h1>'
+                . '<p style="font-size:26px;font-weight:700;color:#0f172a;margin:0 0 6px;">' . $e(sdRand((int) $o['amount'])) . '</p>'
+                . '<p style="font-size:15px;color:#334155;line-height:1.6;margin:0 0 14px;">They have your first name, mobile number and registration number, and will call you to book an inspection. Your car is off SalesDesk while they look at it. Nothing is final until you both sign.'
+                . ($addr !== '' ? ' They’re at ' . $e($addr) . '.' : '') . '</p>'
+                . sdPrivateMailButton(sdSiteUrl('/account/?tab=cars'), 'Go to My cars'),
+                'You’re selling a car on SalesDesk and chose to get offers from dealerships.');
+        }
+        return [true, 'You accepted ' . sdRand((int) $o['amount']) . '. The seller’s details are in Accepted: call them to book an inspection.'];
+    }
     sdPrivateTellDealer($o, 'Offer accepted: ' . $car,
         'The seller accepted your offer of ' . sdRand($o['amount']) . ' for the ' . $car . '. Call '
         . ($acc['first_name'] ?? 'them') . ' on ' . ($acc['phone'] ?? '') . ' to book an inspection. Registration number: '
         . ($o['listing_reg'] ?? '') . '. When it’s done, mark it bought or fell through in Private cars.', true, '?view=won');
-    foreach ($ended as $x) {
-        sdPrivateTellDealer($x, 'Offer ended: ' . $car, 'The seller accepted another dealership’s offer for the ' . $car . '.', false);
-    }
     return [true, 'You accepted ' . sdRand($o['amount']) . ' from ' . ($row['company_name'] ?? 'the dealership')
         . '. They’ll call you to book an inspection. Your car is off SalesDesk while they look at it.'];
 }
@@ -630,6 +696,67 @@ function sdPrivateDeclineOffer(int $accountId, int $offerId): array
     sdPrivateTellDealer($o, 'Offer declined: ' . $car, 'The seller declined your offer of ' . sdRand($o['amount']) . ' for the ' . $car
         . '. While the car takes offers, you can make a new one.', false);
     return [true, 'Offer declined. The dealership is told.'];
+}
+
+/**
+ * 0073: the seller counters an offer once: "I'd take R ___" (more than the offer, up to the asking price). The offer keeps
+ * standing (at least another day), and the dealership accepts the counter or makes a new offer. Returns [ok, message].
+ */
+function sdPrivateCounterOffer(int $accountId, int $offerId, string $raw): array
+{
+    if (!sdPrivatePhase3Ready()) {
+        return [false, 'Please accept or decline the offer.'];
+    }
+    $o = sdPrivateOfferForSeller($accountId, $offerId);
+    if (!$o || $o['status'] !== 'open' || strtotime((string) $o['expires_at']) <= time()) {
+        return [false, 'That offer has ended.'];
+    }
+    if ($o['listing_status'] !== 'live') {
+        return [false, 'Your car isn’t live, so offers can’t be answered now.'];
+    }
+    if ((int) $o['counter_used'] === 1) {
+        return [false, 'You’ve already countered this offer once. Accept or decline it.'];
+    }
+    $l      = sdPrivateListing((int) $o['listing_id']);
+    $price  = $l ? (int) round((float) $l['price']) : 0;
+    $amount = sdPrivateParseAmount($raw);
+    $offer  = (int) round((float) $o['amount']);
+    if ($amount <= $offer) {
+        return [false, 'Your counter-offer has to be more than their ' . sdRand($offer) . '. To take that, accept the offer.'];
+    }
+    if ($price > 0 && $amount > $price) {
+        return [false, 'Your counter-offer can be up to your asking price of ' . sdRand($price) . '.'];
+    }
+    Database::getInstance()->prepare("UPDATE private_offers SET counter_amount = ?, countered_at = NOW(), counter_used = 1,
+                                             expires_at = GREATEST(expires_at, NOW() + INTERVAL 1 DAY)
+                                      WHERE id = ? AND status = 'open' AND counter_used = 0")->execute([$amount, $offerId]);
+    writeAuditLog('private_offer.countered', 'private_offer', $offerId, ['amount' => $offer], ['counter' => $amount], null);
+    $car = $l ? sdPrivateCarTitle($l) : 'the car';
+    sdPrivateTellDealer($o, 'Counter-offer: ' . sdRand($amount) . ' for the ' . $car,
+        'The seller would take ' . sdRand($amount) . ' for the ' . $car . ' (you offered ' . sdRand($offer) . '). Accept it, or make a new offer while yours stands. The seller can’t counter again.',
+        true, '?id=' . (int) $o['listing_id']);
+    $row = sdPrivateOfferRow($offerId);
+    return [true, 'You said you’d take ' . sdRand($amount) . '. ' . ($row['company_name'] ?? 'The dealership') . ' is told: they accept it or make a new offer.'];
+}
+
+/** 0073: the dealership accepts the seller's counter-offer. Returns [ok, message]. */
+function sdPrivateAcceptCounter(int $dealerId, int $offerId, int $userId): array
+{
+    if (!sdPrivatePhase3Ready()) {
+        return [false, 'Unknown action.'];
+    }
+    $st = Database::getInstance()->prepare("SELECT po.*, pl.status AS listing_status, pl.account_id, pl.reg_number AS listing_reg
+                                            FROM private_offers po JOIN private_listings pl ON pl.id = po.listing_id
+                                            WHERE po.id = ? AND po.dealer_id = ?");
+    $st->execute([$offerId, $dealerId]);
+    $o = $st->fetch();
+    if (!$o || $o['status'] !== 'open' || empty($o['counter_amount']) || strtotime((string) $o['expires_at']) <= time()) {
+        return [false, 'That counter-offer isn’t standing any more.'];
+    }
+    if ($o['listing_status'] !== 'live' || empty($o['account_id'])) {
+        return [false, 'This car isn’t taking offers any more.'];
+    }
+    return sdPrivateAcceptCore($o, (int) $o['account_id'], (int) round((float) $o['counter_amount']), 'dealer', $userId);
 }
 
 /** The seller marked a reserved car sold: the accepted offer was bought. */
@@ -808,7 +935,12 @@ function sdPrivateDailyRun(): array
     }
     $lines[] = 'Sellers asked “still for sale?”: ' . count($ask);
 
-    return array_merge($lines, sdPrivateDealerDigest());
+    $lines = array_merge($lines, sdPrivateDealerDigest());
+    if (sdPrivatePhase3Ready()) {   // 0073: conversations of cars off SalesDesk, idle ones, old reports
+        require_once __DIR__ . '/private_messages.php';
+        $lines = array_merge($lines, sdPrivateMessagesPrune());
+    }
+    return $lines;
 }
 
 /** Email each dealership's principal the private cars that started taking offers in its province. */
@@ -896,6 +1028,9 @@ function sdPrivateExecDealer(int $userId): int
 /** What an offer shows the dealership: [label, pill tone]. */
 function sdPrivateOfferState(array $o): array
 {
+    if ($o['status'] === 'open' && !empty($o['counter_amount']) && strtotime((string) $o['expires_at']) > time()) {
+        return ['Counter-offer: ' . sdRand($o['counter_amount']), 'amber'];
+    }
     return match ((string) $o['status']) {
         'open'         => strtotime((string) $o['expires_at']) > time() ? ['Waiting', 'amber'] : ['Ran out', 'grey'],
         'accepted'     => ['Accepted', 'green'],
@@ -926,6 +1061,10 @@ function sdPrivateDealerHandlePost(array $pd): string
         if (!$res[0]) {
             $_SESSION['pd_offer'] = ['id' => $lid, 'amount' => (string) ($_POST['amount'] ?? ''), 'note' => (string) ($_POST['note'] ?? ''), 'error' => $res[1]];
         }
+    } elseif ($do === 'counter_accept') {
+        $oid  = (int) ($_POST['offer_id'] ?? 0);
+        $res  = sdPrivateAcceptCounter((int) $pd['dealer_id'], $oid, (int) $pd['user_id']);
+        $back = $res[0] ? $self . '?view=won&offer=' . $oid : $self . '?id=' . (int) ($_POST['listing_id'] ?? 0);
     } elseif ($do === 'outcome') {
         $oid  = (int) ($_POST['offer_id'] ?? 0);
         $res  = sdPrivateDealerOutcome((int) $pd['dealer_id'], $oid, (string) ($_POST['what'] ?? ''), (int) $pd['user_id']);
@@ -937,14 +1076,14 @@ function sdPrivateDealerHandlePost(array $pd): string
     return $back;
 }
 
-/** Cars taking offers in a province (the "Near you" count). */
-function sdPrivateDealerCarCount(?string $province): int
+/** Cars taking offers in a province (the "Near you" count), with the dealership's own trade-ins (0073). */
+function sdPrivateDealerCarCount(?string $province, int $dealerId = 0): int
 {
     $sql  = "SELECT COUNT(*) FROM private_listings pl JOIN cars c ON c.id = pl.car_id JOIN dealers d ON d.id = c.dealer_id
-             LEFT JOIN addresses a ON a.id = d.address_id WHERE " . sdPrivateOfferableSql();
+             LEFT JOIN addresses a ON a.id = d.address_id WHERE " . sdPrivateOfferableSql('pl', $dealerId ?: null);
     $args = [];
     if ($province) {
-        $sql   .= " AND a.province = ?";
+        $sql   .= $dealerId && sdPrivatePhase3Ready() ? " AND (a.province = ? OR pl.trade_in_dealer_id = " . (int) $dealerId . ")" : " AND a.province = ?";
         $args[] = $province;
     }
     $st = Database::getInstance()->prepare($sql);

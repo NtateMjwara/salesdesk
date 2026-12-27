@@ -541,6 +541,23 @@ $csrfToken = $_SESSION[CSRF_TOKEN_NAME];
 // 0070: a buyer signed in to My SalesDesk gets the enquiry form filled in (no code needed with their own email).
 require_once __DIR__ . '/../../includes/buyer_accounts.php';
 $enqBuyer = empty($_SESSION['user_id']) ? sdBuyerCurrent() : null;
+// 0073 (private sellers, phase 3): buyers message a private seller in My SalesDesk (numbers shared only by choice),
+// can report the car, and see "was R ..." for 30 days after the seller lowers the price.
+$privTalk = $privWas = $privThread = null;
+$privMine = false;
+if ($isPrivate && sdPrivatePhase3Ready()) {
+    require_once __DIR__ . '/../../includes/private_messages.php';
+    require_once __DIR__ . '/../../includes/private_tools.php';
+    $privTalk   = true;
+    $privWas    = sdPrivateWasPriceForCar((int) $car['id'], (float) $car['price']);
+    $privMine   = $enqBuyer && (int) $enqBuyer['id'] === (int) ($privSeller['account_id'] ?? 0);
+    $privThread = $enqBuyer && !$privMine ? sdPrivateThreadForBuyerCar((int) $enqBuyer['id'], (int) $car['id']) : null;
+}
+$privReported = $privTalk && isset($_GET['reported']);
+$privFlash    = $privTalk && $enqBuyer ? (string) ($_SESSION['flash_error'] ?? '') : '';
+if ($privFlash !== '') {
+    unset($_SESSION['flash_error']);
+}
 // The sign-up sheet's small print names the broker whose desk this car page belongs to (lock at sign-up).
 if (!$isPlatformCar && !empty($deskRow['salesdesk_id'])) {
     $buyerSignupDesk = ['id' => (int) $deskRow['salesdesk_id'], 'name' => (string) ($deskRow['desk_name'] ?? ''), 'slug' => $deskSlug];
@@ -763,6 +780,7 @@ ob_start();
 
       <div class="cd-head__price">
         <strong><?= $e(sdRand((float) $car['price'])) ?></strong>
+        <?php if ($privWas): ?><s class="cd-was">was <?= $e(sdRand($privWas)) ?></s><?php endif; ?>
         <a href="#finance">est. <span data-fin-mirror><?= $e(sdRand(round($monthlyEst))) ?></span> p/m</a>
       </div>
     </div>
@@ -1029,7 +1047,11 @@ ob_start();
               <li><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Email address confirmed</li>
               <li><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Car checked by SalesDesk</li>
             </ul>
+            <?php if ($privTalk): ?>
+            <p class="cd-seller__sub">Ask anything in Messages. Neither of you sees the other’s number until you choose to share it.</p>
+            <?php else: ?>
             <p class="cd-seller__sub">Enquiries go through SalesDesk. The seller sees your name, number and email, and contacts you.</p>
+            <?php endif; ?>
           </div>
         </div>
       </section>
@@ -1094,7 +1116,7 @@ ob_start();
       <div class="cd-enquiry" id="enquiry">
 
         <div class="cd-enquiry__price-block">
-          <div class="cd-enquiry__price"><?= $e(sdRand((float) $car['price'])) ?></div>
+          <div class="cd-enquiry__price"><?= $e(sdRand((float) $car['price'])) ?><?php if ($privWas): ?> <s class="cd-was">was <?= $e(sdRand($privWas)) ?></s><?php endif; ?></div>
           <a class="cd-enquiry__pm" href="#finance">
             est. <strong data-fin-mirror><?= $e(sdRand(round($monthlyEst))) ?></strong> p/m
             <i class="fa-solid fa-calculator" aria-hidden="true"></i>
@@ -1116,6 +1138,37 @@ ob_start();
             <span>This car is sold.</span>
           </div>
           <a class="pub-btn pub-btn-primary pub-btn-full" href="/cars-for-sale/?make=<?= urlencode($car['make']) ?>">See similar cars</a>
+          <?php elseif ($privTalk): ?>
+          <?php if ($privFlash !== ''): ?><div class="pub-alert pub-alert--error" role="alert"><span><?= $e($privFlash) ?></span></div><?php endif; ?>
+          <?php if ($privMine): ?>
+          <p class="cd-msg__hint">This is your car. Buyers’ messages come to My cars.</p>
+          <a class="pub-btn pub-btn-primary pub-btn-lg pub-btn-full" href="/account/?tab=cars#car-<?= (int) $privSeller['listing_id'] ?>">Go to My cars</a>
+          <?php elseif ($privThread): ?>
+          <p class="cd-msg__hint">You’re talking to <?= $e($privSeller['name']) ?> about this car in My SalesDesk.</p>
+          <a class="pub-btn pub-btn-primary pub-btn-lg pub-btn-full" href="/account/?tab=messages&amp;t=<?= (int) $privThread['id'] ?>">
+            <i class="fa-solid fa-comments" aria-hidden="true"></i> Open your messages<?= (int) $privThread['buyer_unread'] > 0 ? ' (' . (int) $privThread['buyer_unread'] . ' new)' : '' ?>
+          </a>
+          <?php elseif ($enqBuyer): ?>
+          <form class="cd-form" method="post" action="/account/">
+            <input type="hidden" name="<?= $e(CSRF_TOKEN_NAME) ?>" value="<?= $e($csrfToken) ?>">
+            <input type="hidden" name="do" value="msg_start">
+            <input type="hidden" name="car_id" value="<?= (int) $car['id'] ?>">
+            <div class="pub-field">
+              <label class="pub-form-label" for="pmBody">Message to <?= $e($privSeller['name']) ?></label>
+              <textarea class="pub-form-input" id="pmBody" name="body" rows="3" maxlength="<?= SD_PMSG_MAX_LEN ?>" required>Hi <?= $e($privSeller['name']) ?>, is it still available?</textarea>
+            </div>
+            <button class="pub-btn pub-btn-primary pub-btn-lg pub-btn-full cd-form__submit" type="submit">
+              <i class="fa-solid fa-comments" aria-hidden="true"></i> Message the seller
+            </button>
+            <p class="cd-msg__hint">Neither of you sees the other’s number until you choose to share it. Replies come to My SalesDesk → Messages, and by email.</p>
+          </form>
+          <?php else: ?>
+          <p class="cd-msg__hint">Ask anything in Messages. Neither of you sees the other’s number until you choose to share it.</p>
+          <button class="pub-btn pub-btn-primary pub-btn-lg pub-btn-full" type="button" data-buyer-signup data-buyer-signup-title="Sign in to message <?= $e($privSeller['name']) ?>">
+            <i class="fa-solid fa-comments" aria-hidden="true"></i> Message the seller
+          </button>
+          <p class="cd-msg__hint">With a free My SalesDesk account: we email you a code, no password.</p>
+          <?php endif; ?>
           <?php else: ?>
           <form class="cd-form" id="privateEnquiryForm" action="/api/private/enquire" method="post" novalidate data-private-enquiry>
             <input type="hidden" name="csrf_token" value="<?= $e($csrfToken) ?>">
@@ -1153,10 +1206,46 @@ ob_start();
             <a class="pub-link" href="/cars-for-sale/?make=<?= urlencode($car['make']) ?>">Keep browsing <?= $e($car['make']) ?> <i class="fa-solid fa-arrow-right"></i></a>
           </div>
           <?php endif; ?>
+          <?php if ($privTalk): ?>
+          <ul class="cd-trust">
+            <li><i class="fa-solid fa-lock" aria-hidden="true"></i> Messages stay in SalesDesk, between you and the seller</li>
+            <li><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Numbers are shared only if you each choose to</li>
+          </ul>
+          <?php if ($isAvailable && !$privMine): ?>
+          <?php if ($privReported): ?>
+          <div class="pub-alert pub-alert--success cd-report-done" id="report" role="status"><span><strong>Thanks, we’ll look at it.</strong>
+            SalesDesk checks reports within one working day. If the car breaks our rules, it comes off SalesDesk.</span></div>
+          <?php elseif ($enqBuyer): ?>
+          <details class="cd-report" id="report">
+            <summary class="cd-report__toggle"><i class="fa-solid fa-flag" aria-hidden="true"></i> Report this car</summary>
+            <form class="cd-report__form" method="post" action="/account/">
+              <input type="hidden" name="<?= $e(CSRF_TOKEN_NAME) ?>" value="<?= $e($csrfToken) ?>">
+              <input type="hidden" name="do" value="report">
+              <input type="hidden" name="car_id" value="<?= (int) $car['id'] ?>">
+              <p class="cd-msg__hint">SalesDesk checks every report. The seller isn’t told who reported it.</p>
+              <fieldset class="cd-report__reasons">
+                <legend class="pub-form-label">What’s wrong?</legend>
+                <?php $ri = 0; foreach (SD_PREPORT_REASONS['buyer'] as $rk => $rl): ?>
+                <label class="cd-report__reason"><input type="radio" name="reason" value="<?= $e($rk) ?>"<?= $ri++ === 0 ? ' checked' : '' ?>> <?= $e($rl) ?></label>
+                <?php endforeach; ?>
+              </fieldset>
+              <div class="pub-field">
+                <label class="pub-form-label" for="rpDetail">More detail <small>(optional)</small></label>
+                <textarea class="pub-form-input" id="rpDetail" name="detail" rows="2" maxlength="<?= SD_PREPORT_DETAIL_MAX ?>"></textarea>
+              </div>
+              <button class="pub-btn pub-btn-ghost pub-btn-full" type="submit">Send report</button>
+            </form>
+          </details>
+          <?php else: ?>
+          <button class="cd-report__toggle" type="button" data-buyer-signup data-buyer-signup-title="Sign in to report this car"><i class="fa-solid fa-flag" aria-hidden="true"></i> Report this car</button>
+          <?php endif; ?>
+          <?php endif; ?>
+          <?php else: ?>
           <ul class="cd-trust">
             <li><i class="fa-solid fa-lock" aria-hidden="true"></i> Your details go only to this seller, for this car</li>
             <li><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> The seller’s number is never shown: they contact you</li>
           </ul>
+          <?php endif; ?>
           <?php else: ?>
           <div class="cd-enquiry__who">
             <?php if (!$isPlatformCar): ?>
@@ -1284,6 +1373,14 @@ ob_start();
               </form>
               <p class="cd-confirm__msg" id="confirmMsg" data-confirm-msg role="status" aria-live="polite"></p>
               <button class="pub-btn pub-btn-ghost pub-btn-sm cd-confirm__resend" type="button" data-confirm-resend>Send a new code</button>
+            </div>
+            <div class="cd-trade" data-trade-box hidden>
+              <p class="cd-trade__title"><i class="fa-solid fa-handshake" aria-hidden="true"></i> Got a car to trade in?</p>
+              <p class="cd-trade__text">Tell us about it and <?= $e($car['dealer_name']) ?> can make you an offer. They see it first, for 48 hours. Then other dealerships near you can make offers too. No fees.</p>
+              <div class="cd-trade__actions">
+                <a class="pub-btn pub-btn-accent" href="/account/sell/" data-trade-link>Get offers for my car</a>
+                <button class="pub-btn pub-btn-ghost" type="button" data-trade-no>No thanks</button>
+              </div>
             </div>
             <a class="pub-link" href="/cars-for-sale/?make=<?= urlencode($car['make']) ?>">Keep browsing <?= $e($car['make']) ?> <i class="fa-solid fa-arrow-right"></i></a>
           </div>

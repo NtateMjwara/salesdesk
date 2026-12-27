@@ -78,6 +78,7 @@ const SD_MIGRATIONS = [
     '0070_buyer_accounts.sql' => 'Buyer accounts: My SalesDesk (sign in by emailed code, saved cars, alerts, enquiries); signing up on a broker’s desk makes the buyer their client',
     '0071_private_sellers.sql' => 'Private sellers: a buyer account can sell up to 2 cars (every car checked in Admin → Private cars); enquiries go to the seller',
     '0072_private_sellers_2.sql' => 'Private sellers, phase 2: the still-for-sale check every 2 weeks, sellers’ figures, and offers from dealerships (Private cars in the dealership portal)',
+    '0073_private_sellers_3.sql' => 'Private sellers, phase 3: messages between buyers and sellers (numbers shared only by choice) with reports, counter-offers, lowering the price, the sold checklist, and trade-ins (48-hour first look for the dealership)',
 ];
 
 /**

@@ -138,3 +138,9 @@
 .sl-way__label { font-size: var(--fs-md); color: var(--text); }
 .sl-way__sub { font-size: var(--fs-sm); color: var(--muted); line-height: 1.45; }
 .sl-preview__who { margin: 2px 0 0; font-size: var(--fs-sm); font-weight: 600; color: var(--p); }
+
+/* 0073: a trade-in (after an enquiry on a dealership's car) */
+.sl-trade-steps { margin: 4px 0 18px; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; text-align: left; color: var(--text2); font-size: var(--fs-md); line-height: 1.5; }
+.sl-trade-note { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 14px; padding: 12px 14px; border-radius: var(--r-md); background: var(--accent-bg); border: 1px solid var(--accent-b); color: var(--text2); font-size: var(--fs-md); line-height: 1.5; }
+.sl-trade-note .fa-solid { margin-top: 3px; color: var(--accent-text); }
+.sl-trade-note strong { color: var(--text); }

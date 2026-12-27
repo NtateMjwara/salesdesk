@@ -232,7 +232,8 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
 - [ ] **Analytics go-live (0074, 27 Dec 2026):** upload the files, run **0074** in Admin → Database updates (traffic counts
       from that day), and tell brokers with an announcement that dealerships and sales execs can see their desk's figures
       (the privacy policy promises notice). See `decisions/analytics.md`.
-- [ ] **Analytics: confirm the defaults** (free on every plan, earnings hidden, other dealerships not named).
+- [ ] **Analytics: confirm the other defaults** (earnings hidden, other dealerships not named). Free on every plan: confirmed
+      by Sfiso, 27 Dec 2026.
 
 ## Product backlog (not urgent)
 

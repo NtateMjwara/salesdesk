@@ -329,7 +329,7 @@ dealership offers only; **that dealership sees it alone for 48 hours from SalesD
 **Analytics** (0074, 27 Dec 2026, `docs/decisions/analytics.md`, `includes/analytics.php`): traffic, taps, enquiries and sales
 for brokers, dealerships and execs over a week / month / 90 days / 6 months / year / all time (`/app/{role}/analytics`).
 **Dealerships and execs see all of any broker's analytics** (`/app/{dealer,exec}/brokers`, `/broker?desk=`), never earnings or
-buyers. Counting is our own (`car-activity.js` → `api/cars/activity.php`): each person once a day, totals only, no bots or
+buyers; free on every plan (Sfiso). Counting is our own (`car-activity.js` → `api/cars/activity.php`): each person once a day, totals only, no bots or
 signed-in staff, no private cars. A new public car card must keep `.vc[data-car-id]` with a `.vc__link`; a new share link to
 WhatsApp gets `via=whatsapp`. Time-period buttons come from `sdAnPeriodTabs()`.
 **Dealerships directory** (19 Dec 2026, `docs/decisions/dealerships-directory.md`, `includes/dealer_directory.php`, no

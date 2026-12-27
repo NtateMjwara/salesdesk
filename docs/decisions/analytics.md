@@ -9,8 +9,8 @@ Decided by Sfiso, 27 Dec 2026. Built the same day. Code: `includes/analytics.php
   time**.
 - **Dealerships and execs see all of any broker's analytics** (Sfiso, 27 Dec 2026: "the data will help them decide to push
   their cars into the broker's desk"), whether or not the broker carries their cars.
+- **Free on every plan and tier**, seeing brokers' analytics included (Sfiso, 27 Dec 2026). Never put it behind a plan limit.
 - Built with these defaults (not yet confirmed or changed by Sfiso):
-  - Free on every plan and tier.
   - A broker's **earnings and commission are never shown** to a dealership or exec, nor buyers' names or details.
   - Other dealerships' cars on a broker's desk are listed by car, without naming the dealership.
   - The broker's own page says dealerships and execs see these figures. So do `/privacy` and `/terms`.

@@ -354,19 +354,19 @@ function suspendDealer(int $dealerId, int $adminId): array
 
     $dealerUserId = (int) $dealerRow['user_id'];
 
-    $pdo->prepare("
-        UPDATE users
-        SET status = 'suspended', updated_at = NOW()
-        WHERE id = ?
-    ")->execute([$dealerUserId]);
-
-    $pauseStmt = $pdo->prepare("
-        UPDATE cars
-        SET status = 'paused', updated_at = NOW()
-        WHERE dealer_id = ? AND status = 'active'
-    ");
-    $pauseStmt->execute([$dealerId]);
-    $carsPaused = $pauseStmt->rowCount();
+    require_once __DIR__ . '/dealer_offline.php';   // 0075: one rule for a dealership's cars, going off and coming back
+    $pdo->beginTransaction();
+    try {
+        $pdo->prepare("UPDATE users SET status = 'suspended', updated_at = NOW() WHERE id = ?")->execute([$dealerUserId]);
+        $carsPaused = sdDealerCarsOff($dealerId);
+        if (sdDealerOfflineReady()) {   // offline too: nothing its team or an importer does can show buyers a car
+            $pdo->prepare('UPDATE dealers SET is_active = 0, suspended_at = NOW(), updated_at = NOW() WHERE id = ? AND is_active = 1')->execute([$dealerId]);
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        throw $e;
+    }
 
     // Freeze marker lives in commissions.dealer_notes. Some databases don't
     // have that column; skip the marker there instead of failing half-way
@@ -430,29 +430,29 @@ function reinstateDealer(int $dealerId, int $adminId): array
 
     if (!$dealerRow) {
         error_log("[SalesDesk] reinstateDealer: dealer #{$dealerId} not found.");
-        return ['cars_reinstated' => 0, 'commissions_unfrozen' => 0];
+        return ['cars_reinstated' => 0, 'cars_still_paused' => 0, 'commissions_unfrozen' => 0];
     }
 
     if ($dealerRow['status'] !== 'suspended') {
         error_log("[SalesDesk] reinstateDealer: dealer #{$dealerId} is not suspended.");
-        return ['cars_reinstated' => 0, 'commissions_unfrozen' => 0];
+        return ['cars_reinstated' => 0, 'cars_still_paused' => 0, 'commissions_unfrozen' => 0];
     }
 
     $dealerUserId = (int) $dealerRow['user_id'];
 
-    $pdo->prepare("
-        UPDATE users
-        SET status = 'active', updated_at = NOW()
-        WHERE id = ?
-    ")->execute([$dealerUserId]);
-
-    $reinstateStmt = $pdo->prepare("
-        UPDATE cars
-        SET status = 'active', updated_at = NOW()
-        WHERE dealer_id = ? AND status = 'paused'
-    ");
-    $reinstateStmt->execute([$dealerId]);
-    $carsReinstated = $reinstateStmt->rowCount();
+    require_once __DIR__ . '/dealer_offline.php';
+    $pdo->beginTransaction();
+    try {
+        $pdo->prepare("UPDATE users SET status = 'active', updated_at = NOW() WHERE id = ?")->execute([$dealerUserId]);
+        [$carsReinstated, $carsStillPaused] = sdDealerCarsBack($dealerId);   // never a SalesDesk hold, or a car paused before
+        if (sdDealerOfflineReady()) {
+            $pdo->prepare('UPDATE dealers SET is_active = 1, suspended_at = NULL, updated_at = NOW() WHERE id = ? AND suspended_at IS NOT NULL')->execute([$dealerId]);
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        throw $e;
+    }
 
     $commissionsUnfrozen = 0;
     if (sdCommissionNotesReady()) {
@@ -484,6 +484,7 @@ function reinstateDealer(int $dealerId, int $adminId): array
         [
             'status'               => 'active',
             'cars_reinstated'      => $carsReinstated,
+            'cars_still_paused'    => $carsStillPaused,
             'commissions_unfrozen' => $commissionsUnfrozen,
         ],
         $adminId
@@ -491,6 +492,7 @@ function reinstateDealer(int $dealerId, int $adminId): array
 
     return [
         'cars_reinstated'      => $carsReinstated,
+        'cars_still_paused'    => $carsStillPaused,
         'commissions_unfrozen' => $commissionsUnfrozen,
     ];
 }

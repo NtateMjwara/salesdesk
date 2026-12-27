@@ -295,30 +295,22 @@ function adminRemoveManager(string $type, int $entityId, int $targetAdminId, int
  */
 function adminSetDealerOnline(int $adminId, int $dealerId, bool $online): array
 {
+    require_once __DIR__ . '/dealer_offline.php';   // 0075: which cars come back
     $pdo = Database::getInstance();
     $pdo->beginTransaction();
     try {
-        $pdo->prepare("UPDATE dealers SET is_active = ?, updated_at = NOW() WHERE id = ? AND user_id IS NULL")
-            ->execute([$online ? 1 : 0, $dealerId]);
-
-        if ($online) {
-            // Restore paused listings — but not ones belonging to an exec
-            // who is still suspended/rejected (those stay paused).
-            $cars = $pdo->prepare("
-                UPDATE cars c
-                LEFT JOIN sales_executives se ON se.id = c.uploaded_by_exec_id
-                SET c.status = 'active', c.updated_at = NOW()
-                WHERE c.dealer_id = ? AND c.status = 'paused'
-                  AND (c.uploaded_by_exec_id IS NULL OR se.verification_status = 'verified')
-            ");
-        } else {
-            $cars = $pdo->prepare("
-                UPDATE cars SET status = 'paused', updated_at = NOW()
-                WHERE dealer_id = ? AND status = 'active'
-            ");
+        $up = $pdo->prepare("UPDATE dealers SET is_active = ?, updated_at = NOW() WHERE id = ? AND user_id IS NULL AND is_active <> ?");
+        $up->execute([$online ? 1 : 0, $dealerId, $online ? 1 : 0]);
+        if ($up->rowCount() === 0) {   // pressed twice: going off again would mark every car as "paused before"
+            $pdo->rollBack();
+            return [true, 'That dealership is already ' . ($online ? 'online.' : 'offline.')];
         }
-        $cars->execute([$dealerId]);
-        $count = $cars->rowCount();
+        $still = 0;
+        if ($online) {
+            [$count, $still] = sdDealerCarsBack($dealerId);
+        } else {
+            $count = sdDealerCarsOff($dealerId);
+        }
 
         writeAuditLog($online ? 'dealer.brought_online' : 'dealer.taken_offline', 'dealer', $dealerId,
             ['is_active' => $online ? 0 : 1],
@@ -331,7 +323,7 @@ function adminSetDealerOnline(int $adminId, int $dealerId, bool $online): array
     }
 
     return [true, $online
-        ? "Dealership back online. {$count} listing(s) restored."
+        ? "Dealership back online. {$count} listing(s) restored." . sdDealerStillPausedText($still)
         : "Dealership taken offline. {$count} listing(s) paused."];
 }
 

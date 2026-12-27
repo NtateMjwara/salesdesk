@@ -47,7 +47,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             if ($newStatus) {
-                $pdo->prepare("UPDATE cars SET status = ?" . (sdSchemaHas('cars', 'exec_paused_at') ? ', exec_paused_at = NULL' : '') . ", updated_at = NOW() WHERE id = ?")
+                $pdo->prepare("UPDATE cars SET status = ?" . (sdSchemaHas('cars', 'exec_paused_at') ? ', exec_paused_at = NULL' : '')
+                    . (sdSchemaHas('cars', 'kept_paused_at') ? ', kept_paused_at = ' . ($newStatus === 'paused' ? 'NOW()' : 'NULL') : '') . ", updated_at = NOW() WHERE id = ?")
                     ->execute([$newStatus, $carId]);   // 0057: a pause or resume by hand is never undone by a reinstatement
                 writeAuditLog('car.status_changed', 'car', $carId,
                     ['status' => $carRow['status']], ['status' => $newStatus]);

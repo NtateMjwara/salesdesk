@@ -484,7 +484,8 @@ function sdReleaseHold(int $carId, int $actorId): array
     if (!$car) {
         return [false, 'That listing isn’t on hold.'];
     }
-    $pdo->prepare("UPDATE cars SET hold_reason = NULL, hold_by_user_id = NULL, hold_at = NULL, updated_at = NOW() WHERE id = ?")
+    $pdo->prepare("UPDATE cars SET hold_reason = NULL, hold_by_user_id = NULL, hold_at = NULL"
+        . (sdSchemaHas('cars', 'kept_paused_at') ? ', kept_paused_at = NOW()' : '') . ", updated_at = NOW() WHERE id = ?")
         ->execute([$carId]);
     writeAuditLog('enforcement.listing_released', 'dealer', (int) $car['dealer_id'],
         ['car_id' => $carId, 'reason' => $car['hold_reason']], ['car_id' => $carId], $actorId);

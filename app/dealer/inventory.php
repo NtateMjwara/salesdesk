@@ -74,7 +74,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($newStatus) {
                 $pdo->prepare("
                     UPDATE cars
-                    SET status = ?, sold_at = " . ($newStatus === 'sold' ? 'NOW()' : 'sold_at') . (sdSchemaHas('cars', 'exec_paused_at') ? ', exec_paused_at = NULL' : '') . ", updated_at = NOW()
+                    SET status = ?, sold_at = " . ($newStatus === 'sold' ? 'NOW()' : 'sold_at') . (sdSchemaHas('cars', 'exec_paused_at') ? ', exec_paused_at = NULL' : '')
+                    . (sdSchemaHas('cars', 'kept_paused_at') ? ', kept_paused_at = ' . ($newStatus === 'paused' ? 'NOW()' : 'NULL') : '') . ", updated_at = NOW()
                     WHERE id = ?
                 ")->execute([$newStatus, $carId]);   // sold_at decided in PHP: avoids collation error 1267
 

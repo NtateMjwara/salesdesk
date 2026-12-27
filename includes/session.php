@@ -11,6 +11,9 @@
  *           '_created', but the login handler then stamped a separate 'created'
  *           key that was never checked — sessions never expired. This file is
  *           the canonical definition; authentication.php is updated to match.
+ *
+ * 27 Dec 2026 (safety release): whoever is signed in to the portal is checked against their account on every request, so
+ * suspending someone (any role) ends their session at once instead of within the hour. See the end of this file.
  */
 require_once __DIR__ . '/config.php';
 
@@ -67,4 +70,28 @@ if (isset($_SESSION['_created'])) {
 } else {
     // Stamp the session creation time on first use.
     $_SESSION['_created'] = time();
+}
+
+// ── Is this account still allowed in? ─────────────────────────
+// Suspended, deleted or changed to another role since signing in: signed out now, on every page and API (they all load this
+// file). A portal page goes to the sign-in page with the reason; a public page simply opens signed out, and an API answers
+// as it does to anyone signed out. A buyer's own account (My SalesDesk) has its own cookie and isn't touched.
+if (!empty($_SESSION['user_id'])) {
+    require_once __DIR__ . '/database.php';
+    $sdAccount = Database::getInstance()->prepare('SELECT role, status FROM users WHERE id = ?');
+    $sdAccount->execute([(int) $_SESSION['user_id']]);
+    $sdAccount = $sdAccount->fetch();
+    if (!$sdAccount || $sdAccount['status'] === 'suspended' || $sdAccount['role'] !== ($_SESSION['user_role'] ?? '')) {
+        $sdWhy    = $sdAccount && $sdAccount['status'] === 'suspended'
+            ? 'Your account is suspended. Contact SalesDesk if you think this is a mistake.'
+            : 'Your account has changed. Please sign in again.';
+        $_SESSION = ['_created' => time()];
+        session_regenerate_id(true);
+        if (str_starts_with((string) ($_SERVER['REQUEST_URI'] ?? ''), '/app/')) {
+            header('Location: /auth/login.php?error=' . urlencode($sdWhy));
+            exit;
+        }
+        unset($sdWhy);
+    }
+    unset($sdAccount);
 }

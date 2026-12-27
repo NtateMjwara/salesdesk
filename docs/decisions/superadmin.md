@@ -47,6 +47,19 @@
 ## Open items
 - `app/dealer/test-fetch.php` and `app/dealer/verify-deployment.php` are unauthenticated debug scripts and should be deleted from the server.
 - Impersonation ("view as") is deferred.
-- Non-admin sessions aren't re-checked on each request, so a suspended user stays signed in until their session expires.
+- ~~Non-admin sessions aren't re-checked on each request.~~ Fixed 27 Dec 2026, see Suspensions.
 - `reinstateDealer()` reactivates every paused car, including ones under a superadmin listing hold.
 - User deletion (permanent delete for accounts with no history; erase personal data for the rest): proposed, not decided.
+
+## Suspensions (safety release, 27 Dec 2026, 0075)
+- Everyone signed in to the portal is checked against their account on every request (`includes/session.php`, one
+  primary-key query): suspended, deleted or changed role means signed out at once. Portal pages go to the sign-in page with
+  the reason, APIs answer 401, public pages open signed out. My SalesDesk (buyers) has its own cookie and isn't affected.
+- Signing up again with a suspended account's email is refused; it used to make the account active again.
+- Suspending a principal also takes the dealership offline (`dealers.is_active = 0`, `dealers.suspended_at`), so cars its
+  team resumes or an importer adds stay out of buyers' sight. Its sales execs can still sign in.
+- Coming back (reinstated, or an admin-managed dealership brought online) switches on only the cars that were live. Cars
+  paused before are marked `cars.kept_paused_at`; SalesDesk holds and cars paused with their exec (`exec_paused_at`) also
+  stay off. One place for the rule: `includes/dealer_offline.php`. The message says how many stay paused.
+- Dealerships already suspended when 0075 runs have no record of which cars were paused before: all come back except
+  holds and cars of execs who aren't working there.

@@ -140,6 +140,11 @@ decisions win. Undecided items are marked **(undecided)**: ask before building o
   details stay private. Details in `decisions/analytics.md`.
 - Analytics is **free on every plan**, seeing brokers' analytics included.
 
+## Safety release (27 Dec 2026)
+- Suspending anyone signs them out straight away, and signing up again can't lift a suspension.
+- A suspended dealership is offline, and only the cars that were on sale come back with it (0075). Details in
+  `decisions/superadmin.md`, "Suspensions".
+
 ## Content admin
 - Whether content pages stay open to all admins: **(undecided)**. Most content features were removed in October,
   so this may be moot.

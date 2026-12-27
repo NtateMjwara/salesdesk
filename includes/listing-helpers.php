@@ -39,7 +39,7 @@ if (!function_exists('sdAttachFirstDesks')) {
             SELECT bi.car_id, sd.slug AS desk_slug, sd.display_name AS desk_name,
                    bi.tracking_code AS desk_tracking_code, sd.id AS salesdesk_id
             FROM broker_inventory bi
-            JOIN salesdesks sd ON sd.id = bi.salesdesk_id
+            JOIN salesdesks sd ON sd.id = bi.salesdesk_id AND sd.is_active = 1
             WHERE bi.car_id IN ({$placeholders})
             ORDER BY bi.car_id ASC, bi.added_at ASC, bi.id ASC
         ");

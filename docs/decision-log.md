@@ -142,7 +142,8 @@ decisions win. Undecided items are marked **(undecided)**: ask before building o
 
 ## Safety release (27 Dec 2026)
 - Suspending anyone signs them out straight away, and signing up again can't lift a suspension.
-- A suspended dealership is offline, and only the cars that were on sale come back with it (0075). Details in
+- A suspended dealership is offline, and only the cars that were on sale come back with it (0075).
+- A suspended broker's desk goes offline, and comes back when they are reactivated (0076). Details in
   `decisions/superadmin.md`, "Suspensions".
 
 ## Content admin

@@ -655,12 +655,18 @@ function sdPushPendingBlocker(array $p): ?string
 
 /**
  * Why a running listing won't renew at the end of its 30 days although renewal is on, or null:
+ *   - the desk is offline (its broker is suspended, 0076);
  *   - the broker's plan no longer takes paid listings (once live: moved down to Bronze);
  *   - once live, the broker moved below the tier it was placed under (Gold → Silver ends Gold listings);
  *   - the dealership's plan no longer includes paid listings (e.g. dropped to Free).
  */
 function sdPushRenewBlocker(array $p): ?string
 {
+    $on = Database::getInstance()->prepare('SELECT is_active FROM salesdesks WHERE id = ?');
+    $on->execute([(int) $p['salesdesk_id']]);
+    if (!(int) $on->fetchColumn()) {
+        return 'The broker’s desk is offline';
+    }
     $live  = sdPushTiersLive();
     $terms = sdPushBrokerTerms((int) $p['broker_user_id']);
     if ($terms === 0) {

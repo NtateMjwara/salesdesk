@@ -215,11 +215,17 @@ try {
             LEFT JOIN users eu        ON eu.id  = se.user_id
             LEFT JOIN profiles ep     ON ep.user_id = se.user_id
             WHERE bi.tracking_code = ?
+              AND sd.is_active = 1
             LIMIT 1
             FOR UPDATE
         ");
         $trackStmt->execute([$trackingCode]);
         $track = $trackStmt->fetch() ?: null;
+        if (!$track && !$carSlugPost) {   // 0076: the desk went offline: the enquiry on its car still counts, as SalesDesk's
+            $offStmt = $pdo->prepare('SELECT c.slug FROM broker_inventory bi JOIN cars c ON c.id = bi.car_id WHERE bi.tracking_code = ? LIMIT 1');
+            $offStmt->execute([$trackingCode]);
+            $carSlugPost = (string) $offStmt->fetchColumn();
+        }
     }
 
     // Fallback: resolve via desk_slug + car_slug (v2 path attribution)

@@ -35,6 +35,7 @@ require_once __DIR__ . '/functions.php';
 require_once __DIR__ . '/mailer.php';
 require_once __DIR__ . '/admin_scope.php';   // also loads superadmin.php
 require_once __DIR__ . '/dealer_offline.php';
+require_once __DIR__ . '/desk_offline.php';
 
 const UA_ROLES      = ['broker', 'dealer', 'sales_exec'];
 const UA_STATUSES   = ['pending', 'active', 'suspended'];
@@ -493,7 +494,7 @@ function uaSetStatus(int $userId, string $status, int $actorId): array
         }
         Database::getInstance()->prepare("UPDATE users SET status = 'suspended', updated_at = NOW() WHERE id = ?")->execute([$userId]);
         writeAuditLog('user.suspended', 'user', $userId, ['status' => $u['status']], ['status' => 'suspended'], $actorId);
-        return [true, $u['email'] . ' is suspended. They’ve been signed out.'];
+        return [true, $u['email'] . ' is suspended. They’ve been signed out.' . ($u['role'] === 'broker' ? sdDeskOff($userId, $actorId) : '')];
     }
 
     if ($u['status'] !== 'suspended') {
@@ -505,7 +506,7 @@ function uaSetStatus(int $userId, string $status, int $actorId): array
     }
     Database::getInstance()->prepare("UPDATE users SET status = 'active', updated_at = NOW() WHERE id = ?")->execute([$userId]);
     writeAuditLog('user.reactivated', 'user', $userId, ['status' => 'suspended'], ['status' => 'active'], $actorId);
-    return [true, $u['email'] . ' is reactivated.'];
+    return [true, $u['email'] . ' is reactivated.' . ($u['role'] === 'broker' ? sdDeskBack($userId) : '')];
 }
 
 /**

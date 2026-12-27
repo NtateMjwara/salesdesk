@@ -748,10 +748,10 @@ function finaliseOnboarding(): never
 
         // FIX-06: only activate the record type that belongs to this role.
         if ($role === 'broker') {
-            $pdo->prepare("UPDATE salesdesks SET is_active = 1, updated_at = NOW() WHERE user_id = ?")
+            $pdo->prepare("UPDATE salesdesks SET is_active = 1, updated_at = NOW() WHERE user_id = ? AND user_id IN (SELECT id FROM users WHERE status <> 'suspended')")
                 ->execute([$userId]);
         } elseif ($role === 'dealer') {
-            $pdo->prepare("UPDATE dealers SET is_active = 1, updated_at = NOW() WHERE user_id = ?")
+            $pdo->prepare("UPDATE dealers SET is_active = 1, updated_at = NOW() WHERE user_id = ? AND user_id IN (SELECT id FROM users WHERE status <> 'suspended')")
                 ->execute([$userId]);
         }
 

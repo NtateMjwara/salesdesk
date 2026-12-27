@@ -63,3 +63,10 @@
   stay off. One place for the rule: `includes/dealer_offline.php`. The message says how many stay paused.
 - Dealerships already suspended when 0075 runs have no record of which cars were paused before: all come back except
   holds and cars of execs who aren't working there.
+- **A suspended broker's desk goes offline (Sfiso, 27 Dec 2026, 0076, `includes/desk_offline.php`)** and comes back when
+  they are reactivated (`salesdesks.suspended_at`; a desk that was off for another reason stays off). While it's offline:
+  - the desk page is the normal 404; a link the broker shared to a car opens that car on SalesDesk;
+  - enquiries through their links, codes or already open pages are SalesDesk's, with no broker commission;
+  - client locks wait for them (`client-locks.md`), and their leads and commission so far aren't touched;
+  - paid listings waiting for their answer are released (credit back); running ones aren't refunded and don't renew.
+  A new list or link that names a car's desk must join `salesdesks` with `is_active = 1`.

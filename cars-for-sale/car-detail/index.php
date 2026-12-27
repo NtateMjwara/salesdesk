@@ -129,6 +129,14 @@ if (!$isPlatformCar) {
     $deskRow = $deskCarStmt->fetch();
 
     if (!$deskRow) {
+        // 0076: the desk is offline (its broker is suspended) but the car may still be for sale: a link the broker shared
+        // opens it on SalesDesk instead.
+        $offStmt = $pdo->prepare("SELECT 1 FROM salesdesks WHERE slug = ? AND is_active = 0 LIMIT 1");
+        $offStmt->execute([$deskSlug]);
+        if ($offStmt->fetchColumn()) {
+            header('Location: /cars-for-sale/car/' . rawurlencode($carSlug) . '/', true, 302);
+            exit;
+        }
         http_response_code(404);
         exit('This listing was not found or is no longer available on this desk.');
     }
@@ -269,7 +277,7 @@ if ($refParam) {
     $refStmt = $pdo->prepare("
         SELECT bi.id, bi.tracking_code, sd.slug AS ref_desk_slug, sd.id AS ref_desk_id
         FROM broker_inventory bi
-        JOIN salesdesks sd ON sd.id = bi.salesdesk_id
+        JOIN salesdesks sd ON sd.id = bi.salesdesk_id AND sd.is_active = 1
         WHERE bi.tracking_code = ? AND bi.car_id = ?
         LIMIT 1
     ");

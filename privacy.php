@@ -70,7 +70,8 @@ ob_start();
           <li>When you enquire about a car, your details go to the <strong>dealership selling it</strong>. The broker
             whose desk you used sees only your first name, the car and how the enquiry is going.</li>
           <li>Buyer details are cleared from enquiries after <strong><?= $e($leadKeep) ?></strong>.</li>
-          <li>We don’t sell your information, and we don’t use advertising or analytics trackers.</li>
+          <li>We don’t sell your information, and we don’t use advertising trackers or other companies’
+            analytics. We count visits ourselves, as totals.</li>
           <li>Our servers are in South Africa.</li>
           <li>You can ask what we hold about you, have it corrected or deleted, or complain to the Information
             Regulator. Write to our Information Officer at <?= $io ?>.</li>
@@ -100,6 +101,11 @@ ob_start();
           a car’s page, we set a cookie on your device (see <a href="#cookies">Cookies</a>) and keep a visitor record
           with your IP address, so your saved and recently viewed cars work and so we can count a desk’s visitors
           once.</p>
+        <p>We also count, as totals per day, how often each car is shown and opened, how often people tap WhatsApp,
+          Enquire, Photos, Save or Share, and which kind of website visitors came from (for example Google or WhatsApp).
+          To count each person once a day we keep a scrambled code that changes every day and is deleted after a day. The
+          totals can’t be traced back to you. Brokers, dealerships and sales executives see the totals for the desks
+          and cars.</p>
 
         <h3>Your SalesDesk account (My SalesDesk)</h3>
         <p>You can open a free account to keep your saved cars, alerts and enquiries on every device. We keep:</p>
@@ -267,6 +273,9 @@ ob_start();
         <h3>Your work in the portal</h3>
         <ul>
           <li>Leads, notes, follow-ups and the actions you take.</li>
+          <li>Brokers: how your desk performs (visits, where they came from, car views, taps, enquiries and sales).
+            Dealerships and sales executives on SalesDesk can see these figures, to decide which desks to place their
+            cars on. They can’t see your earnings or your buyers’ details.</li>
           <li>An audit log of who changed what, and when, with the IP address it came from.</li>
           <li>Conversations with the SalesDesk team in Messages, deleted <?= $e($f['msg_years']) ?> years after the
             last message. Messages are text only.</li>
@@ -286,7 +295,7 @@ ob_start();
       <section class="lg-sec" id="cookies">
         <h2>Cookies</h2>
         <p>Cookies are small files a website stores in your browser. SalesDesk uses as few as it can. We use
-          <strong>no analytics, advertising or social media trackers</strong>, and our fonts and icons come from our
+          <strong>no advertising or social media trackers, and no other company’s analytics</strong>, and our fonts and icons come from our
           own server.</p>
         <div class="lg-table-wrap">
           <table class="lg-table">
@@ -309,7 +318,7 @@ ob_start();
               <tr>
                 <td data-label="Cookie"><code>sd_vid</code></td>
                 <td data-label="What it does">Remembers the cars you save and the cars you viewed in the last
-                  <?= $e($f['recent_days']) ?> days, and counts you once as a desk’s visitor.</td>
+                  <?= $e($f['recent_days']) ?> days, and counts you once as a desk’s visitor and once a day in our visit totals.</td>
                 <td data-label="How long"><?= $e(sdLegalDuration($f['visitor_days'])) ?></td>
                 <td data-label="Kind">Strictly necessary</td>
               </tr>
@@ -382,6 +391,8 @@ ob_start();
                   <td data-label="Kept for">IP address cleared <?= $e(sdLegalDuration($f['visitor_days'])) ?> after your last visit</td></tr>
               <tr><td data-label="Information">Desk visitor counts (IP address in scrambled form)</td>
                   <td data-label="Kept for"><?= $e(sdLegalDuration($f['desk_visit_days'])) ?> after your last visit</td></tr>
+              <tr><td data-label="Information">The scrambled daily code we count visits with</td>
+                  <td data-label="Kept for">A day; the totals, which hold nothing about you, are kept</td></tr>
               <tr><td data-label="Information">IP address and browser in the audit log</td>
                   <td data-label="Kept for"><?= $e($f['audit_ip_months']) ?> months</td></tr>
               <tr><td data-label="Information">Failed sign-in attempts</td>

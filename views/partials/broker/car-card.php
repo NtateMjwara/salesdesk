@@ -29,7 +29,7 @@ if ($isDesk) {
     // The broker's own link to the car: their desk's address, with their tracking code.
     $trackedCarUrl = $siteUrl . '/cars-for-sale/' . rawurlencode((string) $deskSlug) . '/' . rawurlencode((string) $car['car_slug'])
         . '/?ref=' . urlencode((string) $car['tracking_code']);
-    $waText = "Check out this {$carLabel} for " . $rand($car['price']) . ": {$trackedCarUrl}";
+    $waText = "Check out this {$carLabel} for " . $rand($car['price']) . ": {$trackedCarUrl}" . (str_contains($trackedCarUrl, '?') ? '&' : '?') . 'via=whatsapp';   // via: Analytics (0074)
 }
 ?>
 <article class="mk-card<?= $onDesk ? ' is-added' : '' ?><?= $live ? '' : ' is-off' ?>">

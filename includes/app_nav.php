@@ -67,7 +67,7 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
                 ...$buy('/app/dealer/private-cars'),
                 ['label' => 'Dealership', 'items' => [
                     $i('/app/dealer/team', 'Team', 'fa-solid fa-users', true),
-                    $i('/app/dealer/brokers', 'Brokers', 'fa-solid fa-handshake'),   // 0057 audit (E1): who carries your cars
+                    $i('/app/dealer/brokers', 'Brokers', 'fa-solid fa-handshake', false, ['/app/dealer/broker']),   // 0057 audit (E1): who carries your cars; 0074: every broker's analytics
                     ...($netsLive ? [$i('/app/dealer/network', 'Network', 'fa-solid fa-people-group')] : []),
                     $i('/app/dealer/analytics', 'Analytics', 'fa-solid fa-chart-column'),
                     $i('/app/dealer/demand', 'Buyer demand', 'fa-solid fa-chart-line'),
@@ -90,6 +90,7 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
                 ]],
                 ...$buy('/app/exec/private-cars'),
                 ['label' => 'You', 'items' => [
+                    $i('/app/exec/brokers', 'Brokers', 'fa-solid fa-handshake', false, ['/app/exec/broker']),   // 0074
                     $i('/app/exec/analytics', 'Analytics', 'fa-solid fa-chart-column'),
                     ...($pushLive ? [$i('/app/exec/credit', 'Listing credit', 'fa-solid fa-wallet')] : []),
                     ...$msgs,   // 0066
@@ -108,6 +109,7 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
                     ...($pushLive ? [$i('/app/broker/pushes', 'Paid listings', 'fa-solid fa-paper-plane')] : []),
                 ]],
                 ['label' => 'Business', 'items' => [
+                    $i('/app/broker/analytics', 'Analytics', 'fa-solid fa-chart-column'),   // 0074
                     $i('/app/broker/earnings', 'Earnings', 'fa-solid fa-wallet'),
                     $i('/app/broker/demand', 'Buyer demand', 'fa-solid fa-chart-line'),
                     $tiersLive ? $i('/app/broker/reach', 'Your tier', 'fa-solid fa-trophy') : $i('/app/broker/reach', 'Reach', 'fa-solid fa-bullhorn'),

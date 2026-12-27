@@ -229,6 +229,11 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
 - [ ] **Westvaal: ask for a stock feed** once they're a customer (Keyloop already feeds cars.co.za / AutoTrader). Today
       it reads their public pages (Sfiso, 29 Nov 2026). See `decisions/brand-importers.md`.
 
+- [ ] **Analytics go-live (0074, 27 Dec 2026):** upload the files, run **0074** in Admin → Database updates (traffic counts
+      from that day), and tell brokers with an announcement that dealerships and sales execs can see their desk's figures
+      (the privacy policy promises notice). See `decisions/analytics.md`.
+- [ ] **Analytics: confirm the defaults** (free on every plan, earnings hidden, other dealerships not named).
+
 ## Product backlog (not urgent)
 
 - [ ] Broker over the **network** limit: let them pick memberships to keep (today they just can't apply or accept).

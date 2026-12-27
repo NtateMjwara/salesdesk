@@ -79,6 +79,7 @@ const SD_MIGRATIONS = [
     '0071_private_sellers.sql' => 'Private sellers: a buyer account can sell up to 2 cars (every car checked in Admin → Private cars); enquiries go to the seller',
     '0072_private_sellers_2.sql' => 'Private sellers, phase 2: the still-for-sale check every 2 weeks, sellers’ figures, and offers from dealerships (Private cars in the dealership portal)',
     '0073_private_sellers_3.sql' => 'Private sellers, phase 3: messages between buyers and sellers (numbers shared only by choice) with reports, counter-offers, lowering the price, the sold checklist, and trade-ins (48-hour first look for the dealership)',
+    '0074_analytics.sql' => 'Analytics: counts how often each car is shown, opened and tapped, per desk, and where visitors come from (brokers, dealerships and sales execs)',
 ];
 
 /**

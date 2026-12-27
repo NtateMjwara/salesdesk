@@ -149,6 +149,7 @@ echo sdUiFilterBar([
           <span>Reach <?= number_format((int) $d['reach'], 0, '.', ' ') ?></span>
           <span><?= (int) $d['leads_90'] ?> leads in 90 days</span>
           <?php endif; ?>
+          <a href="<?= $e(preg_replace('#/push$#', '/broker', $self) . '?desk=' . (int) $d['desk_id']) ?>" target="_blank" rel="noopener">See analytics</a>
           <?php if ($d['full']): ?><span>Full</span><?php elseif ($free !== null && $free < 1000): ?><span><?= number_format($free, 0, '.', ' ') ?> places left</span><?php endif; ?>
         </span>
       </span>

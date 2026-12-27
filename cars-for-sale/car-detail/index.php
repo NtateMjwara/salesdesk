@@ -267,7 +267,7 @@ $activeTrackingCode = $deskRow['desk_tracking_code'];
 if ($refParam) {
     // Check ref belongs to this car (any desk)
     $refStmt = $pdo->prepare("
-        SELECT bi.id, bi.tracking_code, sd.slug AS ref_desk_slug
+        SELECT bi.id, bi.tracking_code, sd.slug AS ref_desk_slug, sd.id AS ref_desk_id
         FROM broker_inventory bi
         JOIN salesdesks sd ON sd.id = bi.salesdesk_id
         WHERE bi.tracking_code = ? AND bi.car_id = ?
@@ -722,6 +722,9 @@ $extraCss             = ($coverImg ? '<link rel="preload" as="image" href="' . $
                       . sdCssBundle('car', ['/assets/css/finance-estimator.css', '/assets/css/car-detail.css']) . "\n";   // one file (Dec 2026 audit)
 $extraJs              = $isPrivate ? ['/assets/js/car-detail.js', '/assets/js/private-enquiry.js'] : ['/assets/js/car-detail.js'];   // phase 6: gallery, enquiry form, sticky bar, section nav (out of public.js)
 $deskVisitId          = !$isPlatformCar ? (int) $deskRow['salesdesk_id'] : 0;   // 0053: a desk's car page counts towards its visitors
+// 0074 Analytics: the view goes to the desk that would get the enquiry (a valid ?ref=, else the desk in the address).
+$carViewId            = !$isPrivate && $isAvailable ? (int) $car['id'] : 0;
+$carViewDesk          = (int) ($refRow['ref_desk_id'] ?? $deskRow['salesdesk_id'] ?? 0);
 $includeBrowseCss     = false;
 $bodyClass            = 'cd-page';
 

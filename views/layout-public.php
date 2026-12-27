@@ -40,6 +40,7 @@
  *   string $bodyClass            extra class(es) on <body>
  *   int    $deskVisitId          a broker's desk this page belongs to (storefront, desk car page): the visit counts
  *                                towards the desk's unique visitors (broker tiers, 0053; assets/js/desk-visit.js)
+ *   int    $carViewId, $carViewDesk   the car page's car, and the desk it's opened through (0 = none): Analytics (0074)
  *   string $navMode              ignored since Dec 2026: every public page uses the same header
  *                                (Sfiso: "the header of the homepage, cars for sale and car detail,
  *                                everywhere"). The professional pages are reached through the
@@ -126,6 +127,13 @@ if ($deskVisitId > 0) {
     require_once __DIR__ . '/../includes/desk_visits.php';
     $deskVisitId = sdDeskVisitsReady() ? $deskVisitId : 0;   // nothing on the page until 0053 has run
 }
+// 0074: traffic and taps for Analytics (includes/analytics.php), on every public page once the database update has run.
+// Before desk-visit.js, which also reports where the visitor came from.
+$carViewId = (int) ($carViewId ?? 0);
+require_once __DIR__ . '/../includes/schema.php';
+if (sdSchemaHasTables('analytics_daily', 'analytics_visits', 'analytics_seen')) {
+    $extraJs = array_merge((array) $extraJs, ['/assets/js/car-activity.js']);
+}
 if ($deskVisitId > 0) {
     $extraJs = array_merge((array) $extraJs, ['/assets/js/desk-visit.js']);
 }
@@ -141,7 +149,7 @@ $siteBaseUrl = defined('SITE_URL') ? rtrim((string) SITE_URL, '/')
 require __DIR__ . '/partials/public-nav-state.php';   // visitor, signed-in state, saved-cars count (shared with layout-auth.php)
 
 // WhatsApp share link helper.
-$waShareLink = 'https://wa.me/?text=' . urlencode($shareTitle . ' — ' . $shareUrl);
+$waShareLink = 'https://wa.me/?text=' . urlencode($shareTitle . ' — ' . $shareUrl . (str_contains($shareUrl, '?') ? '&' : '?') . 'via=whatsapp');   // via: Analytics (0074); WhatsApp doesn't say where a visitor came from
 
 // PERF (Dec 2026 audit, findings 6 and 7): the shared stylesheets go out as one bundle (sdCssBundle(), includes/assets.php),
 // fonts included: self-hosted in assets/css/fonts.css instead of Google Fonts. Cascade order:
@@ -236,7 +244,7 @@ foreach (array_slice(array_keys($GLOBALS['sdPreconnectOrigins'] ?? []), 0, 3) as
   <?= sdCssBundle('public' . ($includeBrowseCss ? '-browse' : ''), $publicCss) ?>
   <?= $extraCss ?>
 </head>
-<body class="<?= htmlspecialchars($bodyClass) ?>"<?= !empty($visitor['id']) || !empty($navBuyer) ? ' data-visitor' : '' ?><?= $deskVisitId > 0 ? ' data-desk-visit="' . $deskVisitId . '"' : '' ?>><?php /* data-visitor: this browser has a visitor session, so public.js checks its saved cars */ ?>
+<body class="<?= htmlspecialchars($bodyClass) ?>"<?= !empty($visitor['id']) || !empty($navBuyer) ? ' data-visitor' : '' ?><?= $deskVisitId > 0 ? ' data-desk-visit="' . $deskVisitId . '"' : '' ?><?= $carViewId > 0 ? ' data-car-view="' . $carViewId . '" data-car-desk="' . (int) ($carViewDesk ?? 0) . '"' : '' ?>><?php /* data-visitor: this browser has a visitor session, so public.js checks its saved cars */ ?>
 
 <?php require __DIR__ . '/partials/public-header.php';   // header, search sheet, phone menu (shared with layout-auth.php) ?>
 

@@ -238,7 +238,7 @@ const SD_CRON_JOBS = [
     ],
     'reach_nightly' => [
         'label'  => 'Reach and broker tiers (nightly)',
-        'what'   => 'Works out each broker’s reach (verified followers plus desk views) and leads over 90 days, and their Silver, Gold or Platinum badge. Sends verified accounts back for their 90-day check. Works out each broker’s tier (Bronze, Silver, Gold) from unique desk visitors and confirmed leads (followers are information for dealers only), with the monthly check on the 1st, and forgets desk visitors not seen for 180 days and expired lead confirmation codes. Once the new pricing is live, tiers replace the badges.',
+        'what'   => 'Works out each broker’s reach (verified followers plus desk views) and leads over 90 days, and their Silver, Gold or Platinum badge. Sends verified accounts back for their 90-day check. Works out each broker’s tier (Bronze, Silver, Gold) from unique desk visitors and confirmed leads (followers are information for dealers only), with the monthly check on the 1st, and forgets desk visitors not seen for 180 days, the daily codes Analytics counts with, and expired lead confirmation codes. Once the new pricing is live, tiers replace the badges.',
         'script' => 'cron/reach-nightly.php',
         'cron'   => '20 3 * * *',
         'when'   => 'Daily 03:20',
@@ -394,7 +394,8 @@ function sdCronJobWork(string $job, string $operator): array
         case 'reach_nightly':
             require_once $inc . '/reach.php';
             require_once $inc . '/tiers.php';   // 0053: broker tiers (Bronze / Silver / Gold) and desk visitors
-            return array_merge(sdReachRunNightly(), sdTierRunNightly());
+            require_once $inc . '/analytics.php';   // 0074: forget who was counted before today
+            return array_merge(['Analytics: ' . sdAnPrune() . ' daily codes forgotten.'], sdReachRunNightly(), sdTierRunNightly());
         case 'pushes_hourly':
             require_once $inc . '/pushes.php';
             return sdPushesRun();

@@ -156,8 +156,8 @@ c/                    legacy /c/ redirect shims only
 
 **Database**
 - New migration = `db/00NN_name.sql`, idempotent (safe to re-run). Register it in `SD_MIGRATIONS` in
-  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0073** (private sellers, phase 3).
-  The next new one is 0074.
+  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0074** (analytics).
+  The next new one is 0075.
 - Never drop tables holding real data without Sfiso's say-so. The October 2026 lean-up removed features but kept their tables.
 - Never run anything against production. Use a local copy.
 
@@ -326,6 +326,12 @@ seller can counter a dealership's offer once (the dealership accepts it or offer
 without a new check (savers and matching alerts emailed, "was R …" for 30 days), and tick the sold checklist (a guide,
 no agreement of sale). Trade-ins: after a dealership enquiry, "Got a car to trade in?" lists the buyer's car for
 dealership offers only; **that dealership sees it alone for 48 hours from SalesDesk's check**, then everyone.
+**Analytics** (0074, 27 Dec 2026, `docs/decisions/analytics.md`, `includes/analytics.php`): traffic, taps, enquiries and sales
+for brokers, dealerships and execs over a week / month / 90 days / 6 months / year / all time (`/app/{role}/analytics`).
+**Dealerships and execs see all of any broker's analytics** (`/app/{dealer,exec}/brokers`, `/broker?desk=`), never earnings or
+buyers; free on every plan (Sfiso). Counting is our own (`car-activity.js` → `api/cars/activity.php`): each person once a day, totals only, no bots or
+signed-in staff, no private cars. A new public car card must keep `.vc[data-car-id]` with a `.vc__link`; a new share link to
+WhatsApp gets `via=whatsapp`. Time-period buttons come from `sdAnPeriodTabs()`.
 **Dealerships directory** (19 Dec 2026, `docs/decisions/dealerships-directory.md`, `includes/dealer_directory.php`, no
 migration): `/dealerships/` (search with suggestions, province chips, Near me, town / dealer group / brands / stock /
 budget filters, phone bottom sheet), `/dealerships/{province}/`, `/dealerships/group/{group}/` and one page per dealership

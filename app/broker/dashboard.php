@@ -159,7 +159,7 @@ $feed        = sdBrokerFeed($salesdeskId, $userId);
 // The desk link: the broker's public page, the thing they share.
 $deskUrl     = rtrim(SITE_URL, '/') . '/' . $desk['slug'] . '/';
 $deskShown   = preg_replace('#^https?://#', '', $deskUrl);
-$waText      = 'Have a look at the cars on my SalesDesk: ' . $deskUrl;
+$waText      = 'Have a look at the cars on my SalesDesk: ' . $deskUrl . '?via=whatsapp';   // via: Analytics (0074)
 
 // 2b: business networks summary (details on /app/broker/networks)
 $myNets    = sdNetworksRetired() ? [] : brokerNetworks($userId);   // phase 6: no network nudges once networks are retired

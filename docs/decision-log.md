@@ -134,6 +134,12 @@ decisions win. Undecided items are marked **(undecided)**: ask before building o
   lack certificates). Admin → Database uses the portal's fonts instead of IBM Plex. Unused old logos deleted; the brand
   pack kept. Migration 0044 restores 0010–0011's columns for databases built from the repo (no-op on live).
 
+## Analytics (27 Dec 2026)
+- Brokers, dealerships and execs each get an Analytics page with week, month, 90 days, 6 months, year and all time.
+- **Dealerships and execs see all of any broker's analytics**, to decide which desks to place cars on. Earnings and buyers'
+  details stay private. Details in `decisions/analytics.md`.
+- Analytics is **free on every plan**, seeing brokers' analytics included.
+
 ## Content admin
 - Whether content pages stay open to all admins: **(undecided)**. Most content features were removed in October,
   so this may be moot.

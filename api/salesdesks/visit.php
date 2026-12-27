@@ -1,10 +1,10 @@
 <?php
 /**
  * SalesDesk — A visit to a broker's desk (new pricing, phase 3, 0053; includes/desk_visits.php).
- * POST /api/salesdesks/visit.php   desk=<salesdesks.id>
+ * POST /api/salesdesks/visit.php   desk=<salesdesks.id>  from=<how they arrived, see api/cars/activity.php>
  *
  * Sent by assets/js/desk-visit.js from the desk's own pages (storefront and car pages), once per page. Counts the
- * browser as one of the desk's unique visitors (broker tiers). Bots, the broker's own browser and staff aren't counted.
+ * browser as one of the desk's unique visitors (broker tiers), and as a visit in the broker's Analytics (0074). Bots, the broker's own browser and staff aren't counted.
  * Creates the sd_vid visitor cookie if the browser has none (a person who opens a desk, as when opening a car).
  *
  * Responses: 204 always for a well-formed request (the page never needs an answer); 403 without the same-origin
@@ -21,6 +21,7 @@ if (isset($_COOKIE['SD_SESS'])) {
 }
 require_once '../../includes/visitor.php';
 require_once '../../includes/desk_visits.php';
+require_once '../../includes/analytics.php';
 
 applyCachePolicy('api');
 header('Cache-Control: no-store, private');
@@ -43,7 +44,10 @@ try {
     }
     $deskId = (int) ($_POST['desk'] ?? 0);
     if ($deskId > 0 && sdDeskVisitsReady() && !sdDeskVisitIsBot((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''))) {
-        sdDeskVisitRecord($deskId, initVisitorSession(), $ip);
+        $visitor = initVisitorSession();
+        if (in_array(sdDeskVisitRecord($deskId, $visitor, $ip), ['counted', 'seen'], true)) {
+            sdAnDeskVisit($deskId, $visitor, is_string($_POST['from'] ?? null) ? mb_substr($_POST['from'], 0, 120) : '');   // 0074: visits per day
+        }
     }
 } catch (Throwable $e) {
     error_log('[SalesDesk desk visit] ' . $e->getMessage());

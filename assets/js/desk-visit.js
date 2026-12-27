@@ -12,6 +12,7 @@
   var send = function () {
     var body = new URLSearchParams();
     body.append('desk', desk);
+    body.append('from', window.sdArrivedFrom || '');   // 0074: where visits come from (car-activity.js)
     fetch('/api/salesdesks/visit.php', {
       method: 'POST',
       credentials: 'same-origin',

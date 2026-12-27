@@ -178,6 +178,9 @@ ob_start();
           <li><strong>Commission.</strong> You earn the commission shown on a car when the buyer enquired. It becomes
             payable once the dealership has confirmed the sale and paid SalesDesk the commission invoice. We deduct
             our platform fee, shown in your portal, and pay the rest into <strong>your own bank account</strong>.</li>
+          <li><strong>Your desk’s figures.</strong> Dealerships and sales executives can see how your desk performs
+            (visits, car views, enquiries and sales) when they choose desks for their cars. They can’t see your
+            earnings or your buyers’ details.</li>
           <li><strong>Your clients.</strong> A buyer who confirms an enquiry through you stays your client for
             <?= $e($f['lock_months']) ?> months from their latest enquiry, as described in section 4.</li>
           <li><strong>Paid listings.</strong> Dealerships may pay to place cars on your desk, if your tier allows it.

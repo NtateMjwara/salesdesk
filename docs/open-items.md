@@ -22,11 +22,11 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
 - [x] `reinstateDealer()` reactivated every paused car, SalesDesk holds included. Fixed with 0075 (27 Dec 2026,
       `includes/dealer_offline.php`); taking an admin-managed dealership offline and back online had the same fault.
 - [x] A suspended person (a removed admin too) could sign up again with the same email and be active. Closed 27 Dec 2026.
-- [ ] **Safety release go-live (0075, 0076):** upload the files, run both, then check Users → Suspended still lists everyone
+- [ ] **Safety release go-live (0075–0077):** upload the files, run all three, then check Users → Suspended still lists everyone
       Sfiso suspended (someone may have come back through sign-up before the fix).
 - [x] A suspended broker's desk goes offline (Sfiso, 27 Dec 2026, 0076, `includes/desk_offline.php`).
-- [ ] Running paid listings on a suspended broker's desk aren't showing, aren't refunded (no-refunds rule) and end at their
-      30 days. Sfiso to decide whether the dealership should get credit back.
+- [x] Running paid listings on a suspended broker's desk end, and the unused days go back to the dealership as credit
+      (Sfiso, 27 Dec 2026, 0077, `includes/push_credit_back.php`).
 
 ## Before going live with billing
 

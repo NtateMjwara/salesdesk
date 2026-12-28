@@ -11,7 +11,8 @@
  *     no answer in SD_PUSH_ANSWER_DAYS → lapsed (released).
  *   - A car already on the desk (picked by the broker, or pushed) can't be pushed to it.
  *   - 30 days per period, renewed automatically from the same credit until the dealer/exec or the broker stops
- *     renewal, or the car stops being for sale. A placement is never cut short by the broker; no refunds.
+ *     renewal, or the car stops being for sale. A placement is never cut short by the broker; no refunds, except the
+ *     unused days when SalesDesk suspends the broker (0077, includes/push_credit_back.php).
  *   - A lead on a pushed placement earns that broker no commission (sdPushLockLead()).
  *   - Only after launch (sdPushLaunched()), only Business Pro / Enterprise (can_push).
  *
@@ -823,6 +824,9 @@ function sdPushesRun(): array
         sdPushClose($p, 'lapsed', 'The broker didn’t answer within ' . SD_PUSH_ANSWER_DAYS . ' days');
         $n['lapsed']++;
     }
+    // 0077: listings still running on a suspended broker's desk end, with credit for the days not shown.
+    require_once __DIR__ . '/push_credit_back.php';
+    [$unusedN, $unusedCents] = sdPushCreditUnusedSweep();
     // 0055: once live, listings waiting for a broker who is no longer Gold (or from a dealership whose plan no longer
     // includes paid listings) are released straight away: credit back.
     if (sdPushTiersLive()) {
@@ -874,7 +878,8 @@ function sdPushesRun(): array
         $n['ended']++;
     }
     return ["Paid listings: {$n['renewed']} renewed, {$n['ended']} ended at the end of their 30 days, {$n['gone']} ended (car no longer for sale), {$n['lapsed']} lapsed (no answer)"
-        . ($n['released'] ? ", {$n['released']} released (the broker moved down or the dealership's plan changed)" : '') . '.'];
+        . ($n['released'] ? ", {$n['released']} released (the broker moved down or the dealership's plan changed)" : '')
+        . ($unusedN ? ", {$unusedN} ended on suspended brokers' desks (" . sdCreditMoney($unusedCents) . ' credited back for unused days)' : '') . '.'];
 }
 
 // ── The Push cars page (dealer and exec) ─────────────────────

@@ -7,7 +7,8 @@
  *   - One balance per business (all its dealerships share it) and one per sales exec.
  *   - Top-ups from R100 (SD_CREDIT_MIN_TOPUP_CENTS), paid by EFT against a SalesDesk invoice until Stitch: the credit
  *     is added when a superadmin marks the invoice paid.
- *   - No refunds, no expiry.
+ *   - No refunds, no expiry. Unused days of a paid listing go back to the balance when SalesDesk suspends the broker
+ *     (0077, includes/push_credit_back.php).
  *   - A business lets each exec spend its credit, with a monthly limit per exec.
  *   - Only paying business plans can push (can_push), so only their businesses and execs can buy credit.
  *   - Superadmins can award promotional credit, case by case. It's spent before bought credit.
@@ -187,9 +188,10 @@ function sdCreditLedgerLabel(array $row): string
         'plan'    => 'Included with your plan',   // 0052
         'hold'    => 'Set aside: paid listing pending',
         'release' => 'Returned: not accepted',
+        'unused'  => 'Returned: unused days',   // 0077: the broker's desk went offline
         'charge'  => (int) $row['paid_delta'] + (int) $row['promo_delta'] === 0 ? 'Paid listing accepted' : 'Paid listing on a desk',
         default   => ucfirst((string) $row['kind']),
-    } . ($row['note'] && in_array($row['kind'], ['promo', 'hold'], true) ? ' · ' . $row['note'] : '');
+    } . ($row['note'] && in_array($row['kind'], ['promo', 'hold', 'unused'], true) ? ' · ' . $row['note'] : '');
 }
 
 // ── Top-ups (EFT invoices) ──────────────────────────────────
@@ -574,12 +576,12 @@ function sdCreditExecList(int $orgId): array
     return $rows;
 }
 
-/** What an exec has spent of an account's credit this calendar month (holds count; releases give it back). */
+/** What an exec has spent of an account's credit this calendar month (holds count; releases and returned days give it back). */
 function sdCreditExecMonthSpent(int $accountId, int $execUserId): int
 {
     $st = Database::getInstance()->prepare("
         SELECT COALESCE(-SUM(paid_delta + promo_delta), 0) FROM credit_ledger
-        WHERE account_id = ? AND spent_by = ? AND kind IN ('hold','release','charge') AND created_at >= DATE_FORMAT(NOW(), '%Y-%m-01')
+        WHERE account_id = ? AND spent_by = ? AND kind IN ('hold','release','charge','unused') AND created_at >= DATE_FORMAT(NOW(), '%Y-%m-01')
     ");
     $st->execute([$accountId, $execUserId]);
     return max(0, (int) $st->fetchColumn());

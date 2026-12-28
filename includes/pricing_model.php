@@ -113,8 +113,8 @@ const SD_CREDIT_UNIT_CENTS = 50;
 /** "3 000 credits", "1 credit", "2.5 credits" for an amount in cents. */
 function sdCreditsText(int $cents): string
 {
-    $units = $cents / SD_CREDIT_UNIT_CENTS;
-    $whole = $cents % SD_CREDIT_UNIT_CENTS === 0;
+    $units = round($cents / SD_CREDIT_UNIT_CENTS, 1);
+    $whole = floor($units) === $units;
     $num   = number_format(abs($units), $whole ? 0 : 1, '.', ' ');
     return ($units < 0 ? '−' : '') . $num . (abs($units) == 1.0 ? ' credit' : ' credits');
 }

@@ -5,7 +5,8 @@
  *
  * Decided by Sfiso (1 Dec 2026):
  *   - Each paid 30-day placement (push_periods) earns the broker its push price minus SalesDesk's 10% platform fee.
- *     It counts as earned the moment the 30 days are paid for (no refunds).
+ *     It counts as earned the moment the 30 days are paid for (no refunds). If the broker is suspended, they keep the
+ *     fee for the days shown (0077, includes/push_credit_back.php); a period already in a payout isn't changed.
  *   - Placements paid with promotional credit earn the same; SalesDesk funds that part.
  *   - Paid once a month into the broker's own bank account, when R500 or more is due. Less carries over.
  *   - Four-eyes: a superadmin can't pay (or retry) a push payout to themselves, or one that includes a car they

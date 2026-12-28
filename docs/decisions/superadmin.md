@@ -68,5 +68,6 @@
   - the desk page is the normal 404; a link the broker shared to a car opens that car on SalesDesk;
   - enquiries through their links, codes or already open pages are SalesDesk's, with no broker commission;
   - client locks wait for them (`client-locks.md`), and their leads and commission so far aren't touched;
-  - paid listings waiting for their answer are released (credit back); running ones aren't refunded and don't renew.
+  - paid listings waiting for their answer are released (credit back); running ones end and their unused days are
+    credited back (0077, `paid-distribution.md`, "Unused days"). They don't come back with the desk.
   A new list or link that names a car's desk must join `salesdesks` with `is_active = 1`.

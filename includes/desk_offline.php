@@ -4,8 +4,8 @@
  *
  * Suspended: the desk goes offline. Its page is a 404, its car links open the car on SalesDesk instead, and enquiries
  * through its links are SalesDesk's (client locks wait for the broker, docs/decisions/client-locks.md). Paid listings
- * waiting for the broker's answer are released (credit back); running ones aren't renewed while the desk is offline
- * (sdPushRenewBlocker()). The broker's leads, commission, cars on the desk and desk address stay as they are.
+ * waiting for the broker's answer are released (credit back); running ones end and their unused days are credited back
+ * (0077, includes/push_credit_back.php; before 0077 they stay and don't renew). The broker's leads, commission, cars on the desk and desk address stay as they are.
  *
  * Reactivated: only a desk the suspension took offline comes back (salesdesks.suspended_at).
  */
@@ -46,11 +46,20 @@ function sdDeskOff(int $brokerId, int $actorId): string
                 $running++;
             }
         }
+        require_once __DIR__ . '/push_credit_back.php';
+        $back    = sdPushCreditUnused($brokerId, $actorId);
+        $running = max(0, $running - $back['ended']);
+        if ($back['ended'] > 0) {
+            $msg .= " {$back['ended']} running paid listing" . ($back['ended'] === 1 ? '' : 's') . ' ended'
+                . ($back['cents'] > 0 ? ' and ' . sdCreditMoney($back['cents']) . ' credited back for the unused days' : '') . '.'
+                . ($back['funded'] > 0 ? ' ' . sdCreditMoney($back['funded']) . ' of that is already in a payout to this broker, so SalesDesk covers it.' : '');
+        }
         if ($released > 0) {
             $msg .= " {$released} paid listing" . ($released === 1 ? '' : 's') . ' waiting for their answer released (credit back).';
         }
         if ($running > 0) {
-            $msg .= " {$running} running paid listing" . ($running === 1 ? ' isn’t' : 's aren’t') . ' showing while the desk is offline.';
+            $msg .= " {$running} running paid listing" . ($running === 1 ? ' isn’t' : 's aren’t') . ' showing while the desk is offline'
+                . ($back['left'] > 0 ? '; the credit for unused days goes back within the hour.' : '.');
         }
     }
     return $msg;

@@ -132,7 +132,7 @@ ob_start();
         elseif ($renews && $p['renew_price'] !== (int) $p['price_cents']) { $meta[] = 'Renews at ' . $fmt($p['renew_price']); }
         $pill = $renews ? sdUiPill('renews', 'Renews', 'green') : sdUiPill('ends', $p['renew_stopped_by'] === 'dealer' ? 'Dealer stopped renewal' : 'Won’t renew', 'grey');
     } else {
-        $meta = [str_replace('The broker moved', 'You moved', (string) $p['end_reason'])];
+        $meta = [str_replace(['The broker moved', 'The broker’s desk'], ['You moved', 'Your desk'], (string) $p['end_reason'])];
         $pill = sdUiPill((string) $p['status'], ['declined' => 'Declined', 'lapsed' => 'Lapsed', 'ended' => 'Ended'][$p['status']] ?? 'Ended', 'grey');
     } ?>
   <?= sdUiRow(['icon' => 'fa-solid fa-car-side', 'title' => $p['car_title'], 'sub' => $p['company_name'], 'meta' => $meta, 'pill' => $pill]) ?>

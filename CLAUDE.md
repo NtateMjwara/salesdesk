@@ -156,14 +156,19 @@ c/                    legacy /c/ redirect shims only
 
 **Database**
 - New migration = `db/00NN_name.sql`, idempotent (safe to re-run). Register it in `SD_MIGRATIONS` in
-  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0080** (the new dealer
-  prices). The next new one is 0081.
+  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0081** (the broker
+  who brought the buyer). The next new one is 0082.
 - Never drop tables holding real data without Sfiso's say-so. The October 2026 lean-up removed features but kept their tables.
 - Never run anything against production. Use a local copy.
 
 ## Non-negotiable business rules
 
-- **Lead attribution:** the desk in the URL, or a valid `?ref=`, gets the lead, **unless the buyer is a broker's client**
+- **Lead attribution** (order: client lock, then the broker who brought them, then the page). **The first broker whose link or
+  desk brought the buyer to SalesDesk gets their enquiries** on any car and page (0081, `docs/decisions/broker-memory.md`,
+  `includes/broker_memory.php`): 30 days against another broker, 90 days against SalesDesk, on unless the buyer switches it
+  off. An IP address never decides, it only prompts "Did {desk} send you here?". Moving around SalesDesk is never an arrival; a
+  car link in an email to buyers needs `?via=salesdesk`. Proof per lead: Admin → Lead credit. Nobody known: the desk in the URL,
+  or a valid `?ref=`, gets the lead, **unless the buyer is a broker's client**
   (0067, Sfiso 13 Dec 2026, `docs/decisions/client-locks.md`): a buyer who confirmed an enquiry through a broker is that
   broker's client for 6 months from their latest enquiry, and their commission enquiries through any other desk or
   straight on SalesDesk go to that broker (not paid listings; SalesDesk never locks a client). Recognised by phone or
@@ -286,7 +291,7 @@ Client locks (superadmins only) finds a buyer's lock by phone or email and ends 
 **Privacy policy and terms** (13 Dec 2026, `docs/decisions/legal-pages.md`): `/privacy` (POPIA section at `#popia`; `/popia`
 redirects) and `/terms`. Business details and "Last updated" in `includes/legal.php` (`SD_LEGAL`, `SD_LEGAL_UPDATED`);
 retention periods read live through `sdLegalFacts()`. When behaviour the policy describes changes, change the page too.
-Cookie choices are Strictly necessary and Functional only (no analytics or advertising trackers).
+Cookie choices are Strictly necessary and Functional (the broker who brought them, on unless switched off) only (no analytics or advertising trackers).
 **Contact page** (0068, 18 Dec 2026, `docs/decisions/contact-page.md`, `includes/contact.php`): `/contact` with WhatsApp,
 email and the Midrand office (by appointment only; also the registered address in `SD_LEGAL`), hours with a live
 open/closed line (SA public holidays worked out in code), and a message form saved in Admin → Communications → Contact

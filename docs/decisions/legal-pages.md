@@ -9,7 +9,7 @@ terms page; drop the unused cookie choices.
 - **Information Officer:** Sifiso Mtshwaga, sfisom@salesdesk.co.za (registered with the Information Regulator).
 - **One privacy page with a POPIA section** (`/privacy#popia`); `/popia` redirects there. **Terms** are a separate page.
 - **Cookie choices:** Analytics and Marketing removed. Nothing used them: SalesDesk runs no analytics or advertising
-  trackers. The banner now offers Strictly necessary (always on) and Functional (the 90-day broker link). The notice
+  trackers. The banner now offers Strictly necessary (always on) and Functional (the 90-day broker link; since 0081, 28 Dec 2026, on unless switched off, `broker-memory.md`). The notice
   version is `2026-12-13.1`, so every visitor is asked once more.
 
 ## Refunds and cancelling (Sfiso, 14 Dec 2026; terms §9, `/terms#refunds`)

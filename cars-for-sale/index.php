@@ -124,7 +124,10 @@ $pdo     = Database::getInstance();
 $visitor = sdVisitorPeek();   // read only: no row or cookie for a first visit (Dec 2026 audit)
 
 // ── Tracking code — carried forward from an external share link ──
-$ref = trim($_GET['ref'] ?? $visitor['last_tracking_code'] ?? '');
+require_once __DIR__ . '/../includes/schema.php';
+// 0081: once the broker memory is on, only a code in this address: who brought the buyer is kept apart from the links.
+$ref = trim((string) (sdSchemaHasTables('visitor_brokers', 'broker_arrivals', 'lead_credits')
+    ? ($_GET['ref'] ?? '') : ($_GET['ref'] ?? $visitor['last_tracking_code'] ?? '')));
 if ($ref && !preg_match('/^[a-f0-9]{32}$/i', $ref)) $ref = '';
 
 // ── Buyer search (phase 2): words the parser understands become filters in the address ──

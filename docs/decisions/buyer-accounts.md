@@ -9,6 +9,8 @@
 - **Lock at sign-up** (Sfiso: "Yes, lock at sign-up"). A buyer who signs up on a broker's desk, or through a
   broker's link, becomes that broker's client for 6 months, as if they had confirmed an enquiry there
   (`docs/decisions/client-locks.md`). The first broker keeps them. Signing up straight on SalesDesk locks nobody.
+- Since 0081 (`broker-memory.md`) the broker who brought the buyer to SalesDesk comes first, on any page, the Sign in page
+  included; "straight on SalesDesk" means nobody brought them.
 - **The buyer is told at sign-up**, in the small print under the form: "You found this car through {desk}, so they
   become your broker: for 6 months, enquiries you make on SalesDesk go to them." ("You found us through {desk}" when
   they didn't start from a car.)

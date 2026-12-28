@@ -18,12 +18,12 @@
   var lastFocused = null;
 
   // ── Cookie helpers ─────────────────────────────────────────
-  function readConsentCookie() {
+  function readConsentCookie(anyVersion) {
     var match = document.cookie.match(new RegExp('(?:^|; )' + COOKIE_NAME + '=([^;]*)'));
     if (!match) return null;
     try {
       var parsed = JSON.parse(decodeURIComponent(match[1]));
-      if (parsed.v !== POLICY_VERSION) return null;
+      if (parsed.v !== POLICY_VERSION && !anyVersion) return null;
       return parsed;
     } catch (e) {
       return null;
@@ -113,7 +113,9 @@
       modal.querySelectorAll('input[data-category]').forEach(function (input) {
         if (input.disabled) return; // locked/necessary
         var cat = input.dataset.category;
-        input.checked = existing ? !!existing[cat] : false;
+        // No choice under this notice yet: an earlier "no" still counts, otherwise what's on by default is on.
+        var before = existing || readConsentCookie(true);
+        input.checked = before && cat in before ? !!before[cat] : input.hasAttribute('data-default-on');
       });
     }
     lastFocused = document.activeElement;

@@ -102,7 +102,13 @@ consent and works only on one browser.)
   - Their existing leads stay theirs. The buyer's next enquiries follow the desk or link they use, and a later
     confirmed enquiry can lock them again.
 
+## Before the first enquiry (0081, 28 Dec 2026)
+A buyer who has only arrived through a broker's link or desk isn't a client yet, but is remembered as theirs
+(`broker-memory.md`): 30 days against other brokers, 90 days against SalesDesk. A client lock always comes first.
+
 ## Lock at sign-up (0070, 23 Dec 2026)
+Since 0081 the broker who brought the buyer comes before the desk they sign up on.
+
 A buyer who opens a SalesDesk account on a broker's desk, or through a broker's link, becomes that broker's client for
 6 months too (`docs/decisions/buyer-accounts.md`): `client_locks.started_via = 'signup'`, `buyer_account_id` set,
 `started_lead_id` empty, email hash only. The same rules hold: the first broker keeps the buyer, signing up straight on

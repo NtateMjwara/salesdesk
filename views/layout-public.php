@@ -134,7 +134,9 @@ require_once __DIR__ . '/../includes/schema.php';
 if (sdSchemaHasTables('analytics_daily', 'analytics_visits', 'analytics_seen')) {
     $extraJs = array_merge((array) $extraJs, ['/assets/js/car-activity.js']);
 }
-if ($deskVisitId > 0) {
+// 0081: also on any page opened with a broker's ?ref=, so the broker who brought the buyer is remembered.
+if ($deskVisitId > 0 || (is_string($_GET['ref'] ?? null) && preg_match('/^[a-f0-9]{32}$/i', $_GET['ref'])
+        && sdSchemaHasTables('visitor_brokers', 'broker_arrivals', 'lead_credits'))) {
     $extraJs = array_merge((array) $extraJs, ['/assets/js/desk-visit.js']);
 }
 

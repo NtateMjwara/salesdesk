@@ -59,7 +59,8 @@ function sdLegalFacts(): array
         'visitor_days'     => 90,    // the visitor cookie, visitor records and car views
         'desk_visit_days'  => 180,   // unique desk visitor counts (0053)
         'recent_days'      => 30,    // "Recently viewed"
-        'ref_days'         => 90,    // the broker link (functional cookie)
+        'ref_days'         => 90,    // the broker who brought a buyer: how long it's remembered (0081)
+        'ref_hold_days'    => 30,    // ... and how long another broker can't take them
         'audit_ip_months'  => 12,    // IP address and browser on the audit log
         'login_days'       => 30,    // failed sign-in attempts
         'buyer_months'     => 24,    // a buyer account nobody signed in to for this long is deleted (0070)
@@ -94,6 +95,8 @@ function sdLegalFacts(): array
         'request_days'    => [$inc . '/car_requests.php', 'SD_REQ_TTL_DAYS'],
         'request_pending' => [$inc . '/car_requests.php', 'SD_REQ_PENDING_DAYS'],
         'desk_visit_days' => [$inc . '/desk_visits.php', 'SD_DESK_VISIT_KEEP_DAYS'],
+        'ref_days'          => [$inc . '/broker_memory.php', 'SD_MEM_KEEP_DAYS'],
+        'ref_hold_days'     => [$inc . '/broker_memory.php', 'SD_MEM_HOLD_DAYS'],
         'buyer_months'      => [$inc . '/buyer_accounts.php', 'SD_BUYER_UNUSED_MONTHS'],
         'buyer_device_days' => [$inc . '/buyer_accounts.php', 'SD_BUYER_SESSION_DAYS'],
         'buyer_code_mins'   => [$inc . '/buyer_accounts.php', 'SD_BUYER_CODE_MINUTES'],
@@ -113,7 +116,6 @@ function sdLegalFacts(): array
         require_once $inc . '/visitor.php';
         if (defined('VISITOR_COOKIE_DAYS')) {
             $f['visitor_days'] = (int) VISITOR_COOKIE_DAYS;
-            $f['ref_days']     = (int) VISITOR_COOKIE_DAYS;
         }
         if (defined('RECENTLY_VIEWED_DAYS')) {
             $f['recent_days'] = (int) RECENTLY_VIEWED_DAYS;

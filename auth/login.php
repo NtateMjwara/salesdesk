@@ -122,12 +122,21 @@ ob_start();
     <?php endif; ?>
     <label class="pub-form-label" for="bxEmail">Email address</label>
     <input class="pub-form-input bx-input" type="email" id="bxEmail" name="email" autocomplete="email" inputmode="email" required autofocus>
+    <?php
+    // 0081: the broker who brought this buyer becomes theirs at sign-up, here too; with nobody known, maybe a desk to ask about.
+    $loginDesk = $loginGuess = null;
+    if (!$asPro && $sellRole !== 'private') {
+        require_once __DIR__ . '/../includes/broker_memory.php';
+        $loginDesk  = sdMemDeskForPage(null);
+        $loginGuess = $loginDesk ? null : sdMemGuess(sdVisitorPeek());
+    }
+    if ($loginGuess): $sentByDesk = $loginGuess; $sentById = 'lgSentBy'; $sentByWhat = 'signup'; include __DIR__ . '/../views/partials/sent-by.php'; endif; ?>
     <p class="bx-error" data-bx-error role="alert" hidden></p>
     <button class="pub-btn pub-btn-accent pub-btn-lg pub-btn-full bx-submit" type="submit">Email me a code</button>
     <?php if ($sellRole === 'private'): ?>
     <p class="bx-small">Your car is checked by SalesDesk before it shows. Your email and mobile number are never on your car’s page. See our <a href="/privacy">Privacy Policy</a>.</p>
     <?php elseif (!$asPro): ?>
-    <p class="bx-small">Signing up here, straight on SalesDesk, doesn’t tie you to any broker. See our <a href="/privacy">Privacy Policy</a>.</p>
+    <p class="bx-small"><?php if ($loginDesk): ?>New here? You came to SalesDesk through <?= htmlspecialchars($loginDesk['name']) ?>, so they become your broker: for 6 months, enquiries you make on SalesDesk go to them.<?php elseif (!$loginGuess): ?>Signing up here, straight on SalesDesk, doesn’t tie you to any broker.<?php endif; ?> See our <a href="/privacy">Privacy Policy</a>.</p>
     <?php endif; ?>
   </form>
   <form class="bx-step" data-bx-step="code" novalidate hidden>

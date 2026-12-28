@@ -197,7 +197,7 @@ function sdCompareEmail(array $items, string $to, string $fromName): array
         ]);
         $good  = $c['price_ctx'] && $c['price_ctx']['good'] ? ' <span style="font-size:12px;font-weight:700;color:#0b6b3a;">Good price</span>' : '';
         $rows .= '<tr><td style="padding:12px 0;border-bottom:1px solid #e2e8f0;">'
-               . '<a href="' . $e(sdSiteUrl($c['url'])) . '" style="font-size:15px;font-weight:700;color:#0f172a;text-decoration:none;">' . $e($title) . '</a>'
+               . '<a href="' . $e(sdSiteUrl($c['url'] . '?via=salesdesk')) . '" style="font-size:15px;font-weight:700;color:#0f172a;text-decoration:none;">' . $e($title) . '</a>'
                . ($c['variant'] ? '<div style="font-size:13px;color:#64748b;">' . $e($c['variant']) . '</div>' : '')
                . '<div style="font-size:13px;color:#64748b;">' . $e(implode(' · ', $bits)) . '</div></td>'
                . '<td style="padding:12px 0;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap;font-size:15px;font-weight:700;color:#0f172a;">'

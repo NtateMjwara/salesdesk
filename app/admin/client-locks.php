@@ -146,7 +146,7 @@ ob_start();
           <h2 class="lead-detail__name"><?= $e($buyer) ?> <span class="cl-detail__to">is <?= $state === 'active' ? '' : 'no longer ' ?><?= $e($broker) ?>’s client</span></h2>
           <a class="ui-iconbtn lead-detail__close" href="<?= $e($url(['id' => null])) ?>" aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></a>
         </div>
-        <p class="lead-detail__car"><?= ($open['started_via'] ?? 'lead') === 'signup' ? 'Started when they signed up for a SalesDesk account on the broker’s desk.'
+        <p class="lead-detail__car"><?= ($open['started_via'] ?? 'lead') === 'signup' ? 'Started when they signed up for a SalesDesk account, after this broker’s link or desk brought them, or on the desk itself.'
             : ($carOf($open) !== '' ? $e('First enquiry: ' . $carOf($open) . ' · ' . ($open['dealer_name'] ?? '')) : 'The first lead was removed.') ?></p>
         <div class="lead-detail__pills"><?= $statePill($open) ?></div>
       </header>

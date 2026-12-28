@@ -20,7 +20,7 @@ Route shapes:
 ```
 /cars-for-sale/                         browse
 /cars-for-sale/car/{car-slug}/          platform-attributed car detail
-/cars-for-sale/{desk-slug}/{car-slug}/  desk-attributed car detail (?ref= kept)
+/cars-for-sale/{desk-slug}/{car-slug}/  desk-attributed car detail (?ref= kept; who brought the buyer: decisions/broker-memory.md)
 /desks/  /desks/{org-slug}/  /desks/independent/   directory + business hubs
 /{desk-slug}/                           broker storefront (catch-all, last)
 /pricing                                retired 9 Dec 2026: redirects to /how-it-works/brokers or /dealers

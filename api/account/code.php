@@ -60,6 +60,10 @@ try {
             }
             $ctx = ['account_id' => (int) $me['id']];
         } else {
+            require_once '../../includes/broker_memory.php';
+            if (sdMemReady() && !empty($_POST['sent_by'])) {
+                sdMemAnswer(initVisitorSession(), $_POST['sent_by']);   // 0081: "Did … send you here?"
+            }
             $desk = sdBuyerSignupDesk((string) ($_POST['desk'] ?? ''), (string) ($_POST['ref'] ?? ''));
             $ctx['desk_id'] = $desk ? (int) $desk['id'] : null;
             $car = (string) ($_POST['save_car'] ?? '');

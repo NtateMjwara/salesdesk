@@ -35,6 +35,8 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
       Admin → Payments → Banking details.
 - [ ] **Payments by EFT go-live (0079, 0080):** upload the files including the server-only `includes/bank.config.php`, run 0079
       then 0080, check the account under Banking details, and try a real Capitec CSV (`docs/decisions/manual-payments.md`, Open).
+- [ ] **Broker memory (0081):** ask an attorney to confirm that remembering the broker without asking first (on unless
+      switched off) is fine under POPIA (`docs/decisions/broker-memory.md`).
 - [ ] Check no live desk already uses a newly reserved slug (`pricing`, `plans`, `billing`, `salesdesk`, …):
       `SELECT slug FROM salesdesks WHERE slug IN (…)`.
 - [ ] Plan taglines are free text. After changing a limit in Admin → Plans, update any tagline that quotes a number.

@@ -11,6 +11,10 @@
  * profiling. No consent banner is required under POPIA for this use.
  * The privacy policy must mention this cookie.
  *
+ * SINCE 0081 the broker who brought a visitor is remembered in includes/broker_memory.php instead (for any car and any
+ * page, and the first broker keeps them); last_tracking_code is no longer written or read. What follows applies only
+ * until that update has run.
+ *
  * CONSENT GATE (this pass): getActiveTrackingCode() persists the
  * broker attribution code into visitor_sessions.last_tracking_code so
  * it survives across the visitor's next 90 days of visits. That
@@ -116,6 +120,7 @@ function initVisitorSession(): array
 
     $newId = (int) $pdo->lastInsertId();
     _setVisitorCookie($token);
+    $_COOKIE[VISITOR_COOKIE_NAME] = $token;   // sdVisitorPeek() later in this request finds it too
 
     return [
         'id'                 => $newId,
@@ -211,6 +216,11 @@ function _visitorLookup(string $token): ?array
 function getActiveTrackingCode(array $visitor): ?string
 {
     $ref = trim($_GET['ref'] ?? '');
+
+    require_once __DIR__ . '/schema.php';
+    if (sdSchemaHasTables('visitor_brokers', 'broker_arrivals', 'lead_credits')) {   // 0081: only this page's own link counts here
+        return preg_match('/^[a-f0-9]{32}$/i', $ref) ? $ref : null;
+    }
 
     if ($ref && preg_match('/^[a-f0-9]{32}$/i', $ref)) {
         // Persist new tracking code to session — but only once the
@@ -446,6 +456,9 @@ function estimateMonthlyPayment(float $price): float
  */
 function _setVisitorCookie(string $token): void
 {
+    if (headers_sent()) {
+        return;   // a partial asked for the visitor after the page started: the cookie is refreshed on the next page
+    }
     $secure   = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
                 || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
     $maxAge   = VISITOR_COOKIE_DAYS * 86400;

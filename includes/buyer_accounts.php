@@ -173,13 +173,18 @@ function sdBuyerSignOut(bool $everywhere = false): void
 // ── Codes ────────────────────────────────────────────────────
 
 /**
- * The broker's desk a sign-up would come through: the desk page being shown ($deskSlug), else the broker link this
- * visitor arrived with (?ref= or the remembered one). ['id','name','slug','broker_id'] or null.
+ * The broker's desk a sign-up would come through: the broker who brought this visitor to SalesDesk (0081,
+ * includes/broker_memory.php), else the desk page being shown ($deskSlug), else the broker link in the address. ['id','name','slug','broker_id'] or null.
  */
 function sdBuyerSignupDesk(?string $deskSlug = null, ?string $ref = null): ?array
 {
     try {
         $pdo = Database::getInstance();
+        require_once __DIR__ . '/broker_memory.php';
+        $brought = sdMemClaim(sdVisitorPeek());
+        if ($brought && $brought['live']) {
+            return ['id' => (int) $brought['id'], 'name' => $brought['name'], 'slug' => $brought['slug'], 'broker_id' => (int) $brought['broker_id']];
+        }
         $deskSlug = trim((string) $deskSlug);
         if ($deskSlug !== '') {
             $st = $pdo->prepare("SELECT sd.id, sd.display_name AS name, sd.slug, sd.user_id AS broker_id

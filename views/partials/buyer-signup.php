@@ -17,7 +17,10 @@ require_once __DIR__ . '/../../includes/csrf.php';
 if (!sdBuyerAccountsReady()) {
     return;
 }
-$bsDesk = $buyerSignupDesk ?? sdBuyerSignupDesk();
+require_once __DIR__ . '/../../includes/broker_memory.php';
+// 0081: the broker who brought this buyer comes before the desk on the page; with neither, maybe a desk to ask about.
+$bsDesk  = sdMemDeskForPage($buyerSignupDesk ?? sdBuyerSignupDesk());
+$bsGuess = $bsDesk ? null : sdMemGuess(sdVisitorPeek());
 $bsE    = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 ?>
 <div class="bx-overlay" id="buyerSignup" role="dialog" aria-modal="true" aria-labelledby="bxTitle" hidden
@@ -34,13 +37,18 @@ $bsE    = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UT
       <input class="pub-form-input bx-input" type="text" id="bxName" name="first_name" autocomplete="given-name" maxlength="<?= SD_BUYER_NAME_MAX ?>">
       <label class="pub-form-label" for="bxEmail">Email address</label>
       <input class="pub-form-input bx-input" type="email" id="bxEmail" name="email" autocomplete="email" inputmode="email" required>
+      <?php if ($bsGuess): $sentByDesk = $bsGuess; $sentById = 'bxSentBy'; $sentByWhat = 'signup'; include __DIR__ . '/sent-by.php'; endif; ?>
       <p class="bx-error" data-bx-error role="alert" hidden></p>
       <button class="pub-btn pub-btn-accent pub-btn-lg pub-btn-full bx-submit" type="submit">Email me a code</button>
       <p class="bx-small">
         <?php if ($bsDesk): ?>
+        <?php if (isset($buyerSignupDesk) && (int) ($buyerSignupDesk['id'] ?? 0) === (int) $bsDesk['id']): ?>
         You found <span data-bx-found="car" hidden>this car</span><span data-bx-found="desk">us</span> through <?= $bsE($bsDesk['name']) ?>,
-        so they become your broker: for 6 months, enquiries you make on SalesDesk go to them.
         <?php else: ?>
+        You came to SalesDesk through <?= $bsE($bsDesk['name']) ?>,
+        <?php endif; ?>
+        so they become your broker: for 6 months, enquiries you make on SalesDesk go to them.
+        <?php elseif (!$bsGuess): ?>
         Signing up straight on SalesDesk ties you to no broker.
         <?php endif; ?>
         See our <a href="/privacy">Privacy Policy</a> and <a href="/terms">Terms</a>.

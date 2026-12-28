@@ -4,7 +4,7 @@
  *   - cars that were really on screen (half the card, for a second) in any list of cards (.vc[data-car-id]);
  *   - a car page opened: <body data-car-view="{car id}" data-car-desk="{desk id or 0}">;
  *   - taps on WhatsApp, Enquire, Share, Save and the photos;
- *   - which outside site the visitor arrived from (only its name, never the address of the page).
+ *   - an arrival on any page, and which outside site it came from (only its name, never the address of the page).
  * Nothing is stored in the browser and the answer is never used.
  */
 (function () {
@@ -38,7 +38,7 @@
   /* ── The page itself: a car opened, or an arrival from another site ── */
   function opened() {
     if (carId) send({ view: carId, desk: deskId, from: from });
-    else if (from && from !== 'internal' && !body.hasAttribute('data-desk-visit')) send({ from: from });
+    else if (from !== 'internal' && !body.hasAttribute('data-desk-visit')) send({ from: from });   // 0078: '' too, a visit to SalesDesk
   }
   if (document.readyState === 'complete') opened();
   else window.addEventListener('load', opened, { once: true });

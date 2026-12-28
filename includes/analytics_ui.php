@@ -101,7 +101,7 @@ function sdAnChart(array $series, string $measure, string $unit): string
     }
     $top   = sdAnScaleTop((float) max($vals));
     $n     = count($series);
-    $every = max(1, (int) ceil($n / 6));   // at most 6 or so labels along the bottom
+    $every = max(1, (int) ceil($n / ($n > 20 ? 5 : 6)));   // 5 or 6 labels along the bottom: more run into each other on a phone
     $cols  = $rows = '';
     foreach ($series as $i => $s) {
         $v    = (int) $s[$measure];
@@ -218,7 +218,8 @@ function sdAnCarsTable(array $cars): string
  * The report, from the period buttons down.
  *
  * $o: path, params (query kept in every link), measure (chart), whose ('desk' | 'dealer' | 'exec'), interest (from
- *     sdAnInterest()), value (bool: show what the sold cars were worth), after (trusted HTML before the cars).
+ *     sdAnInterest()), value (bool: show what the sold cars were worth), after (trusted HTML before the cars),
+ *     visits (what "Visits" means here, when it isn't one person once a day).
  */
 function sdAnReportHtml(array $r, array $o): string
 {
@@ -238,9 +239,12 @@ function sdAnReportHtml(array $r, array $o): string
     } elseif ($r['since'] > $p['from']) {
         $html .= '<p class="an-note">Traffic is counted from ' . date('j F Y', strtotime($r['since'])) . '. Enquiries and sales go back to the start.</p>';
     }
+    if ($r['visits'] && ($r['visits_since'] ?? null) !== null && $r['visits_since'] > max($p['from'], (string) $r['since'])) {
+        $html .= '<p class="an-note">Visits to SalesDesk are counted from ' . date('j F Y', strtotime($r['visits_since'])) . '.</p>';   // 0078
+    }
 
     $html .= '<div class="ui-stats">'
-        . ($r['visits'] ? sdUiStat(sdAnNum($n['visits']), 'Visits', $chg('visits') ?: 'Each person counts once a day', null, 'blue')
+        . ($r['visits'] ? sdUiStat(sdAnNum($n['visits']), 'Visits', $chg('visits') ?: ($o['visits'] ?? 'Each person counts once a day'), null, 'blue')
                         : sdUiStat(sdAnNum($n['shown']), 'Shown in lists', $chg('shown') ?: 'Each person counts once a day', null, 'blue'))
         . sdUiStat(sdAnNum($n['views']), 'Car views', $chg('views'), null, 'blue')
         . sdUiStat(sdAnNum($n['leads']), 'Enquiries', $chg('leads'), null, 'amber')
@@ -303,4 +307,63 @@ function sdAnPipelineHtml(array $scope, array $period, string $sub = ''): string
     }
     return $rows ? '<section class="ui-card an-card"><h2 class="an-card__title">Where this period’s enquiries are now</h2>'
         . ($sub !== '' ? '<p class="ui-card__sub">' . sdUiE($sub) . '</p>' : '') . sdAnBars($rows) . '</section>' : '';
+}
+
+/** Brokers' desks on these cars, "straight on SalesDesk" included. $broker: where a broker's own report is (?desk= is added). */
+function sdAnBrokersSection(array $scope, array $period, string $title, string $broker, string $foot = ''): string
+{
+    $rows = [];
+    foreach (sdAnBrokersOn($scope, $period, 10) as $id => $b) {
+        if ($id !== 0 && !isset($b['name'])) {
+            continue;
+        }
+        $rows[] = ['broker' => $id === 0
+            ? sdAnName('Straight on SalesDesk', 'No broker')
+            : sdAnName((string) $b['name'], (string) $b['broker'], $b['live'] ? $broker . '?' . http_build_query(['desk' => $id, 'range' => $period['key']]) : null)] + $b;
+    }
+    return '<section class="an-block"><h2 class="ui-section-title">' . sdUiE($title) . '</h2>'
+        . ($rows ? sdAnTable(['broker' => ['Broker', false]] + SD_AN_COLS, $rows) : '<p class="an-none">No broker activity on these cars in this period yet.</p>')
+        . ($foot !== '' ? '<p class="an-block__foot">' . $foot . '</p>' : '') . '</section>';
+}
+
+/**
+ * A dealership's sales execs: traffic on the cars they listed; the enquiries assigned to them and their time to first
+ * contact. $exec: where an exec's own report is (?id= is added), or null.
+ */
+function sdAnExecsSection(int $dealerId, array $scope, array $period, string $title, ?string $exec = null): string
+{
+    require_once __DIR__ . '/crm.php';
+    $end     = sdAnShift($period['to'], 1);
+    $crm     = sdCrmReady();
+    $traffic = sdAnTrafficBy($scope, $period, 'exec_id');
+    $leads   = [];
+    $who = $crm ? 'l.assigned_user_id' : '(SELECT se.user_id FROM cars c JOIN sales_executives se ON se.id = c.uploaded_by_exec_id WHERE c.id = l.car_id)';
+    foreach (sdAnRows("SELECT {$who} AS uid, COUNT(*) AS leads, " . ($crm ? 'AVG(TIMESTAMPDIFF(MINUTE, l.created_at, l.first_contact_at))' : 'NULL') . " AS mins
+                       FROM leads l WHERE l.dealer_id = ? AND l.created_at >= ? AND l.created_at < ? GROUP BY uid", [$dealerId, $period['from'], $end]) as $x) {
+        $leads[(int) $x['uid']] = $x;
+    }
+    $sold = array_column(sdAnRows("SELECT {$who} AS uid, COUNT(*) AS n FROM leads l WHERE l.dealer_id = ? AND l.status = 'closed'
+                                   AND l.status_updated_at >= ? AND l.status_updated_at < ? GROUP BY uid", [$dealerId, $period['from'], $end]), 'n', 'uid');
+    $execs = [];
+    foreach (sdAnRows("SELECT se.id, se.user_id, se.job_title, se.verification_status, TRIM(CONCAT(COALESCE(p.first_name, ''), ' ', COALESCE(p.last_name, ''))) AS name,
+                              (SELECT COUNT(*) FROM cars c WHERE c.uploaded_by_exec_id = se.id AND c.dealer_id = se.dealer_id AND c.status = 'active') AS cars
+                       FROM sales_executives se LEFT JOIN profiles p ON p.user_id = se.user_id
+                       WHERE se.dealer_id = ? AND se.verification_status IN ('verified', 'suspended')", [$dealerId]) as $x) {
+        $l       = $leads[(int) $x['user_id']] ?? ['leads' => 0, 'mins' => null];
+        $execs[] = ['exec' => sdAnName((string) $x['name'], (string) $x['job_title'], $exec ? $exec . '?' . http_build_query(['id' => (int) $x['id'], 'range' => $period['key']]) : null,
+                        $x['verification_status'] === 'verified' ? '' : sdUiPill('suspended')),
+                    'cars' => $x['cars'], 'views' => $traffic[(int) $x['id']]['views'] ?? 0, 'leads' => $l['leads'], 'sold' => $sold[(int) $x['user_id']] ?? 0,
+                    'time' => ['html' => sdUiE(sdAnFirstContact($l['mins']))]];
+    }
+    usort($execs, static fn(array $a, array $b): int => [$b['sold'], $b['leads'], $b['views']] <=> [$a['sold'], $a['leads'], $a['views']]);
+    return $execs ? '<section class="an-block"><h2 class="ui-section-title">' . sdUiE($title) . '</h2>'
+        . sdAnTable(['exec' => ['Sales exec', false], 'cars' => ['Live cars', true], 'views' => ['Car views', true], 'leads' => ['Enquiries', true], 'sold' => ['Sold', true], 'time' => ['First contact', true]], $execs) . '</section>' : '';
+}
+
+/** Average minutes to first contact on a scope's enquiries in the period, or null. */
+function sdAnFirstContactMins(array $scope, array $period): mixed
+{
+    require_once __DIR__ . '/crm.php';
+    return sdCrmReady() ? sdAnRows("SELECT AVG(TIMESTAMPDIFF(MINUTE, l.created_at, l.first_contact_at)) AS m FROM leads l WHERE {$scope['l'][0]} AND l.created_at >= ? AND l.created_at < ?",
+        [...$scope['l'][1], $period['from'], sdAnShift($period['to'], 1)])[0]['m'] : null;
 }

@@ -157,8 +157,20 @@ ob_start();
       require_once __DIR__ . '/../../includes/messages.php';
       $sdCanMsg = $user['status'] === 'active' && sdMsgReady() && sdMsgTeamCanSee($adminId, (int) $user['id']);
   } catch (Throwable) {}
-  if ($sdCanMsg): ?>
-  <span class="adm-detail-actions"><?= sdUiButton('Send a message', '/app/admin/comms-messages-new?to=' . (int) $user['id'], 'secondary', 'fa-solid fa-comments') ?></span>
+  // Their analytics: a broker's desk, or an exec's cars and enquiries (docs/decisions/analytics.md, "Admin").
+  $sdFigures = match ($user['role']) {
+      'broker'     => ['desk', 'SELECT id FROM salesdesks WHERE user_id = ? AND is_active = 1 LIMIT 1'],
+      'sales_exec' => ['id', "SELECT id FROM sales_executives WHERE user_id = ? AND dealer_id IS NOT NULL AND verification_status IN ('verified', 'suspended') LIMIT 1"],
+      default      => null,
+  };
+  if ($sdFigures) {
+      $st = Database::getInstance()->prepare($sdFigures[1]);
+      $st->execute([(int) $user['id']]);
+      $sdFigures = ($n = (int) $st->fetchColumn()) ? '/app/admin/analytics-' . ($user['role'] === 'broker' ? 'broker' : 'exec') . '?' . $sdFigures[0] . '=' . $n : null;
+  }
+  if ($sdCanMsg || $sdFigures): ?>
+  <span class="adm-detail-actions"><?= ($sdFigures ? sdUiButton('Analytics', $sdFigures, 'secondary', 'fa-solid fa-chart-column') . ' ' : '')
+      . ($sdCanMsg ? sdUiButton('Send a message', '/app/admin/comms-messages-new?to=' . (int) $user['id'], 'secondary', 'fa-solid fa-comments') : '') ?></span>
   <?php endif; ?>
 </div>
 

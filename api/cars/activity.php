@@ -45,6 +45,7 @@ try {
     if (sdAnCounts($visitor)) {
         $from = mb_substr($in('from'), 0, 120);
         sdAnArrived($visitor, $from);
+        sdAnSiteVisit($visitor, $from);   // 0078: once a day, whatever the page
 
         $shown = [];
         foreach (array_slice(explode(',', $in('shown')), 0, SD_AN_MAX_SHOWN) as $pair) {

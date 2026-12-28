@@ -156,8 +156,8 @@ c/                    legacy /c/ redirect shims only
 
 **Database**
 - New migration = `db/00NN_name.sql`, idempotent (safe to re-run). Register it in `SD_MIGRATIONS` in
-  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0077** (unused paid
-  listing days). The next new one is 0078.
+  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0078** (visits to
+  SalesDesk as a whole). The next new one is 0079.
 - Never drop tables holding real data without Sfiso's say-so. The October 2026 lean-up removed features but kept their tables.
 - Never run anything against production. Use a local copy.
 
@@ -332,6 +332,8 @@ for brokers, dealerships and execs over a week / month / 90 days / 6 months / ye
 buyers; free on every plan (Sfiso). Counting is our own (`car-activity.js` → `api/cars/activity.php`): each person once a day, totals only, no bots or
 signed-in staff, no private cars. A new public car card must keep `.vc[data-car-id]` with a `.vc__link`; a new share link to
 WhatsApp gets `via=whatsapp`. Time-period buttons come from `sdAnPeriodTabs()`.
+**Admins** (0078, 28 Dec 2026, `includes/analytics_admin.php`, `/app/admin/analytics`): superadmins see all of SalesDesk, with who
+joined, money and dealer groups; other admins only the dealerships they manage. A dealer group is `SD_DIR_GROUPS`.
 **Safety release** (0075–0077, 27 Dec 2026, `docs/decisions/superadmin.md`, "Suspensions"): `includes/session.php` checks the signed-in
 account on every request (suspended or changed role = signed out). A dealership going offline and coming back goes through
 `sdDealerCarsOff()` / `sdDealerCarsBack()` (`includes/dealer_offline.php`): never reactivate a dealership's paused cars any

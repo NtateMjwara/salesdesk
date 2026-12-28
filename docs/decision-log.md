@@ -163,6 +163,11 @@ decisions win. Undecided items are marked **(undecided)**: ask before building o
   by internet connection, only when it points to one broker and isn't shared by a crowd. A broker's own link always wins.
 - On unless the buyer switches it off. Details in `decisions/broker-memory.md`.
 
+## Paying brokers (28 Dec 2026)
+- Brokers' account numbers are encrypted (0083); superadmins see one in full only to pay it.
+- A broker is paid a commission only once the dealership has paid SalesDesk for it: already in the terms, now enforced.
+- Details in `decisions/broker-payouts.md`.
+
 ## Content admin
 - Whether content pages stay open to all admins: **(undecided)**. Most content features were removed in October,
   so this may be moot.

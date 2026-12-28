@@ -69,7 +69,7 @@ c/                    legacy /c/ redirect shims only
 - `applyCachePolicy('auth')` on authenticated pages.
 - Escape output with `htmlspecialchars()`.
 - Secrets come from server-only config (`includes/config.php` on the server, `includes/stitch.config.php`,
-  `includes/payfast.config.php`, `includes/bank.config.php`) or env vars
+  `includes/payfast.config.php`, `includes/bank.config.php`, `includes/bank-key.config.php`) or env vars
   (`BANK_ENCRYPTION_KEY`). Never commit real credentials.
 
 **Code style**
@@ -156,8 +156,8 @@ c/                    legacy /c/ redirect shims only
 
 **Database**
 - New migration = `db/00NN_name.sql`, idempotent (safe to re-run). Register it in `SD_MIGRATIONS` in
-  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0082** (buyers
-  matched to their broker by connection). The next new one is 0083.
+  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0083** (brokers'
+  bank account numbers encrypted). The next new one is 0084.
 - Never drop tables holding real data without Sfiso's say-so. The October 2026 lean-up removed features but kept their tables.
 - Never run anything against production. Use a local copy.
 
@@ -176,7 +176,8 @@ c/                    legacy /c/ redirect shims only
   email, hashes only. `leads.organization_id` is snapshotted at submission. Attribution is locked once set and shown as
   immutable.
 - **Four-eyes on money:** whoever closed a commission can't approve, schedule, process or pay it, superadmins included.
-- **Commission is always paid to the broker's own bank account.** The business network takes no cut.
+- **Commission is always paid to the broker's own bank account**, and only once the dealership has paid SalesDesk for it
+  (0083). The business network takes no cut.
 - **Commission is locked on the lead** (0032): the broker earns the commission showing when the buyer enquired. Close a
   lead with `sdLeadCommissionSql()` / `sdCommissionGross()` (`includes/car_listing.php`), never from the car directly.
 - **Importer refreshes never change a car's commission**, only its first import sets it.
@@ -348,6 +349,10 @@ only through `sdPaymentRecord()` / `sdAccountApply()`, never by marking an invoi
 Plan page and start when paid (`starts_on_payment`). **Pro R10 000 / 10 000 credits, Elite R20 000 / 20 000 credits.** Online
 payment is behind `sdOnlinePaymentsOn()` (off). Our bank account: `sdBankDetails()`, built in through the server-only
 `includes/bank.config.php` (**never commit it: the repo is public**), changed in Admin → Payments → Banking details.
+**Paying brokers** (0083, 28 Dec 2026, `docs/decisions/broker-payouts.md`, `includes/bank_accounts.php`): brokers' account numbers are
+encrypted; the key is in the server-only `includes/bank-key.config.php` (**never commit, print or `include` it**: opcache can serve a stale
+one). Turned on in Admin → Payouts (`sdPayoutsOffReason()`); a full number comes only from `sdBankNumber()`, for the Pay page.
+`bank_accounts.account_number` is masked: never write a full number to it, save through `sdBankAccountSave()`.
 **Safety release** (0075–0077, 27 Dec 2026, `docs/decisions/superadmin.md`, "Suspensions"): `includes/session.php` checks the signed-in
 account on every request (suspended or changed role = signed out). A dealership going offline and coming back goes through
 `sdDealerCarsOff()` / `sdDealerCarsBack()` (`includes/dealer_offline.php`): never reactivate a dealership's paused cars any

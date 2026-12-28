@@ -16,7 +16,7 @@
  *   require_once '../includes/csrf.php';       ← needs session started
  *   require_once '../includes/mailer.php';     ← only on pages that send email
  *   require_once '../includes/response.php';   ← redirect() / jsonResponse()
- *   require_once '../includes/encryption.php'; ← only on pages handling bank data
+ *   require_once '../includes/bank_accounts.php'; ← only on pages handling brokers' bank accounts
  *
  * Note: security.php itself requires config.php so that session.php
  * and all subsequent files can safely use defined constants.

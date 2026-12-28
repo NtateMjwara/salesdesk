@@ -159,7 +159,7 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
                 ['label' => 'Money', 'items' => [
                     ...($accounts ? [$badge($i('/app/admin/payments', 'Payments', 'fa-solid fa-file-invoice', false, ['/app/admin/payments-', '/app/admin/banking']), $linesNew)]
                                   : [$i('/app/admin/banking', 'Banking details', 'fa-solid fa-building-columns')]),
-                    $i('/app/admin/payouts', 'Payouts', 'fa-solid fa-money-bill-transfer', true),
+                    $i('/app/admin/payouts', 'Payouts', 'fa-solid fa-money-bill-transfer', true, ['/app/admin/payout-']),
                     $i('/app/admin/plans', 'Plans', 'fa-solid fa-gem'),
                     $i('/app/admin/credit', 'Listing credit', 'fa-solid fa-wallet'),
                     $i('/app/admin/stitch', 'Stitch', 'fa-solid fa-credit-card'),   // 0043: payments set-up and log

@@ -21,6 +21,7 @@ require_once '../../includes/ui.php';   // UX phase 3: shared components
 require_once '../../includes/entitlements.php';    // 0042: sdPushLaunched()
 require_once '../../includes/push_earnings.php';   // 0042: push fees and monthly payouts
 require_once '../../includes/account_payments.php';   // 0079: the broker's account number
+require_once '../../includes/bank_accounts.php';      // 0083: their bank account, encrypted
 
 applyCachePolicy('auth');
 requireLogin();
@@ -45,41 +46,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
 
     if ($action === 'save_bank_account') {
-        $holder  = trim($_POST['account_holder'] ?? '');
-        $bank    = trim($_POST['bank_name']      ?? '');
-        $accNum  = trim($_POST['account_number'] ?? '');
-        $branch  = trim($_POST['branch_code']    ?? '');
-        $accType = $_POST['account_type'] ?? 'cheque';
-
-        $bankErrors = [];
-        if (!$holder)                                      $bankErrors[] = 'Account holder name is required.';
-        if (!$bank)                                        $bankErrors[] = 'Bank name is required.';
-        if (!$accNum || !preg_match('/^\d{6,20}$/', preg_replace('/\s/', '', $accNum)))
-                                                           $bankErrors[] = 'Please enter a valid account number (digits only).';
-        if (!$branch || !preg_match('/^\d{5,6}$/', preg_replace('/\s/', '', $branch)))
-                                                           $bankErrors[] = 'Please enter a valid 5 or 6 digit branch code.';
-        if (!in_array($accType, ['cheque','savings','transmission']))
-                                                           $accType = 'cheque';
-
-        if (!$bankErrors) {
-            // Set existing accounts as non-primary.
-            $pdo->prepare("UPDATE bank_accounts SET is_primary=0 WHERE user_id=?")->execute([$userId]);
-            // Insert new.
-            $pdo->prepare("
-                INSERT INTO bank_accounts
-                    (user_id, account_holder, bank_name, account_number, branch_code, account_type, is_primary, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, 1, NOW())
-                ON DUPLICATE KEY UPDATE
-                    account_holder=VALUES(account_holder),
-                    bank_name=VALUES(bank_name),
-                    account_number=VALUES(account_number),
-                    branch_code=VALUES(branch_code),
-                    account_type=VALUES(account_type),
-                    is_primary=1
-            ")->execute([$userId, $holder, $bank, preg_replace('/\s/', '', $accNum), preg_replace('/\s/', '', $branch), $accType]);
-            $_SESSION['flash_ok'] = 'Bank account saved successfully.';
-            redirect('/app/broker/earnings');
+        [$ok, $msg] = sdBankAccountSave($userId, $_POST);   // 0083: checked and encrypted in includes/bank_accounts.php
+        if ($ok) {
+            $_SESSION['flash_ok'] = $msg;
+            redirect('/app/broker/earnings#bank');
         }
+        $bankErrors = [$msg];
     }
 }
 
@@ -163,14 +135,6 @@ if ($pushOn) {
     $payouts = array_slice($payouts, 0, 30);
 }
 
-// SA banks list.
-$saBanks = [
-    'ABSA', 'Capitec Bank', 'First National Bank (FNB)', 'Nedbank',
-    'Standard Bank', 'African Bank', 'Bidvest Bank', 'Discovery Bank',
-    'Grindrod Bank', 'Investec', 'Mercantile Bank', 'Old Mutual Finance',
-    'SA Home Loans', 'TymeBank', 'Ubank', 'Other',
-];
-
 // ── Render ────────────────────────────────────────────────────
 $pageTitle  = 'Earnings';
 $pageStyles = ['/assets/css/broker-earnings.css'];
@@ -213,7 +177,7 @@ ob_start();
   </div>
 </section>
 <p class="be-how">How it works: when a buyer you sent buys the car, the dealership closes the deal and your commission is created.
-  SalesDesk approves it, then pays it into your bank account. Amounts are after the SalesDesk fee.</p>
+  SalesDesk approves it, and pays it into your bank account once the dealership has paid. Amounts are after the SalesDesk fee.</p>
 
 <section class="be-section" aria-labelledby="beComm">
   <h2 class="ui-section-title" id="beComm">Commissions</h2>
@@ -352,7 +316,7 @@ ob_start();
         <?= sdUiField('Account holder', '<input class="ui-input" type="text" id="account_holder" name="account_holder" required maxlength="120" autocomplete="name" placeholder="Full legal name or company name" value="' . $e($val('account_holder')) . '">', 'account_holder') ?>
         <div class="ui-fields-2">
           <?php $bankOpts = '<option value="">Choose your bank</option>';
-          foreach ($saBanks as $b) { $bankOpts .= '<option value="' . $e($b) . '"' . ($val('bank_name') === $b ? ' selected' : '') . '>' . $e($b) . '</option>'; } ?>
+          foreach (SD_BROKER_BANKS as $b) { $bankOpts .= '<option value="' . $e($b) . '"' . ($val('bank_name') === $b ? ' selected' : '') . '>' . $e($b) . '</option>'; } ?>
           <?= sdUiField('Bank', '<select class="ui-input" id="bank_name" name="bank_name" required>' . $bankOpts . '</select>', 'bank_name') ?>
           <?php $typeOpts = '';
           foreach (['cheque' => 'Cheque', 'savings' => 'Savings', 'transmission' => 'Transmission'] as $v => $l) { $typeOpts .= '<option value="' . $v . '"' . (($val('account_type') ?: 'cheque') === $v ? ' selected' : '') . '>' . $l . '</option>'; } ?>
@@ -362,7 +326,7 @@ ob_start();
           <?= sdUiField('Account number', '<input class="ui-input" type="text" id="account_number" name="account_number" required maxlength="20" inputmode="numeric" autocomplete="off" placeholder="Digits only" value="' . $e($val('account_number')) . '">', 'account_number', $bankAccount ? 'Enter the full number again to change it.' : '') ?>
           <?= sdUiField('Branch code', '<input class="ui-input" type="text" id="branch_code" name="branch_code" required maxlength="6" inputmode="numeric" placeholder="e.g. 250655" value="' . $e($val('branch_code')) . '">', 'branch_code') ?>
         </div>
-        <p class="ui-field__help"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Used only to pay your commission<?= $pushOn ? ' and listing fees' : '' ?>. Never shared.</p>
+        <p class="ui-field__help"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Used only to pay your commission<?= $pushOn ? ' and listing fees' : '' ?>. <?= sdBankCryptState() === 'on' ? 'Your account number is stored encrypted. ' : '' ?>We email you whenever it changes.</p>
         <div class="ui-card__actions"><button class="ui-btn ui-btn--primary" type="submit"><i class="fa-solid fa-check" aria-hidden="true"></i><span>Save bank account</span></button></div>
       </form>
     </details>

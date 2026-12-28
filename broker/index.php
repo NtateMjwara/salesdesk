@@ -145,8 +145,8 @@ $deskStmt->execute([$slug]);
 $desk = $deskStmt->fetch();
 
 if (!$desk) {
-    http_response_code(404);
-    exit('This SalesDesk was not found or is no longer active.');
+    require __DIR__ . '/404.php';   // not found, or offline while its broker is suspended (0076)
+    exit;
 }
 
 $salesdeskId = (int) $desk['id'];

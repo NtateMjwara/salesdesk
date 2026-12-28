@@ -11,7 +11,8 @@
  *     no answer in SD_PUSH_ANSWER_DAYS → lapsed (released).
  *   - A car already on the desk (picked by the broker, or pushed) can't be pushed to it.
  *   - 30 days per period, renewed automatically from the same credit until the dealer/exec or the broker stops
- *     renewal, or the car stops being for sale. A placement is never cut short by the broker; no refunds.
+ *     renewal, or the car stops being for sale. A placement is never cut short by the broker; no refunds, except the
+ *     unused days when SalesDesk suspends the broker (0077, includes/push_credit_back.php).
  *   - A lead on a pushed placement earns that broker no commission (sdPushLockLead()).
  *   - Only after launch (sdPushLaunched()), only Business Pro / Enterprise (can_push).
  *
@@ -655,12 +656,18 @@ function sdPushPendingBlocker(array $p): ?string
 
 /**
  * Why a running listing won't renew at the end of its 30 days although renewal is on, or null:
+ *   - the desk is offline (its broker is suspended, 0076);
  *   - the broker's plan no longer takes paid listings (once live: moved down to Bronze);
  *   - once live, the broker moved below the tier it was placed under (Gold → Silver ends Gold listings);
  *   - the dealership's plan no longer includes paid listings (e.g. dropped to Free).
  */
 function sdPushRenewBlocker(array $p): ?string
 {
+    $on = Database::getInstance()->prepare('SELECT is_active FROM salesdesks WHERE id = ?');
+    $on->execute([(int) $p['salesdesk_id']]);
+    if (!(int) $on->fetchColumn()) {
+        return 'The broker’s desk is offline';
+    }
     $live  = sdPushTiersLive();
     $terms = sdPushBrokerTerms((int) $p['broker_user_id']);
     if ($terms === 0) {
@@ -817,6 +824,9 @@ function sdPushesRun(): array
         sdPushClose($p, 'lapsed', 'The broker didn’t answer within ' . SD_PUSH_ANSWER_DAYS . ' days');
         $n['lapsed']++;
     }
+    // 0077: listings still running on a suspended broker's desk end, with credit for the days not shown.
+    require_once __DIR__ . '/push_credit_back.php';
+    [$unusedN, $unusedCents] = sdPushCreditUnusedSweep();
     // 0055: once live, listings waiting for a broker who is no longer Gold (or from a dealership whose plan no longer
     // includes paid listings) are released straight away: credit back.
     if (sdPushTiersLive()) {
@@ -868,7 +878,8 @@ function sdPushesRun(): array
         $n['ended']++;
     }
     return ["Paid listings: {$n['renewed']} renewed, {$n['ended']} ended at the end of their 30 days, {$n['gone']} ended (car no longer for sale), {$n['lapsed']} lapsed (no answer)"
-        . ($n['released'] ? ", {$n['released']} released (the broker moved down or the dealership's plan changed)" : '') . '.'];
+        . ($n['released'] ? ", {$n['released']} released (the broker moved down or the dealership's plan changed)" : '')
+        . ($unusedN ? ", {$unusedN} ended on suspended brokers' desks (" . sdCreditMoney($unusedCents) . ' credited back for unused days)' : '') . '.'];
 }
 
 // ── The Push cars page (dealer and exec) ─────────────────────

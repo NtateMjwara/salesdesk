@@ -185,7 +185,8 @@ ob_start();
             <?= $e($f['lock_months']) ?> months from their latest enquiry, as described in section 4.</li>
           <li><strong>Paid listings.</strong> Dealerships may pay to place cars on your desk, if your tier allows it.
             You earn the listing fee your portal shows, paid once your earnings reach the minimum payout. You don’t
-            earn commission when a paid listing sells through your desk. If you promote a paid listing on social
+            earn commission when a paid listing sells through your desk. If we suspend your account, paid listings on
+            your desk end and you keep the fee for the days they were shown. If you promote a paid listing on social
             media, you must say that it is paid promotion.</li>
           <li><strong>Tiers.</strong> Your tier follows your desk’s real visitors and confirmed enquiries. If numbers are inflated
             (see section 3), we may move you to the tier your real numbers support and hold back earnings that came
@@ -242,7 +243,8 @@ ob_start();
             refundable. Credit SalesDesk gave you for free is never refundable.</li>
           <li><strong>Paid listings</strong> run for their full 30 days once they start and aren’t refunded. You can stop
             one renewing at any time. If a paid listing doesn’t start, for example because the car sold or the broker
-            declined it, the credit goes back to your balance.</li>
+            declined it, the credit goes back to your balance. If we suspend the broker while your listing is running, it
+            ends and the credit for the days it wasn’t shown goes back to your balance.</li>
           <li><strong>Commission</strong> is invoiced only for a sale you’ve recorded as complete, so record a sale only
             once it is. Commission you’ve paid isn’t refunded, including when a sale was recorded or paid for before it
             was complete.</li>

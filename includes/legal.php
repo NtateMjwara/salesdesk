@@ -27,7 +27,7 @@ const SD_LEGAL = [
 ];
 
 /** "Last updated" on /privacy and /terms. */
-const SD_LEGAL_UPDATED = '2026-12-27';
+const SD_LEGAL_UPDATED = '2026-12-28';
 
 /** "12 months", "2 years", "90 days": a number of days in words. */
 function sdLegalDuration(int $days): string

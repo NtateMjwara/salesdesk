@@ -34,6 +34,8 @@ require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/functions.php';
 require_once __DIR__ . '/mailer.php';
 require_once __DIR__ . '/admin_scope.php';   // also loads superadmin.php
+require_once __DIR__ . '/dealer_offline.php';
+require_once __DIR__ . '/desk_offline.php';
 
 const UA_ROLES      = ['broker', 'dealer', 'sales_exec'];
 const UA_STATUSES   = ['pending', 'active', 'suspended'];
@@ -488,11 +490,11 @@ function uaSetStatus(int $userId, string $status, int $actorId): array
         }
         if ($u['role'] === 'dealer' && $u['dealer_id']) {
             $r = suspendDealer((int) $u['dealer_id'], $actorId);
-            return [true, "Dealer suspended. {$r['cars_paused']} listing(s) paused, {$r['commissions_frozen']} commission(s) frozen."];
+            return [true, "Dealer suspended and signed out. {$r['cars_paused']} listing(s) paused, {$r['commissions_frozen']} commission(s) frozen."];
         }
         Database::getInstance()->prepare("UPDATE users SET status = 'suspended', updated_at = NOW() WHERE id = ?")->execute([$userId]);
         writeAuditLog('user.suspended', 'user', $userId, ['status' => $u['status']], ['status' => 'suspended'], $actorId);
-        return [true, $u['email'] . ' is suspended. They’re signed out when their current session ends.'];
+        return [true, $u['email'] . ' is suspended. They’ve been signed out.' . ($u['role'] === 'broker' ? sdDeskOff($userId, $actorId) : '')];
     }
 
     if ($u['status'] !== 'suspended') {
@@ -500,11 +502,11 @@ function uaSetStatus(int $userId, string $status, int $actorId): array
     }
     if ($u['role'] === 'dealer' && $u['dealer_id']) {
         $r = reinstateDealer((int) $u['dealer_id'], $actorId);
-        return [true, "Dealer reinstated. {$r['cars_reinstated']} listing(s) restored, {$r['commissions_unfrozen']} commission(s) unfrozen."];
+        return [true, "Dealer reinstated. {$r['cars_reinstated']} listing(s) restored, {$r['commissions_unfrozen']} commission(s) unfrozen." . sdDealerStillPausedText((int) $r['cars_still_paused'])];
     }
     Database::getInstance()->prepare("UPDATE users SET status = 'active', updated_at = NOW() WHERE id = ?")->execute([$userId]);
     writeAuditLog('user.reactivated', 'user', $userId, ['status' => 'suspended'], ['status' => 'active'], $actorId);
-    return [true, $u['email'] . ' is reactivated.'];
+    return [true, $u['email'] . ' is reactivated.' . ($u['role'] === 'broker' ? sdDeskBack($userId) : '')];
 }
 
 /**
@@ -695,6 +697,9 @@ function uaCompleteOnboarding(int $userId, int $actorId): array
     $u = uaGetUser($userId);
     if (!$u) {
         return [false, 'User not found.'];
+    }
+    if ($u['status'] === 'suspended') {   // 0075: finishing puts the dealership or desk online
+        return [false, $u['email'] . ' is suspended — reactivate them first.'];
     }
     if ((int) $u['onboarding_completed']) {
         return [true, 'Onboarding is already complete.'];

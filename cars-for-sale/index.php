@@ -289,10 +289,11 @@ $firstDeskSub = "
             bi_inner.tracking_code AS desk_tracking_code,
             sd_inner.id            AS salesdesk_id
         FROM broker_inventory bi_inner
-        JOIN salesdesks sd_inner ON sd_inner.id = bi_inner.salesdesk_id
+        JOIN salesdesks sd_inner ON sd_inner.id = bi_inner.salesdesk_id AND sd_inner.is_active = 1
         WHERE bi_inner.added_at = (
             SELECT MIN(bi2.added_at)
             FROM broker_inventory bi2
+            JOIN salesdesks sd_on ON sd_on.id = bi2.salesdesk_id AND sd_on.is_active = 1
             WHERE bi2.car_id = bi_inner.car_id
         )
         GROUP BY bi_inner.car_id

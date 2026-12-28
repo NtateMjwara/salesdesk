@@ -80,6 +80,9 @@ const SD_MIGRATIONS = [
     '0072_private_sellers_2.sql' => 'Private sellers, phase 2: the still-for-sale check every 2 weeks, sellers’ figures, and offers from dealerships (Private cars in the dealership portal)',
     '0073_private_sellers_3.sql' => 'Private sellers, phase 3: messages between buyers and sellers (numbers shared only by choice) with reports, counter-offers, lowering the price, the sold checklist, and trade-ins (48-hour first look for the dealership)',
     '0074_analytics.sql' => 'Analytics: counts how often each car is shown, opened and tapped, per desk, and where visitors come from (brokers, dealerships and sales execs)',
+    '0075_suspensions.sql' => 'Suspensions: a suspended dealership goes offline, and only the cars that were on sale come back when it is reinstated',
+    '0076_suspended_desks.sql' => 'Suspended brokers: their desk goes offline and comes back when they are reactivated',
+    '0077_unused_listing_days.sql' => 'Paid listings: when a broker is suspended, the unused days of the listings on their desk are credited back to the dealership',
 ];
 
 /**

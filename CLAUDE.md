@@ -156,8 +156,8 @@ c/                    legacy /c/ redirect shims only
 
 **Database**
 - New migration = `db/00NN_name.sql`, idempotent (safe to re-run). Register it in `SD_MIGRATIONS` in
-  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0074** (analytics).
-  The next new one is 0075.
+  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0077** (unused paid
+  listing days). The next new one is 0078.
 - Never drop tables holding real data without Sfiso's say-so. The October 2026 lean-up removed features but kept their tables.
 - Never run anything against production. Use a local copy.
 
@@ -332,6 +332,12 @@ for brokers, dealerships and execs over a week / month / 90 days / 6 months / ye
 buyers; free on every plan (Sfiso). Counting is our own (`car-activity.js` → `api/cars/activity.php`): each person once a day, totals only, no bots or
 signed-in staff, no private cars. A new public car card must keep `.vc[data-car-id]` with a `.vc__link`; a new share link to
 WhatsApp gets `via=whatsapp`. Time-period buttons come from `sdAnPeriodTabs()`.
+**Safety release** (0075–0077, 27 Dec 2026, `docs/decisions/superadmin.md`, "Suspensions"): `includes/session.php` checks the signed-in
+account on every request (suspended or changed role = signed out). A dealership going offline and coming back goes through
+`sdDealerCarsOff()` / `sdDealerCarsBack()` (`includes/dealer_offline.php`): never reactivate a dealership's paused cars any
+other way. A suspended broker's desk is offline (`includes/desk_offline.php`): anything that names or credits a car's desk
+joins `salesdesks` with `is_active = 1`. Paid listings running on it end and their unused days are credited back
+(`includes/push_credit_back.php`), the only refund on paid listings.
 **Dealerships directory** (19 Dec 2026, `docs/decisions/dealerships-directory.md`, `includes/dealer_directory.php`, no
 migration): `/dealerships/` (search with suggestions, province chips, Near me, town / dealer group / brands / stock /
 budget filters, phone bottom sheet), `/dealerships/{province}/`, `/dealerships/group/{group}/` and one page per dealership

@@ -76,7 +76,8 @@ which rewards brokers who can show real reach (followers, traffic, leads), not o
 - **Exec credit: either.** An exec can top up their own credit, and a dealership can also let its execs spend the
   dealership's credit.
 - **Credit rules (Sfiso, 1 Dec 2026):** one balance per business (all its dealerships share it), plus one per exec;
-  smallest top-up **R100**; **no refunds, no expiry**; the business turns each exec on with a **monthly limit**.
+  smallest top-up **R100**; **no refunds, no expiry**
+  (one exception since 0077, see "Unused days"); the business turns each exec on with a **monthly limit**.
 - **Push fees go to the broker, minus SalesDesk's platform fee of 10%** (the same as on commission): a 50c push pays the
   broker 45c.
 - **Minimum payout R500, paid once a month**, to the broker's own bank account, with the four-eyes rule on payouts.
@@ -281,6 +282,21 @@ Prices, fee, R500 minimum and plan names come from the code and the live plan ca
 - **The broker's own desk limit** doesn't count pushed cars, and the downgrade clean-up never pauses them.
 - Every paid 30-day period is recorded (`push_periods`: price, bought vs promotional credit) for step 5's earnings.
 - Tables: `car_pushes`, `push_periods`, `broker_push_prices`; columns `broker_inventory.push_id`, `leads.push_id`.
+
+## Unused days (Sfiso, 27 Dec 2026, 0077, `includes/push_credit_back.php`)
+The one exception to "no refunds". When SalesDesk suspends a broker, the paid listings running on their desk end and the
+account that paid gets credit back for the days that weren't shown.
+- Counted from the start of the listing's current 30 days to the moment the desk went offline; a day that has started counts
+  as shown; rounded to the cent. Bought and promotional credit go back in the split they were paid with.
+- An exec's monthly limit gets it back too, when the listing was paid for in the same calendar month.
+- **The broker keeps the fee for the days shown** (default set by Claude, told to Sfiso 28 Dec 2026): `push_periods` price, fee
+  and share shrink to those days. A period already in a payout (scheduled or paid) isn't changed, so SalesDesk funds that
+  credit; the admin's message says how much.
+- Whoever manages the account is notified, and an exec who placed listings with the business's credit. They read that the desk
+  is offline, never that the broker was suspended. Statement line: "Returned: unused days".
+- Listings don't come back when the broker is reactivated. The hourly job does the same for anything left, including listings on
+  desks of brokers suspended before 0077 ran. Never twice for the same 30 days (`push_periods.returned_at`).
+- Doesn't apply when a car sells, the dealer removes it, or the broker moves down a tier: those stay as they were.
 
 ## Step 5 as built (1 Dec 2026, 0042)
 - **Earnings fixed with each period**: every paid 30-day period (`push_periods`) records SalesDesk's 10% fee and the

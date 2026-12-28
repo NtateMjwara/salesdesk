@@ -17,10 +17,16 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
       pushing, or the files come back.
 - [x] Debug scripts `app/dealer/test-fetch.php`, `app/dealer/verify-deployment.php` and the stray logs deleted from
       the repo (UX phase 1, 28 Nov 2026). **Still to do on the server:** delete them there too (the zip can't delete
-      files), and make `.htaccess` block `*.log` (it doesn't yet).
-- [ ] Non-admin sessions aren't re-checked on each request, so a suspended user stays signed in until their session
-      expires.
-- [ ] `reinstateDealer()` reactivates every paused car, including ones under a superadmin listing hold.
+      files), (`.htaccess` blocks `*.log` now).
+- [x] Non-admin sessions are re-checked on each request (27 Dec 2026, `includes/session.php`): suspended means signed out.
+- [x] `reinstateDealer()` reactivated every paused car, SalesDesk holds included. Fixed with 0075 (27 Dec 2026,
+      `includes/dealer_offline.php`); taking an admin-managed dealership offline and back online had the same fault.
+- [x] A suspended person (a removed admin too) could sign up again with the same email and be active. Closed 27 Dec 2026.
+- [ ] **Safety release go-live (0075–0077):** upload the files, run all three, then check Users → Suspended still lists everyone
+      Sfiso suspended (someone may have come back through sign-up before the fix).
+- [x] A suspended broker's desk goes offline (Sfiso, 27 Dec 2026, 0076, `includes/desk_offline.php`).
+- [x] Running paid listings on a suspended broker's desk end, and the unused days go back to the dealership as credit
+      (Sfiso, 27 Dec 2026, 0077, `includes/push_credit_back.php`).
 
 ## Before going live with billing
 

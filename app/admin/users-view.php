@@ -533,8 +533,10 @@ ob_start();
       <?php elseif ($isActive): ?>
         <p class="adm-muted adm-gap">
           <?= $isDealer
-              ? 'Suspending a dealer principal pauses all their live listings and freezes pending commissions. Broker attribution is never affected.'
-              : 'Suspended users can’t sign in. Their current session ends within the hour.' ?>
+              ? 'Suspending a dealer principal signs them out straight away, takes the dealership offline, pauses its live listings and freezes pending commissions. Reinstating brings back only the listings that were live. Broker attribution is never affected.'
+              : ($isBroker
+                  ? 'Suspending a broker signs them out straight away and takes their desk offline. Paid listings running on it end, and the dealerships get credit back for the unused days. Their leads and commission aren’t affected, and the desk comes back when you reactivate them.'
+                  : 'Suspended users can’t sign in, and are signed out straight away.') ?>
         </p>
         <form method="POST" action="<?= $self ?>" data-ui-confirm="Suspend <?= htmlspecialchars($name, ENT_QUOTES) ?>?">
           <?= csrf_hidden_field() ?>

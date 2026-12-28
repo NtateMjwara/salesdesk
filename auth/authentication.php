@@ -143,6 +143,9 @@ function handleWizardEmail(): never
     if ($existing && $existing['email_verified'] && $existing['status'] === 'active') {
         wizardRedirect(1, 'That email is already registered. Please sign in instead.');
     }
+    if ($existing && $existing['status'] === 'suspended') {   // signing up again must never lift a suspension
+        wizardRedirect(1, 'That account is suspended. Contact SalesDesk if you think this is a mistake.');
+    }
 
     if ($existing) {
         $userId = (int) $existing['id'];
@@ -210,8 +213,14 @@ function handleWizardOTP(): never
     }
 
     $pdo = Database::getInstance();
-    $pdo->prepare("UPDATE users SET email_verified = 1, status = 'active', updated_at = NOW() WHERE id = ?")
+    $pdo->prepare("UPDATE users SET email_verified = 1, status = 'active', updated_at = NOW() WHERE id = ? AND status <> 'suspended'")
         ->execute([$userId]);
+    $st = $pdo->prepare('SELECT status FROM users WHERE id = ?');
+    $st->execute([$userId]);
+    if ($st->fetchColumn() !== 'active') {   // suspended while signing up
+        unset($_SESSION['wz']);
+        wizardRedirect(1, 'That account is suspended. Contact SalesDesk if you think this is a mistake.');
+    }
     $pdo->prepare("UPDATE profiles SET onboarding_step = 2 WHERE user_id = ?")
         ->execute([$userId]);
 
@@ -739,10 +748,10 @@ function finaliseOnboarding(): never
 
         // FIX-06: only activate the record type that belongs to this role.
         if ($role === 'broker') {
-            $pdo->prepare("UPDATE salesdesks SET is_active = 1, updated_at = NOW() WHERE user_id = ?")
+            $pdo->prepare("UPDATE salesdesks SET is_active = 1, updated_at = NOW() WHERE user_id = ? AND user_id IN (SELECT id FROM users WHERE status <> 'suspended')")
                 ->execute([$userId]);
         } elseif ($role === 'dealer') {
-            $pdo->prepare("UPDATE dealers SET is_active = 1, updated_at = NOW() WHERE user_id = ?")
+            $pdo->prepare("UPDATE dealers SET is_active = 1, updated_at = NOW() WHERE user_id = ? AND user_id IN (SELECT id FROM users WHERE status <> 'suspended')")
                 ->execute([$userId]);
         }
 

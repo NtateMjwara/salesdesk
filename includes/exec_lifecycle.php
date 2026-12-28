@@ -57,6 +57,11 @@ function sdExecStopCars(int $execId, int $dealerId, ?int $actorId): array
                             WHERE uploaded_by_exec_id = ? AND dealer_id = ? AND status = 'active'");
     $pause->execute([$execId, $dealerId]);
     $paused = $pause->rowCount();
+    if ($ready && sdSchemaHas('cars', 'kept_paused_at')) {   // 0075: the dealership is offline, so these were paused with it: they don't come back without the exec
+        $pdo->prepare("UPDATE cars c JOIN dealers d ON d.id = c.dealer_id AND d.is_active = 0 SET c.exec_paused_at = NOW()
+                       WHERE c.uploaded_by_exec_id = ? AND c.dealer_id = ? AND c.status = 'paused' AND c.kept_paused_at IS NULL AND c.exec_paused_at IS NULL")
+            ->execute([$execId, $dealerId]);
+    }
 
     // Paid listings on the exec's cars end now (the hourly job would end them anyway, an hour later, with no reason).
     $ended = 0;

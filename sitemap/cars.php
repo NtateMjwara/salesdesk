@@ -45,10 +45,11 @@ $xml = smCached("sitemap-cars-{$page}", SITEMAP_CACHE_TTL, function () use ($pag
         LEFT JOIN (
             SELECT bi2.car_id, sd2.slug AS desk_slug
             FROM broker_inventory bi2
-            JOIN salesdesks sd2 ON sd2.id = bi2.salesdesk_id
+            JOIN salesdesks sd2 ON sd2.id = bi2.salesdesk_id AND sd2.is_active = 1
             WHERE bi2.added_at = (
                 SELECT MIN(bi3.added_at)
                 FROM broker_inventory bi3
+                JOIN salesdesks sd_on ON sd_on.id = bi3.salesdesk_id AND sd_on.is_active = 1
                 WHERE bi3.car_id = bi2.car_id
             )
             GROUP BY bi2.car_id

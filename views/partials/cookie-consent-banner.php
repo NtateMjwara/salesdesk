@@ -24,9 +24,9 @@ $categories = cookieConsentCategories();
   <div class="ckc-banner__inner">
     <div class="ckc-banner__text">
       <p>
-        We use cookies to run this site, remember your saved cars, and fairly credit the
-        broker whose link you arrived through. You choose what beyond the essentials we use —
-        see our <a href="/privacy">Privacy Policy</a> for details.
+        We use cookies to run this site and remember your saved cars. We also remember the broker
+        whose link or desk brought you here, so they’re credited if you enquire. You can switch that
+        off. See our <a href="/privacy#cookies">Privacy Policy</a>.
       </p>
     </div>
     <div class="ckc-banner__actions">
@@ -71,7 +71,7 @@ $categories = cookieConsentCategories();
         </div>
         <label class="ckc-toggle <?= $cat['locked'] ? 'is-locked' : '' ?>">
           <input type="checkbox" data-category="<?= htmlspecialchars($key) ?>"
-                 <?= $cat['locked'] ? 'checked disabled' : '' ?>>
+                 <?= $cat['locked'] ? 'checked disabled' : (!empty($cat['default_on']) ? 'checked data-default-on' : '') ?>>
           <span class="ckc-toggle__track"><span class="ckc-toggle__thumb"></span></span>
         </label>
       </div>

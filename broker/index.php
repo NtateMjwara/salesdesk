@@ -684,7 +684,7 @@ echo renderLocalBusinessSchema(
   // 0070: guests are offered a free account. Signing up here makes this broker theirs for 6 months (the sheet's small
   // print says so; views/partials/buyer-signup.php).
   require_once __DIR__ . '/../includes/buyer_accounts.php';
-  $buyerSignupDesk = ['id' => $salesdeskId, 'name' => (string) $desk['display_name'], 'slug' => (string) $desk['slug']];
+  $buyerSignupDesk = ['id' => $salesdeskId, 'name' => (string) $desk['display_name'], 'slug' => (string) $desk['slug'], 'broker_id' => (int) $desk['user_id']];
   if (empty($_SESSION['user_id']) && sdBuyerAccountsReady() && !sdBuyerId()): ?>
   <div class="bx-prompt">
     <span class="bx-prompt__icon" aria-hidden="true"><i class="fa-regular fa-heart"></i></span>

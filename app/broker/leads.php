@@ -27,6 +27,7 @@ require_once '../../includes/pricing_model.php';  // 0054: verified leads show o
 require_once '../../includes/lead_confirm.php';
 require_once '../../includes/lead_queries.php';   // 0057 audit: ask the dealership; who works the lead
 require_once '../../includes/client_locks.php';   // 0067: your clients stay yours
+require_once '../../includes/broker_memory.php';  // 0081: how each lead came to you
 
 applyCachePolicy('auth');
 requireLogin();
@@ -113,6 +114,7 @@ if ($selectedLead > 0) {
         $stageHistory = sdCrmStageHistory((int) $leadDetail['id']);
     }
     $clientLock = $leadDetail ? sdClientLockForLead((int) $leadDetail['id'], $userId) : null;   // 0067
+    $leadCredit = $leadDetail ? sdMemLeadCreditGet((int) $leadDetail['id']) : null;   // 0081
     if ($leadDetail) {   // E1, E2
         $leadQueries  = sdLeadQueriesFor((int) $leadDetail['id']);
         $workerFirst  = sdLeadWorkerFirstName($leadDetail['assigned_user_id'] !== null ? (int) $leadDetail['assigned_user_id'] : null);
@@ -204,7 +206,8 @@ ob_start();
           <?php if ($ld['broker_own'] !== null): /* 0054 */ ?><?= sdUiPill('own', 'Linked to you · doesn’t count for your tier', 'grey') ?>
           <?php elseif ($ld['buyer_confirmed_at'] !== null): ?><?= sdUiPill('confirmed', 'Buyer confirmed', 'blue') ?><?php endif; ?>
           <?php if (!empty($ld['client_lock_id'])): /* 0067 */ ?><?= sdUiPill('client', 'Your client came back', 'teal') ?>
-          <?php elseif (!empty($clientLock)): ?><?= sdUiPill('client', 'Your client', 'teal') ?><?php endif; ?>
+          <?php elseif (!empty($clientLock)): ?><?= sdUiPill('client', 'Your client', 'teal') ?>
+          <?php elseif (in_array($leadCredit['basis'] ?? '', ['memory', 'asked'], true)): /* 0081 */ ?><?= sdUiPill('client', 'You brought this buyer', 'teal') ?><?php endif; ?>
         </div>
       </header>
 
@@ -287,6 +290,9 @@ ob_start();
             <div><dt>Lead reference</dt><dd class="bl-mono"><?= $e(strtoupper(substr((string) $ld['uuid'], 0, 8))) ?></dd></div>
             <?php if (!empty($clientLock)): /* 0067 */ ?><div><dt>Your client until</dt><dd><?= $fmtDate($clientLock['expires_at']) ?></dd></div><?php endif; ?>
           </dl>
+          <?php if (($howText = sdMemLeadText($leadCredit ?? null)) !== ''): /* 0081 */ ?>
+          <p class="ui-field__help"><?= $e($howText) ?></p>
+          <?php endif; ?>
           <?php if (!empty($ld['client_lock_id'])): ?>
           <p class="ui-field__help">This buyer is your client: they enquired through another desk or straight on SalesDesk, so the lead came to you. Each new enquiry keeps them your client for 6 more months.</p>
           <?php elseif (!empty($clientLock)): ?>

@@ -845,6 +845,27 @@ select.pub-form-input {
 
 .pub-form-error:empty { display: none; }
 
+/* 0081: "Did {desk} send you here?" (views/partials/sent-by.php), in the enquiry and sign-up forms */
+.sent-by { margin: 0 0 14px; padding: 0; border: 0; min-width: 0; }
+.sent-by__opts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+.sent-by__opt { position: relative; }
+.sent-by__opt input { position: absolute; opacity: 0; pointer-events: none; }
+.sent-by__opt span {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  font: 600 var(--fs-sm)/1.1 var(--sans);
+  color: var(--text2);
+  background: var(--white);
+  border: 1px solid var(--border2);
+  border-radius: var(--r-md);
+  cursor: pointer;
+}
+.sent-by__opt span:hover { border-color: var(--border3); }
+.sent-by__opt input:checked + span { color: var(--p); background: var(--p-light); border-color: var(--p-mid); }
+.sent-by__opt input:focus-visible + span { box-shadow: 0 0 0 3px var(--p-ring); }
+.sent-by__note { margin: 6px 0 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--muted); }
+
 .pub-form-consent {
   display: flex;
   align-items: flex-start;

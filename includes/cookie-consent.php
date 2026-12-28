@@ -3,9 +3,8 @@
  * SalesDesk — Cookie Consent (server-side helpers)
  * Include this from any file that needs to know what a visitor has
  * consented to before setting a non-essential cookie or rendering a
- * script tag — e.g. includes/visitor.php should call
- * hasConsent('functional') before setting the 90-day broker
- * attribution cookie (see INTEGRATION NOTE at the bottom of this file).
+ * script tag. The broker who brought a buyer (0081) is different: it's
+ * on unless they switch it off (includes/broker_memory.php).
  *
  * Nothing in here talks to the browser directly except reading
  * $_COOKIE — setting the cookie itself is done client-side in
@@ -22,7 +21,7 @@ declare(strict_types=1);
 // visitor, regardless of their stored cookie, and is what lets you
 // prove in cookie_consents.policy_version exactly which version of
 // the notice someone agreed to.
-const COOKIE_CONSENT_POLICY_VERSION = '2026-12-13.1';   // 13 Dec 2026: Analytics and Marketing removed
+const COOKIE_CONSENT_POLICY_VERSION = '2026-12-28.1';   // 28 Dec 2026: the broker who brought you is remembered unless switched off (0081)
 
 const COOKIE_CONSENT_COOKIE_NAME = 'sd_cookie_consent';
 
@@ -47,8 +46,9 @@ function cookieConsentCategories(): array
         'functional' => [
             'label'  => 'Functional',
             'locked' => false,
-            'desc'   => 'Remembers the broker whose link you arrived through, for up to 90 days, so that if '
-                      . 'you enquire about a car later, the broker who sent you gets the enquiry.',
+            'desc'   => 'Remembers the broker whose link or desk brought you here, for up to 90 days, so that if you '
+                      . 'enquire about a car or sign up later, the broker who sent you is credited. On unless you switch it off.',
+            'default_on' => true,   // 0081, sdMemAllowed(): the buyer can object, here, at any time
         ],
         // Analytics and Marketing were offered until 13 Dec 2026, but nothing used them: SalesDesk runs no
         // analytics or advertising trackers. Removed (Sfiso); cookie_consents keeps its two columns (written as 0).
@@ -88,6 +88,7 @@ function hasCookieConsentDecision(): bool
  * always true. Categories with no recorded decision yet default to
  * false — never assume consent that wasn't explicitly given.
  */
+// 0081: the broker memory doesn't use this. It's on unless switched off: sdMemAllowed() (includes/broker_memory.php).
 function hasConsent(string $category): bool
 {
     if ($category === 'necessary') return true;
@@ -142,37 +143,3 @@ function recordCookieConsent(
         $userAgent ? substr($userAgent, 0, 255) : null,
     ]);
 }
-
-/*
- * ============================================================
- * INTEGRATION NOTE — includes/visitor.php
- * ============================================================
- * Your existing broker-attribution flow (see cars-for-sale/index.php:
- * `$ref = trim($_GET['ref'] ?? $visitor['last_tracking_code'] ?? '')`)
- * relies on a cookie that persists a tracking code for 90 days. That
- * cookie falls under the "functional" category above and legally
- * requires consent before it's set — it identifies an individual
- * visitor's browsing/referral behavior over time, which is exactly
- * the kind of cookie POPIA/GDPR carve-outs for "strictly necessary"
- * do NOT cover.
- *
- * Wherever includes/visitor.php currently does something like:
- *
- *   setcookie('sd_tracking_code', $ref, time() + 90*86400, '/');
- *
- * wrap it with:
- *
- *   require_once __DIR__ . '/cookie-consent.php';
- *   if (hasConsent('functional')) {
- *       setcookie('sd_tracking_code', $ref, time() + 90*86400, '/');
- *   }
- *
- * If a visitor hasn't yet made a cookie choice (or said no to
- * "Functional"), the ?ref= code should still be honored for that
- * single page view/request (read it straight from $_GET, don't
- * silently drop the referral) — you're only skipping the *persistent
- * cookie*, not the current request's attribution. Once they accept
- * "Functional" (even later in the same session), the next page they
- * land on with a ?ref= will start persisting normally.
- * ============================================================
- */

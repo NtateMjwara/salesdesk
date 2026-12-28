@@ -109,9 +109,10 @@ ob_start();
         <ul>
           <li>Browsing and enquiring are free. SalesDesk never charges buyers.</li>
           <li>When you enquire, you agree that we pass your details to the dealership selling the car, and show the
-            broker whose desk or link you used your first name and how the enquiry is going (see the
+            broker who brought you, or whose desk or link you used, your first name and how the enquiry is going (see the
             <a href="/privacy#buyers">privacy policy</a>).</li>
-          <li>If you enquire through a broker and confirm the enquiry, you’re that broker’s client for
+          <li>If a broker’s link or desk brought you to SalesDesk, your enquiry is credited to them, whichever page you
+            send it from. When you confirm an enquiry credited to a broker, you’re that broker’s client for
             <?= $e($f['lock_months']) ?> months from your latest enquiry, and your enquiries through other desks or
             straight on SalesDesk go to them (<a href="/privacy#clients">how this works</a>).</li>
           <li>The dealership is responsible for the car, its condition, the price it agrees with you, any warranty and
@@ -181,7 +182,12 @@ ob_start();
           <li><strong>Your desk’s figures.</strong> Dealerships and sales executives can see how your desk performs
             (visits, car views, enquiries and sales) when they choose desks for their cars. They can’t see your
             earnings or your buyers’ details.</li>
-          <li><strong>Your clients.</strong> A buyer who confirms an enquiry through you stays your client for
+          <li><strong>Buyers you bring.</strong> A buyer who arrives through your link or desk is remembered as yours on
+            that browser for <?= $e(sdLegalDuration($f['ref_days'])) ?> after they last arrived through you, unless they switch that off. Another broker
+            can’t take them for the first <?= $e(sdLegalDuration($f['ref_hold_days'])) ?>; after that, a buyer who arrives through another broker becomes
+            theirs. Paid listings on another broker’s desk are not included. Don’t use misleading links, pop-ups,
+            automatic redirects or fake visits to claim buyers.</li>
+          <li><strong>Your clients.</strong> A buyer who confirms an enquiry credited to you stays your client for
             <?= $e($f['lock_months']) ?> months from their latest enquiry, as described in section 4.</li>
           <li><strong>Paid listings.</strong> Dealerships may pay to place cars on your desk, if your tier allows it.
             You earn the listing fee your portal shows, paid once your earnings reach the minimum payout. You don’t

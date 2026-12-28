@@ -335,7 +335,8 @@ function sdCronJobWork(string $job, string $operator): array
             require_once $inc . '/popia.php';
             require_once $inc . '/client_locks.php';   // 0067: client locks that ran out
             require_once $inc . '/buyer_accounts.php'; // 0070: buyer accounts unused for 24 months
-            return array_merge(sdPopiaWeeklyJob($operator), sdClientLocksPrune(), sdBuyerAccountsPrune(), sdPopiaClearOldIps());
+            require_once $inc . '/broker_memory.php';  // 0081: the broker who brought a buyer, after 90 days
+            return array_merge(sdPopiaWeeklyJob($operator), sdClientLocksPrune(), sdMemPrune(), sdBuyerAccountsPrune(), sdPopiaClearOldIps());
         case 'motus_nightly':
             require_once $inc . '/motus_select.php';
             if (sdMotusSelectReady()) {

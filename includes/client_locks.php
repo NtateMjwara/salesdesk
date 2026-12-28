@@ -140,39 +140,23 @@ function sdClientLockOnConfirm(int $leadId): void
     }
 }
 
-/**
- * At enquiry (api/leads/submit.php, inside its transaction, before the lead is saved): is this buyer a broker's
- * client? $track is the attribution the desk, link or platform page gave. Returns [$track, $lockId]:
- *   - the buyer's broker's desk in place of the desk they used (or of SalesDesk), and the lock's id; or
- *   - $track unchanged and null: no lock, the buyer used their own broker's desk (the lock is extended), the enquiry
- *     is on another broker's paid listing, or their broker can't take leads now (account or desk switched off).
- * $track must carry car_id, dealer_id, salesdesk_id, broker_id (the shape submit.php builds).
- */
-function sdClientLockRoute(PDO $pdo, array $track, bool $isPlatform, string $buyerPhone, string $buyerEmail): array
+/** Is this car a paid listing on that desk? No commission: the broker earns the listing fee, so the lead stays there. */
+function sdDeskPaidListing(PDO $pdo, int $deskId, int $carId): bool
 {
-    if (!sdClientLocksReady()) {
-        return [$track, null];
+    if ($deskId <= 0 || !sdSchemaHas('broker_inventory', 'push_id')) {
+        return false;
     }
-    [$ph, $eh] = sdClientLockHashes($buyerPhone, $buyerEmail);
-    $lock = sdClientLockFind($ph, $eh, true);
-    if (!$lock) {
-        return [$track, null];
-    }
-    $lockBroker = (int) $lock['broker_id'];
+    $st = $pdo->prepare("SELECT 1 FROM broker_inventory WHERE salesdesk_id = ? AND car_id = ? AND push_id IS NOT NULL LIMIT 1");
+    $st->execute([$deskId, $carId]);
+    return (bool) $st->fetchColumn();
+}
 
-    if (!$isPlatform && (int) $track['broker_id'] === $lockBroker) {
-        sdClientLockExtend($lock, $ph, $eh);   // their own broker's desk: nothing to move
-        return [$track, null];
-    }
-    // Another broker's paid listing: no commission, that broker earns the listing fee. Stays with them.
-    if (!$isPlatform && !empty($track['salesdesk_id']) && sdSchemaHas('broker_inventory', 'push_id')) {
-        $pp = $pdo->prepare("SELECT 1 FROM broker_inventory WHERE salesdesk_id = ? AND car_id = ? AND push_id IS NOT NULL LIMIT 1");
-        $pp->execute([(int) $track['salesdesk_id'], (int) $track['car_id']]);
-        if ($pp->fetchColumn()) {
-            return [$track, null];
-        }
-    }
-
+/**
+ * The desk part of a lead's attribution, for a lead that goes to this broker instead of the page the buyer used
+ * (their client, or a buyer they brought, 0081). Null when they can't take leads now (account or desk switched off).
+ */
+function sdTrackForBroker(PDO $pdo, array $track, int $brokerId): ?array
+{
     require_once __DIR__ . '/business.php';   // sdLeadOrgSubquery()
     $st = $pdo->prepare("
         SELECT sd.id AS salesdesk_id, sd.user_id AS broker_id, sd.display_name AS desk_name,
@@ -186,13 +170,46 @@ function sdClientLockRoute(PDO $pdo, array $track, bool $isPlatform, string $buy
         LEFT JOIN broker_inventory bi ON bi.salesdesk_id = sd.id AND bi.car_id = ?
         WHERE sd.user_id = ? AND sd.is_active = 1
         LIMIT 1");
-    $st->execute([(int) $track['dealer_id'], (int) $track['car_id'], $lockBroker]);
-    $to = $st->fetch();
+    $st->execute([(int) $track['dealer_id'], (int) $track['car_id'], $brokerId]);
+    return $st->fetch() ?: null;
+}
+
+/**
+ * At enquiry (api/leads/submit.php, inside its transaction, before the lead is saved): is this buyer a broker's
+ * client? $track is the attribution the desk, link or platform page gave. Returns [$track, $lockId, $how]:
+ *   - 'moved': the buyer's broker's desk in place of the desk they used (or of SalesDesk), and the lock's id;
+ *   - 'own':   $track unchanged, null: they used their own broker's desk (the lock is extended);
+ *   - 'paid':  $track unchanged, null: another broker's paid listing;
+ *   - null:    $track unchanged, null: no lock, or their broker can't take leads now (account or desk switched off).
+ * Only with null may the broker who brought them (0081, sdMemRoute()) be looked at.
+ * $track must carry car_id, dealer_id, salesdesk_id, broker_id (the shape submit.php builds).
+ */
+function sdClientLockRoute(PDO $pdo, array $track, bool $isPlatform, string $buyerPhone, string $buyerEmail): array
+{
+    if (!sdClientLocksReady()) {
+        return [$track, null, null];
+    }
+    [$ph, $eh] = sdClientLockHashes($buyerPhone, $buyerEmail);
+    $lock = sdClientLockFind($ph, $eh, true);
+    if (!$lock) {
+        return [$track, null, null];
+    }
+    $lockBroker = (int) $lock['broker_id'];
+
+    if (!$isPlatform && (int) $track['broker_id'] === $lockBroker) {
+        sdClientLockExtend($lock, $ph, $eh);   // their own broker's desk: nothing to move
+        return [$track, null, 'own'];
+    }
+    // Another broker's paid listing: no commission, that broker earns the listing fee. Stays with them.
+    if (!$isPlatform && sdDeskPaidListing($pdo, (int) $track['salesdesk_id'], (int) $track['car_id'])) {
+        return [$track, null, 'paid'];
+    }
+    $to = sdTrackForBroker($pdo, $track, $lockBroker);
     if (!$to) {
-        return [$track, null];   // the broker can't take leads right now; the lock waits for them
+        return [$track, null, null];   // the broker can't take leads right now; the lock waits for them
     }
     sdClientLockExtend($lock, $ph, $eh);
-    return [array_merge($track, $to), (int) $lock['id']];
+    return [array_merge($track, $to), (int) $lock['id'], 'moved'];
 }
 
 /** For the broker's lead screen: the active lock that makes this lead's buyer their client, or null. */

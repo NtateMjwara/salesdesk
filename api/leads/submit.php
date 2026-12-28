@@ -27,6 +27,7 @@
  *   buyer_intent    string   required  within_30d|one_to_3mo|browsing
  *   buyer_message   string   optional
  *   consent_given   1        required
+ *   sent_by         string   optional — "Did {desk} send you here?": the desk's id, or 'no' (0081)
  *
  * Response JSON:
  *   { success: true, lead_id: int, whatsapp_url?: string }
@@ -65,6 +66,7 @@ require_once '../../includes/enquiry.php';     // 0035: WhatsApp enquiries (phas
 require_once '../../includes/pushes.php';      // 0041: no commission on a pushed placement
 require_once '../../includes/lead_confirm.php'; // 0054: verified leads (the buyer confirms their email)
 require_once '../../includes/client_locks.php'; // 0067: a buyer stays with the broker who brought them
+require_once '../../includes/broker_memory.php'; // 0081: ... from the first link or desk they arrived through
 require_once '../../includes/buyer_accounts.php'; // 0070: a signed-in buyer's enquiry is confirmed at once
 
 applyCachePolicy('api');
@@ -165,6 +167,8 @@ if (!empty($errors)) {
 
 try {
     $pdo = Database::getInstance();
+    $visitor = sdMemReady() ? initVisitorSession() : ['id' => 0];
+    sdMemAnswer($visitor, $post['sent_by'] ?? '');   // 0081: "Did … send you here?"
     $pdo->beginTransaction();
 
     // ── STEP 1: Resolve attribution ────────────────────────────
@@ -399,10 +403,31 @@ try {
     // through another desk, or straight on SalesDesk, is credited to their broker instead. Another broker's paid
     // listing stays with that broker. The desk the buyer used is kept only in the audit entry below.
     $cameThrough = $isPlatformAttribution ? 'salesdesk' : ['salesdesk_id' => $track['salesdesk_id'], 'broker_id' => $track['broker_id']];
-    [$track, $clientLockId] = sdClientLockRoute($pdo, $track, $isPlatformAttribution, $buyerPhone, $buyerEmail);
+    $usedDeskId  = $isPlatformAttribution ? null : (int) $track['salesdesk_id'];
+    [$track, $clientLockId, $lockHow] = sdClientLockRoute($pdo, $track, $isPlatformAttribution, $buyerPhone, $buyerEmail);
     if ($clientLockId !== null) {
         $isPlatformAttribution = false;
     }
+
+    // ── STEP 3c: The broker who brought them (0081) ────────────
+    // Not a client yet: the first broker whose link or desk brought this buyer to SalesDesk gets the enquiry, on any
+    // car and any page (30 days against another broker, 90 days against SalesDesk; includes/broker_memory.php).
+    $broughtBy = null;
+    $brought   = false;   // true: the lead moved from the page the buyer used to the broker who brought them
+    $keptPaid  = $lockHow === 'paid';
+    if ($lockHow === null) {
+        [$track, $broughtBy, $brought, $keptPaid] = sdMemRoute($pdo, $track, $isPlatformAttribution, $visitor);
+        if ($brought) {
+            $isPlatformAttribution = false;
+        }
+    }
+    $creditBasis = match (true) {
+        $lockHow === 'moved' || $lockHow === 'own' => 'client',
+        $broughtBy !== null                        => $broughtBy['entry'] === 'asked' ? 'asked' : 'memory',
+        $isPlatformAttribution                     => 'none',
+        $keptPaid || sdDeskPaidListing($pdo, (int) $track['salesdesk_id'], (int) $track['car_id']) => 'paid',
+        default                                    => 'page',
+    };
 
     // ── STEP 4: Atomic INSERT — all attribution fields at once ─
     $uuid = generateUuidV4();
@@ -458,6 +483,8 @@ try {
         $pdo->prepare("UPDATE leads SET client_lock_id = ? WHERE id = ?")->execute([$clientLockId, $leadId]);
     }
 
+    sdMemLeadCredit($leadId, $creditBasis, $track, $usedDeskId, $broughtBy, $visitor);   // 0081: how it was credited, and the proof
+
     // 0054: a desk lead linked to the broker who gets it (their session, browser, phone or email) never counts
     // towards their tier. It's still a normal lead for the dealer.
     if (!$isPlatformAttribution && sdLeadConfirmReady()
@@ -509,7 +536,8 @@ try {
             'has_email'      => !empty($buyerEmail),
             'assigned_user_id' => $assigneeId,
             'client_lock_id' => $clientLockId,                              // 0067: credited to the buyer's broker
-            'came_through'   => $clientLockId !== null ? $cameThrough : null, // …and the desk (or SalesDesk) they used
+            'came_through'   => $clientLockId !== null || $brought ? $cameThrough : null, // …and the desk (or SalesDesk) they used
+            'credit_basis'   => $creditBasis,                               // 0081
         ]),
         $ip,
     ]);
@@ -529,7 +557,9 @@ try {
             'New lead: ' . $track['year'] . ' ' . $track['make'] . ' ' . $track['model'],
             $clientLockId !== null   // 0067
                 ? sdBuyerFirstName($buyerName) . ', your client, enquired again. The lead is yours: they’re your client until ' . date('j M Y', strtotime('+' . SD_CLIENT_LOCK_MONTHS . ' months')) . '. The dealership will contact them.'
-                : sdBuyerFirstName($buyerName) . ' is interested via your SalesDesk. The dealership will contact them.',   // 0027: status only
+                : ($brought   // 0081
+                ? sdBuyerFirstName($buyerName) . ($creditBasis === 'asked' ? ' told us your desk sent them' : ', who you brought to SalesDesk on ' . date('j M Y', strtotime((string) $broughtBy['first_at'])) . ', has enquired') . '. The lead is yours. The dealership will contact them.'
+                : sdBuyerFirstName($buyerName) . ' is interested via your SalesDesk. The dealership will contact them.'),   // 0027: status only
             json_encode(['lead_id' => $leadId, 'car_id' => $track['car_id'], 'link' => '/app/broker/leads?id=' . $leadId]),   // 0057 audit (D1)
         ]);
     }

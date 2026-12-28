@@ -83,6 +83,11 @@ try {
     $pdo     = Database::getInstance();
     $visitor = initVisitorSession();
 
+    if (empty($decision['functional'])) {   // 0081: said no to remembering the broker who brought them: forget it
+        require_once '../../includes/broker_memory.php';
+        sdMemForget($visitor);
+    }
+
     recordCookieConsent(
         $pdo,
         $visitor['id'] ?? null,

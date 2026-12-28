@@ -323,7 +323,7 @@ function sdCarRequestSendDigest(array $r, array $cars, int $total): bool
             $c['mileage'] !== null ? number_format((int) $c['mileage'], 0, '.', ' ') . ' km' : '',
             (string) $c['transmission'], (string) $c['dealer_city'],
         ]);
-        $url   = sdSiteUrl(sdCarRequestCarPath($r, $c));
+        $url   = sdSiteUrl(sdCarRequestCarPath($r, $c) . '?via=salesdesk');   // 0081: our email brought them, not the desk in the address
         $rows .= '<tr><td width="108" style="padding:10px 12px 10px 0;border-bottom:1px solid #e2e8f0;vertical-align:top;">' . $img . '</td>'
                . '<td style="padding:10px 0;border-bottom:1px solid #e2e8f0;vertical-align:top;">'
                . '<a href="' . $e($url) . '" style="font-size:15px;font-weight:700;color:#0f172a;text-decoration:none;">' . $e(trim($c['year'] . ' ' . $c['make'] . ' ' . $c['model'])) . '</a>'

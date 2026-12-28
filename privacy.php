@@ -101,6 +101,8 @@ ob_start();
           a car’s page, we set a cookie on your device (see <a href="#cookies">Cookies</a>) and keep a visitor record
           with your IP address, so your saved and recently viewed cars work and so we can count a desk’s visitors
           once.</p>
+        <p>If a broker’s link or desk brought you here, we remember which broker, so they’re credited if you enquire or
+          open an account. See <a href="#clients">Staying with your broker</a>, which also says how to switch it off.</p>
         <p>We also count, as totals per day, how many people visit SalesDesk, how often each car is shown and opened, how often people tap WhatsApp,
           Enquire, Photos, Save or Share, and which kind of website visitors came from (for example Google or WhatsApp).
           To count each person once a day we keep a scrambled code that changes every day and is deleted after a day. The
@@ -112,7 +114,7 @@ ob_start();
         <ul>
           <li>your email address, and your first name and mobile number if you give them;</li>
           <li>the cars you save, your alerts, and which of your enquiries belong to the account;</li>
-          <li>the broker’s desk you signed up on, if you signed up on one (see
+          <li>the broker who brought you to SalesDesk, or whose desk you signed up on, if there was one (see
             <a href="#clients">Staying with your broker</a>);</li>
           <li>for each device you’re signed in on, a scrambled code that keeps you signed in for up to
             <?= $e(sdLegalDuration($f['buyer_device_days'])) ?> after you last used it.</li>
@@ -130,7 +132,8 @@ ob_start();
         <ul>
           <li>your name and phone number, and your email address if you give it;</li>
           <li>when you plan to buy, and your message if you write one;</li>
-          <li>the car, and the desk or broker link you came through;</li>
+          <li>the car, and the desks or broker links you came through, with the dates and the kind of website or app
+            (for example WhatsApp);</li>
           <li>that you agreed to share your details, and when.</li>
         </ul>
         <p>We email you a code to confirm the enquiry is really yours. If you’re signed in to your SalesDesk account and
@@ -139,7 +142,7 @@ ob_start();
         <ul>
           <li><strong>The dealership selling the car</strong> and its sales team get your details so they can contact
             you.</li>
-          <li><strong>The broker</strong> whose desk or link you used (or whose client you are; see
+          <li><strong>The broker</strong> who brought you to SalesDesk, or whose desk or link you used (or whose client you are; see
             <a href="#clients">Staying with your broker</a>) sees your first name, the car and how the enquiry is
             going. Brokers don’t see your phone number or email address.</li>
           <li><strong>SalesDesk staff</strong> who look after that dealership.</li>
@@ -233,12 +236,27 @@ ob_start();
         <h2>Staying with your broker</h2>
         <p>Brokers earn commission for the buyers they introduce, so a buyer stays with the broker who first brought
           them:</p>
+        <h3>Before you enquire</h3>
         <ul>
-          <li>When you confirm an enquiry made through a broker’s desk or link, you become that broker’s client for
+          <li>When you arrive on SalesDesk through a broker’s link (from WhatsApp, Facebook, X or anywhere else) or on
+            their desk, we remember that broker for this browser, for <strong><?= $e(sdLegalDuration($f['ref_days'])) ?></strong> after you last arrived
+            through them. If you enquire about any car, or open an account, that broker is credited.</li>
+          <li>If another broker brings you back, the first one keeps you for <strong><?= $e(sdLegalDuration($f['ref_hold_days'])) ?></strong> after you last
+            arrived through them. After that, the new broker is remembered instead.</li>
+          <li>We keep the date, the broker, the kind of website or app you came from, your kind of device and a
+            scrambled code of your IP address. We never decide who your broker is from an IP address. If it suggests a
+            broker sent you, we may ask you, and your answer decides.</li>
+          <li><strong>You can object at any time:</strong> choose <strong>Cookie preferences</strong> at the bottom of
+            any page and switch Functional off. We stop, and delete what we remembered for that browser. SalesDesk works
+            the same without it.</li>
+        </ul>
+        <h3>After you enquire or sign up</h3>
+        <ul>
+          <li>When you confirm an enquiry credited to a broker, you become that broker’s client for
             <strong><?= $e($f['lock_months']) ?> months</strong> from your latest enquiry.</li>
-          <li>When you open a SalesDesk account on a broker’s desk, or through a broker’s link, you become that
-            broker’s client for <?= $e($f['lock_months']) ?> months too. Opening an account straight on SalesDesk
-            doesn’t tie you to any broker, and if you’re already a broker’s client, you stay theirs.</li>
+          <li>When you open a SalesDesk account and a broker brought you to SalesDesk, or you open it on a broker’s
+            desk, you become that broker’s client for <?= $e($f['lock_months']) ?> months too. We say so before you sign
+            up. With no broker, opening an account doesn’t tie you to any broker, and if you’re already a broker’s client, you stay theirs.</li>
           <li>During that time, if you enquire about a car through another desk or straight on SalesDesk, that
             enquiry goes to your broker. This doesn’t apply to paid listings on another broker’s desk.</li>
           <li>To recognise you, we keep a scrambled code (a hash) made from your phone number and email address, not
@@ -331,9 +349,9 @@ ob_start();
                 <td data-label="Kind">Strictly necessary</td>
               </tr>
               <tr>
-                <td data-label="Cookie">Broker link</td>
-                <td data-label="What it does">Only if you allow functional cookies: remembers the broker whose link you
-                  arrived through, so that if you enquire later, they get the enquiry.</td>
+                <td data-label="Cookie">Your broker (uses <code>sd_vid</code>)</td>
+                <td data-label="What it does">Remembers the broker whose link or desk brought you here, so that if you
+                  enquire or sign up later, they’re credited. On unless you switch Functional off.</td>
                 <td data-label="How long"><?= $e(sdLegalDuration($f['ref_days'])) ?></td>
                 <td data-label="Kind">Functional</td>
               </tr>
@@ -372,6 +390,8 @@ ob_start();
                   (car, desk, dates, outcome, commission) is kept without your details for accounting.</td></tr>
               <tr><td data-label="Information">Scrambled phone and email codes for staying with your broker</td>
                   <td data-label="Kept for"><?= $e($f['lock_months']) ?> months after your latest enquiry</td></tr>
+              <tr><td data-label="Information">The broker who brought you, and each arrival through a broker (with your IP address in scrambled form)</td>
+                  <td data-label="Kept for"><?= $e(sdLegalDuration($f['ref_days'])) ?>, or until you switch it off. How an enquiry was credited stays with the enquiry’s record.</td></tr>
               <tr><td data-label="Information">Your SalesDesk account (email, name, mobile, saved cars, alerts)</td>
                   <td data-label="Kept for">Until you delete it, or <?= $e($f['buyer_months']) ?> months after you last signed in</td></tr>
               <tr><td data-label="Information">Sign-in codes for your SalesDesk account (scrambled)</td>
@@ -445,12 +465,12 @@ ob_start();
 
         <h3>Why we may use your information</h3>
         <ul>
-          <li><strong>Your consent:</strong> enquiries, car requests and the functional cookie.</li>
+          <li><strong>Your consent:</strong> enquiries and car requests.</li>
           <li><strong>Our agreements</strong> with you as a broker, dealership or sales executive: your account,
             leads, invoices and payouts.</li>
           <li><strong>The law:</strong> tax and accounting records.</li>
           <li><strong>Legitimate interests:</strong> keeping SalesDesk secure, preventing fraud, and crediting the broker
-            who introduced a buyer.</li>
+            who introduced a buyer (you can object, see <a href="#clients">Staying with your broker</a>).</li>
         </ul>
 
         <h3>Children</h3>

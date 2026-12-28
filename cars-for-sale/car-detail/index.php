@@ -255,6 +255,7 @@ if ($isPrivate && (!$privSeller || !in_array($privSeller['status'], ['live', 'so
 
 // ── Visitor session ────────────────────────────────────────────
 $visitor = initVisitorSession();
+require_once __DIR__ . '/../../includes/broker_memory.php';   // 0081: the broker who brought the buyer
 
 // ── Resolve active tracking code ──────────────────────────────
 // Priority:
@@ -290,8 +291,9 @@ if ($refParam) {
         // arrived at a different desk's URL.
         $activeTrackingCode = $refRow['tracking_code'];
 
-        // Persist to visitor session for cross-page attribution
-        if ($refParam !== ($visitor['last_tracking_code'] ?? '')) {
+        // Before 0081: kept on the visitor session, only if the buyer allowed it. Since then the page reports the
+        // arrival and includes/broker_memory.php remembers the broker, for every car and page.
+        if (!sdMemReady() && hasConsent('functional') && $refParam !== ($visitor['last_tracking_code'] ?? '')) {
             $pdo->prepare("
                 UPDATE visitor_sessions SET last_tracking_code = ? WHERE id = ?
             ")->execute([$refParam, $visitor['id']]);
@@ -568,7 +570,22 @@ if ($privFlash !== '') {
 }
 // The sign-up sheet's small print names the broker whose desk this car page belongs to (lock at sign-up).
 if (!$isPlatformCar && !empty($deskRow['salesdesk_id'])) {
-    $buyerSignupDesk = ['id' => (int) $deskRow['salesdesk_id'], 'name' => (string) ($deskRow['desk_name'] ?? ''), 'slug' => $deskSlug];
+    $buyerSignupDesk = ['id' => (int) $deskRow['salesdesk_id'], 'name' => (string) ($deskRow['desk_name'] ?? ''), 'slug' => $deskSlug,
+                        'broker_id' => (int) sdMemDeskOwner((int) $deskRow['salesdesk_id'])];
+}
+// 0081: the broker who brought this buyer, when that isn't the desk on the page (the enquiry goes to them, so the consent
+// line names them), or the desk to ask about when this browser doesn't say. Not on another broker's paid listing.
+$sentByDesk   = null;
+$broughtBy    = null;
+if (!$isPrivate && sdMemReady()) {
+    $pageDeskId = !$isPlatformCar ? (int) $deskRow['salesdesk_id'] : 0;
+    require_once __DIR__ . '/../../includes/client_locks.php';
+    if (!sdDeskPaidListing($pdo, $pageDeskId, (int) $car['id'])) {
+        $broughtBy  = sdMemDeskForPage($buyerSignupDesk ?? null);
+        $broughtBy  = $broughtBy && (int) $broughtBy['id'] !== $pageDeskId ? $broughtBy : null;
+        $sentByDesk = $broughtBy === null && ($isPlatformCar || !sdMemPageArrival()) ? sdMemGuess($visitor) : null;
+        $sentByDesk = $sentByDesk && (int) $sentByDesk['id'] !== $pageDeskId ? $sentByDesk : null;
+    }
 }
 
 // ── Structured data (SEO-1, extended) ──────────────────────────
@@ -1337,10 +1354,12 @@ ob_start();
                         placeholder="Is it still available? Can I book a test drive on Saturday?"></textarea>
             </details>
 
+            <?php if ($sentByDesk): $sentById = 'enqSentBy'; $sentByWhat = 'enquire'; include __DIR__ . '/../../views/partials/sent-by.php'; endif; ?>
+
             <div class="pub-form-consent">
               <input type="checkbox" id="consent_given" name="consent_given" value="1" aria-describedby="consentError">
               <label for="consent_given">
-                Share my details with the dealer<?= $isPlatformCar ? '' : ' and listing broker' ?> for this car.
+                Share my details with the dealer<?= $broughtBy ? ' and ' . $e($broughtBy['name']) . ', the broker who sent you,' : ($isPlatformCar ? '' : ' and listing broker') ?> for this car.
                 <a href="/privacy" target="_blank" rel="noopener">Privacy policy</a>
               </label>
             </div>

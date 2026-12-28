@@ -156,6 +156,12 @@ decisions win. Undecided items are marked **(undecided)**: ask before building o
   desks are what the credits can buy, not a cap.
 - SalesDesk's bank account is built in, and superadmins can change it. Details in `decisions/manual-payments.md`.
 
+## The broker who brought the buyer (28 Dec 2026)
+- A buyer belongs to the first broker whose link or desk brought them to SalesDesk, on any car and page, until they enquire or
+  sign up (0081). **30 days** against other brokers (Sfiso's choice over 90), 90 days against SalesDesk.
+- An IP address never decides: it only prompts the question "Did {desk} send you here?".
+- On unless the buyer switches it off. Details in `decisions/broker-memory.md`.
+
 ## Content admin
 - Whether content pages stay open to all admins: **(undecided)**. Most content features were removed in October,
   so this may be moot.

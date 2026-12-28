@@ -207,7 +207,7 @@ ob_start();
           <?php elseif ($ld['buyer_confirmed_at'] !== null): ?><?= sdUiPill('confirmed', 'Buyer confirmed', 'blue') ?><?php endif; ?>
           <?php if (!empty($ld['client_lock_id'])): /* 0067 */ ?><?= sdUiPill('client', 'Your client came back', 'teal') ?>
           <?php elseif (!empty($clientLock)): ?><?= sdUiPill('client', 'Your client', 'teal') ?>
-          <?php elseif (in_array($leadCredit['basis'] ?? '', ['memory', 'asked'], true)): /* 0081 */ ?><?= sdUiPill('client', 'You brought this buyer', 'teal') ?><?php endif; ?>
+          <?php elseif (in_array($leadCredit['basis'] ?? '', ['memory', 'ip', 'asked'], true)): /* 0081 */ ?><?= sdUiPill('client', 'You brought this buyer', 'teal') ?><?php endif; ?>
         </div>
       </header>
 

@@ -244,10 +244,15 @@ ob_start();
           <li>If another broker brings you back, the first one keeps you for <strong><?= $e(sdLegalDuration($f['ref_hold_days'])) ?></strong> after you last
             arrived through them. After that, the new broker is remembered instead.</li>
           <li>We keep the date, the broker, the kind of website or app you came from, your kind of device and a
-            scrambled code of your IP address. We never decide who your broker is from an IP address. If it suggests a
-            broker sent you, we may ask you, and your answer decides.</li>
+            scrambled code of your IP address.</li>
+          <li><strong>If you carry on in another browser or on another device</strong> (for example, you open a link in
+            the Facebook app and then use Safari), we may recognise that it’s on the same internet connection as someone
+            a broker brought here in the last <?= $e(sdLegalDuration($f['match_days'])) ?>, and credit that broker. This is automatic. We only do it when the
+            connection points to one broker and isn’t shared by many people, and a broker’s own link or desk always
+            comes first. The enquiry form names the broker before you send it. If it’s the wrong one,
+            <a href="/contact">tell us</a> and we’ll look into it.</li>
           <li><strong>You can object at any time:</strong> choose <strong>Cookie preferences</strong> at the bottom of
-            any page and switch Functional off. We stop, and delete what we remembered for that browser. SalesDesk works
+            any page and switch Functional off. We stop, and delete what we remembered for that browser, its internet connections included. SalesDesk works
             the same without it.</li>
         </ul>
         <h3>After you enquire or sign up</h3>
@@ -392,6 +397,8 @@ ob_start();
                   <td data-label="Kept for"><?= $e($f['lock_months']) ?> months after your latest enquiry</td></tr>
               <tr><td data-label="Information">The broker who brought you, and each arrival through a broker (with your IP address in scrambled form)</td>
                   <td data-label="Kept for"><?= $e(sdLegalDuration($f['ref_days'])) ?>, or until you switch it off. How an enquiry was credited stays with the enquiry’s record.</td></tr>
+              <tr><td data-label="Information">Which internet connections your browser used lately (IP address in scrambled form)</td>
+                  <td data-label="Kept for">Up to 2 weeks after it was last used there, or until you switch it off</td></tr>
               <tr><td data-label="Information">Your SalesDesk account (email, name, mobile, saved cars, alerts)</td>
                   <td data-label="Kept for">Until you delete it, or <?= $e($f['buyer_months']) ?> months after you last signed in</td></tr>
               <tr><td data-label="Information">Sign-in codes for your SalesDesk account (scrambled)</td>

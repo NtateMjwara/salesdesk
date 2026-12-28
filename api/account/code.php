@@ -61,10 +61,8 @@ try {
             $ctx = ['account_id' => (int) $me['id']];
         } else {
             require_once '../../includes/broker_memory.php';
-            if (sdMemReady() && !empty($_POST['sent_by'])) {
-                sdMemAnswer(initVisitorSession(), $_POST['sent_by']);   // 0081: "Did … send you here?"
-            }
-            $desk = sdBuyerSignupDesk((string) ($_POST['desk'] ?? ''), (string) ($_POST['ref'] ?? ''));
+            // 0081, 0082: the broker who brought them, the desk they're on, or the broker their connection points to.
+            $desk = sdBuyerSignupDesk((string) ($_POST['desk'] ?? ''), (string) ($_POST['ref'] ?? '')) ?? sdMemMatch(sdVisitorPeek());
             $ctx['desk_id'] = $desk ? (int) $desk['id'] : null;
             $car = (string) ($_POST['save_car'] ?? '');
             $ctx['save_car_id'] = ctype_digit($car) ? (int) $car : null;

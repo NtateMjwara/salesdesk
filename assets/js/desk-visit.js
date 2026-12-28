@@ -1,8 +1,8 @@
 /**
  * SalesDesk — reports a visit through a broker: to their desk (new pricing, phase 3, 0053), or to any page opened with
  * their ?ref= code (0081, the broker who brought the buyer).
- * On the desk's own pages <body data-desk-visit="{desk id}"> (views/layout-public.php). Reported once per page, after
- * it has loaded; the answer is never used. See api/salesdesks/visit.php, includes/desk_visits.php and
+ * On the desk's own pages <body data-desk-visit="{desk id}"> (views/layout-public.php). Reported once per page, as
+ * soon as it's ready; the answer is never used. See api/salesdesks/visit.php, includes/desk_visits.php and
  * includes/broker_memory.php.
  */
 (function () {
@@ -36,9 +36,10 @@
       body: body
     }).catch(function () {});
   };
+  // As soon as the page is ready, not once every photo is in: a buyer who taps on straight away still counts.
   if (document.readyState === 'complete') {
     send();
   } else {
-    window.addEventListener('load', send, { once: true });
+    document.addEventListener('DOMContentLoaded', send, { once: true });
   }
 })();

@@ -41,7 +41,7 @@ if (($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') !== 'XMLHttpRequest') {
 
 $ip = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
 try {
-    if (!checkApiRateLimit($ip, 'desk_visit', 60)) {
+    if (!checkApiRateLimit($ip, 'desk_visit', 240)   /* a phone network's address is many buyers */) {
         http_response_code(429);
         exit;
     }

@@ -87,6 +87,7 @@ const SD_MIGRATIONS = [
     '0079_account_payments.sql' => 'Payments by EFT: an account number for every business, sales exec and broker, payments recorded per account, bank statement upload and statements of account',
     '0080_dealer_prices.sql' => 'New dealer prices: Pro R10 000 a month with 10 000 listing credits, Elite R20 000 with 20 000 (from each business’s next invoice)',
     '0081_broker_memory.sql' => 'The broker who brought the buyer: remembered from the first link or desk they arrive through (30 days against other brokers, 90 days against SalesDesk), with proof on every lead',
+    '0082_broker_connections.sql' => 'Buyers matched to their broker by internet connection when they carry on in another browser or device, without being asked',
 ];
 
 /**

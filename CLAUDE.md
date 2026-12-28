@@ -156,8 +156,8 @@ c/                    legacy /c/ redirect shims only
 
 **Database**
 - New migration = `db/00NN_name.sql`, idempotent (safe to re-run). Register it in `SD_MIGRATIONS` in
-  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0081** (the broker
-  who brought the buyer). The next new one is 0082.
+  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0082** (buyers
+  matched to their broker by connection). The next new one is 0083.
 - Never drop tables holding real data without Sfiso's say-so. The October 2026 lean-up removed features but kept their tables.
 - Never run anything against production. Use a local copy.
 
@@ -166,7 +166,8 @@ c/                    legacy /c/ redirect shims only
 - **Lead attribution** (order: client lock, then the broker who brought them, then the page). **The first broker whose link or
   desk brought the buyer to SalesDesk gets their enquiries** on any car and page (0081, `docs/decisions/broker-memory.md`,
   `includes/broker_memory.php`): 30 days against another broker, 90 days against SalesDesk, on unless the buyer switches it
-  off. An IP address never decides, it only prompts "Did {desk} send you here?". Moving around SalesDesk is never an arrival; a
+  off. **Never ask the buyer who sent them** (Sfiso): a browser nobody is remembered on is matched by internet connection
+  (0082, `sdMemMatch()`), only when it points to one broker and isn't shared by a crowd; a broker's own link always wins. Moving around SalesDesk is never an arrival; a
   car link in an email to buyers needs `?via=salesdesk`. Proof per lead: Admin → Lead credit. Nobody known: the desk in the URL,
   or a valid `?ref=`, gets the lead, **unless the buyer is a broker's client**
   (0067, Sfiso 13 Dec 2026, `docs/decisions/client-locks.md`): a buyer who confirmed an enquiry through a broker is that

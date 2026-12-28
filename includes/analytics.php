@@ -18,6 +18,7 @@
  *   sdAnScopeDesk($deskId, $dealerId, $exec)    a dealership's (or exec's) cars on that desk
  *   sdAnScopeDealer($dealerId)                  all cars of a dealership
  *   sdAnScopeExec($exec)                        the cars an exec listed, and the leads assigned to them
+ *   sdAnScopeAll() / sdAnScopePortfolio($admin) all of SalesDesk / the dealerships an admin manages (analytics_admin.php)
  * Enquiries and sales come from `leads`, back to the first one. Who may see what (Sfiso, 27 Dec 2026): dealerships and
  * execs see all of any broker's analytics; never a broker's earnings, and never buyers' details.
  */
@@ -38,6 +39,7 @@ const SD_AN_KIND_SOURCE = 0;
 const SD_AN_KIND_DESK   = 1;
 const SD_AN_KIND_DEALER = 2;
 const SD_AN_KIND_EXEC   = 3;
+const SD_AN_KIND_SITE   = 4;   // 0078
 const SD_AN_KINDS = ['shown' => 10, 'views' => 11, 'whatsapp' => 12, 'enquire' => 13, 'shares' => 14, 'saves' => 15, 'photos' => 16];
 
 /** Where visitors came from: code => label. */
@@ -85,6 +87,16 @@ function sdAnSince(): ?string
         return null;
     }
     $v = getPlatformConfig('analytics_since', '');
+    return preg_match('/^\d{4}-\d\d-\d\d$/', $v) ? $v : null;
+}
+
+/** The first day visits to SalesDesk as a whole were counted (Y-m-d), or null before 0078 has run. */
+function sdAnSiteSince(): ?string
+{
+    if (!sdAnReady()) {
+        return null;
+    }
+    $v = getPlatformConfig('analytics_site_since', '');
     return preg_match('/^\d{4}-\d\d-\d\d$/', $v) ? $v : null;
 }
 
@@ -191,6 +203,26 @@ function sdAnAddVisit(string $scope, int $scopeId, int $dealerId, string $source
                                       ON DUPLICATE KEY UPDATE visits = visits + 1")->execute([$scope, $scopeId, $dealerId, $source]);
 }
 
+/**
+ * Someone on any public page: one visit to SalesDesk a day (0078). A first page is often counted by the connection,
+ * before the browser has a visitor record; when the record appears later that day, the same person isn't counted twice.
+ */
+function sdAnSiteVisit(array $visitor, string $from): void
+{
+    if (sdAnSiteSince() === null || !sdAnFirst(sdAnWho($visitor), SD_AN_KIND_SITE)) {
+        return;
+    }
+    if (!empty($visitor['id'])) {
+        $st = Database::getInstance()->prepare('DELETE FROM analytics_seen WHERE day = CURDATE() AND who = ? AND kind = ?');
+        $st->execute([sdAnWhoByConnection(), SD_AN_KIND_SITE]);
+        if ($st->rowCount() > 0) {
+            return;   // counted a moment ago, by the connection
+        }
+    }
+    $src = sdAnSource($from);
+    sdAnAddVisit('site', 0, 0, $src === 'direct' || $src === 'salesdesk' ? (sdAnArrivedFrom($visitor) ?? 'direct') : $src);
+}
+
 /** A visit to a desk's own pages (api/salesdesks/visit.php, which has already turned away the broker's own browser). */
 function sdAnDeskVisit(int $deskId, array $visitor, string $from): void
 {
@@ -198,6 +230,7 @@ function sdAnDeskVisit(int $deskId, array $visitor, string $from): void
         return;
     }
     sdAnArrived($visitor, $from);
+    sdAnSiteVisit($visitor, $from);
     if (sdAnFirst(sdAnWho($visitor), SD_AN_KIND_DESK, $deskId)) {
         // From another SalesDesk page: that's the answer for a desk. No page before: how they arrived today, if known.
         $src = sdAnSource($from);
@@ -358,13 +391,13 @@ function sdAnExec(array $execRow, int $userId): array
 
 /**
  * Scope: SQL conditions on analytics_daily (t), analytics_visits (v, null when visits aren't counted for it) and leads
- * (l), each [sql, args].
+ * (l), each [sql, args]. $mine: any other scope to narrow the desk to (an admin's dealerships).
  */
-function sdAnScopeDesk(int $deskId, ?int $dealerId = null, ?array $exec = null): array
+function sdAnScopeDesk(int $deskId, ?int $dealerId = null, ?array $exec = null, ?array $mine = null): array
 {
     $s = ['kind' => 'desk', 't' => ['desk_id = ?', [$deskId]], 'v' => ["scope = 'desk' AND scope_id = ?", [$deskId]], 'l' => ['l.salesdesk_id = ?', [$deskId]]];
-    if ($exec || $dealerId) {
-        $mine   = $exec ? sdAnScopeExec($exec) : sdAnScopeDealer((int) $dealerId);
+    if ($mine || $exec || $dealerId) {
+        $mine ??= $exec ? sdAnScopeExec($exec) : sdAnScopeDealer((int) $dealerId);
         $s['v'] = null;
         foreach (['t', 'l'] as $k) {
             $s[$k] = [$s[$k][0] . ' AND ' . $mine[$k][0], array_merge($s[$k][1], $mine[$k][1])];
@@ -376,6 +409,20 @@ function sdAnScopeDesk(int $deskId, ?int $dealerId = null, ?array $exec = null):
 function sdAnScopeDealer(int $dealerId): array
 {
     return ['kind' => 'dealer', 't' => ['dealer_id = ?', [$dealerId]], 'v' => ["scope = 'dealer' AND scope_id = ?", [$dealerId]], 'l' => ['l.dealer_id = ?', [$dealerId]]];
+}
+
+/** All of SalesDesk (superadmins). 'wide': too many cars and desks to add up in PHP, so each list is grouped by the database. */
+function sdAnScopeAll(): array
+{
+    $since = sdAnSiteSince();
+    return ['kind' => 'all', 'wide' => true, 't' => ['1 = 1', []], 'v' => $since !== null ? ["scope = 'site' AND scope_id = ?", [0]] : null, 'v_since' => $since, 'l' => ['1 = 1', []]];
+}
+
+/** The dealerships an admin manages, together. Visits are per dealership: someone who looks at two counts for both. */
+function sdAnScopePortfolio(int $adminId): array
+{
+    $in = 'IN (SELECT dm.dealer_id FROM dealer_managers dm WHERE dm.admin_user_id = ?)';
+    return ['kind' => 'portfolio', 'wide' => true, 't' => ["dealer_id {$in}", [$adminId]], 'v' => ["scope = 'dealer' AND scope_id {$in}", [$adminId]], 'l' => ["l.dealer_id {$in}", [$adminId]]];
 }
 
 /** Traffic: the cars they listed at this dealership. Leads: the ones assigned to them (as on their Leads page). */
@@ -479,7 +526,7 @@ function sdAnReport(array $scope, string $periodKey): array
         $lead = sdAnFirstLead($scope);
         foreach ($p as $k => $v) {
             $traffic  = !in_array($k, ['leads', 'confirmed', 'sold', 'sold_value'], true);
-            $first    = $traffic ? $since : $lead;
+            $first    = $k === 'visits' ? ($scope['v_since'] ?? $since) : ($traffic ? $since : $lead);
             $prev[$k] = $first === null || $first > $period['prev'][0] ? null : $v;
         }
     }
@@ -495,7 +542,7 @@ function sdAnReport(array $scope, string $periodKey): array
         }
     }
     return ['period' => $period, 'now' => sdAnSum($byDay, $period['from'], $period['to']), 'prev' => $prev, 'series' => $series,
-            'sources' => $sources, 'cars' => sdAnTopCars($scope, $period), 'visits' => $scope['v'] !== null, 'since' => $since];
+            'sources' => $sources, 'cars' => sdAnTopCars($scope, $period), 'visits' => $scope['v'] !== null, 'since' => $since, 'visits_since' => $scope['v_since'] ?? $since];
 }
 
 /** Traffic in the period per car, desk and exec: one pass over the rows, for the cars, brokers, execs and "what buyers open". */
@@ -513,8 +560,11 @@ function sdAnPairs(array $scope, array $period): array
 /** That traffic by one of its columns: key => [shown, views, taps]. */
 function sdAnTrafficBy(array $scope, array $period, string $col): array
 {
-    $out = [];
-    foreach (sdAnPairs($scope, $period) as $r) {
+    $out  = [];
+    $rows = empty($scope['wide']) && $col !== 'dealer_id' ? sdAnPairs($scope, $period) : (!sdAnReady() ? [] : sdAnRows(
+        "SELECT {$col}, SUM(shown) AS shown, SUM(views) AS views, SUM(whatsapp + enquire) AS taps FROM analytics_daily
+         WHERE {$scope['t'][0]} AND day BETWEEN ? AND ? GROUP BY {$col}", [...$scope['t'][1], $period['from'], $period['to']]));
+    foreach ($rows as $r) {
         foreach (['shown', 'views', 'taps'] as $k) {
             $out[(int) $r[$col]][$k] = ($out[(int) $r[$col]][$k] ?? 0) + (int) $r[$k];
         }

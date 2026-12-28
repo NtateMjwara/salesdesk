@@ -101,11 +101,11 @@ ob_start();
           a car’s page, we set a cookie on your device (see <a href="#cookies">Cookies</a>) and keep a visitor record
           with your IP address, so your saved and recently viewed cars work and so we can count a desk’s visitors
           once.</p>
-        <p>We also count, as totals per day, how often each car is shown and opened, how often people tap WhatsApp,
+        <p>We also count, as totals per day, how many people visit SalesDesk, how often each car is shown and opened, how often people tap WhatsApp,
           Enquire, Photos, Save or Share, and which kind of website visitors came from (for example Google or WhatsApp).
           To count each person once a day we keep a scrambled code that changes every day and is deleted after a day. The
           totals can’t be traced back to you. Brokers, dealerships and sales executives see the totals for the desks
-          and cars.</p>
+          and cars; our own team sees the totals for all of SalesDesk.</p>
 
         <h3>Your SalesDesk account (My SalesDesk)</h3>
         <p>You can open a free account to keep your saved cars, alerts and enquiries on every device. We keep:</p>

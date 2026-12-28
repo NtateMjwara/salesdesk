@@ -125,6 +125,7 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
             'groups' => [
                 ['label' => 'Overview', 'items' => [
                     $i('/app/admin/dashboard', 'Dashboard', 'fa-solid fa-gauge-high', true),
+                    $i('/app/admin/analytics', 'Analytics', 'fa-solid fa-chart-column'),
                     $i('/app/admin/demand', 'Buyer demand', 'fa-solid fa-chart-line'),
                 ]],
                 ['label' => 'People', 'items' => [
@@ -167,6 +168,7 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
                     $i('/app/admin/workspace', 'Workspaces', 'fa-solid fa-briefcase', true),
                     $i('/app/admin/leads', 'SalesDesk leads', 'fa-solid fa-inbox'),   // 0057 audit, D4
                     $i('/app/admin/approvals', 'Approvals', 'fa-solid fa-circle-check', true),
+                    $i('/app/admin/analytics', 'Analytics', 'fa-solid fa-chart-column'),
                 ]],
                 ['label' => 'People', 'items' => [
                     $i('/app/admin/users', 'Users', 'fa-solid fa-users', true),

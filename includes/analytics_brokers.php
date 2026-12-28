@@ -7,6 +7,8 @@
  *   sdAnBrokerPage()   one broker: the whole desk, or your cars on it
  *
  * $who: ['role' => 'dealer'|'exec', 'dealer' => dealer id, 'exec' => sdAnExec() or null, 'base' => '/app/dealer', 'can_place' => bool]
+ * Admins (includes/analytics_admin.php) see the same: role 'admin', 'list' and 'one' (the two addresses), 'head' (their page
+ * header), 'mine' => sdAnScopePortfolio(), or null for a superadmin, who sees whole desks only.
  */
 
 declare(strict_types=1);
@@ -24,17 +26,27 @@ const SD_AN_BROKER_SORTS = ['leads' => 'Most enquiries', 'visits' => 'Most visit
 /** The viewer's own cars, as a scope. */
 function sdAnWhoseScope(array $who): array
 {
-    return $who['exec'] ? sdAnScopeExec($who['exec']) : sdAnScopeDealer($who['dealer']);
+    return $who['mine'] ?? ($who['exec'] ? sdAnScopeExec($who['exec']) : sdAnScopeDealer($who['dealer']));
+}
+
+/** "your cars", or "your dealerships' cars" for an admin. */
+function sdAnYours(array $who): string
+{
+    return $who['role'] === 'admin' ? 'your dealerships’ cars' : 'your cars';
 }
 
 /** Desks carrying the viewer's live cars now: desk id => [cars, since]. */
 function sdAnCarrying(array $who): array
 {
-    $own  = $who['exec'] ? ' AND c.uploaded_by_exec_id = ' . (int) $who['exec']['id'] : '';
+    if ($who['role'] === 'admin' && !$who['mine']) {
+        return [];   // a superadmin: every car, so none are "theirs"
+    }
+    $own   = $who['exec'] ? ' AND c.uploaded_by_exec_id = ' . (int) $who['exec']['id'] : '';
+    $where = $who['role'] === 'admin' ? 'c.dealer_id IN (SELECT dm.dealer_id FROM dealer_managers dm WHERE dm.admin_user_id = ?)' : 'c.dealer_id = ?';
     $out  = [];
     foreach (sdAnRows("SELECT bi.salesdesk_id AS id, COUNT(*) AS cars, MIN(bi.added_at) AS since FROM broker_inventory bi
-                       JOIN cars c ON c.id = bi.car_id AND c.dealer_id = ? AND c.status = 'active'{$own}
-                       JOIN salesdesks sd ON sd.id = bi.salesdesk_id AND sd.is_active = 1 GROUP BY bi.salesdesk_id", [$who['dealer']]) as $r) {
+                       JOIN cars c ON c.id = bi.car_id AND {$where} AND c.status = 'active'{$own}
+                       JOIN salesdesks sd ON sd.id = bi.salesdesk_id AND sd.is_active = 1 GROUP BY bi.salesdesk_id", [$who['role'] === 'admin' ? $who['mine']['t'][1][0] : $who['dealer']]) as $r) {
         $out[(int) $r['id']] = ['cars' => (int) $r['cars'], 'since' => (string) $r['since']];
     }
     return $out;
@@ -67,7 +79,7 @@ function sdAnBrokerCell(array $d, array $who, string $range, array $tiers, array
     $fol = (int) ($followers[$uid] ?? 0);
     return sdAnName((string) $d['name'], implode(' · ', array_filter(array_merge([(string) $d['broker'], (string) ($d['province'] ?? '')], $extra,
             [$fol ? sdAnNum($fol) . ' verified social followers' : '']))),
-        !empty($d['live']) ? $who['base'] . '/broker?' . http_build_query(['desk' => (int) $d['id'], 'range' => $range]) : null,
+        !empty($d['live']) ? ($who['one'] ?? $who['base'] . '/broker') . '?' . http_build_query(['desk' => (int) $d['id'], 'range' => $range]) : null,
         $tiers || sdNewPricingLive() ? sdTierBadgeHtml((string) ($tiers[$uid] ?? 'bronze')) : '');
 }
 
@@ -75,14 +87,15 @@ function sdAnBrokerCell(array $d, array $who, string $range, array $tiers, array
 function sdAnBrokersPage(array $who, array $get): string
 {
     $get   = sdAnQuery($get);
-    $path  = $who['base'] . '/brokers';
-    $range = sdAnPeriodKey($get['range'] ?? null, '90');
-    $view  = ($get['view'] ?? '') === 'all' ? 'all' : 'mine';
+    $path  = $who['list'] ?? $who['base'] . '/brokers';
+    $range = sdAnPeriodKey($get['range'] ?? null, $who['role'] === 'admin' ? '30' : '90');
+    $super = $who['role'] === 'admin' && !$who['mine'];
+    $view  = $super || ($get['view'] ?? '') === 'all' ? 'all' : 'mine';
     $cars  = sdAnCarrying($who);
-    $views = ['mine' => ['label' => 'Carrying your cars', 'href' => sdAnUrl($path, ['range' => $range]), 'count' => count($cars)],
+    $views = ['mine' => ['label' => 'Carrying ' . sdAnYours($who), 'href' => sdAnUrl($path, ['range' => $range]), 'count' => count($cars)],
               'all'  => ['label' => 'All brokers', 'href' => sdAnUrl($path, ['view' => 'all', 'range' => $range])]];
-    $html  = sdUiPageHeader('*Brokers*', 'See how each broker’s desk performs before you place cars on it')
-           . sdUiSegmented($views, $view, 'Which brokers');
+    $html  = ($who['head'] ?? sdUiPageHeader('*Brokers*', 'See how each broker’s desk performs before you place cars on it'))
+           . ($super ? '' : sdUiSegmented($views, $view, 'Which brokers'));
 
     if ($view === 'mine') {
         $html .= sdAnPeriodTabs($range, $path, []);
@@ -95,7 +108,7 @@ function sdAnBrokersPage(array $who, array $get): string
         }
         $rows = array_filter($rows, static fn(array $r): bool => isset($r['user_id']));
         if (!$rows) {
-            return $html . sdUiEmpty('No brokers carry your cars yet', 'Look at how brokers’ desks perform and place your cars on the ones that suit them. Brokers also add cars from the marketplace themselves.',
+            return $html . sdUiEmpty('No brokers carry ' . sdAnYours($who) . ' yet', $who['role'] === 'admin' ? 'Brokers add cars from the marketplace, and dealerships can place cars on their desks.' : 'Look at how brokers’ desks perform and place your cars on the ones that suit them. Brokers also add cars from the marketplace themselves.',
                 [['See all brokers', $views['all']['href']]], 'fa-solid fa-handshake');
         }
         $uids  = array_column($rows, 'user_id');
@@ -104,11 +117,11 @@ function sdAnBrokersPage(array $who, array $get): string
         $table = [];
         foreach ($rows as $id => $r) {
             $on      = $cars[$id] ?? null;
-            $table[] = ['broker' => sdAnBrokerCell($r, $who, $range, $tiers, $fol, [$on ? 'Since ' . date('j M Y', strtotime($on['since'])) : 'None of your cars now']),
+            $table[] = ['broker' => sdAnBrokerCell($r, $who, $range, $tiers, $fol, [$on ? 'Since ' . date('j M Y', strtotime($on['since'])) : 'None of ' . sdAnYours($who) . ' now']),
                         'cars' => $on['cars'] ?? 0] + $r;
         }
-        return $html . sdAnTable(['broker' => ['Broker', false], 'cars' => ['Your cars', true]] + SD_AN_COLS, $table)
-            . '<p class="ui-field__help an-how">Figures are for your cars only. Open a broker to see their whole desk.</p>';
+        return $html . sdAnTable(['broker' => ['Broker', false], 'cars' => [$who['role'] === 'admin' ? 'Dealerships’ cars' : 'Your cars', true]] + SD_AN_COLS, $table)
+            . '<p class="ui-field__help an-how">Figures are for ' . sdAnYours($who) . ' only. Open a broker to see their whole desk.</p>';
     }
 
     // All brokers
@@ -153,7 +166,7 @@ function sdAnBrokersPage(array $who, array $get): string
     $pages = max(1, (int) ceil($total / SD_AN_BROKERS_PER_PAGE));
     $page  = min($pages, max(1, (int) ($get['page'] ?? 1)));
     $rows  = array_slice($rows, ($page - 1) * SD_AN_BROKERS_PER_PAGE, SD_AN_BROKERS_PER_PAGE);
-    $keep  = ['view' => 'all', 'q' => $q, 'province' => $prov, 'tier' => $tier, 'sort' => $sort];
+    $keep  = ['view' => $super ? '' : 'all', 'q' => $q, 'province' => $prov, 'tier' => $tier, 'sort' => $sort];
 
     $html .= sdAnPeriodTabs($range, $path, $keep) . sdUiFilterBar([
         'action' => $path, 'params' => $keep + ['range' => $range], 'keep' => ['view', 'range'],
@@ -172,7 +185,7 @@ function sdAnBrokersPage(array $who, array $get): string
     $table = [];
     foreach ($rows as $r) {
         $n       = $cars[(int) $r['id']]['cars'] ?? 0;
-        $table[] = ['broker' => sdAnBrokerCell($r, $who, $range, $tiers, $fol, [$n ? 'Carries ' . sdAnCount($n, 'car', 'cars') . ' of yours' : '']), 'cars' => (int) ($onDesk[$r['id']] ?? 0)] + $r;
+        $table[] = ['broker' => sdAnBrokerCell($r, $who, $range, $tiers, $fol, [$n ? 'Carries ' . sdAnCount($n, 'car', 'cars') . ($who['role'] === 'admin' ? ' of your dealerships’' : ' of yours') : '']), 'cars' => (int) ($onDesk[$r['id']] ?? 0)] + $r;
     }
     return $html . sdAnTable(['broker' => ['Broker', false], 'cars' => ['Cars on desk', true], 'visits' => ['Visits', true], 'views' => ['Car views', true],
                               'leads' => ['Enquiries', true], 'sold' => ['Sold', true]], $table)
@@ -190,21 +203,22 @@ function sdAnBrokerPage(array $who, array $get): ?string
     }
     $id    = (int) $desk['id'];
     $uid   = (int) $desk['user_id'];
-    $path  = $who['base'] . '/broker';
-    $range = sdAnPeriodKey($get['range'] ?? null, '90');
-    $mine  = ($get['cars'] ?? '') === 'mine';
+    $path  = $who['one'] ?? $who['base'] . '/broker';
+    $range = sdAnPeriodKey($get['range'] ?? null, $who['role'] === 'admin' ? '30' : '90');
+    $super = $who['role'] === 'admin' && !$who['mine'];
+    $mine  = !$super && ($get['cars'] ?? '') === 'mine';
     $n     = sdAnCarrying($who)[$id]['cars'] ?? 0;
 
     $place = $who['can_place'] && sdPushLaunched() && sdPushBrokerReceives($uid)
         ? sdUiButton('Place cars on this desk', $who['base'] . '/push?' . http_build_query(['step' => 'cars', 'desks' => [$id]]), 'primary', 'fa-solid fa-paper-plane') : '';
     $sub   = implode(' · ', array_filter([(string) $desk['broker'], implode(', ', array_filter([(string) $desk['city'], (string) $desk['province']]))]));
-    $html  = sdUiPageHeader((string) $desk['name'], $sub, $place, sdAnUrl($who['base'] . '/brokers', ['view' => $n ? '' : 'all', 'range' => $range]), 'Brokers');
+    $html  = sdUiPageHeader((string) $desk['name'], $sub, $place, sdAnUrl($who['list'] ?? $who['base'] . '/brokers', ['view' => $n ? '' : 'all', 'range' => $range]), 'Brokers');
 
     $facts = [];
     if (sdNewPricingLive() && sdTiersReady()) {
         $facts[] = sdTierBadgeHtml((string) (sdAnTiers([$uid])[$uid] ?? 'bronze'));
     }
-    $facts[] = '<span>' . sdUiE(sdAnCount((int) $desk['cars'], 'car', 'cars')) . ' on the desk' . ($n ? ', ' . sdAnNum($n) . ' of them yours' : '') . '</span>';
+    $facts[] = '<span>' . sdUiE(sdAnCount((int) $desk['cars'], 'car', 'cars')) . ' on the desk' . ($n ? ', ' . sdAnNum($n) . ($who['role'] === 'admin' ? ' of them your dealerships’' : ' of them yours') : '') . '</span>';
     if (sdDeskVisitsReady()) {
         $u       = sdDeskVisitorCounts([$uid])[$uid] ?? 0;
         $facts[] = '<span>' . sdUiE(sdAnCount($u, 'different person', 'different people')) . ' in the last ' . SD_DESK_VISIT_WINDOW_DAYS . ' days</span>';
@@ -215,9 +229,10 @@ function sdAnBrokerPage(array $who, array $get): ?string
     $html .= '<div class="an-broker">' . implode('', $facts) . '<a href="/' . rawurlencode((string) $desk['slug']) . '/" target="_blank" rel="noopener">Open the desk</a></div>';
 
     $keep  = ['desk' => (string) $id, 'cars' => $mine ? 'mine' : ''];
-    $html .= sdUiSegmented(['all' => ['label' => 'Whole desk', 'href' => sdAnUrl($path, ['desk' => $id, 'range' => $range])],
-                            'mine' => ['label' => 'Your cars on it', 'href' => sdAnUrl($path, ['desk' => $id, 'cars' => 'mine', 'range' => $range])]], $mine ? 'mine' : 'all', 'Which cars');
-    $scope = $mine ? sdAnScopeDesk($id, $who['dealer'], $who['exec']) : sdAnScopeDesk($id);
+    $html .= $super ? '' : sdUiSegmented(['all' => ['label' => 'Whole desk', 'href' => sdAnUrl($path, ['desk' => $id, 'range' => $range])],
+                            'mine' => ['label' => ucfirst(sdAnYours($who)) . ' on it', 'href' => sdAnUrl($path, ['desk' => $id, 'cars' => 'mine', 'range' => $range])]], $mine ? 'mine' : 'all', 'Which cars');
+    $scope = $mine ? sdAnScopeDesk($id, null, null, sdAnWhoseScope($who)) : sdAnScopeDesk($id);
     $r     = sdAnReport($scope, $range);
-    return $html . sdAnReportHtml($r, ['path' => $path, 'params' => $keep, 'measure' => $get['show'] ?? '', 'interest' => $mine ? [] : sdAnInterest($scope, $r['period'])]);
+    return $html . sdAnReportHtml($r, ['path' => $path, 'params' => $keep, 'measure' => $get['show'] ?? '', 'interest' => $mine ? [] : sdAnInterest($scope, $r['period']),
+        'after' => $super ? sdAnDealersSection($scope, $r['period'], 'Dealerships on this desk') : '']);
 }

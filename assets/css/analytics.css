@@ -58,6 +58,9 @@ a.an-name { color: var(--p); }
   .an-grid-table a.an-name { display: inline-flex; align-items: center; min-height: var(--ui-tap); }
 }
 
+/* Admin: the filtered dealerships added up */
+.an-sum { margin: 0 0 12px; color: var(--text2); font-size: 14px; font-weight: 600; }
+
 /* A broker's report in the dealer and exec portal */
 .an-broker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: -12px 0 12px; color: var(--text2); font-size: var(--ui-fs-body); }
 .an-broker a { display: inline-flex; align-items: center; min-height: var(--ui-tap); }

@@ -377,6 +377,7 @@ ob_start();
     </button>
   </form>
   <?php endif; ?>
+  <span class="<?= $wsCtx && $dealer['is_active'] ? 'adm-head-next' : 'adm-head-action' ?>"><?= sdUiButton('Analytics', '/app/admin/analytics-dealer?id=' . (int) $dealerId, 'secondary', 'fa-solid fa-chart-column') ?></span>
 </div>
 
 <div class="ui-stats">

@@ -951,7 +951,7 @@ function sdBillingSummary(): array
     }
     $out['received_30d_cents'] = (int) $pdo->query("
         SELECT COALESCE(SUM(amount_gross_cents), 0) FROM billing_events
-        WHERE payment_status = 'COMPLETE' AND outcome IN ('activated', 'renewed') AND created_at > NOW() - INTERVAL 30 DAY
+        WHERE payment_status = 'COMPLETE' AND outcome IN ('activated', 'renewed', 'first payment') AND created_at > NOW() - INTERVAL 30 DAY
     ")->fetchColumn();
     return $out;
 }

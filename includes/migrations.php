@@ -83,6 +83,7 @@ const SD_MIGRATIONS = [
     '0075_suspensions.sql' => 'Suspensions: a suspended dealership goes offline, and only the cars that were on sale come back when it is reinstated',
     '0076_suspended_desks.sql' => 'Suspended brokers: their desk goes offline and comes back when they are reactivated',
     '0077_unused_listing_days.sql' => 'Paid listings: when a broker is suspended, the unused days of the listings on their desk are credited back to the dealership',
+    '0078_site_visits.sql' => 'Admin analytics: counts visits to SalesDesk as a whole and where they come from (once a day per person, totals only)',
 ];
 
 /**

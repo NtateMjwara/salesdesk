@@ -1,7 +1,7 @@
 # Analytics (0074)
 
 Decided by Sfiso, 27 Dec 2026. Built the same day. Code: `includes/analytics.php` (counting and reading),
-`includes/analytics_ui.php` (the report), `includes/analytics_brokers.php` (brokers in the dealer and exec portal).
+`includes/analytics_ui.php` (the report), `includes/analytics_brokers.php` (brokers in the dealer and exec portal), `includes/analytics_admin.php` (admins, 0078).
 
 ## Decisions
 
@@ -25,7 +25,31 @@ Decided by Sfiso, 27 Dec 2026. Built the same day. Code: `includes/analytics.php
 | Dealership, exec | `/app/{dealer,exec}/brokers` | Carrying your cars (figures for their cars only) or All brokers (whole desks; search, province, tier, sort) |
 | Dealership, exec | `/app/{dealer,exec}/broker?desk=` | One broker's report: Whole desk or Your cars on it, and Place cars on this desk (paid listings) when the broker takes them |
 
+| Admin | `/app/admin/analytics` and `-dealers`, `-dealer?id=`, `-brokers`, `-broker?desk=`, `-execs`, `-exec?id=` | See "Admin" below |
+
 The paid listings desk picker links to each desk's analytics.
+
+## Admin (28 Dec 2026, 0078)
+
+Asked for by Sfiso, 28 Dec 2026 ("we need to go back to do the admin analytics screens as well"). The same report and
+periods, as **Analytics** in the admin menu with four tabs: Overview, Dealerships, Brokers, Sales execs. Built with these
+defaults, taken from the existing rules (not yet confirmed or changed by Sfiso):
+
+- **Superadmins see all of SalesDesk. Other admins see the dealerships they manage** (`dealer_managers`), together and one by
+  one, and their execs; an address for anyone else's sends them back to the list. Every admin sees every broker's desk, as
+  every dealership does.
+- **Superadmins only:** who joined (brokers, dealerships, execs, buyer accounts, private sellers' cars), money (commission,
+  SalesDesk's fee on it, plans paid, listing credit bought and its fee), dealer groups (each importer's dealerships together)
+  and the dealerships on a broker's desk. A broker's own earnings aren't shown on their report. Buyers are never named.
+- **Visits to SalesDesk as a whole** are counted from the day 0078 runs (`platform_config.analytics_site_since`): each person
+  once a day on any public page (`analytics_visits.scope = 'site'`, `sdAnSiteVisit()`). Another admin's Visits are their
+  dealerships' own, so someone who looks at two dealerships' cars counts for both; the page says so.
+- Money counts on the day it happened: commission when the sale was recorded, plans, invoices and credit when paid. Card
+  plans come from `billing_events`; a Stitch first payment counts too, also in Admin → Plans "received in 30 days", which
+  used to miss it.
+- The all-of-SalesDesk figures are remembered for 5 minutes. Local test, 28 Dec 2026: 302 dealerships, 316 000 daily rows,
+  all time in under a second.
+- A dealership's page (Admin → Dealerships) and a broker's or exec's (Admin → Users) have an **Analytics** button.
 
 ## How counting works
 
@@ -49,7 +73,7 @@ The paid listings desk picker links to each desk's analytics.
 ## Data
 
 - `analytics_daily`: totals per day, car and desk (with the dealership and exec at the time). `analytics_visits`: visits per
-  day and source for desks, dealerships and execs. No personal information in either.
+  day and source for desks, dealerships, execs and all of SalesDesk (0078). No personal information in either.
 - `analytics_seen`: who was counted today, as a scrambled code that changes daily; deleted by the nightly job
   (`cron/reach-nightly.php`).
 - The endpoint is `/api/cars/activity.php` (a name ad blockers leave alone), desk visits come with

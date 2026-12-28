@@ -139,6 +139,8 @@ decisions win. Undecided items are marked **(undecided)**: ask before building o
 - **Dealerships and execs see all of any broker's analytics**, to decide which desks to place cars on. Earnings and buyers'
   details stay private. Details in `decisions/analytics.md`.
 - Analytics is **free on every plan**, seeing brokers' analytics included.
+- 28 Dec 2026: **admins get Analytics too** (0078). Superadmins see all of SalesDesk, money and dealer groups included; other
+  admins the dealerships they manage. Visits to SalesDesk as a whole are counted from the day 0078 runs.
 
 ## Safety release (27 Dec 2026)
 - Suspending anyone signs them out straight away, and signing up again can't lift a suspension.

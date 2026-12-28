@@ -326,6 +326,10 @@ function sdLeadCloseDeal(int $leadId, int $dealerId, string $dealerName, int $ac
     ");
     $li->execute([$leadId]);
     $invoiceLead = $li->fetch();
+    if (!$needsConfirm) {   // 0079: money already on the dealership's account pays the invoice
+        require_once __DIR__ . '/account_payments.php';
+        sdAccountApplyDealer($dealerId, $actorId);
+    }
     foreach ($needsConfirm ? [] : array_unique(array_filter($invoiceTo)) as $dealerEmail) {   // 0017: held back until confirmed
         sendDealerCommissionInvoice(
             ['email' => $dealerEmail, 'company_name' => $dealerName],

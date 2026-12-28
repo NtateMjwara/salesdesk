@@ -55,3 +55,13 @@ body { margin: 0; background: #eef2f7; color: #1e293b; font: 14px/1.55 -apple-sy
 .inv-online__btn:hover { background: #0b3b7a; }
 @media print { .inv-online { display: none; } }
 .inv-sub { color: #64748b; font-size: 13px; }   /* 0043 */
+
+/* 0079: pay by EFT with the account number; part payments; statement of account */
+.inv-pay__ref { font-weight: 700; font-size: 16px; }
+.inv-pay__note { margin: 10px 0 0; font-size: 13px; color: #475569; }
+.inv-pay + .inv-note { margin-top: 14px; }
+.inv-lines tfoot .inv-got th, .inv-lines tfoot .inv-got td { font-weight: 600; font-size: 14px; border-top: 1px solid #cbd5e1; }
+.inv-lines tfoot .inv-got + tr th, .inv-lines tfoot .inv-got + tr td { border-top: 1px solid #1e293b; }
+.inv-lines td a { color: #0f4c9e; }
+.inv-scroll { overflow-x: auto; }
+@media (max-width: 640px) { .inv-pay dl div { grid-template-columns: 1fr; margin-bottom: 6px; } }

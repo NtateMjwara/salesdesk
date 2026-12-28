@@ -321,10 +321,11 @@ function sdCronJobWork(string $job, string $operator): array
             require_once $inc . '/invoicing.php';
             require_once $inc . '/stitch_payments.php';
             require_once $inc . '/plan_credit.php';   // 0052 (new pricing)
+            require_once $inc . '/bank_statement.php';   // 0079 (with account_payments.php)
             require_once $inc . '/exec_seats.php';
             // Order matters: catch up on Stitch (missed webhooks, failed or cancelled card subscriptions), issue invoices and
             // flag overdue ones, then the lapse; then included credit and exec seats for whatever plans are left.
-            return array_merge(sdStitchReconcilePayments(), sdStitchReconcileSubscriptions(), sdInvoiceDaily(), sdBillingLapse(), sdGraceDaily(), sdVipDaily(),
+            return array_merge(sdStitchReconcilePayments(), sdStitchReconcileSubscriptions(), sdInvoiceDaily(), sdAccountsDaily(), sdBankLinesTidy(), sdBillingLapse(), sdGraceDaily(), sdVipDaily(),
                                sdPlanCreditDaily(), sdExecSeatsDaily());
         case 'nudge_check':
             require_once $inc . '/nudges.php';

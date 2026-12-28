@@ -1,0 +1,60 @@
+/* Payments by EFT (0079): app/admin/payments*.php, app/admin/banking.php, app/dealer/account.php, app/exec/account.php.
+   Uses tokens.css + ui.css. */
+.pay-fine { margin: 0; font-size: 14px; line-height: 1.55; color: var(--muted); overflow-wrap: anywhere; }
+.pay-gap { margin-bottom: 12px; }
+.pay-act { margin-top: 12px; }
+.pay-act > *, .pay-act .ui-btn { width: auto; }
+.pay-sub { display: block; font-size: 13px; color: var(--muted); }
+.pay-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.pay-find { display: grid; gap: 16px; margin-bottom: 24px; }
+.pay-find > .ui-btn { justify-self: start; }
+.pay-file { height: auto; padding: 10px 12px; }
+
+/* The account number and our bank account */
+.pay-number { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 12px; }
+.pay-number__no { font-size: 28px; font-weight: 600; letter-spacing: .04em; color: var(--text); font-variant-numeric: tabular-nums; }
+.pay-bank { display: grid; gap: 0; margin: 0 0 12px; }
+.pay-bank > div { display: grid; grid-template-columns: minmax(112px, 160px) minmax(0, 1fr); gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); }
+.pay-bank > div:first-child { border-top: 0; }
+.pay-bank dt { color: var(--muted); font-size: 14px; }
+.pay-bank dd { margin: 0; color: var(--text); font-weight: 500; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.pay-bank .is-ref dd { font-weight: 700; color: var(--p); }
+
+/* Recording a payment */
+.pay-record { scroll-margin-top: 90px; }
+.pay-record__row, .pay-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.pay-check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; color: var(--text); cursor: pointer; }
+.pay-check input { width: 20px; height: 20px; flex: none; }
+.pay-item { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
+.pay-item__main { min-width: 0; }
+.pay-item__main strong { font-size: 18px; color: var(--text); font-variant-numeric: tabular-nums; }
+.pay-item.is-undone strong { text-decoration: line-through; color: var(--muted); }
+
+/* Bank statement lines */
+.pay-line { display: grid; gap: 12px 24px; margin-bottom: 12px; }
+.pay-line p { margin: 0; }
+.pay-line__bank strong { font-size: 18px; color: var(--text); font-variant-numeric: tabular-nums; }
+.pay-line__who a { font-weight: 600; }
+.pay-line__do { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pay-line .pay-line__form { display: flex; gap: 8px; }
+.pay-line .pay-line__form .ui-input { width: 148px; }
+.pay-link { min-height: 44px; padding: 0; border: 0; background: none; color: var(--p); font: inherit; font-size: 14px; text-align: left; text-decoration: underline; cursor: pointer; }
+
+/* Statement of account */
+.pay-how { margin-top: 24px; }
+.pay-table .pay-what { color: var(--text); }
+#statement .ui-seg { margin-bottom: 16px; }
+
+@media (min-width: 768px) {
+  .pay-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pay-record__row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pay-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pay-line { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) auto; align-items: center; }
+  .pay-line .pay-line__again { grid-column: 2 / -1; }
+}
+@media (max-width: 767px) {
+  .pay-item { align-items: flex-start; }
+  .pay-table td.pay-what { display: block; text-align: left; font-weight: 600; }
+  .pay-table td.pay-what::before { content: none; }
+  .pay-table td.pay-what .pay-sub { font-weight: 400; }
+}

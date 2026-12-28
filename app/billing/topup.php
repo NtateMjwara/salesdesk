@@ -28,8 +28,9 @@ $e       = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES);
 $money   = static fn (int $c): string => 'R ' . number_format($c / 100, 2, '.', ',');
 $status  = ['awaiting' => 'Open', 'paid' => 'Paid', 'cancelled' => 'Void'][$t['status']] ?? 'Open';
 $back    = $role === 'admin' ? '/app/admin/credit' : ($role === 'sales_exec' ? '/app/exec/credit' : '/app/dealer/credit');
-$company = getPlatformConfig('salesdesk_bank_holder', 'SalesDesk (Pty) Ltd');
+$company = sdBankHolder();
 $feeCents = (int) ($t['fee_cents'] ?? 0);
+$got      = $t['status'] === 'awaiting' ? sdItemReceived('topup', (int) $t['id']) : 0;   // 0079
 ?><!DOCTYPE html>
 <html lang="en-ZA">
 <head>
@@ -90,24 +91,17 @@ $feeCents = (int) ($t['fee_cents'] ?? 0);
         <?php endif; ?>
       </tbody>
       <tfoot>
-        <tr><th scope="row" colspan="2">Total due</th><td class="num"><?= $e($money($t['status'] === 'awaiting' ? sdCreditTopupTotal($t) : 0)) ?></td></tr>
+        <?php if ($got > 0): ?><tr class="inv-got"><th scope="row" colspan="2">Already received</th><td class="num">− <?= $e($money($got)) ?></td></tr><?php endif; ?>
+        <tr><th scope="row" colspan="2">Total due</th><td class="num"><?= $e($money($t['status'] === 'awaiting' ? sdCreditTopupTotal($t) - $got : 0)) ?></td></tr>
       </tfoot>
     </table>
     <p class="inv-vat">Prices exclude VAT. SalesDesk is not registered for VAT.</p>
 
     <?php if ($t['status'] === 'awaiting'): ?>
-    <?php $payPurpose = 'topup'; $payId = (int) $t['id']; $payAmountCents = sdCreditTopupTotal($t);
+    <?php $payPurpose = 'topup'; $payId = (int) $t['id']; $payAmountCents = sdCreditTopupTotal($t) - $got;
           require __DIR__ . '/../../views/partials/billing/pay-online.php';   /* 0043 */ ?>
-    <section class="inv-pay">
-      <h2>Pay by EFT</h2>
-      <dl>
-        <div><dt>Bank</dt><dd><?= $e(getPlatformConfig('salesdesk_bank_name', 'FNB')) ?></dd></div>
-        <div><dt>Account holder</dt><dd><?= $e($company) ?></dd></div>
-        <div><dt>Account number</dt><dd><?= $e(getPlatformConfig('salesdesk_bank_account', '62000000000')) ?></dd></div>
-        <div><dt>Branch code</dt><dd><?= $e(getPlatformConfig('salesdesk_bank_branch', '250655')) ?></dd></div>
-        <div><dt>Reference</dt><dd><strong><?= $e($t['invoice_number']) ?></strong></dd></div>
-      </dl>
-    </section>
+    <?php $eftReference = sdPayReference((string) $t['owner_type'], (int) $t['owner_id'], (string) $t['invoice_number']);
+          require __DIR__ . '/../../views/partials/billing/eft.php';   /* 0079 */ ?>
     <p class="inv-note">The credit is added to your account when the payment arrives.</p>
     <?php elseif ($t['status'] === 'paid'): ?>
     <p class="inv-note">Paid, thank you. The credit has been added.<?= $t['paid_reference'] ? ' Reference: ' . $e($t['paid_reference']) . '.' : '' ?></p>

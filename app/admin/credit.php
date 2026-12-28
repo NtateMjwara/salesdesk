@@ -65,7 +65,7 @@ $csrf     = generateCSRFToken();
 
 ob_start();
 ?>
-<?= sdUiPageHeader('Listing *credit*', 'Record EFT payments for top-up invoices, award promotional credit, and see every balance. Credit doesn’t expire and isn’t refundable.') ?>
+<?= sdUiPageHeader('Listing *credit*', 'Top-up invoices waiting for payment, promotional credit, and every balance. Credit doesn’t expire and isn’t refundable.') ?>
 
 <?php if (!$ready): ?>
 <?= sdUiEmpty('Listing credit isn’t on yet', 'Run database update 0040 in Database updates first.', [['Database updates', '/app/admin/migrations']], 'fa-solid fa-wallet') ?>
@@ -94,6 +94,9 @@ ob_start();
       · due <?= htmlspecialchars(date('j M Y', strtotime((string) $t['due_at']))) ?><?= $overdue ? ' (overdue)' : '' ?>
       · <a href="/app/billing/topup?id=<?= (int) $t['id'] ?>">View invoice</a></p>
     <div class="credit-pay__row">
+      <?php $topRef = sdPayReference((string) $t['owner_type'], (int) $t['owner_id']); if ($topRef !== ''): /* 0079: recorded on the account */ ?>
+      <?= sdUiButton('Record payment', '/app/admin/payments-account?n=' . $topRef . '&target=topup:' . (int) $t['id'] . '#record', 'secondary', 'fa-solid fa-check') ?>
+      <?php else: ?>
       <form method="post" action="<?= $self ?>" class="credit-pay__form">
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf) ?>">
         <input type="hidden" name="action" value="mark_paid">
@@ -101,6 +104,7 @@ ob_start();
         <?= sdUiField('EFT reference', '<input class="ui-input" id="crRef' . (int) $t['id'] . '" name="reference" required maxlength="80" placeholder="As on the bank statement">', 'crRef' . (int) $t['id']) ?>
         <?= sdUiButton('Payment received', null, 'secondary', 'fa-solid fa-check', ['type' => 'submit']) ?>
       </form>
+      <?php endif; ?>
       <?= sdUiReasonSheet('Cancel invoice', ['csrf_token' => $csrf, 'action' => 'cancel_topup', 'topup_id' => (string) (int) $t['id']], [
           'action' => $self, 'title' => 'Cancel ' . $t['invoice_number'] . '?', 'ok' => 'Cancel invoice',
           'detail' => 'Nothing will be owed on it, and no credit is added.', 'placeholder' => 'e.g. Asked by mistake']) ?>

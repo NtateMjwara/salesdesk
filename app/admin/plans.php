@@ -185,7 +185,7 @@ ob_start();
         Settings can be prepared now; nobody is on it until go-live.</p>
       <?php elseif (!$npLive && $npRole($p) === 'retiring' && $p['code'] !== SD_ELITE_PLAN_CODE): ?>
       <p class="plan-phase-note"><?= $p['code'] === 'business_enterprise'
-          ? 'Works as today until go-live, then its accounts move to Elite (on Stitch auto-debit) and it’s no longer offered.'
+          ? 'Works as today until go-live, then its accounts move to Elite and it’s no longer offered.'
           : 'Works as today until go-live, then its brokers move to Bronze and it’s no longer offered.' ?></p>
       <?php elseif (!$npLive && $npRole($p) === 'kept'): ?>
       <p class="plan-phase-note">Carries over to the new pricing. Settings marked “from go-live” apply then.</p>
@@ -351,7 +351,7 @@ ob_start();
       <li class="adm-list-row"><div>
         <span class="adm-strong">Accounts that move at go-live</span><br>
         <span class="adm-sub"><?= (int) $npCheck['moving']['broker_paid'] ?> broker<?= $npCheck['moving']['broker_paid'] === 1 ? '' : 's' ?> on Pro or Elite (card subscription cancelled, onto their tier) ·
-          <?= (int) $npCheck['moving']['enterprise'] ?> Enterprise business<?= $npCheck['moving']['enterprise'] === 1 ? '' : 'es' ?> (to Elite on Stitch auto-debit<?= $npCheck['moving']['invoiced'] ? ', ' . (int) $npCheck['moving']['invoiced'] . ' invoiced today' : '' ?>)</span>
+          <?= (int) $npCheck['moving']['enterprise'] ?> Enterprise business<?= $npCheck['moving']['enterprise'] === 1 ? '' : 'es' ?> (to Elite<?= $npCheck['moving']['invoiced'] ? ', ' . (int) $npCheck['moving']['invoiced'] . ' invoiced today' : '' ?>)</span>
       </div></li>
       <?php $npNet = $npCheck['networks']; /* phase 6 */ ?>
       <li class="adm-list-row"><div>
@@ -386,7 +386,7 @@ ob_start();
     <ul class="np-check-list np-golive-steps">
       <li>Brokers paying for Pro or Elite by card are cancelled (no more charges) and every broker goes onto their tier, Bronze, Silver or Gold, as worked out last night. Each broker with a desk is told.</li>
       <li>Bronze, Silver, Gold and Elite are offered; broker Free, Pro and Elite and business Enterprise are not. Bronze becomes the default for new brokers.</li>
-      <li>Enterprise businesses move to Elite at the same R4 500. Invoiced ones get no more invoices: their plan runs to the date already paid, and their Plan page offers the monthly auto-debit in its last <?= SD_GOLIVE_AUTODEBIT_DAYS ?> days.</li>
+      <li>Enterprise businesses move to Elite, at Elite’s price from their next invoice.</li>
       <li>The Plan pages, paid listings, listing credit, exec seats and the tier pages switch to the new pricing; business networks and VIP perks switch off.</li>
     </ul>
     <?php foreach ($npBlock as $b): ?>
@@ -503,8 +503,8 @@ ob_start();
 <?php if (!$invSum): ?>
 <div class="adm-viewnote"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><div>Run <strong>0026 Business billing</strong> in <a href="/app/admin/migrations">Migrations</a> to invoice businesses.</div></div>
 <?php else: ?>
-<p class="adm-muted adm-gap">Enterprise (and any business you agree to invoice) is billed monthly by EFT. Start invoicing, mark payments and void
-  invoices on each business’s <strong>Business</strong> tab. Invoices go out <?= SD_INVOICE_LEAD_DAYS ?> days before each month starts;
+<p class="adm-muted adm-gap"><?= sdAccountsReady() ? 'Businesses order a plan on their Plan page, or you start it on the business’s <strong>Business</strong> tab. It’s paid by EFT and starts when you record the payment in <a href="/app/admin/payments">Payments</a>.'
+  : 'Enterprise (and any business you agree to invoice) is billed monthly by EFT. Start invoicing, mark payments and void invoices on each business’s <strong>Business</strong> tab.' ?> Invoices go out <?= SD_INVOICE_LEAD_DAYS ?> days before each month starts;
   a plan lapses <?= SD_INVOICE_GRACE_DAYS ?> days after an unpaid due date.</p>
 <div class="adm-stats plans-mrr">
   <div class="ui-stat"><span class="ui-stat__value"><?= (int) $invSum['invoiced'] ?></span><span class="ui-stat__label">Invoiced businesses</span></div>
@@ -522,7 +522,7 @@ ob_start();
       <tr>
         <td><a class="adm-mono" href="/app/billing/invoice?id=<?= (int) $iv['id'] ?>" target="_blank" rel="noopener"><?= htmlspecialchars($iv['invoice_number']) ?></a></td>
         <td><?php if ($iv['dealer_id']): ?><a href="/app/admin/dealerships-view?id=<?= (int) $iv['dealer_id'] ?>&amp;tab=business#billing"><?= htmlspecialchars($iv['billed_to']) ?></a><?php else: ?><?= htmlspecialchars($iv['billed_to']) ?><?php endif; ?></td>
-        <td class="adm-muted"><?= htmlspecialchars(date('j M', strtotime((string) $iv['period_start']))) ?> – <?= htmlspecialchars(date('j M Y', strtotime($iv['period_end'] . ' -1 day'))) ?></td>
+        <td class="adm-muted"><?= sdInvoiceIsOrder($iv) ? 'Starts when paid' : htmlspecialchars(date('j M', strtotime((string) $iv['period_start'])) . ' – ' . date('j M Y', strtotime($iv['period_end'] . ' -1 day'))) ?></td>
         <td class="adm-mono"><?= htmlspecialchars(sdPriceText((int) $iv['amount_cents'])) ?></td>
         <td class="adm-muted"><?= htmlspecialchars(date('j M Y', strtotime((string) $iv['due_at']))) ?></td>
         <td><span class="ui-pill <?= $ist === 'Overdue' ? 'ui-pill--red' : 'ui-pill--amber' ?>"><?= $ist ?></span></td>

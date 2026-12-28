@@ -12,6 +12,9 @@
  *     sends a request to the superadmins; invoices are listed here with a
  *     printable view (app/billing/invoice.php).
  *   • Without PayFast configured, Pro is requested the same way.
+ *   • Since 0079 (docs/decisions/manual-payments.md) and while online payment is off, every paid plan is ordered here:
+ *     an invoice paid by EFT with the business's account number; the plan starts the day the money arrives. The business
+ *     can cancel an unpaid order, stop its plan and carry on with a stopped one.
  *
  * Everyone in the dealer workspace can see it; only the principal of a
  * single-dealership business or the business owner can pay, cancel or ask
@@ -64,6 +67,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($action === 'cancel_billing') {
         [$ok, $msg] = sdBillingCancel('organization', $orgId, $actorId);
         $_SESSION[$ok ? 'flash_ok' : 'flash_error'] = $msg;
+    } elseif ($action === 'order' && sdAccountsReady()) {   // 0079: paid by EFT, the plan starts when the money arrives
+        [$ok, $msg, $newInv] = sdPlanOrder($orgId, (string) ($_POST['plan_code'] ?? ''), $actorId);
+        $_SESSION[$ok ? 'flash_ok' : 'flash_error'] = $msg;
+        if ($ok && $newInv) {
+            redirect($self . '#waiting');
+        }
+    } elseif ($action === 'cancel_order' && sdAccountsReady()) {
+        [$ok, $msg] = sdPlanOrderCancel($orgId, (int) ($_POST['invoice_id'] ?? 0), $actorId);
+        $_SESSION[$ok ? 'flash_ok' : 'flash_error'] = $msg;
+    } elseif ($action === 'stop_invoicing' && sdAccountsReady()) {
+        [$ok, $msg] = sdStopInvoicing($orgId, $actorId, true);
+        $_SESSION[$ok ? 'flash_ok' : 'flash_error'] = $msg;
     } elseif ($action === 'request_upgrade') {
         [$ok, $msg] = sdRequestBusinessUpgrade($orgId, (string) ($_POST['plan_code'] ?? ''), $actorId);
         $_SESSION[$ok ? 'flash_ok' : 'flash_error'] = $msg;
@@ -100,7 +115,14 @@ $paidThrough = $isOnline ? date('j M Y', strtotime((string) $sub['current_period
 $autoDebit   = $np ? sdGoLiveAutoDebit($sub) : null;   // phase 8: an invoiced plan that has stopped moves to auto-debit
 $cardUrl     = $isOnline && !$cancelling && ($sub['provider'] ?? '') === 'payfast' ? sdPayfastUpdateCardUrl((string) $sub['provider_ref'], SITE_URL . $self) : null;
 $invoices    = $orgId ? sdOrgInvoices($orgId) : [];
-$openInv     = array_values(array_filter($invoices, static fn ($i) => $i['status'] === 'open'));
+$openInv     = array_values(array_filter($invoices, static fn ($i) => $i['status'] === 'open' && !sdInvoiceIsOrder($i)));
+// 0079: paid by EFT with the business's account number; a plan ordered here starts when it's paid.
+$eft         = sdAccountsReady() && !$billingOn;
+$orders      = array_values(array_filter($invoices, 'sdInvoiceIsOrder'));
+$orderFor    = array_column($orders, null, 'plan_id');
+$payRef      = $orgId ? sdPayReference('organization', $orgId) : '';
+$stopped     = $isInvoiced && (int) $sub['cancel_at_period_end'];
+$invEnds     = $isInvoiced ? date('j M Y', strtotime((string) $sub['current_period_end'])) : '';
 $lastReq     = $orgId ? sdLastBusinessUpgradeRequest($orgId) : null;
 $requested   = $lastReq && strtotime($lastReq) > strtotime('-7 days');
 $checkoutQs  = is_string($_GET['checkout'] ?? null) ? $_GET['checkout'] : '';
@@ -147,11 +169,31 @@ ob_start();
   <i class="fa-solid fa-file-invoice alert-icon" aria-hidden="true"></i>
   <div><strong>Invoice <?= htmlspecialchars($oi['invoice_number']) ?> — <?= htmlspecialchars($money((int) $oi['amount_cents'])) ?></strong>
     <?= $late ? 'was due' : 'is due' ?> <?= htmlspecialchars(date('j M Y', strtotime((string) $oi['due_at']))) ?>.
-    Pay by EFT using the invoice number as the reference.
+    Pay by EFT with <?= $payRef !== '' ? '<strong>' . htmlspecialchars($payRef) . '</strong>' : 'the invoice number' ?> as the reference.
     <?php if ($late): ?>Your plan moves to Free on <?= htmlspecialchars(date('j M Y', strtotime($oi['due_at'] . ' +' . SD_INVOICE_GRACE_DAYS . ' days'))) ?> unless it’s paid.<?php endif; ?>
     <a href="/app/billing/invoice?id=<?= (int) $oi['id'] ?>">View invoice</a></div>
 </div>
 <?php endif; ?>
+
+<?php foreach ($orders as $oi): $orderGot = sdItemReceived('invoice', (int) $oi['id']); ?>
+<div class="alert alert-info plan-billing-alert" id="waiting">
+  <i class="fa-solid fa-file-invoice alert-icon" aria-hidden="true"></i>
+  <?php $orderWait = sdOrderWaitsUntil($oi); if ($orderGot >= (int) $oi['amount_cents']): ?>
+  <div><strong><?= htmlspecialchars($oi['plan_name']) ?> is paid and starts on <?= date('j M Y', strtotime($orderWait ?? 'tomorrow')) ?></strong>, when <?= htmlspecialchars($plan['name']) ?> ends.</div>
+</div>
+  <?php continue; endif; ?>
+  <div><strong><?= htmlspecialchars($oi['plan_name']) ?> starts when you’ve paid <?= htmlspecialchars(sdPayMoney((int) $oi['amount_cents'] - $orderGot)) ?></strong><?= $orderGot > 0 ? ' (we have ' . htmlspecialchars(sdPayMoney($orderGot)) . ' already)' : '' ?>.
+    Pay by EFT with <strong><?= htmlspecialchars($payRef) ?></strong> as the reference. <?= $orderWait ? 'It starts on ' . date('j M Y', strtotime($orderWait)) . ', when ' . htmlspecialchars($plan['name']) . ' ends.' : 'Your month runs from the day the payment arrives.' ?>
+    <span class="plan-order__links"><a href="/app/billing/invoice?id=<?= (int) $oi['id'] ?>">See the invoice and our banking details</a>
+    <?php if ($canBill && $orderGot === 0): ?>
+    <form method="POST" action="<?= $self ?>" class="plan-order__cancel" data-confirm="Cancel invoice <?= htmlspecialchars($oi['invoice_number'], ENT_QUOTES) ?>? Nothing is owed on it.">
+      <?= csrf_hidden_field() ?>
+      <input type="hidden" name="action" value="cancel_order"><input type="hidden" name="invoice_id" value="<?= (int) $oi['id'] ?>">
+      <button class="plan-link" type="submit">Cancel it</button>
+    </form>
+    <?php endif; ?></span></div>
+</div>
+<?php endforeach; ?>
 
 <div class="plan-usage card">
   <div class="card-body">
@@ -194,6 +236,25 @@ ob_start();
         <input type="hidden" name="action" value="cancel_billing">
         <button class="btn btn-ghost btn-sm" type="submit">Cancel subscription</button>
       </form>
+    </div>
+    <?php endif; ?>
+
+    <?php if ($eft && $isInvoiced && $canBill && !isset($orderFor[$plan['id']])): /* 0079 */ ?>
+    <div class="plan-billing-actions">
+      <?php if (!$stopped): ?>
+      <form method="POST" action="<?= $self ?>" data-confirm="Stop <?= htmlspecialchars($plan['name'], ENT_QUOTES) ?>? No more invoices are sent. Your plan stays on until the month you’ve paid for ends, then you’re on Free.">
+        <?= csrf_hidden_field() ?>
+        <input type="hidden" name="action" value="stop_invoicing">
+        <button class="btn btn-ghost btn-sm" type="submit">Stop this plan</button>
+      </form>
+      <?php elseif (sdPlanCanOrder($plan)): ?>
+      <form method="POST" action="<?= $self ?>">
+        <?= csrf_hidden_field() ?>
+        <input type="hidden" name="action" value="order">
+        <input type="hidden" name="plan_code" value="<?= htmlspecialchars($plan['code']) ?>">
+        <button class="btn btn-primary btn-sm" type="submit"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Carry on with <?= htmlspecialchars($plan['name']) ?></button>
+      </form>
+      <?php endif; ?>
     </div>
     <?php endif; ?>
 
@@ -256,7 +317,7 @@ ob_start();
     <?php foreach ($invoices as $iv): $st = sdInvoiceStatusLabel($iv); ?>
       <tr>
         <td class="mono"><?= htmlspecialchars($iv['invoice_number']) ?></td>
-        <td><?= htmlspecialchars(date('j M', strtotime((string) $iv['period_start']))) ?> – <?= htmlspecialchars(date('j M Y', strtotime($iv['period_end'] . ' -1 day'))) ?></td>
+        <td><?php if (sdInvoiceIsOrder($iv)): ?>Starts when paid<?php else: ?><?= htmlspecialchars(date('j M', strtotime((string) $iv['period_start']))) ?> – <?= htmlspecialchars(date('j M Y', strtotime($iv['period_end'] . ' -1 day'))) ?><?php endif; ?></td>
         <td class="num"><?= htmlspecialchars($money((int) $iv['amount_cents'])) ?></td>
         <td><?= htmlspecialchars(date('j M Y', strtotime((string) $iv['due_at']))) ?></td>
         <td><span class="inv-pill inv-pill--<?= strtolower($st) ?>"><?= htmlspecialchars($st) ?></span></td>
@@ -291,7 +352,7 @@ ob_start();
       <?php foreach (sdPricingDecorate($p, false)['features'] as $f): if (in_array($f['key'], ['max_dealerships'], true)) continue; ?>
       <li><i class="fa-solid <?= htmlspecialchars($f['on'] ? $f['icon'] : 'fa-xmark') ?>" aria-hidden="true"></i> <?= htmlspecialchars($f['text']) ?></li>
       <?php endforeach; ?>
-      <li><i class="fa-solid fa-file-invoice-dollar" aria-hidden="true"></i> <?= $p['is_default'] ? 'No monthly fee' : ($invoiced ? 'Invoiced monthly · EFT' : 'Monthly auto-debit · cancel any time') ?></li>
+      <li><i class="fa-solid fa-file-invoice-dollar" aria-hidden="true"></i> <?= $p['is_default'] ? 'No monthly fee' : ($invoiced || $eft ? 'Invoiced monthly, pay by EFT · stop any time' : 'Monthly auto-debit · cancel any time') ?></li>
       <?php else: ?>
       <li><i class="fa-solid fa-store" aria-hidden="true"></i> <?= $pd === null ? 'Several dealerships' : ($pd === 1 ? '1 dealership' : $pd . ' dealerships') ?></li>
       <?php if ($netsOn): ?>
@@ -304,12 +365,25 @@ ob_start();
       <?php foreach (sdPlanPushFeatures($p) as $pf): /* 0038: paid distribution, once launched */ ?>
       <li><i class="fa-solid <?= htmlspecialchars($pf['on'] ? $pf['icon'] : 'fa-xmark') ?>" aria-hidden="true"></i> <?= htmlspecialchars($pf['text']) ?></li>
       <?php endforeach; ?>
-      <li><i class="fa-solid fa-file-invoice-dollar" aria-hidden="true"></i> <?= $p['is_default'] ? 'No monthly fee' : ($invoiced ? 'Invoiced monthly · EFT' : 'Pay monthly by card · cancel any time') ?></li>
+      <li><i class="fa-solid fa-file-invoice-dollar" aria-hidden="true"></i> <?= $p['is_default'] ? 'No monthly fee' : ($invoiced || $eft ? 'Invoiced monthly · EFT' : 'Pay monthly by card · cancel any time') ?></li>
       <?php endif; ?>
     </ul>
 
     <?php if ($isCurrent): ?>
     <button class="btn btn-ghost btn-sm plan-option__cta" type="button" disabled>Current plan</button>
+    <?php elseif ($eft && $canBill && isset($orderFor[$p['id']])): /* 0079 */ ?>
+    <a class="btn btn-ghost btn-sm plan-option__cta" href="/app/billing/invoice?id=<?= (int) $orderFor[$p['id']]['id'] ?>">See the invoice</a>
+    <p class="plan-option__fine">Starts when it’s paid.</p>
+    <?php elseif ($eft && $canBill && !$isOnline && sdPlanCanOrder($p) && ($isUp || ($stopped && !$isCur))): ?>
+    <form method="POST" action="<?= $self ?>" data-confirm="Order <?= htmlspecialchars($p['name'], ENT_QUOTES) ?> for <?= htmlspecialchars(sdPriceText((int) $p['price_cents']), ENT_QUOTES) ?> a month? You get an invoice to pay by EFT, and the plan starts <?= $isUp ? 'the day your payment arrives' : 'when ' . htmlspecialchars($plan['name'], ENT_QUOTES) . ' ends' ?>.<?= $isInvoiced && $isUp ? ' Your ' . htmlspecialchars($plan['name'], ENT_QUOTES) . ' month ends that day; the rest of it isn’t refunded.' : '' ?>">
+      <?= csrf_hidden_field() ?>
+      <input type="hidden" name="action" value="order">
+      <input type="hidden" name="plan_code" value="<?= htmlspecialchars($p['code']) ?>">
+      <button class="btn btn-primary btn-sm plan-option__cta" type="submit"><?= $isUp ? 'Upgrade to ' : 'Order ' ?><?= htmlspecialchars($p['name']) ?></button>
+    </form>
+    <p class="plan-option__fine">You get an invoice to pay by EFT. The plan starts <?= $isUp ? 'the day your payment arrives' : 'when ' . htmlspecialchars($plan['name']) . ' ends' ?>.</p>
+    <?php elseif ($eft && $canBill && $isInvoiced && !$isUp && !$p['is_default']): ?>
+    <p class="plan-option__fine">To move down, stop <?= htmlspecialchars($plan['name']) ?> first. You can then order <?= htmlspecialchars($p['name']) ?> to start when it ends.</p>
     <?php elseif (!$canBill || !$isUp): ?>
     <?php if ($isUp || !$p['is_default']): ?><p class="plan-option__fine"><?= $canBill ? 'Contact SalesDesk to change plans.' : 'The business owner can change plans.' ?></p><?php endif; ?>
     <?php elseif (($isInvoiced || ($sub && !$isOnline && !$plan['is_default'])) && !$invoiced): ?>

@@ -10,8 +10,9 @@
  *      Bronze becomes the default broker plan. The kept business plans' taglines lose their network wording.
  *      What was there before is remembered, so switching off puts it back.
  *   3. The switch: platform_config new_pricing_live = 1 and new_pricing_live_since = now.
- *   4. Enterprise businesses move to Elite (same R4 500). Invoiced ones are invoiced no more: the plan runs to the date
- *      already paid for, and the Plan page offers the monthly auto-debit in its last week (sdGoLiveAutoDebit()).
+ *   4. Enterprise businesses move to Elite. Invoiced ones are invoiced no more: the plan runs to the date
+ *      already paid for, and the Plan page offers the monthly auto-debit in its last week (sdGoLiveAutoDebit()). Since
+ *      0079 plans are paid by EFT invoice again: they carry on being invoiced, at Elite's price from the next invoice.
  *   5. Every broker goes onto their tier's plan (the tier worked out each night since 0053), and is told once.
  *   6. Exec seats follow each business's plan straight away.
  *
@@ -212,7 +213,7 @@ function sdGoLive(int $actorId): array
         . ($seats ? ", {$seats} sales exec" . ($seats === 1 ? '' : 's') . ' paused for want of a seat' : '') . '.'];
 }
 
-/** Enterprise → Elite (same price). Returns how many businesses moved. */
+/** Enterprise → Elite. Returns how many businesses moved. */
 function sdGoLiveMoveEnterprise(int $actorId): int
 {
     $elite = sdPlanByCode('business_elite');
@@ -229,7 +230,8 @@ function sdGoLiveMoveEnterprise(int $actorId): int
             $orgId    = (int) $sub['account_id'];
             $invoiced = ($sub['provider'] ?? '') === 'invoice';
             $until    = (string) ($sub['current_period_end'] ?? '');
-            if ($invoiced) {
+            $eft      = !sdOnlinePaymentsOn();   // 0079: no auto-debit, the invoices carry on
+            if ($invoiced && !$eft) {
                 // Invoiced no more: the plan runs to the date already paid for (open invoices stay payable), then the
                 // Plan page offers the monthly auto-debit in the last week (sdGoLiveAutoDebit()).
                 $pdo->prepare("UPDATE subscriptions SET plan_id = ?, amount_cents = ?, cancel_at_period_end = 1,
@@ -246,8 +248,10 @@ function sdGoLiveMoveEnterprise(int $actorId): int
                 $actorId);
             $when = $until !== '' ? date('j M Y', strtotime($until)) : '';
             sdBillingNotify('organization', $orgId, 'Your plan is now Elite',
-                'Enterprise is now called Elite: still R4 500 a month, with 5 000 listing credits included every month once Elite renews, and up to 30 sales execs.'
-                . ($invoiced && $when !== ''
+                'Enterprise is now called Elite: ' . sdPriceText((int) $elite['price_cents']) . ' a month, with ' . number_format((int) sdPlanLimit($elite, 'included_credits'), 0, '.', ' ')
+                . ' listing credits included every month once Elite renews, and up to 30 sales execs.'
+                . ($invoiced && $eft ? ' Your next invoice is for Elite.' : '')
+                . ($invoiced && !$eft && $when !== ''
                     ? ' Elite is paid by monthly auto-debit instead of invoices. Your plan is paid until ' . $when
                       . '. Set up the auto-debit on your Plan page from ' . date('j M Y', strtotime($until . ' -' . SD_GOLIVE_AUTODEBIT_DAYS . ' days')) . ' so it carries on without a break.'
                     : ''));
@@ -428,6 +432,9 @@ function sdGoLiveSwitchOff(int $actorId): array
  */
 function sdGoLiveAutoDebit(?array $sub): ?array
 {
+    if (!sdOnlinePaymentsOn()) {
+        return null;   // 0079: plans are paid by EFT, and the Plan page offers to carry on instead
+    }
     if (!$sub || ($sub['provider'] ?? '') !== 'invoice' || !(int) ($sub['cancel_at_period_end'] ?? 0)
         || empty($sub['current_period_end']) || !sdSubscriptionGrants($sub) || !sdNewPricingLive()) {
         return null;
@@ -435,6 +442,38 @@ function sdGoLiveAutoDebit(?array $sub): ?array
     $until = (int) strtotime((string) $sub['current_period_end']);
     $from  = (int) strtotime(date('Y-m-d', $until) . ' -' . SD_GOLIVE_AUTODEBIT_DAYS . ' days');
     return ['until' => $until, 'from' => $from, 'open' => time() >= $from];
+}
+
+
+// ============================================================
+// NEW DEALER PRICES (0080, 28 Dec 2026)
+// ============================================================
+
+/** After 0080: tell every business paying an old price, once, what its next invoice will be. */
+function sdDealerPricesNotice(?int $actorId = null): array
+{
+    if (getPlatformConfig('dealer_prices_0080_told', '') !== '') {
+        return ['Businesses were already told about the new prices.'];
+    }
+    $pdo  = Database::getInstance();
+    $rows = $pdo->query("SELECT s.*, p.name AS plan_name, p.price_cents, l.limit_value AS credits FROM subscriptions s JOIN plans p ON p.id = s.plan_id
+        LEFT JOIN plan_limits l ON l.plan_id = p.id AND l.limit_key = 'included_credits'
+        WHERE s.account_type = 'organization' AND p.code IN ('business_pro', 'business_elite') AND s.status IN ('active', 'past_due') AND COALESCE(s.amount_cents, 0) < p.price_cents")->fetchAll();
+    $told = 0;
+    foreach ($rows as $s) {
+        if (!sdSubscriptionGrants($s)) {
+            continue;
+        }
+        $card  = in_array((string) $s['provider'], ['stitch', 'payfast'], true);
+        $price = sdPriceText((int) $s['price_cents']);
+        $body  = $s['plan_name'] . ' now costs ' . $price . ' a month and includes ' . number_format((int) $s['credits'], 0, '.', ' ') . ' listing credits every month. '
+               . ($card ? 'Nothing changes for you now: your card subscription carries on at the price you signed up for, with the same credits as before. We’ll contact you before that changes.'
+                        : 'The month you’ve paid for, and any invoice you already have, stay as they are. The new price starts with your next invoice. If you’d rather not carry on, stop the plan on your Plan page before then.');
+        sdBillingNotify('organization', (int) $s['account_id'], 'New price for ' . $s['plan_name'], $body, true);
+        $told++;
+    }
+    sdGoLiveSetConfig('dealer_prices_0080_told', date('Y-m-d'), (int) $actorId);
+    return [$told . ' business' . ($told === 1 ? '' : 'es') . ' on a paid plan told about the new price.'];
 }
 
 

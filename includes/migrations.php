@@ -84,6 +84,8 @@ const SD_MIGRATIONS = [
     '0076_suspended_desks.sql' => 'Suspended brokers: their desk goes offline and comes back when they are reactivated',
     '0077_unused_listing_days.sql' => 'Paid listings: when a broker is suspended, the unused days of the listings on their desk are credited back to the dealership',
     '0078_site_visits.sql' => 'Admin analytics: counts visits to SalesDesk as a whole and where they come from (once a day per person, totals only)',
+    '0079_account_payments.sql' => 'Payments by EFT: an account number for every business, sales exec and broker, payments recorded per account, bank statement upload and statements of account',
+    '0080_dealer_prices.sql' => 'New dealer prices: Pro R10 000 a month with 10 000 listing credits, Elite R20 000 with 20 000 (from each business’s next invoice)',
 ];
 
 /**
@@ -97,6 +99,8 @@ const SD_MIGRATION_POST = [
     '0029_dealer_importers.sql' => ['imports.php', 'sdImportersBackfill'],
     '0033_vehicle_vocabulary.sql' => ['vehicle_vocab.php', 'sdVocabBackfillMigration'],
     '0067_client_locks.sql' => ['client_locks.php', 'sdClientLocksBackfill'],
+    '0079_account_payments.sql' => ['account_payments.php', 'sdAccountsBackfill'],
+    '0080_dealer_prices.sql' => ['pricing_golive.php', 'sdDealerPricesNotice'],
 ];
 
 /**

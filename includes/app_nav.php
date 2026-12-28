@@ -33,6 +33,8 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
     $tiersLive  = sdNewPricingLive();
     $netsLive   = !sdNetworksRetired();   // phase 6: business networks go when the new pricing goes live
     $tiersAdmin = $superadmin && sdSchemaHasTables('broker_tiers');
+    // 0079: Payments (account number, invoices, statement) for dealerships and execs, and the payments desk for superadmins.
+    $accounts = sdSchemaHasTables('billing_accounts', 'account_payments');
     $badge  = static fn(array $item, int $n): array => $n > 0 ? $item + ['badge' => $n] : $item;
     $msgs   = !empty($flags['messages'])
         ? [$badge($i('/app/messages', 'Messages', 'fa-solid fa-comments'), (int) ($flags['messages_unread'] ?? 0))] : [];
@@ -48,6 +50,13 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
         } catch (Throwable) {
         }
         $privCars = [$badge($i('/app/admin/private-cars', 'Private cars', 'fa-solid fa-user'), $waiting)];
+    }
+    $linesNew = 0;   // 0079: bank statement lines waiting for a superadmin
+    if ($superadmin && $accounts) {
+        try {
+            $linesNew = (int) Database::getInstance()->query("SELECT COUNT(*) FROM bank_lines WHERE state = 'new'")->fetchColumn();
+        } catch (Throwable) {
+        }
     }
     $comms  = $badge(!empty($flags['comms_messages'])
         ? $i('/app/admin/comms-messages', 'Communications', 'fa-solid fa-envelope', false, ['/app/admin/comms'])
@@ -73,6 +82,7 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
                     $i('/app/dealer/demand', 'Buyer demand', 'fa-solid fa-chart-line'),
                     ...($pushLive ? [$i('/app/dealer/credit', 'Listing credit', 'fa-solid fa-wallet')] : []),
                     $i('/app/dealer/plan', 'Plan', 'fa-solid fa-gem'),
+                    ...($accounts ? [$i('/app/dealer/account', 'Payments', 'fa-solid fa-file-invoice')] : []),
                     ...$msgs,   // 0066
                     $i('/app/dealer/settings', 'Settings', 'fa-solid fa-gear'),
                 ]],
@@ -93,6 +103,7 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
                     $i('/app/exec/brokers', 'Brokers', 'fa-solid fa-handshake', false, ['/app/exec/broker']),   // 0074
                     $i('/app/exec/analytics', 'Analytics', 'fa-solid fa-chart-column'),
                     ...($pushLive ? [$i('/app/exec/credit', 'Listing credit', 'fa-solid fa-wallet')] : []),
+                    ...($pushLive && $accounts ? [$i('/app/exec/account', 'Payments', 'fa-solid fa-file-invoice')] : []),
                     ...$msgs,   // 0066
                     $i('/app/exec/settings', 'Settings', 'fa-solid fa-gear'),
                 ]],
@@ -145,6 +156,8 @@ function sdAppNav(string $navRole, bool $superadmin, array $flags = []): array
                     $i('/app/admin/approvals', 'Approvals', 'fa-solid fa-circle-check'),
                 ]],
                 ['label' => 'Money', 'items' => [
+                    ...($accounts ? [$badge($i('/app/admin/payments', 'Payments', 'fa-solid fa-file-invoice', false, ['/app/admin/payments-', '/app/admin/banking']), $linesNew)]
+                                  : [$i('/app/admin/banking', 'Banking details', 'fa-solid fa-building-columns')]),
                     $i('/app/admin/payouts', 'Payouts', 'fa-solid fa-money-bill-transfer', true),
                     $i('/app/admin/plans', 'Plans', 'fa-solid fa-gem'),
                     $i('/app/admin/credit', 'Listing credit', 'fa-solid fa-wallet'),

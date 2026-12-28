@@ -786,10 +786,25 @@ function sendBusinessInvoice(string $to, array $inv): bool
     $period  = date('j M Y', strtotime((string) $inv['period_start'])) . ' – ' . date('j M Y', strtotime($inv['period_end'] . ' -1 day'));
     $issued  = date('j M Y', strtotime((string) $inv['issued_at']));
     $due     = date('j M Y', strtotime((string) $inv['due_at']));
-    $bank    = htmlspecialchars(getPlatformConfig('salesdesk_bank_name',    'FNB'));
-    $acct    = htmlspecialchars(getPlatformConfig('salesdesk_bank_account', '62000000000'));
-    $branch  = htmlspecialchars(getPlatformConfig('salesdesk_bank_branch',  '250655'));
-    $holder  = htmlspecialchars(getPlatformConfig('salesdesk_bank_holder',  'SalesDesk (Pty) Ltd'));
+    // 0079: our account and the payer's account number; an invoice for a plan that starts when it's paid says so.
+    require_once __DIR__ . '/account_payments.php';
+    $ref     = sdPayReference('organization', (int) $inv['organization_id'], (string) $inv['invoice_number']);
+    $refH    = htmlspecialchars($ref);
+    $bank    = sdBankEmailRows($ref);
+    $order   = (int) ($inv['starts_on_payment'] ?? 0) === 1 && $inv['status'] === 'open';
+    $got     = $inv['status'] === 'open' ? sdItemReceived('invoice', (int) $inv['id']) : 0;
+    $gotRow  = $got > 0 ? '<tr><td style="padding:8px 16px;font-size:14px;color:#1e293b;">Already received</td><td style="padding:8px 16px;font-size:14px;font-family:monospace;text-align:right;color:#1e293b;">&minus; R '
+             . number_format($got / 100, 2, '.', ',') . '</td></tr>' : '';
+    $amount  = 'R ' . number_format(((int) $inv['amount_cents'] - $got) / 100, 2, '.', ',');
+    if ($order) {
+        $period = 'One month from the day your payment arrives';
+    }
+    $payBy   = $order ? 'Pay by EFT to start your plan' : "Pay by EFT by {$due}";
+    $paid    = $inv['status'] === 'paid';
+    $payHtml = $paid ? '<p style="font-size:15px;color:#15803d;font-weight:700;margin:0 0 18px;">Paid from the money on your account. Thank you, there’s nothing to pay.</p>'
+        : '<p style="font-size:13px;color:#475569;line-height:1.6;margin:0 0 6px;"><strong>' . $payBy . '</strong>, using <strong>' . $refH . '</strong> as the reference:</p>'
+          . '<table cellpadding="0" cellspacing="0" style="font-size:13px;margin:0 0 18px;">' . $bank . '</table>';
+    $dueText = $paid ? 'Amount paid' : 'Amount due';
     $url     = SITE_URL . '/app/billing/invoice?id=' . (int) $inv['id'];
     $body = <<<HTML
 <h2 style="font-size:20px;font-weight:700;color:#0f4c9e;margin:0 0 4px;">Invoice {$num}</h2>
@@ -800,16 +815,11 @@ function sendBusinessInvoice(string $to, array $inv): bool
   <tr><td style="color:#64748b;padding:4px 0;">Period</td><td style="color:#1e293b;">{$period}</td></tr>
 </table>
 <table cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;background:#f8faff;border:1px solid #e2e8f0;border-radius:10px;margin:0 0 18px;">
-  <tr><td style="padding:12px 16px;font-size:14px;font-weight:700;color:#1e293b;">Amount due</td>
+  {$gotRow}
+  <tr><td style="padding:12px 16px;font-size:14px;font-weight:700;color:#1e293b;">{$dueText}</td>
       <td style="padding:12px 16px;font-size:16px;font-family:monospace;font-weight:800;text-align:right;color:#0f4c9e;">{$amount}</td></tr>
 </table>
-<p style="font-size:13px;color:#475569;line-height:1.6;margin:0 0 6px;"><strong>Pay by EFT by {$due}</strong>, using <strong>{$num}</strong> as the reference:</p>
-<table cellpadding="0" cellspacing="0" style="font-size:13px;margin:0 0 18px;">
-  <tr><td style="color:#64748b;padding:2px 16px 2px 0;">Bank</td><td style="color:#1e293b;">{$bank}</td></tr>
-  <tr><td style="color:#64748b;padding:2px 16px 2px 0;">Account holder</td><td style="color:#1e293b;">{$holder}</td></tr>
-  <tr><td style="color:#64748b;padding:2px 16px 2px 0;">Account number</td><td style="color:#1e293b;font-family:monospace;">{$acct}</td></tr>
-  <tr><td style="color:#64748b;padding:2px 16px 2px 0;">Branch code</td><td style="color:#1e293b;font-family:monospace;">{$branch}</td></tr>
-</table>
+{$payHtml}
 <a href="{$url}" style="display:inline-block;background:#0f4c9e;color:#fff;font-size:15px;font-weight:600;padding:12px 26px;border-radius:8px;text-decoration:none;">View or print the invoice →</a>
 <p style="font-size:12px;color:#94a3b8;line-height:1.6;margin:18px 0 0;">Prices exclude VAT. Questions about this invoice? Reply to this email.</p>
 HTML;
@@ -1275,18 +1285,25 @@ HTML;
 
     $today       = date('d F Y');
 
-    // EFT banking details — read from platform_config so they can be
-    // updated without a code deploy. Falls back to placeholder if not set.
-    $bankName    = htmlspecialchars(getPlatformConfig('salesdesk_bank_name',    'FNB'));
-    $bankAccount = htmlspecialchars(getPlatformConfig('salesdesk_bank_account', '62000000000'));
-    $bankBranch  = htmlspecialchars(getPlatformConfig('salesdesk_bank_branch',  '250655'));
-    $bankHolder  = htmlspecialchars(getPlatformConfig('salesdesk_bank_holder',  'SalesDesk (Pty) Ltd'));
+    // Our account (includes/bank_details.php) and the dealership's account number as the reference (0079).
+    require_once __DIR__ . '/account_payments.php';
+    $orgOf = $pdoRef = null;
+    if (!empty($commission['id'])) {
+        $pdoRef = Database::getInstance()->prepare('SELECT d.organization_id, c.dealer_paid_at FROM commissions c JOIN dealers d ON d.id = c.dealer_id WHERE c.id = ?');
+        $pdoRef->execute([(int) $commission['id']]);
+        $orgOf = $pdoRef->fetch() ?: null;
+    }
+    $payRef   = $orgOf && $orgOf['organization_id'] ? sdPayReference('organization', (int) $orgOf['organization_id'], $invoiceNum) : $invoiceNum;
+    $bankRows = sdBankEmailRows($payRef);
+    $payHtml  = !empty($orgOf['dealer_paid_at'])
+        ? '<p style="font-size:15px;color:#15803d;font-weight:700;margin:0 0 20px;">Paid from the money on your account. Thank you, there’s nothing to pay.</p>'
+        : '<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:14px 18px;margin:0 0 20px;">'
+          . '<p style="font-size:13px;font-weight:700;color:#92400e;margin:0 0 8px;">Pay by EFT within 7 days</p>'
+          . '<table cellpadding="0" cellspacing="0" style="font-size:13px;">' . $bankRows . '</table></div>';
     // 0043: "Pay now" through Stitch (the dealer signs in and pays on the invoice page). EFT stays below.
     $payOnline = '';
-    if (!function_exists('sdStitchOn')) {
-        require_once __DIR__ . '/stitch.php';
-    }
-    if (sdStitchOn() && !empty($commission['id'])) {
+    require_once __DIR__ . '/stitch_payments.php';
+    if (sdStitchPaymentsOn() && !empty($commission['id']) && empty($orgOf['dealer_paid_at'])) {
         $payUrl    = htmlspecialchars(SITE_URL . '/app/billing/commission?id=' . (int) $commission['id']);
         $payOnline = '<p style="margin:0 0 16px;"><a href="' . $payUrl . '" style="display:inline-block;background:#0f4c9e;color:#fff;font-size:15px;'
                    . 'font-weight:600;padding:12px 26px;border-radius:8px;text-decoration:none;">Pay now online</a></p>';
@@ -1356,22 +1373,10 @@ HTML;
 </table>
 
 {$payOnline}
-<!-- EFT payment details -->
-<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:10px;
-            padding:14px 18px;margin:0 0 20px;">
-  <p style="font-size:12px;font-weight:700;color:#92400e;text-transform:uppercase;
-            letter-spacing:.05em;margin:0 0 8px;">EFT Payment Details</p>
-  <p style="font-size:13px;color:#78350f;margin:0;line-height:1.8;">
-    <strong>Bank:</strong> {$bankName}<br>
-    <strong>Account holder:</strong> {$bankHolder}<br>
-    <strong>Account number:</strong> {$bankAccount}<br>
-    <strong>Branch code:</strong> {$bankBranch}<br>
-    <strong>Reference:</strong> {$invoiceNum}
-  </p>
-</div>
+{$payHtml}
 
 <p style="font-size:13px;color:#94a3b8;line-height:1.6;margin:0;">
-  Payment is due within 7 days of this invoice. Questions?
+  Questions?
   <a href="mailto:accounts@salesdesk.co.za" style="color:#0f4c9e;">accounts@salesdesk.co.za</a>
 </p>
 HTML;

@@ -3,8 +3,10 @@
  * SalesDesk — Listing credit included with a dealer plan (new pricing, phase 2, 0052).
  * Spec: docs/decisions/pricing-model.md §Dealer plans, §Credits and top-ups.
  *
- *   Pro includes 3 000 credits (R1 500) a month and Elite 5 000 (R2 500): the plan setting included_credits, so it
- *   changes in Admin → Plans. The credit lands each time the plan is paid for, once per paid period
+ *   Pro includes 10 000 credits (R5 000) a month and Elite 20 000 (R10 000) since 0080 (3 000 and 5 000 before): the
+ *   plan setting included_credits, so it changes in Admin → Plans. An invoice carries the credits of the price it was
+ *   issued at (0079, business_invoices.included_credits), added once when it's paid: sdPlanCreditGrantForInvoice(). A
+ *   card subscription still paying an old price gets that price's credits. The credit lands each time the plan is paid for, once per paid period
  *   (plan_credit_grants, one row per business per period). It's bought credit (paid for with the plan), never
  *   expires and isn't refunded.
  *
@@ -58,6 +60,9 @@ function sdPlanCreditGrantDue(int $orgId): array
     if (!$sub || $sub['status'] !== 'active' || !sdSubscriptionGrants($sub)) {
         return [false, 0, 'no paid plan'];
     }
+    if (($sub['provider'] ?? '') === 'invoice' && sdPlanCreditByInvoice()) {
+        return [false, 0, 'comes with its invoice'];
+    }
     // The latest payment: a renewal (last_payment_at) or the plan starting (started_at), whichever is later.
     $paidAt = max((int) strtotime((string) ($sub['last_payment_at'] ?? '')), (int) strtotime((string) ($sub['started_at'] ?? '')));
     $since  = sdNewPricingLiveSince();
@@ -77,8 +82,51 @@ function sdPlanCreditGrantDue(int $orgId): array
     if ($credits === null || $credits <= 0) {
         return [false, 0, 'plan includes no credit'];
     }
+    $credits = sdPlanCreditForPrice($sub, $credits);
+    return sdPlanCreditAdd($orgId, sdPlanCreditPeriodKey($sub), (int) $sub['id'], (int) $sub['plan_id'], $credits);
+}
+
+/** 0079: does the credit of an invoiced plan come with each paid invoice? */
+function sdPlanCreditByInvoice(): bool
+{
+    return sdSchemaHas('business_invoices', 'included_credits');
+}
+
+/** A card subscription keeps the price it started at: at an old price it gets that price's credits. */
+function sdPlanCreditForPrice(array $sub, int $credits): int
+{
+    $paid  = (int) ($sub['amount_cents'] ?? 0);
+    $price = (int) (sdPlans(null, true)[(int) $sub['plan_id']]['price_cents'] ?? 0);
+    if (!in_array((string) ($sub['provider'] ?? ''), ['stitch', 'payfast'], true) || $paid <= 0 || $paid >= $price) {
+        return $credits;
+    }
+    return min($credits, [300000 => 3000, 450000 => 5000][$paid] ?? (int) floor($credits * $paid / $price));
+}
+
+/**
+ * 0079: the credits that come with a paid invoice, once per invoice.
+ *
+ * @return array{0:bool,1:int,2:string}
+ */
+function sdPlanCreditGrantForInvoice(int $invoiceId): array
+{
+    if (!sdPlanCreditReady() || !sdNewPricingLive() || !sdPlanCreditByInvoice()) {
+        return [false, 0, 'not live'];
+    }
+    $st = Database::getInstance()->prepare("SELECT * FROM business_invoices WHERE id = ? AND status = 'paid'");
+    $st->execute([$invoiceId]);
+    $inv = $st->fetch();
+    if (!$inv || !$inv['organization_id'] || (int) $inv['included_credits'] <= 0) {
+        return [false, 0, 'no credit on this invoice'];
+    }
+    $sub = sdSubscription('organization', (int) $inv['organization_id']);
+    return sdPlanCreditAdd((int) $inv['organization_id'], 'i' . $invoiceId, $sub ? (int) $sub['id'] : null, (int) $inv['plan_id'], (int) $inv['included_credits']);
+}
+
+/** Add included credit once per key (a paid period, or an invoice). */
+function sdPlanCreditAdd(int $orgId, string $key, ?int $subId, int $planId, int $credits): array
+{
     $cents = $credits * SD_CREDIT_UNIT_CENTS;
-    $key   = sdPlanCreditPeriodKey($sub);
     $acct  = sdCreditAccount('organization', $orgId, true);
     if (!$acct) {
         return [false, 0, 'no credit account'];
@@ -89,7 +137,7 @@ function sdPlanCreditGrantDue(int $orgId): array
     try {
         $ins = $pdo->prepare("INSERT IGNORE INTO plan_credit_grants (organization_id, period_key, subscription_id, plan_id, credits, cents)
                               VALUES (?, ?, ?, ?, ?, ?)");
-        $ins->execute([$orgId, $key, (int) $sub['id'], (int) $sub['plan_id'], $credits, $cents]);
+        $ins->execute([$orgId, $key, $subId, $planId, $credits, $cents]);
         if ($ins->rowCount() !== 1) {
             $pdo->rollBack();
             return [false, 0, 'already added for this period'];
@@ -98,7 +146,7 @@ function sdPlanCreditGrantDue(int $orgId): array
         $a         = sdCreditLockAccount((int) $acct['id']);
         $paidAfter = (int) $a['paid_cents'] + $cents;
         $pdo->prepare("UPDATE credit_accounts SET paid_cents = ? WHERE id = ?")->execute([$paidAfter, (int) $a['id']]);
-        $planName  = sdPlans()[(int) $sub['plan_id']]['name'] ?? 'your plan';
+        $planName  = sdPlans(null, true)[$planId]['name'] ?? 'your plan';
         sdCreditLedgerAdd((int) $a['id'], 'plan', $cents, 0, $paidAfter, (int) $a['promo_cents'],
             ['ref_type' => 'plan_credit', 'ref_id' => $grantId, 'note' => 'Included with ' . $planName]);
         $pdo->prepare("UPDATE plan_credit_grants SET ledger_id = ? WHERE id = ?")->execute([(int) $pdo->lastInsertId(), $grantId]);
@@ -110,7 +158,7 @@ function sdPlanCreditGrantDue(int $orgId): array
     }
 
     writeAuditLog('credit.plan_credit_added', 'organization', $orgId, null,
-        ['credits' => $credits, 'cents' => $cents, 'period' => $key, 'plan' => sdPlans()[(int) $sub['plan_id']]['code'] ?? null], null);
+        ['credits' => $credits, 'cents' => $cents, 'period' => $key, 'plan' => sdPlans(null, true)[$planId]['code'] ?? null], null);
     sdCreditNotify('organization', $orgId, 'Listing credit added',
         number_format($credits, 0, '.', ' ') . ' listing credits came with your ' . $planName . ' plan this month. Credit doesn’t expire.',
         sdCreditPagePath('organization'));
@@ -153,6 +201,18 @@ function sdPlanCreditDaily(): array
         if ($ok) {
             $added++;
             $cents += $c;
+        }
+    }
+    if (sdPlanCreditByInvoice()) {   // 0079: a paid invoice whose credit didn't land
+        $st = Database::getInstance()->prepare("SELECT i.id FROM business_invoices i LEFT JOIN plan_credit_grants g ON g.organization_id = i.organization_id AND g.period_key = CONCAT('i', i.id)
+            WHERE i.status = 'paid' AND i.included_credits > 0 AND i.organization_id IS NOT NULL AND i.paid_at >= ? AND g.id IS NULL");
+        $st->execute([date('Y-m-d H:i:s', max(0, sdNewPricingLiveSince()))]);
+        foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $id) {
+            [$ok, $c] = sdPlanCreditGrantForInvoice((int) $id);
+            if ($ok) {
+                $added++;
+                $cents += $c;
+            }
         }
     }
     return ["Included credit: {$added} business" . ($added === 1 ? '' : 'es') . ' topped up (' . sdCreditsText($cents) . ').'];

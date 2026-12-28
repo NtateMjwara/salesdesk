@@ -31,8 +31,10 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
 ## Before going live with billing
 
 - [x] PayFast tested and switched to live (Sfiso, 30 Nov 2026: "the PayFast payment works and is active").
-- [ ] Check the `salesdesk_bank_*` platform config holds the real banking details (used on business and commission
-      invoices).
+- [x] Real banking details on invoices: built in since 28 Dec 2026 (`includes/bank.config.php`, server only), changed in
+      Admin → Payments → Banking details.
+- [ ] **Payments by EFT go-live (0079, 0080):** upload the files including the server-only `includes/bank.config.php`, run 0079
+      then 0080, check the account under Banking details, and try a real Capitec CSV (`docs/decisions/manual-payments.md`, Open).
 - [ ] Check no live desk already uses a newly reserved slug (`pricing`, `plans`, `billing`, `salesdesk`, …):
       `SELECT slug FROM salesdesks WHERE slug IN (…)`.
 - [ ] Plan taglines are free text. After changing a limit in Admin → Plans, update any tagline that quotes a number.

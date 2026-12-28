@@ -29,10 +29,12 @@ if (!$inv || !sdInvoiceViewable($inv, $userId, $role)) {
 }
 
 $e       = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES);
+$order   = sdInvoiceIsOrder($inv);   // 0079: the plan starts when this is paid
+$got     = $inv['status'] === 'open' ? sdItemReceived('invoice', (int) $inv['id']) : 0;
 $money   = static fn (int $c): string => 'R ' . number_format($c / 100, 2, '.', ',');
 $status  = sdInvoiceStatusLabel($inv);
 $back    = $role === 'admin' ? '/app/admin/plans#invoices' : '/app/dealer/plan';
-$company = getPlatformConfig('salesdesk_bank_holder', 'SalesDesk (Pty) Ltd');
+$company = sdBankHolder();
 ?><!DOCTYPE html>
 <html lang="en-ZA">
 <head>
@@ -80,30 +82,24 @@ $company = getPlatformConfig('salesdesk_bank_holder', 'SalesDesk (Pty) Ltd');
       <thead><tr><th scope="col">Description</th><th scope="col">Period</th><th scope="col" class="num">Amount</th></tr></thead>
       <tbody>
         <tr>
-          <td>SalesDesk <?= $e($inv['plan_name']) ?> business plan (monthly)</td>
-          <td><?= $e(date('j M Y', strtotime((string) $inv['period_start']))) ?> – <?= $e(date('j M Y', strtotime($inv['period_end'] . ' -1 day'))) ?></td>
+          <td>SalesDesk <?= $e($inv['plan_name']) ?> business plan (monthly)<?php if ((int) ($inv['included_credits'] ?? 0) > 0): ?><br><span class="inv-sub">Includes <?= $e(number_format((int) $inv['included_credits'], 0, '.', ' ')) ?> listing credits</span><?php endif; ?></td>
+          <td><?php if ($order): ?>One month from the day it’s paid<?php else: ?><?= $e(date('j M Y', strtotime((string) $inv['period_start']))) ?> – <?= $e(date('j M Y', strtotime($inv['period_end'] . ' -1 day'))) ?><?php endif; ?></td>
           <td class="num"><?= $e($money((int) $inv['amount_cents'])) ?></td>
         </tr>
       </tbody>
       <tfoot>
-        <tr><th scope="row" colspan="2">Total due</th><td class="num"><?= $e($money($inv['status'] === 'open' ? (int) $inv['amount_cents'] : 0)) ?></td></tr>
+        <?php if ($got > 0): ?><tr class="inv-got"><th scope="row" colspan="2">Already received</th><td class="num">− <?= $e($money($got)) ?></td></tr><?php endif; ?>
+        <tr><th scope="row" colspan="2">Total due</th><td class="num"><?= $e($money($inv['status'] === 'open' ? (int) $inv['amount_cents'] - $got : 0)) ?></td></tr>
       </tfoot>
     </table>
     <p class="inv-vat">Prices exclude VAT. SalesDesk is not registered for VAT.</p>
 
     <?php if ($inv['status'] === 'open'): ?>
-    <?php $payPurpose = 'invoice'; $payId = (int) $inv['id']; $payAmountCents = (int) $inv['amount_cents'];
+    <?php $payPurpose = 'invoice'; $payId = (int) $inv['id']; $payAmountCents = (int) $inv['amount_cents'] - $got;
           require __DIR__ . '/../../views/partials/billing/pay-online.php';   /* 0043 */ ?>
-    <section class="inv-pay">
-      <h2>Pay by EFT</h2>
-      <dl>
-        <div><dt>Bank</dt><dd><?= $e(getPlatformConfig('salesdesk_bank_name', 'FNB')) ?></dd></div>
-        <div><dt>Account holder</dt><dd><?= $e($company) ?></dd></div>
-        <div><dt>Account number</dt><dd><?= $e(getPlatformConfig('salesdesk_bank_account', '62000000000')) ?></dd></div>
-        <div><dt>Branch code</dt><dd><?= $e(getPlatformConfig('salesdesk_bank_branch', '250655')) ?></dd></div>
-        <div><dt>Reference</dt><dd><strong><?= $e($inv['invoice_number']) ?></strong></dd></div>
-      </dl>
-    </section>
+    <?php $eftReference = sdPayReference('organization', (int) $inv['organization_id'], (string) $inv['invoice_number']);
+          require __DIR__ . '/../../views/partials/billing/eft.php';   /* 0079 */ ?>
+    <?php if ($order): ?><p class="inv-note">Your plan starts the day the payment arrives. Nothing is owed if you change your mind before then.</p><?php endif; ?>
     <?php elseif ($inv['status'] === 'paid'): ?>
     <p class="inv-note">Paid — thank you.<?= $inv['paid_reference'] ? ' Reference: ' . $e($inv['paid_reference']) . '.' : '' ?></p>
     <?php else: ?>

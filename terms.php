@@ -224,20 +224,23 @@ ob_start();
         <ul>
           <li>Plans, listing credit, fees and their prices are shown in the portal when you choose them. Prices
             exclude VAT; SalesDesk isn’t registered for VAT.</li>
-          <li>Invoices are due by the date shown on them. If a plan’s invoice stays unpaid after its due date and the
+          <li>You pay by EFT into the bank account on the invoice, with your account number (it starts with DL or SE) as the
+            reference. Money without the right reference can take longer to reach your account. Money you pay in excess
+            stays on your account and pays your next invoice; ask us at <?= $support ?> if you’d rather have it back.</li>
+          <li>A paid plan starts, and its month runs, from the day we receive your payment. An invoice for a plan you
+            ordered but haven’t paid for isn’t owed, and is cancelled if it stays unpaid. If you move to a bigger plan, it
+            starts the day we receive the payment and we don’t refund the rest of the month on the old one.</li>
+          <li>Monthly invoices are due by the date shown on them. If a plan’s invoice stays unpaid after its due date and the
             grace period shown in the portal, the plan ends and the account returns to the free plan.</li>
-          <li>Card payments are processed by Stitch (or PayFast for older subscriptions); EFT payments go to the bank
-            account on the invoice.</li>
+          <li>If the price of your plan changes, we tell you first and it applies from your next invoice.</li>
+          <li>If we offer online payment, it is processed by Stitch (or PayFast for older card subscriptions).</li>
         </ul>
 
         <h3 id="refunds">Refunds and cancelling</h3>
         <ul>
-          <li><strong>Monthly plans</strong> can be cancelled at any time on your Plan page. You won’t be charged
+          <li><strong>Monthly plans</strong> can be stopped at any time on your Plan page. You won’t be invoiced or charged
             again, and the plan stays on until the end of the month you’ve paid for, then your account moves to the
             free plan. We don’t refund the rest of a month.</li>
-          <li><strong>Enterprise</strong> can be cancelled at any time by writing to <?= $support ?>. You won’t be
-            invoiced again, and the plan stays on until the end of the month you’ve paid for. We don’t refund the rest
-            of a month.</li>
           <li><strong>Listing credit</strong> doesn’t expire. If you ask us at <?= $support ?> within 7 days of paying
             for a top-up, we refund the credit from that top-up you haven’t used yet. After 7 days, credit isn’t
             refundable. Credit SalesDesk gave you for free is never refundable.</li>

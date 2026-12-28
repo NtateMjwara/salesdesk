@@ -288,7 +288,7 @@ $bizSuper = isSuperadmin($adminId);
         — <?= htmlspecialchars(sdSubStatusLabel($acctSub)) ?><?= !empty($acctSub['current_period_end']) ? ' until ' . date('j M Y', strtotime($acctSub['current_period_end'])) : '' ?>
         <?= !empty($acctSub['note']) ? '· “' . htmlspecialchars($acctSub['note']) . '”' : '' ?>
         <?php endif; ?>.
-        Business Pro can pay online from the dealer portal (Plan page); Enterprise is invoiced monthly (below).
+        <?= sdAccountsReady() && !sdOnlinePaymentsOn() ? 'Paid plans are ordered on the dealer’s Plan page or below, invoiced monthly and paid by EFT.' : 'Business Pro can pay online from the dealer portal (Plan page); Enterprise is invoiced monthly (below).' ?>
         <em>Paid</em> set by hand means they pay outside SalesDesk billing, <em>Comped</em> means free of charge.
       </p>
       <?php if (!empty($biz['perks']) && !sdNetworksRetired()): $pk = $biz['perks']; /* 4a; off once networks are retired */ ?>
@@ -327,6 +327,10 @@ $bizSuper = isSuperadmin($adminId);
 
         <?php if (!empty($biz['inv_ready'])): ?>
         <h3 class="ui-section-title">Invoices <span class="adm-sub">(monthly, paid by EFT)</span></h3>
+        <?php $bizNo = sdPayReference('organization', (int) $org['id']); if ($bizNo !== ''): /* 0079 */ ?>
+        <p class="adm-muted adm-gap">Account number <strong><?= htmlspecialchars($bizNo) ?></strong>, the reference on every payment.
+          <?php if ($bizSuper): ?><a href="/app/admin/payments-account?n=<?= htmlspecialchars($bizNo) ?>">Record a payment or see the statement</a><?php endif; ?></p>
+        <?php endif; ?>
         <?php if ($bInvoice): ?>
         <p class="adm-muted adm-gap">
           Invoiced monthly for <strong><?= htmlspecialchars($acctPlan['name'] ?? '') ?></strong>
@@ -346,7 +350,7 @@ $bizSuper = isSuperadmin($adminId);
         <?php endif; ?>
         <?php elseif ($bizSuper && !$bOnline && $biz['bill_plans']): ?>
         <form method="POST" action="<?= $self ?>&amp;tab=business#billing" class="biz-inv-start adm-gap"
-              data-ui-confirm="Put <?= htmlspecialchars($org['name'], ENT_QUOTES) ?> on monthly invoicing? The first invoice is issued and emailed now.">
+              data-ui-confirm="<?= sdAccountsReady() ? 'Invoice ' . htmlspecialchars($org['name'], ENT_QUOTES) . ' for this plan? The invoice is emailed now and the plan starts the day it’s paid.' : 'Put ' . htmlspecialchars($org['name'], ENT_QUOTES) . ' on monthly invoicing? The first invoice is issued and emailed now.' ?>">
           <?= csrf_hidden_field() ?>
           <input type="hidden" name="action" value="inv_start">
           <label class="ui-field__label" for="inv_plan">Invoice monthly for</label>
@@ -358,7 +362,7 @@ $bizSuper = isSuperadmin($adminId);
             <?php endforeach; ?>
           </select>
           <button class="ui-btn ui-btn--primary" type="submit">Start invoicing</button>
-          <span class="adm-sub">Enterprise is always invoiced; Pro can be too if they prefer EFT. The first invoice is due in <?= SD_INVOICE_DUE_DAYS ?> days.</span>
+          <span class="adm-sub"><?= sdAccountsReady() ? 'The plan starts the day the invoice is paid, and the next invoices go out by themselves.' : 'Enterprise is always invoiced; Pro can be too if they prefer EFT. The first invoice is due in ' . SD_INVOICE_DUE_DAYS . ' days.' ?></span>
         </form>
         <?php endif; ?>
 
@@ -370,7 +374,7 @@ $bizSuper = isSuperadmin($adminId);
             <?php foreach ($biz['invoices'] as $iv): $ist = sdInvoiceStatusLabel($iv); ?>
               <tr>
                 <td><a class="adm-mono" href="/app/billing/invoice?id=<?= (int) $iv['id'] ?>" target="_blank" rel="noopener"><?= htmlspecialchars($iv['invoice_number']) ?></a></td>
-                <td class="adm-muted"><?= htmlspecialchars(date('j M', strtotime((string) $iv['period_start']))) ?> – <?= htmlspecialchars(date('j M Y', strtotime($iv['period_end'] . ' -1 day'))) ?></td>
+                <td class="adm-muted"><?= sdInvoiceIsOrder($iv) ? 'Starts when paid' : htmlspecialchars(date('j M', strtotime((string) $iv['period_start'])) . ' – ' . date('j M Y', strtotime($iv['period_end'] . ' -1 day'))) ?></td>
                 <td class="adm-mono"><?= htmlspecialchars($bMoney((int) $iv['amount_cents'])) ?></td>
                 <td class="adm-muted"><?= htmlspecialchars(date('j M Y', strtotime((string) $iv['due_at']))) ?></td>
                 <td><?= sdUiPill(strtolower($ist), $ist, ['Paid' => 'green', 'Overdue' => 'red', 'Open' => 'amber'][$ist] ?? 'grey') ?>
@@ -378,7 +382,11 @@ $bizSuper = isSuperadmin($adminId);
                   <?php if ($iv['status'] === 'void'): ?><div class="adm-sub"><?= htmlspecialchars((string) $iv['void_reason']) ?></div><?php endif; ?></td>
                 <?php if ($bizSuper): ?>
                 <td class="biz-inv-actions">
+                  <?php if ($iv['status'] === 'open' && $bizNo !== ''): /* 0079 */ ?>
+                  <a class="ui-btn ui-btn--secondary" href="/app/admin/payments-account?n=<?= htmlspecialchars($bizNo) ?>&amp;target=invoice:<?= (int) $iv['id'] ?>#record">Record payment</a>
+                  <?php endif; ?>
                   <?php if ($iv['status'] === 'open'): ?>
+                  <?php if ($bizNo === ''): ?>
                   <form method="POST" action="<?= $self ?>&amp;tab=business#billing" class="biz-inv-paid">
                     <?= csrf_hidden_field() ?>
                     <input type="hidden" name="action" value="inv_paid">
@@ -386,6 +394,7 @@ $bizSuper = isSuperadmin($adminId);
                     <input class="ui-input" name="reference" maxlength="80" placeholder="EFT reference" required aria-label="EFT reference for <?= htmlspecialchars($iv['invoice_number'], ENT_QUOTES) ?>">
                     <button class="ui-btn ui-btn--primary" type="submit">Mark paid</button>
                   </form>
+                  <?php endif; ?>
                   <form method="POST" action="<?= $self ?>&amp;tab=business#billing" class="adm-inline-form">
                     <?= csrf_hidden_field() ?>
                     <input type="hidden" name="action" value="inv_resend">

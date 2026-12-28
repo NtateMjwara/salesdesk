@@ -1,5 +1,8 @@
 # Payments on Stitch (replacing PayFast)
 
+**Since 28 Dec 2026 online payment is switched off** (no payment company has accepted SalesDesk yet): customers pay by EFT, see
+`manual-payments.md`. Everything below is kept and comes back with Admin → Payments → Banking details → Paying online.
+
 **Status: decided and built 1 Dec 2026 (0043). Rebuilt the same day for Stitch Express (branch `claude/stitch-express`)
 once it was clear SalesDesk's Stitch account is a Stitch Express account. Tested locally against a stand-in that
 follows the Express API spec (the workspace can't reach Stitch). Next: Sfiso uploads the files, presses Admin → Stitch →

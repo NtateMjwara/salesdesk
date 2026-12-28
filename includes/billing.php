@@ -130,11 +130,12 @@ function sdBillingReady(): bool
 
 /**
  * Can people pay online right now? 0043: Stitch once it's set up (includes/stitch.config.php + 0043); until then
- * PayFast, so deploying this before Stitch is configured never switches billing off.
+ * PayFast, so deploying this before Stitch is configured never switches billing off. 0079: off, for everyone new,
+ * unless a superadmin switches online payment on (Admin → Payments → Banking details); people pay by EFT.
  */
 function sdBillingAvailable(): bool
 {
-    return sdBillingReady() && (sdStitchBillingOn() || sdPayfastConfigured());
+    return sdOnlinePaymentsOn() && sdBillingReady() && (sdStitchBillingOn() || sdPayfastConfigured());
 }
 
 /** 0043: which provider new sign-ups use: 'stitch', 'payfast', or '' (billing off). */
@@ -750,8 +751,11 @@ function sdBillingMarkCancelled(?array $sub, ?array $checkout): string
     return 'cancelled';
 }
 
-/** In-app notice to the account holder (brokers: the user; businesses: owner / principals). */
-function sdBillingNotify(string $type, int $accountId, string $title, string $body): void
+/**
+ * In-app notice to the account holder (brokers: the user; businesses: owner / principals). $email (0079): send it by
+ * email too, for what they have to act on: with EFT nobody is charged by itself.
+ */
+function sdBillingNotify(string $type, int $accountId, string $title, string $body, bool $email = false): void
 {
     try {
         $to  = $type === 'organization' ? sdBillingOrgContacts($accountId) : [$accountId];
@@ -761,6 +765,15 @@ function sdBillingNotify(string $type, int $accountId, string $title, string $bo
         ");
         foreach ($to as $uid) {
             $ins->execute([$uid, $title, $body, json_encode(['link' => sdBillingPlanPage($type)])]);
+        }
+        if ($email && $to) {
+            require_once __DIR__ . '/mailer.php';
+            $html = '<h2 style="font-size:20px;font-weight:700;color:#0f4c9e;margin:0 0 12px;">' . htmlspecialchars($title) . '</h2>'
+                  . '<p style="font-size:15px;color:#475569;line-height:1.65;margin:0 0 18px;">' . htmlspecialchars($body) . '</p>'
+                  . '<a href="' . htmlspecialchars(SITE_URL . sdBillingPlanPage($type)) . '" style="display:inline-block;background:#0f4c9e;color:#fff;font-size:15px;font-weight:600;padding:12px 26px;border-radius:8px;text-decoration:none;">See your plan</a>';
+            foreach (Database::getInstance()->query("SELECT email FROM users WHERE status = 'active' AND id IN (" . implode(',', array_map('intval', $to)) . ')')->fetchAll(PDO::FETCH_COLUMN) as $addr) {
+                sendEmail((string) $addr, 'SalesDesk: ' . $title, $html);
+            }
         }
     } catch (Throwable) {
         // notifications are best-effort
@@ -886,6 +899,11 @@ function sdBillingLapse(): array
         writeAuditLog('plan.changed', sdAuditEntity($s['account_type']), (int) $s['account_id'],
             ['plan' => $planCode, 'status' => $s['status'], 'until' => $s['current_period_end']],
             ['plan' => sdDefaultPlan($s['account_type'])['code'] ?? null, 'note' => 'Ended on ' . date('j M Y', strtotime((string) $s['current_period_end']))], null);
+        if ($s['provider'] === 'invoice' && $s['account_type'] === 'organization' && sdAccountsReady()) {
+            // 0079: the month nobody paid for is no longer owed. Paying the invoice later starts a full month that day.
+            $pdo->prepare("UPDATE business_invoices SET starts_on_payment = 1, due_at = NOW() + INTERVAL 7 DAY, reminded_at = NOW() WHERE organization_id = ? AND status = 'open' AND starts_on_payment = 0")
+                ->execute([(int) $s['account_id']]);
+        }
         sdBillingNotify($s['account_type'], (int) $s['account_id'], 'You’re on the Free plan now',
             (in_array($s['provider'], ['payfast', 'stitch', 'invoice'], true) && !(int) ($s['cancel_at_period_end'] ?? 0)
                 ? ($s['provider'] === 'invoice'
@@ -895,7 +913,7 @@ function sdBillingLapse(): array
             . ($s['account_type'] === 'broker'
                 ? 'If your desk has more cars than the Free plan allows, you have ' . (defined('SD_GRACE_DAYS') ? SD_GRACE_DAYS : 7) . ' days to choose which stay live — the rest are paused, never deleted. '
                 : 'If your business has more dealerships than the Free plan allows, the extra dealerships stop adding new cars after ' . (defined('SD_GRACE_DAYS') ? SD_GRACE_DAYS : 7) . ' days. ')
-            . 'Subscribe again any time.');
+            . 'Subscribe again any time.', $s['provider'] === 'invoice' && sdAccountsReady());
         $notes[] = "{$s['account_type']} #{$s['account_id']}: {$planCode} ended → Free";
         sdPlanChangedRecheck($s['account_type'], (int) $s['account_id']);   // 3b: over the Free limit → 7-day window
     }

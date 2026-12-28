@@ -9,7 +9,7 @@
  *
  *   Brokers: Bronze, Silver, Gold — all free, earned by verified audience or results, never bought.
  *            Bronze replaces Free as the default at go-live; Pro (R99) and Elite (R199) are retired then.
- *   Dealers: Free, Pro (R3 000), Elite (R4 500, new) — Enterprise is retired at go-live (its accounts move to Elite).
+ *   Dealers: Free, Pro (R10 000), Elite (R20 000) since 0080, 28 Dec 2026 (R3 000 and R4 500 before) — Enterprise is retired at go-live (its accounts move to Elite).
  */
 
 declare(strict_types=1);
@@ -32,7 +32,7 @@ const SD_NEW_PRICING_KEPT_PLANS = ['business_free', 'business_pro'];
  */
 const SD_NEW_PRICING_TAGLINES = [
     'business_free' => 'One dealership and unlimited cars on commission.',
-    'business_pro'  => 'R3 000 a month, includes 3 000 listing credits.',
+    'business_pro'  => 'R10 000 a month, includes 10 000 listing credits.',
 ];
 
 /** Phase 7: the tagline to show for a plan (the stored one, unless it describes networks that are now retired). */

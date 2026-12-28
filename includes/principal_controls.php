@@ -355,6 +355,8 @@ function sdConfirmDeal(int $commissionId, int $dealerId, int $principalId): arra
     ");
     $lead->execute([(int) $c['lead_id']]);
     $invoiceLead = $lead->fetch();
+    require_once __DIR__ . '/account_payments.php';   // 0079: money already on the dealership's account pays it
+    sdAccountApplyDealer($dealerId, $principalId);
     if ($invoiceLead && function_exists('sendDealerCommissionInvoice')) {
         foreach (array_unique(array_filter(array_column(getDealerContacts($dealerId), 'email'))) as $email) {
             sendDealerCommissionInvoice(

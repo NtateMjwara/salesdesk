@@ -115,7 +115,7 @@ ob_start();
                                                      : sdUiButton('Get the invoice', null, 'primary', 'fa-solid fa-file-invoice', ['type' => 'submit'])) . '</div>'
     . '</form><p class="credit-fine">' . ($payOnline
         ? 'You pay online through Stitch (card, or another way Stitch offers you) and the credit is added as soon as it’s paid. You also get an invoice; you can pay that by EFT instead.'
-        : 'You pay by EFT using the invoice number as the reference; the credit is added when the payment arrives.') . ' Credit doesn’t expire. Unused credit is refunded if you ask within 7 days of paying; after that it isn’t refundable (<a href="/terms#refunds">terms</a>).</p>',
+        : 'You pay by EFT with ' . (sdAccountsReady() ? 'your account number, ' . sdPayReference('organization', $orgId) . ',' : 'the invoice number') . ' as the reference; the credit is added when the payment arrives.') . ' Credit doesn’t expire. Unused credit is refunded if you ask within 7 days of paying; after that it isn’t refundable (<a href="/terms#refunds">terms</a>).</p>',
     '', 'credit-card') ?>
 <?php elseif (!$manage): ?>
 <p class="credit-fine">Only the business owner can top up and choose which execs may spend this credit.</p>
@@ -129,7 +129,7 @@ ob_start();
   <div class="ui-list">
     <?php foreach ($awaiting as $t): ?>
     <?= sdUiRow(['icon' => 'fa-solid fa-file-invoice', 'title' => sdCreditMoney(sdCreditTopupTotal($t)) . ($payOnline ? ' to pay' : ' by EFT'),
-        'sub' => 'Reference ' . $t['invoice_number'] . ((int) ($t['fee_cents'] ?? 0) > 0 ? ' · ' . sdCreditsText((int) $t['amount_cents']) . ' + ' . (int) $t['fee_pct'] . '% top-up fee' : ''), 'meta' => ['Due ' . date('j M Y', strtotime((string) $t['due_at']))],
+        'sub' => $t['invoice_number'] . ' · pay with reference ' . sdPayReference('organization', $orgId, (string) $t['invoice_number']) . ((int) ($t['fee_cents'] ?? 0) > 0 ? ' · ' . sdCreditsText((int) $t['amount_cents']) . ' + ' . (int) $t['fee_pct'] . '% top-up fee' : ''), 'meta' => ['Due ' . date('j M Y', strtotime((string) $t['due_at']))],
         'href' => '/app/billing/topup?id=' . (int) $t['id']]) ?>
     <?php endforeach; ?>
   </div>

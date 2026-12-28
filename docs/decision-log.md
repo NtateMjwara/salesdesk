@@ -150,6 +150,12 @@ decisions win. Undecided items are marked **(undecided)**: ask before building o
   nothing wrong. The broker keeps the fee for the days shown (Claude's default, told to Sfiso 28 Dec 2026). Details in
   `decisions/superadmin.md`, "Suspensions".
 
+## Payments by EFT and dealer prices (28 Dec 2026)
+- No payment company has accepted SalesDesk: customers pay invoices by EFT, with an account number as the reference (0079).
+- Pro R10 000 with 10 000 credits, Elite R20 000 with 20 000 credits (0080). SalesDesk keeps R5 000 and R10 000. The 100 / 200
+  desks are what the credits can buy, not a cap.
+- SalesDesk's bank account is built in, and superadmins can change it. Details in `decisions/manual-payments.md`.
+
 ## Content admin
 - Whether content pages stay open to all admins: **(undecided)**. Most content features were removed in October,
   so this may be moot.

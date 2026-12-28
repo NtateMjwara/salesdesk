@@ -28,6 +28,7 @@ require_once '../../includes/session.php';
 require_once '../../includes/database.php';
 require_once '../../includes/functions.php';
 require_once '../../includes/csrf.php';
+require_once '../../includes/account_payments.php';   // 0079: account numbers as references
 require_once '../../includes/ui.php';
 require_once '../../includes/mailer.php';
 require_once '../../includes/response.php';
@@ -285,7 +286,7 @@ $pendingCommissions = $pendingCommStmt->fetchAll();
 $platformDueStmt = $pdo->prepare("
     SELECT
         {$closerCols},
-        c.id, c.gross_amount, c.approved_at, c.created_at,
+        c.id, c.dealer_id, c.gross_amount, c.approved_at, c.created_at,
         cars.make, cars.model, cars.year,
         d.company_name AS dealer_company
     FROM commissions c
@@ -457,7 +458,7 @@ ob_start();
           : htmlspecialchars(trim("{$c['broker_first']} {$c['broker_last']}") ?: $c['broker_email']) ?></td>
       <td><?= $c['org_name'] ? htmlspecialchars($c['org_name']) : '—' ?></td>
       <td><?= htmlspecialchars($c['dealer_company']) ?>
-        <?php if (!empty($c['dealer_paid_at'])): /* 0043 */ ?><div><?= sdUiPill('paid', 'Dealer paid online') ?></div><?php endif; ?></td>
+        <?php if (!empty($c['dealer_paid_at'])): /* 0043 */ ?><div><?= sdUiPill('paid', 'Dealer paid') ?></div><?php endif; ?></td>
       <td class="is-num"><?= formatZAR((float)$c['gross_amount']) ?></td>
       <td class="is-num"><?= formatZAR((float)$c['platform_fee']) ?></td>
       <td class="is-num"><?= $c['broker_email'] === null
@@ -502,12 +503,14 @@ ob_start();
     <tr>
       <td><?= htmlspecialchars("{$pd['year']} {$pd['make']} {$pd['model']}") ?><div><?= sdClosedByBadge($pd, $adminId) ?></div></td>
       <td><?= htmlspecialchars($pd['dealer_company']) ?>
-        <?php if (!empty($pd['dealer_paid_at'])): /* 0043 */ ?><div><?= sdUiPill('paid', 'Paid online ' . date('j M', strtotime((string) $pd['dealer_paid_at']))) ?></div><?php endif; ?></td>
+        <?php if (!empty($pd['dealer_paid_at'])): /* 0043 */ ?><div><?= sdUiPill('paid', 'Paid ' . date('j M', strtotime((string) $pd['dealer_paid_at']))) ?></div><?php endif; ?></td>
       <td class="adm-mono"><?= formatZAR((float) $pd['gross_amount']) ?></td>
       <td class="adm-sub"><?= $pd['approved_at'] ? date('d M Y', strtotime($pd['approved_at'])) : '—' ?></td>
       <td>
         <?php if ($canAct && (int) ($pd['closed_by_user_id'] ?? 0) === $adminId): ?>
         <span class="adm-sub" title="Four-eyes rule">You closed this deal — another superadmin settles it</span>
+        <?php elseif ($canAct && sdAccountsReady() && empty($pd['dealer_paid_at'])): /* 0079: recorded on the dealership's account, which settles this */ ?>
+        <a class="ui-btn ui-btn--secondary" href="/app/admin/payments-account?n=<?= urlencode(sdPayReferenceDealer((int) $pd['dealer_id'])) ?>&amp;target=commission:<?= (int) $pd['id'] ?>#record">Record payment</a>
         <?php elseif ($canAct): ?>
         <form method="POST">
           <?= csrf_hidden_field() ?>
@@ -593,7 +596,7 @@ ob_start();
           <input type="hidden" name="payout_id" value="<?= $p['payout_id'] ?>">
           <input type="hidden" name="commission_id" value="<?= $p['commission_id'] ?>">
           <label class="sr-only" for="ref-<?= $p['payout_id'] ?>">EFT reference</label>
-          <input class="ui-input adm-ref" type="text" id="ref-<?= $p['payout_id'] ?>" name="reference_number" maxlength="100" required placeholder="EFT reference">
+          <input class="ui-input adm-ref" type="text" id="ref-<?= $p['payout_id'] ?>" name="reference_number" maxlength="100" required placeholder="EFT reference" value="<?= htmlspecialchars(sdPayReference('broker', (int) $p['broker_id'])) ?>">
           <button class="ui-btn ui-btn--secondary" type="submit">Mark paid</button>
         </form>
         <?php else: ?>
@@ -738,7 +741,7 @@ ob_start();
           <input type="hidden" name="action" value="push_mark_paid">
           <input type="hidden" name="push_payout_id" value="<?= (int) $pp['id'] ?>">
           <label class="sr-only" for="ppref-<?= (int) $pp['id'] ?>">EFT reference</label>
-          <input class="ui-input adm-ref" type="text" id="ppref-<?= (int) $pp['id'] ?>" name="reference_number" maxlength="100" required placeholder="EFT reference">
+          <input class="ui-input adm-ref" type="text" id="ppref-<?= (int) $pp['id'] ?>" name="reference_number" maxlength="100" required placeholder="EFT reference" value="<?= htmlspecialchars(sdPayReference('broker', (int) $pp['broker_user_id'])) ?>">
           <button class="ui-btn ui-btn--secondary" type="submit">Mark paid</button>
         </form>
         <?php else: ?>

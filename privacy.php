@@ -265,9 +265,10 @@ ob_start();
         <h3>Money</h3>
         <ul>
           <li>Your bank details, encrypted, used only to pay you commission and paid listing earnings.</li>
-          <li>Invoices, payments and payouts.</li>
-          <li>Card payments are handled by Stitch, or PayFast for older subscriptions. We never see or store your
-            card number.</li>
+          <li>Your account number, invoices, payments and payouts. When you pay us by EFT, we see what your bank puts on our
+            bank statement: the date, the amount and the reference.</li>
+          <li>If you pay online, the payment is handled by Stitch, or PayFast for older subscriptions. We never see or
+            store your card number.</li>
         </ul>
 
         <h3>Your work in the portal</h3>
@@ -351,7 +352,7 @@ ob_start();
         <ul>
           <li><strong>Our hosting provider</strong>, whose servers are in South Africa.</li>
           <li><strong>Our email provider</strong>, which delivers the emails we send.</li>
-          <li><strong>Stitch and PayFast</strong>, for payments by account holders.</li>
+          <li><strong>Stitch and PayFast</strong>, only when an account holder pays online.</li>
           <li><strong>WhatsApp, YouTube, TikTok, X, Facebook and Instagram</strong>, only when you choose to use them
             with SalesDesk. Those companies may process information outside South Africa under their own privacy
             policies.</li>

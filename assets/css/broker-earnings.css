@@ -33,3 +33,5 @@
 .be-bankform > summary::-webkit-details-marker { display: none; }
 .be-bankform[open] > summary { display: none; }
 .be-bankform form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+
+.be-payref { margin: 0 0 12px; font-size: 14px; line-height: 1.55; color: var(--text2); }   /* 0079 */

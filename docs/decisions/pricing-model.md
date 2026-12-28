@@ -1,5 +1,8 @@
 # Salesdesk pricing model — brokers and dealers (Dec 2026)
 
+**Dealer prices changed on 28 Dec 2026 (0080): Pro R10 000 with 10 000 credits, Elite R20 000 with 20 000 credits, paid by
+EFT** (`manual-payments.md`). The R3 000 / R4 500 figures below are the ones before that.
+
 **Status: decided by Sfiso on 6–7 Dec 2026. Built in phases 1–9 (7 Dec 2026, 0051–0056). Not live until Sfiso
 switches it on** in Admin → Plans → New pricing (phase 8); until then brokers and dealers see today's plans. Build plan at the end of this doc. Once live, this
 model replaces the broker Free / Pro R99 / Elite R199 plans, the dealer Free / Business Pro / Enterprise plans, the 10%

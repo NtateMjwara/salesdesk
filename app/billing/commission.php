@@ -45,8 +45,9 @@ $cents    = (int) round(((float) $c['gross_amount']) * 100);
 $num      = sdCommissionInvoiceNumber($c);
 $paid     = !empty($c['dealer_paid_at']) || ($c['broker_id'] === null && $c['status'] === 'paid');
 $status   = $paid ? 'Paid' : 'Open';
+$got      = $paid ? 0 : sdItemReceived('commission', (int) $c['id']);   // 0079
 $back     = $role === 'admin' ? '/app/admin/payouts' : '/app/dealer/leads';
-$company  = getPlatformConfig('salesdesk_bank_holder', 'SalesDesk (Pty) Ltd');
+$company  = sdBankHolder();
 $car      = trim($c['car_year'] . ' ' . $c['car_make'] . ' ' . $c['car_model']);
 ?><!DOCTYPE html>
 <html lang="en-ZA">
@@ -101,24 +102,17 @@ $car      = trim($c['car_year'] . ' ' . $c['car_make'] . ' ' . $c['car_model']);
         </tr>
       </tbody>
       <tfoot>
-        <tr><th scope="row" colspan="2">Total due</th><td class="num"><?= $e($money($paid ? 0 : $cents)) ?></td></tr>
+        <?php if ($got > 0): ?><tr class="inv-got"><th scope="row" colspan="2">Already received</th><td class="num">− <?= $e($money($got)) ?></td></tr><?php endif; ?>
+        <tr><th scope="row" colspan="2">Total due</th><td class="num"><?= $e($money($paid ? 0 : $cents - $got)) ?></td></tr>
       </tfoot>
     </table>
     <p class="inv-vat">Prices exclude VAT. SalesDesk is not registered for VAT.</p>
 
     <?php if (!$paid): ?>
-    <?php $payPurpose = 'commission'; $payId = (int) $c['id']; $payAmountCents = $cents;
+    <?php $payPurpose = 'commission'; $payId = (int) $c['id']; $payAmountCents = $cents - $got;
           require __DIR__ . '/../../views/partials/billing/pay-online.php'; ?>
-    <section class="inv-pay">
-      <h2>Pay by EFT</h2>
-      <dl>
-        <div><dt>Bank</dt><dd><?= $e(getPlatformConfig('salesdesk_bank_name', 'FNB')) ?></dd></div>
-        <div><dt>Account holder</dt><dd><?= $e($company) ?></dd></div>
-        <div><dt>Account number</dt><dd><?= $e(getPlatformConfig('salesdesk_bank_account', '62000000000')) ?></dd></div>
-        <div><dt>Branch code</dt><dd><?= $e(getPlatformConfig('salesdesk_bank_branch', '250655')) ?></dd></div>
-        <div><dt>Reference</dt><dd><strong><?= $e($num) ?></strong></dd></div>
-      </dl>
-    </section>
+    <?php $eftReference = sdPayReferenceDealer((int) $c['dealer_id'], $num);
+          require __DIR__ . '/../../views/partials/billing/eft.php';   /* 0079 */ ?>
     <p class="inv-note">Payment is due within 7 days. Questions? accounts@salesdesk.co.za</p>
     <?php else: ?>
     <p class="inv-note">Paid, thank you.<?= !empty($c['dealer_paid_reference']) ? ' Reference: ' . $e($c['dealer_paid_reference']) . '.' : '' ?></p>

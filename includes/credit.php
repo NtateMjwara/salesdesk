@@ -29,6 +29,7 @@ require_once __DIR__ . '/functions.php';
 require_once __DIR__ . '/entitlements.php';
 require_once __DIR__ . '/business.php';
 require_once __DIR__ . '/pricing_model.php';   // new pricing (0051+): credits display, top-up fees
+require_once __DIR__ . '/account_payments.php'; // 0079: account numbers, money already on an account
 
 const SD_CREDIT_MIN_TOPUP_CENTS = 10000;       // R100
 const SD_CREDIT_MAX_TOPUP_CENTS = 100000000;   // R1 000 000 per top-up (a guard against typos)
@@ -329,11 +330,15 @@ function sdCreditRequestTopup(string $type, int $ownerId, string $amount, int $u
         $audit += ['fee_cents' => $fee, 'fee_pct' => $pct];
     }
     writeAuditLog('credit.topup_requested', $type === 'organization' ? 'organization' : 'user', $ownerId, null, $audit, $userId);
+    sdAccountApply($type, $ownerId, $userId);   // 0079: money already on the account pays it
+    if ((sdCreditTopup($id)['status'] ?? '') === 'paid') {
+        return [true, sdCreditAmount($cents) . ' added. Invoice ' . sdCreditTopupNumber($id) . ' was paid from the money already on your account.', $id];
+    }
     sdCreditEmailTopup($id);
     $what = $fee > 0
         ? sdCreditAmount($cents) . ' (' . sdCreditMoney($cents + $fee) . ', with the ' . $pct . '% top-up fee)'
         : sdCreditMoney($cents);
-    return [true, 'Invoice ' . sdCreditTopupNumber($id) . ' for ' . $what . ' is ready. Pay by EFT using the invoice number as the reference; the credit is added when the payment arrives.', $id];
+    return [true, 'Invoice ' . sdCreditTopupNumber($id) . ' for ' . $what . ' is ready. Pay by EFT with ' . sdPayReference($type, $ownerId, sdCreditTopupNumber($id)) . ' as the reference; the credit is added when the payment arrives.', $id];
 }
 
 /** Who hears about an account's money: the business's billing contacts, or the exec. */
@@ -377,6 +382,7 @@ function sdCreditEmailTopup(int $id): int
     $ids = array_unique(array_merge(sdCreditContacts((string) $t['owner_type'], (int) $t['owner_id']), [(int) $t['requested_by']]));
     $e   = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
     $num = $e($t['invoice_number']);
+    $ref = sdPayReference((string) $t['owner_type'], (int) $t['owner_id'], (string) $t['invoice_number']);   // 0079: the account number
     $rand = static fn(int $c): string => 'R ' . number_format($c / 100, 2, '.', ',');
     $amt  = $e($rand(sdCreditTopupTotal($t)));
     $fee  = (int) ($t['fee_cents'] ?? 0);
@@ -391,20 +397,15 @@ function sdCreditEmailTopup(int $id): int
         : $line('Listing credit', $amt, true);
     $due = $e(date('j M Y', strtotime((string) $t['due_at'])));
     $url = $e(SITE_URL . '/app/billing/topup?id=' . (int) $t['id']);
-    $row = static fn(string $k, string $v, bool $mono = false): string => '<tr><td style="color:#64748b;padding:2px 16px 2px 0;">' . $k
-        . '</td><td style="color:#1e293b;' . ($mono ? 'font-family:monospace;' : '') . '">' . $v . '</td></tr>';
     $body = '<h2 style="font-size:20px;font-weight:700;color:#0f4c9e;margin:0 0 4px;">Listing credit invoice ' . $num . '</h2>'
           . '<p style="font-size:13px;color:#94a3b8;margin:0 0 18px;">For ' . $e($t['billed_to']) . ' · due ' . $due . '</p>'
           . '<table cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;background:#f8faff;border:1px solid #e2e8f0;border-radius:10px;margin:0 0 18px;">'
           . $lines . '</table>'
-          . '<p style="font-size:13px;color:#475569;line-height:1.6;margin:0 0 6px;"><strong>Pay by EFT</strong>, using <strong>' . $num . '</strong> as the reference. The credit is added when the payment arrives.</p>'
+          . '<p style="font-size:13px;color:#475569;line-height:1.6;margin:0 0 6px;"><strong>Pay by EFT</strong>, using <strong>' . $e($ref) . '</strong> as the reference. The credit is added when the payment arrives.</p>'
           . '<table cellpadding="0" cellspacing="0" style="font-size:13px;margin:0 0 18px;">'
-          . $row('Bank', $e(getPlatformConfig('salesdesk_bank_name', 'FNB')))
-          . $row('Account holder', $e(getPlatformConfig('salesdesk_bank_holder', 'SalesDesk (Pty) Ltd')))
-          . $row('Account number', $e(getPlatformConfig('salesdesk_bank_account', '62000000000')), true)
-          . $row('Branch code', $e(getPlatformConfig('salesdesk_bank_branch', '250655')), true) . '</table>'
+          . sdBankEmailRows($ref) . '</table>'
           . '<a href="' . $url . '" style="display:inline-block;background:#0f4c9e;color:#fff;font-size:15px;font-weight:600;padding:12px 26px;border-radius:8px;text-decoration:none;">View or print the invoice</a>'
-          . '<p style="font-size:12px;color:#94a3b8;line-height:1.6;margin:18px 0 0;">Prices exclude VAT. Listing credit doesn’t expire and isn’t refundable. Questions? Reply to this email.</p>';
+          . '<p style="font-size:12px;color:#94a3b8;line-height:1.6;margin:18px 0 0;">Prices exclude VAT. Listing credit doesn’t expire. Unused credit is refunded if you ask within 7 days of paying. Questions? Reply to this email.</p>';
     $sent = 0;
     if ($ids) {
         $s = $pdo->query("SELECT email FROM users WHERE status = 'active' AND id IN (" . implode(',', array_map('intval', $ids)) . ")");
@@ -423,7 +424,9 @@ function sdCreditTopupMarkPaid(int $id, string $reference, int $actorId, string 
 {
     require_once __DIR__ . '/superadmin.php';
     // 0043: a Stitch payment (confirmed with Stitch, includes/stitch_payments.php) adds the credit itself, no superadmin.
-    $online = $via === 'stitch';
+    // 0079: 'account' = covered by payments a superadmin recorded (includes/account_payments.php).
+    $online = $via === 'stitch' || $via === 'account';
+    $by     = $actorId > 0 ? $actorId : null;
     if (!$online && !isSuperadmin($actorId)) {
         return [false, 'Only a superadmin can record payments.'];
     }
@@ -445,9 +448,9 @@ function sdCreditTopupMarkPaid(int $id, string $reference, int $actorId, string 
         $paidAfter = (int) $a['paid_cents'] + (int) $t['amount_cents'];
         $pdo->prepare("UPDATE credit_accounts SET paid_cents = ? WHERE id = ?")->execute([$paidAfter, (int) $a['id']]);
         $pdo->prepare("UPDATE credit_topups SET status = 'paid', paid_at = NOW(), paid_reference = ?, marked_by = ? WHERE id = ?")
-            ->execute([$reference, $online ? null : $actorId, $id]);
+            ->execute([$reference, $by, $id]);
         sdCreditLedgerAdd((int) $a['id'], 'topup', (int) $t['amount_cents'], 0, $paidAfter, (int) $a['promo_cents'],
-            ['topup_id' => $id, 'actor_id' => $online ? null : $actorId, 'note' => ($online ? 'Paid online, Stitch ' : 'EFT ') . $reference]);
+            ['topup_id' => $id, 'actor_id' => $by, 'note' => ($via === 'stitch' ? 'Paid online, Stitch ' : 'EFT ') . $reference]);
         $pdo->commit();
     } catch (Throwable $e) {
         $pdo->rollBack();
@@ -456,7 +459,7 @@ function sdCreditTopupMarkPaid(int $id, string $reference, int $actorId, string 
     }
     $t = sdCreditTopup($id);
     writeAuditLog('credit.topup_paid', $t['owner_type'] === 'organization' ? 'organization' : 'user', (int) $t['owner_id'],
-        ['status' => 'awaiting'], ['invoice' => $t['invoice_number'], 'amount_cents' => (int) $t['amount_cents'], 'reference' => $reference, 'via' => $via], $online ? null : $actorId);
+        ['status' => 'awaiting'], ['invoice' => $t['invoice_number'], 'amount_cents' => (int) $t['amount_cents'], 'reference' => $reference, 'via' => $via], $by);
     sdCreditNotify((string) $t['owner_type'], (int) $t['owner_id'], 'Listing credit added',
         sdCreditAmount((int) $t['amount_cents']) . ' from invoice ' . $t['invoice_number'] . ' is now in your credit. Thank you.', sdCreditPagePath((string) $t['owner_type']));
     return [true, 'Payment recorded: ' . sdCreditAmount((int) $t['amount_cents']) . ' added to ' . $t['billed_to'] . '.'];
@@ -477,6 +480,7 @@ function sdCreditTopupCancel(int $id, string $reason, int $actorId, bool $caller
     $reason = mb_substr(trim($reason), 0, 255) ?: ($isSuper ? 'Cancelled by SalesDesk' : 'Cancelled by the requester');
     Database::getInstance()->prepare("UPDATE credit_topups SET status = 'cancelled', cancelled_at = NOW(), cancel_reason = ? WHERE id = ? AND status = 'awaiting'")
         ->execute([$reason, $id]);
+    $back = sdAccountsReady() ? sdItemRelease('topup', $id) : 0;   // 0079: money it had received goes back to the account
     writeAuditLog('credit.topup_cancelled', $t['owner_type'] === 'organization' ? 'organization' : 'user', (int) $t['owner_id'],
         ['status' => 'awaiting'], ['invoice' => $t['invoice_number'], 'reason' => $reason], $actorId);
     return [true, 'Invoice ' . $t['invoice_number'] . ' cancelled. Nothing is owed on it.'];

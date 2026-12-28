@@ -69,7 +69,7 @@ c/                    legacy /c/ redirect shims only
 - `applyCachePolicy('auth')` on authenticated pages.
 - Escape output with `htmlspecialchars()`.
 - Secrets come from server-only config (`includes/config.php` on the server, `includes/stitch.config.php`,
-  `includes/payfast.config.php`) or env vars
+  `includes/payfast.config.php`, `includes/bank.config.php`) or env vars
   (`BANK_ENCRYPTION_KEY`). Never commit real credentials.
 
 **Code style**
@@ -156,8 +156,8 @@ c/                    legacy /c/ redirect shims only
 
 **Database**
 - New migration = `db/00NN_name.sql`, idempotent (safe to re-run). Register it in `SD_MIGRATIONS` in
-  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0078** (visits to
-  SalesDesk as a whole). The next new one is 0079.
+  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0080** (the new dealer
+  prices). The next new one is 0081.
 - Never drop tables holding real data without Sfiso's say-so. The October 2026 lean-up removed features but kept their tables.
 - Never run anything against production. Use a local copy.
 
@@ -178,6 +178,7 @@ c/                    legacy /c/ redirect shims only
 - **Open marketplace:** joining a network adds access and perks. It never restricts what a broker can list.
 - **Dealer workspace:** access comes from a person's relationship to a dealership (principal / operator / delegate /
   viewer), not their rank. See `docs/decisions/dealer-workspace.md`.
+- **A plan starts when its money arrives**, and an account number (0079) is the reference on every payment.
 - Prices exclude VAT (no VAT line) until SalesDesk has to register for VAT.
 - POPIA applies to every piece of buyer and user personal data.
 
@@ -334,6 +335,13 @@ signed-in staff, no private cars. A new public car card must keep `.vc[data-car-
 WhatsApp gets `via=whatsapp`. Time-period buttons come from `sdAnPeriodTabs()`.
 **Admins** (0078, 28 Dec 2026, `includes/analytics_admin.php`, `/app/admin/analytics`): superadmins see all of SalesDesk, with who
 joined, money and dealer groups; other admins only the dealerships they manage. A dealer group is `SD_DIR_GROUPS`.
+**Payments by EFT** (0079, 0080, 28 Dec 2026, `docs/decisions/manual-payments.md`, `includes/account_payments.php`): no payment
+company has accepted SalesDesk, so customers pay invoices by EFT and superadmins record them (Admin → Payments, or a bank
+statement CSV). Every business, exec and broker has an account number (`sdPayReference()`, DL / SE / BR); money goes to invoices
+only through `sdPaymentRecord()` / `sdAccountApply()`, never by marking an invoice paid directly. Plans are ordered on the
+Plan page and start when paid (`starts_on_payment`). **Pro R10 000 / 10 000 credits, Elite R20 000 / 20 000 credits.** Online
+payment is behind `sdOnlinePaymentsOn()` (off). Our bank account: `sdBankDetails()`, built in through the server-only
+`includes/bank.config.php` (**never commit it: the repo is public**), changed in Admin → Payments → Banking details.
 **Safety release** (0075–0077, 27 Dec 2026, `docs/decisions/superadmin.md`, "Suspensions"): `includes/session.php` checks the signed-in
 account on every request (suspended or changed role = signed out). A dealership going offline and coming back goes through
 `sdDealerCarsOff()` / `sdDealerCarsBack()` (`includes/dealer_offline.php`): never reactivate a dealership's paused cars any

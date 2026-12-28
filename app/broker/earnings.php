@@ -20,6 +20,7 @@ require_once '../../includes/csrf.php';
 require_once '../../includes/ui.php';   // UX phase 3: shared components
 require_once '../../includes/entitlements.php';    // 0042: sdPushLaunched()
 require_once '../../includes/push_earnings.php';   // 0042: push fees and monthly payouts
+require_once '../../includes/account_payments.php';   // 0079: the broker's account number
 
 applyCachePolicy('auth');
 requireLogin();
@@ -36,6 +37,7 @@ if (!$desk) { redirect('/auth/register'); }
 $salesdeskId = (int) $desk['id'];
 
 $csrf = generateCSRFToken();
+$payRef = sdPayReference('broker', $userId);   // 0079: the reference on SalesDesk's payments to them
 
 // ── Handle bank account save ──────────────────────────────────
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -335,6 +337,9 @@ ob_start();
         <span><?= $e($bankAccount['account_holder']) ?> · ···· <?= $e(substr($bankAccount['account_number'], -4)) ?> · <?= $e(ucfirst($bankAccount['account_type'])) ?></span>
       </span>
     </div>
+    <?php endif; ?>
+    <?php if ($payRef !== ''): /* 0079 */ ?>
+    <p class="be-payref">Your SalesDesk account number is <strong><?= $e($payRef) ?></strong>. SalesDesk’s payments to you carry it as the reference on your bank statement.</p>
     <?php endif; ?>
     <details class="be-bankform"<?= (!$bankAccount || $bankErrors) ? ' open' : '' ?>>
       <summary class="ui-btn ui-btn--secondary"<?= !$bankAccount ? ' hidden' : '' ?>><i class="fa-solid fa-pen" aria-hidden="true"></i><span>Change bank account</span></summary>

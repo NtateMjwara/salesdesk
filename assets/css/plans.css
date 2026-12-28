@@ -270,3 +270,11 @@
 .inv-pill--open { color: var(--p); background: var(--p-light); border-color: var(--p-b); }
 .inv-pill--overdue { color: var(--red); background: var(--red-bg); border-color: var(--red-b); }
 .inv-pill--paid { color: var(--green); background: var(--gr-bg); border-color: var(--gr-b); }
+
+/* 0079: a plan ordered and waiting for its EFT */
+.plan-order__links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; margin-top: 4px; }
+.plan-order__links a { display: inline-flex; align-items: center; min-height: 44px; }
+.plan-order__cancel { margin: 0; }
+.plan-link { min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+.plan-option__cta.btn { min-height: 44px; }
+.plan-billing-actions .btn { min-height: 44px; }

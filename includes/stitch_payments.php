@@ -17,6 +17,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/stitch.php';
+require_once __DIR__ . '/account_payments.php';   // 0079: online payment is off until a superadmin switches it on
 
 const SD_STITCH_PAY_EXPIRE_HOURS = 24;   // a payment link lives this long
 const SD_STITCH_PAY_REUSE_MIN    = 30;   // pressing Pay again within this reuses the same link
@@ -24,7 +25,7 @@ const SD_STITCH_PAY_REUSE_MIN    = 30;   // pressing Pay again within this reuse
 /** Online payment possible right now? */
 function sdStitchPaymentsOn(): bool
 {
-    return sdStitchOn();
+    return sdStitchOn() && sdOnlinePaymentsOn();
 }
 
 /** The commission invoice number the dealer was emailed (sendDealerCommissionInvoice()). */

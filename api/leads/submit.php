@@ -27,7 +27,6 @@
  *   buyer_intent    string   required  within_30d|one_to_3mo|browsing
  *   buyer_message   string   optional
  *   consent_given   1        required
- *   sent_by         string   optional — "Did {desk} send you here?": the desk's id, or 'no' (0081)
  *
  * Response JSON:
  *   { success: true, lead_id: int, whatsapp_url?: string }
@@ -168,7 +167,6 @@ if (!empty($errors)) {
 try {
     $pdo = Database::getInstance();
     $visitor = sdMemReady() ? initVisitorSession() : ['id' => 0];
-    sdMemAnswer($visitor, $post['sent_by'] ?? '');   // 0081: "Did … send you here?"
     $pdo->beginTransaction();
 
     // ── STEP 1: Resolve attribution ────────────────────────────
@@ -423,7 +421,7 @@ try {
     }
     $creditBasis = match (true) {
         $lockHow === 'moved' || $lockHow === 'own' => 'client',
-        $broughtBy !== null                        => $broughtBy['entry'] === 'asked' ? 'asked' : 'memory',
+        $broughtBy !== null                        => in_array($broughtBy['entry'], ['ip', 'asked'], true) ? $broughtBy['entry'] : 'memory',
         $isPlatformAttribution                     => 'none',
         $keptPaid || sdDeskPaidListing($pdo, (int) $track['salesdesk_id'], (int) $track['car_id']) => 'paid',
         default                                    => 'page',
@@ -558,7 +556,7 @@ try {
             $clientLockId !== null   // 0067
                 ? sdBuyerFirstName($buyerName) . ', your client, enquired again. The lead is yours: they’re your client until ' . date('j M Y', strtotime('+' . SD_CLIENT_LOCK_MONTHS . ' months')) . '. The dealership will contact them.'
                 : ($brought   // 0081
-                ? sdBuyerFirstName($buyerName) . ($creditBasis === 'asked' ? ' told us your desk sent them' : ', who you brought to SalesDesk on ' . date('j M Y', strtotime((string) $broughtBy['first_at'])) . ', has enquired') . '. The lead is yours. The dealership will contact them.'
+                ? sdBuyerFirstName($buyerName) . ($creditBasis === 'ip' ? ', matched to a buyer you brought to SalesDesk by their internet connection, has enquired' : ', who you brought to SalesDesk on ' . date('j M Y', strtotime((string) $broughtBy['first_at'])) . ', has enquired') . '. The lead is yours. The dealership will contact them.'
                 : sdBuyerFirstName($buyerName) . ' is interested via your SalesDesk. The dealership will contact them.'),   // 0027: status only
             json_encode(['lead_id' => $leadId, 'car_id' => $track['car_id'], 'link' => '/app/broker/leads?id=' . $leadId]),   // 0057 audit (D1)
         ]);

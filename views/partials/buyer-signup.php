@@ -18,9 +18,8 @@ if (!sdBuyerAccountsReady()) {
     return;
 }
 require_once __DIR__ . '/../../includes/broker_memory.php';
-// 0081: the broker who brought this buyer comes before the desk on the page; with neither, maybe a desk to ask about.
-$bsDesk  = sdMemDeskForPage($buyerSignupDesk ?? sdBuyerSignupDesk());
-$bsGuess = $bsDesk ? null : sdMemGuess(sdVisitorPeek());
+// 0081: the broker who brought this buyer comes before the desk on the page; with neither, the one their connection points to (0082).
+$bsDesk = sdMemDeskForPage($buyerSignupDesk ?? sdBuyerSignupDesk()) ?? sdMemMatch(sdVisitorPeek());
 $bsE    = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 ?>
 <div class="bx-overlay" id="buyerSignup" role="dialog" aria-modal="true" aria-labelledby="bxTitle" hidden
@@ -37,7 +36,6 @@ $bsE    = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UT
       <input class="pub-form-input bx-input" type="text" id="bxName" name="first_name" autocomplete="given-name" maxlength="<?= SD_BUYER_NAME_MAX ?>">
       <label class="pub-form-label" for="bxEmail">Email address</label>
       <input class="pub-form-input bx-input" type="email" id="bxEmail" name="email" autocomplete="email" inputmode="email" required>
-      <?php if ($bsGuess): $sentByDesk = $bsGuess; $sentById = 'bxSentBy'; $sentByWhat = 'signup'; include __DIR__ . '/sent-by.php'; endif; ?>
       <p class="bx-error" data-bx-error role="alert" hidden></p>
       <button class="pub-btn pub-btn-accent pub-btn-lg pub-btn-full bx-submit" type="submit">Email me a code</button>
       <p class="bx-small">
@@ -48,7 +46,7 @@ $bsE    = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UT
         You came to SalesDesk through <?= $bsE($bsDesk['name']) ?>,
         <?php endif; ?>
         so they become your broker: for 6 months, enquiries you make on SalesDesk go to them.
-        <?php elseif (!$bsGuess): ?>
+        <?php else: ?>
         Signing up straight on SalesDesk ties you to no broker.
         <?php endif; ?>
         See our <a href="/privacy">Privacy Policy</a> and <a href="/terms">Terms</a>.

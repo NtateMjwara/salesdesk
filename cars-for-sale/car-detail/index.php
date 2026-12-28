@@ -574,17 +574,19 @@ if (!$isPlatformCar && !empty($deskRow['salesdesk_id'])) {
                         'broker_id' => (int) sdMemDeskOwner((int) $deskRow['salesdesk_id'])];
 }
 // 0081: the broker who brought this buyer, when that isn't the desk on the page (the enquiry goes to them, so the consent
-// line names them), or the desk to ask about when this browser doesn't say. Not on another broker's paid listing.
-$sentByDesk   = null;
-$broughtBy    = null;
+// line names them). Not on another broker's paid listing. When this browser doesn't say, its connection may (0082), unless
+// the buyer has just arrived through a broker, which the page is about to report.
+$broughtBy = null;
 if (!$isPrivate && sdMemReady()) {
+    sdMemSeen($visitor);
+    if (!sdMemPageArrival() || ($isPlatformCar && !sdMemDeskByRef($_GET['ref'] ?? ''))) {
+        sdMemMatch($visitor);
+    }
     $pageDeskId = !$isPlatformCar ? (int) $deskRow['salesdesk_id'] : 0;
     require_once __DIR__ . '/../../includes/client_locks.php';
     if (!sdDeskPaidListing($pdo, $pageDeskId, (int) $car['id'])) {
         $broughtBy  = sdMemDeskForPage($buyerSignupDesk ?? null);
         $broughtBy  = $broughtBy && (int) $broughtBy['id'] !== $pageDeskId ? $broughtBy : null;
-        $sentByDesk = $broughtBy === null && ($isPlatformCar || !sdMemPageArrival()) ? sdMemGuess($visitor) : null;
-        $sentByDesk = $sentByDesk && (int) $sentByDesk['id'] !== $pageDeskId ? $sentByDesk : null;
     }
 }
 
@@ -1354,12 +1356,10 @@ ob_start();
                         placeholder="Is it still available? Can I book a test drive on Saturday?"></textarea>
             </details>
 
-            <?php if ($sentByDesk): $sentById = 'enqSentBy'; $sentByWhat = 'enquire'; include __DIR__ . '/../../views/partials/sent-by.php'; endif; ?>
-
             <div class="pub-form-consent">
               <input type="checkbox" id="consent_given" name="consent_given" value="1" aria-describedby="consentError">
               <label for="consent_given">
-                Share my details with the dealer<?= $broughtBy ? ' and ' . $e($broughtBy['name']) . ', the broker who sent you,' : ($isPlatformCar ? '' : ' and listing broker') ?> for this car.
+                Share my details with the dealer<?= $broughtBy ? ' and ' . $e($broughtBy['name']) . (($broughtBy['entry'] ?? '') === 'ip' ? ', your SalesDesk broker,' : ', the broker who sent you,') : ($isPlatformCar ? '' : ' and listing broker') ?> for this car.
                 <a href="/privacy" target="_blank" rel="noopener">Privacy policy</a>
               </label>
             </div>
@@ -1418,7 +1418,7 @@ ob_start();
           <?php endif; ?>
 
           <ul class="cd-trust">
-            <li><i class="fa-solid fa-lock" aria-hidden="true"></i> Details only go to this car’s seller</li>
+            <li><i class="fa-solid fa-lock" aria-hidden="true"></i> Your number only goes to this car’s seller</li>
             <li><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> POPIA compliant · no cost to you</li>
           </ul>
           <?php endif; ?>

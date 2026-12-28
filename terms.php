@@ -185,7 +185,8 @@ ob_start();
           <li><strong>Buyers you bring.</strong> A buyer who arrives through your link or desk is remembered as yours on
             that browser for <?= $e(sdLegalDuration($f['ref_days'])) ?> after they last arrived through you, unless they switch that off. Another broker
             can’t take them for the first <?= $e(sdLegalDuration($f['ref_hold_days'])) ?>; after that, a buyer who arrives through another broker becomes
-            theirs. Paid listings on another broker’s desk are not included. Don’t use misleading links, pop-ups,
+            theirs. If they carry on in another browser, we may match them to you by their internet connection, when it
+            points to one broker only; another broker’s own link or desk comes first. Paid listings on another broker’s desk are not included. Don’t use misleading links, pop-ups,
             automatic redirects or fake visits to claim buyers.</li>
           <li><strong>Your clients.</strong> A buyer who confirms an enquiry credited to you stays your client for
             <?= $e($f['lock_months']) ?> months from their latest enquiry, as described in section 4.</li>

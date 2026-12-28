@@ -21,7 +21,7 @@ declare(strict_types=1);
 // visitor, regardless of their stored cookie, and is what lets you
 // prove in cookie_consents.policy_version exactly which version of
 // the notice someone agreed to.
-const COOKIE_CONSENT_POLICY_VERSION = '2026-12-28.1';   // 28 Dec 2026: the broker who brought you is remembered unless switched off (0081)
+const COOKIE_CONSENT_POLICY_VERSION = '2026-12-28.2';   // 28 Dec 2026: the broker who brought you is remembered unless switched off (0081), by connection too (0082)
 
 const COOKIE_CONSENT_COOKIE_NAME = 'sd_cookie_consent';
 
@@ -47,7 +47,7 @@ function cookieConsentCategories(): array
             'label'  => 'Functional',
             'locked' => false,
             'desc'   => 'Remembers the broker whose link or desk brought you here, for up to 90 days, so that if you '
-                      . 'enquire about a car or sign up later, the broker who sent you is credited. On unless you switch it off.',
+                      . 'enquire about a car or sign up later, the broker who sent you is credited. If you change browser, your internet connection may tell us who that was. On unless you switch it off.',
             'default_on' => true,   // 0081, sdMemAllowed(): the buyer can object, here, at any time
         ],
         // Analytics and Marketing were offered until 13 Dec 2026, but nothing used them: SalesDesk runs no

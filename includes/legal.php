@@ -61,6 +61,7 @@ function sdLegalFacts(): array
         'recent_days'      => 30,    // "Recently viewed"
         'ref_days'         => 90,    // the broker who brought a buyer: how long it's remembered (0081)
         'ref_hold_days'    => 30,    // ... and how long another broker can't take them
+        'match_days'       => 7,     // matching another browser on the same connection (0082)
         'audit_ip_months'  => 12,    // IP address and browser on the audit log
         'login_days'       => 30,    // failed sign-in attempts
         'buyer_months'     => 24,    // a buyer account nobody signed in to for this long is deleted (0070)
@@ -97,6 +98,7 @@ function sdLegalFacts(): array
         'desk_visit_days' => [$inc . '/desk_visits.php', 'SD_DESK_VISIT_KEEP_DAYS'],
         'ref_days'          => [$inc . '/broker_memory.php', 'SD_MEM_KEEP_DAYS'],
         'ref_hold_days'     => [$inc . '/broker_memory.php', 'SD_MEM_HOLD_DAYS'],
+        'match_days'        => [$inc . '/broker_memory.php', 'SD_MEM_MATCH_DAYS'],
         'buyer_months'      => [$inc . '/buyer_accounts.php', 'SD_BUYER_UNUSED_MONTHS'],
         'buyer_device_days' => [$inc . '/buyer_accounts.php', 'SD_BUYER_SESSION_DAYS'],
         'buyer_code_mins'   => [$inc . '/buyer_accounts.php', 'SD_BUYER_CODE_MINUTES'],

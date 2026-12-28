@@ -159,7 +159,8 @@ decisions win. Undecided items are marked **(undecided)**: ask before building o
 ## The broker who brought the buyer (28 Dec 2026)
 - A buyer belongs to the first broker whose link or desk brought them to SalesDesk, on any car and page, until they enquire or
   sign up (0081). **30 days** against other brokers (Sfiso's choice over 90), 90 days against SalesDesk.
-- An IP address never decides: it only prompts the question "Did {desk} send you here?".
+- **The buyer is never asked** (Sfiso, later the same day, 0082): a buyer who changes browser or device is matched to the broker
+  by internet connection, only when it points to one broker and isn't shared by a crowd. A broker's own link always wins.
 - On unless the buyer switches it off. Details in `decisions/broker-memory.md`.
 
 ## Content admin

@@ -52,8 +52,6 @@
       if (state.carId) data.save_car = state.carId;
       var m = /[?&]ref=([A-Za-z0-9_-]{4,32})/.exec(window.location.search);
       if (m) data.ref = m[1];
-      var sentBy = form.querySelector('input[name="sent_by"]:checked');   // 0081: "Did … send you here?"
-      if (sentBy) data.sent_by = sentBy.value;
       busy('email', true);
       return post(form, data).then(function (res) {
         busy('email', false);

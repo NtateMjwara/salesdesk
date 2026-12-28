@@ -12,9 +12,10 @@
  *     enquires on another broker's desk. After that, another broker's link or desk takes over.
  *   - SalesDesk itself can't take them for SD_MEM_KEEP_DAYS.
  *   - A client lock comes first, always. Another broker's paid listing stays with that broker.
- *   - The IP address never decides. Phone networks share one address between many people. It's only a clue: when a new
- *     browser on the same connection and kind of device looks like someone a broker just brought (apps open links in a
- *     browser of their own), the buyer is asked, and their answer decides (sdMemGuess(), sdMemAnswer()).
+ *   - THE CONNECTION FILLS THE GAP (0082). A browser nobody is remembered on, on the same internet connection as someone
+ *     a broker brought, goes to that broker by itself; the buyer is never asked (Sfiso, 28 Dec 2026). Phone networks and
+ *     offices share one address between many people, so only when it points to exactly one broker and the connection
+ *     isn't shared by a crowd (sdMemMatch()). Another broker's own link or desk always beats it.
  *   - Bots and link previews, signed-in SalesDesk users and browsers they've signed in on never count.
  *   - On unless the buyer switches "Functional" off in Cookie preferences, which also deletes what was remembered.
  *
@@ -35,15 +36,16 @@ require_once __DIR__ . '/analytics.php';
 const SD_MEM_HOLD_DAYS = 30;
 /** SalesDesk itself can't take the buyer until this long after it. Also how long arrivals are kept. */
 const SD_MEM_KEEP_DAYS = 90;
-/** The clue: an arrival this recent on the same connection and kind of device… */
-const SD_MEM_CLUE_DAYS = 7;
-/** …and at most this many people on it, or it's a shared connection and says nothing. */
-const SD_MEM_CLUE_PEOPLE = 3;
+/** Matching by connection: browsers seen on it in the last days… */
+const SD_MEM_MATCH_DAYS = 7;
+/** …and at most this many of them, this one included, or it's a shared connection. */
+const SD_MEM_QUIET = 4;
 
 const SD_MEM_BASIS = [
     'client' => 'Already the broker’s client',
     'memory' => 'The broker brought them',
-    'asked'  => 'The buyer said the broker sent them',
+    'ip'     => 'Same connection as a buyer the broker brought',
+    'asked'  => 'The buyer said the broker sent them',   // the question 0081 shipped with; gone since 0082
     'page'   => 'Enquired on the broker’s desk or link',
     'paid'   => 'On a paid listing',
     'none'   => 'Straight on SalesDesk',
@@ -78,7 +80,7 @@ function sdMemIsStaff(array $visitor): bool
     return !empty($_SESSION['user_id']) || !empty($visitor['user_id']);
 }
 
-/** The kind of device, as roughly as the clue needs it. */
+/** The kind of device, as roughly as matching needs it. */
 function sdMemDevice(string $ua): string
 {
     return match (true) {
@@ -108,9 +110,15 @@ function sdMemSource(string $from, string $ua): string
     };
 }
 
+/** The connection, never the address. An IPv6 address changes by the day; its first half is the home's or phone's own. */
 function sdMemIpHash(): string
 {
-    return sdDeskVisitIpHash('memory|' . ($_SERVER['REMOTE_ADDR'] ?? ''));
+    $ip  = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+    $bin = str_contains($ip, ':') ? @inet_pton($ip) : false;
+    if ($bin !== false && strlen($bin) === 16) {
+        $ip = str_starts_with($bin, str_repeat("\0", 10) . "\xff\xff") ? (string) inet_ntop(substr($bin, 12)) : bin2hex(substr($bin, 0, 8)) . '/64';
+    }
+    return sdDeskVisitIpHash('memory|' . $ip);
 }
 
 const SD_MEM_DESK_SQL = "SELECT sd.id, sd.display_name AS name, sd.slug, sd.user_id AS broker_id, NULL AS car_id
@@ -161,7 +169,7 @@ function sdMemClaim(array $visitor): ?array
     $st = Database::getInstance()->prepare("
         SELECT vb.*, sd.id, sd.display_name AS name, sd.slug,
                (sd.is_active = 1 AND u.status = 'active' AND u.role = 'broker') AS live,
-               (vb.last_at >= NOW() - INTERVAL " . SD_MEM_HOLD_DAYS . " DAY) AS held
+               (vb.entry <> 'ip' AND vb.last_at >= NOW() - INTERVAL " . SD_MEM_HOLD_DAYS . " DAY) AS held
         FROM visitor_brokers vb
         JOIN salesdesks sd ON sd.id = vb.salesdesk_id
         JOIN users u ON u.id = vb.broker_id
@@ -186,15 +194,15 @@ function sdMemTrailAdd(int $visitorId, array $desk, string $entry, string $sourc
                    sdMemIpHash(), sdMemDevice((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''))]);
 }
 
-/** Make this broker the one who brought the browser. */
-function sdMemSet(int $visitorId, array $desk, string $entry, string $source): void
+/** Make this broker the one who brought the browser. The dates: now, or those of the arrival it was matched to. */
+function sdMemSet(int $visitorId, array $desk, string $entry, string $source, ?string $firstAt = null, ?string $lastAt = null): void
 {
     Database::getInstance()->prepare("
         INSERT INTO visitor_brokers (visitor_session_id, broker_id, salesdesk_id, entry, source, car_id, first_at, last_at)
-        VALUES (?, ?, ?, ?, ?, ?, NOW(), NOW())
+        VALUES (?, ?, ?, ?, ?, ?, COALESCE(?, NOW()), COALESCE(?, NOW()))
         ON DUPLICATE KEY UPDATE broker_id = VALUES(broker_id), salesdesk_id = VALUES(salesdesk_id), entry = VALUES(entry),
             source = VALUES(source), car_id = VALUES(car_id), first_at = VALUES(first_at), last_at = VALUES(last_at)")
-        ->execute([$visitorId, (int) $desk['broker_id'], (int) $desk['id'], $entry, $source, $desk['car_id'] ?? null]);
+        ->execute([$visitorId, (int) $desk['broker_id'], (int) $desk['id'], $entry, $source, $desk['car_id'] ?? null, $firstAt, $lastAt]);
 }
 
 /**
@@ -213,6 +221,7 @@ function sdMemArrive(array $visitor, int $deskId, string $ref, string $from): st
     if (sdMemIsStaff($visitor)) {
         return 'staff';
     }
+    sdMemSeen($visitor);
     $source = sdMemSource($from, (string) ($_SERVER['HTTP_USER_AGENT'] ?? ''));
     if ($source === 'salesdesk') {
         return 'internal';
@@ -225,14 +234,15 @@ function sdMemArrive(array $visitor, int $deskId, string $ref, string $from): st
     $vid   = (int) $visitor['id'];
     $entry = $byRef ? 'link' : 'desk';
     $claim = sdMemClaim($visitor);
-    if ($claim && (int) $claim['broker_id'] === (int) $desk['broker_id']) {
+    $same  = $claim && (int) $claim['broker_id'] === (int) $desk['broker_id'];
+    if ($same && $claim['entry'] !== 'ip') {
         $outcome = 'again';
         Database::getInstance()->prepare("UPDATE visitor_brokers SET last_at = NOW(), salesdesk_id = ? WHERE visitor_session_id = ?")
             ->execute([(int) $desk['id'], $vid]);
     } elseif ($claim && $claim['live'] && $claim['held']) {
         $outcome = 'kept';   // the first broker keeps them
     } else {
-        $outcome = $claim ? 'moved' : 'first';
+        $outcome = $claim && !$same ? 'moved' : 'first';   // matched by connection until now: this is the real thing
         sdMemSet($vid, $desk, $entry, $source);
     }
     sdMemTrailAdd($vid, $desk, $entry, $source, $outcome);
@@ -252,7 +262,7 @@ function sdMemPageArrival(): bool
 
 /**
  * The broker a buyer on this page would go to, for the small print that names them (sign-up, the enquiry's consent):
- * ['id','name','slug','broker_id'] or null. $pageDesk: the desk this page belongs to, same shape, or null. The page is
+ * ['id','name','slug','broker_id','entry' (when they were brought)] or null. $pageDesk: the desk this page belongs to, same shape, or null. The page is
  * built before the visit is reported, so an arrival that will move the buyer is worked out here too.
  */
 function sdMemDeskForPage(?array $pageDesk): ?array
@@ -269,21 +279,47 @@ function sdMemDeskForPage(?array $pageDesk): ?array
                 return $in;
             }
         }
-        return $claim ? ['id' => (int) $claim['id'], 'name' => $claim['name'], 'slug' => $claim['slug'], 'broker_id' => (int) $claim['broker_id']] : $pageDesk;
+        return $claim ? ['id' => (int) $claim['id'], 'name' => $claim['name'], 'slug' => $claim['slug'], 'broker_id' => (int) $claim['broker_id'], 'entry' => $claim['entry']] : $pageDesk;
     } catch (Throwable $e) {
         error_log('[SalesDesk broker memory] page: ' . $e->getMessage());
         return $pageDesk;
     }
 }
 
-// ── The clue: ask, never assume ──────────────────────────────
+// ── The same connection, another browser (0082) ──────────────
+
+function sdMemMatchReady(): bool
+{
+    return sdMemReady() && sdSchemaHasTables('visitor_connections');
+}
+
+/** This browser is on this connection now. Buyers only: no bots, no staff, not when it's switched off. */
+function sdMemSeen(array $visitor): void
+{
+    $ua = (string) ($_SERVER['HTTP_USER_AGENT'] ?? '');
+    if (!sdMemMatchReady() || empty($visitor['id']) || !sdMemAllowed() || sdMemIsStaff($visitor) || sdDeskVisitIsBot($ua)) {
+        return;
+    }
+    try {
+        Database::getInstance()->prepare("INSERT INTO visitor_connections (visitor_session_id, ip_hash, device, last_at) VALUES (?, ?, ?, NOW())
+                                          ON DUPLICATE KEY UPDATE device = VALUES(device), last_at = VALUES(last_at)")
+            ->execute([(int) $visitor['id'], sdMemIpHash(), sdMemDevice($ua)]);
+    } catch (Throwable $e) {
+        error_log('[SalesDesk broker memory] connection: ' . $e->getMessage());
+    }
+}
 
 /**
- * The desk to ask this buyer about ("Did … send you here?"), or null. Only when nobody is remembered on this browser,
- * the buyer hasn't answered already, and exactly one broker brought at most SD_MEM_CLUE_PEOPLE people on this
- * connection and kind of device in the last SD_MEM_CLUE_DAYS days.
+ * Nobody is remembered on this browser: does its connection say who brought the buyer? The broker's desk
+ * (['id','name','slug','broker_id','car_id']), or null. Either
+ *   - the connection is quiet (at most SD_MEM_QUIET browsers in SD_MEM_MATCH_DAYS days: a home, a phone) and exactly one
+ *     broker brought people on it; any device, so a phone and then a laptop; or
+ *   - it's busy (a phone network, an office), but the only other browser on this kind of device in the last hour had
+ *     just come through a broker: an app's own browser, then the phone's.
+ * Two brokers, or a crowd, is no answer: the page decides. The match is remembered on this browser with the dates of
+ * the real arrival, so it runs out when that does, and never holds against another broker's own link or desk.
  */
-function sdMemGuess(array $visitor): ?array
+function sdMemMatch(array $visitor): ?array
 {
     static $memo = [];
     $vid = (int) ($visitor['id'] ?? 0);
@@ -291,62 +327,43 @@ function sdMemGuess(array $visitor): ?array
         return $memo[$vid];
     }
     $memo[$vid] = null;
-    if (!sdMemReady() || !sdMemAllowed() || sdMemIsStaff($visitor) || sdMemClaim($visitor)) {
-        return null;
-    }
+    $ua = (string) ($_SERVER['HTTP_USER_AGENT'] ?? '');
     try {
-        $pdo = Database::getInstance();
-        if ($vid > 0) {
-            $st = $pdo->prepare("SELECT 1 FROM broker_arrivals WHERE visitor_session_id = ? AND entry = 'asked' LIMIT 1");
-            $st->execute([$vid]);
-            if ($st->fetchColumn()) {
+        if (!sdMemMatchReady() || !sdMemAllowed() || sdMemIsStaff($visitor) || sdDeskVisitIsBot($ua) || sdMemClaim($visitor)) {
+            return null;
+        }
+        $pdo  = Database::getInstance();
+        $args = [sdMemIpHash(), $vid];
+        $st   = $pdo->prepare("SELECT vc.visitor_session_id AS vid, vc.device, (vc.last_at >= NOW() - INTERVAL 1 HOUR) AS now_on,
+                                      vb.broker_id, vb.salesdesk_id, vb.source, vb.first_at, vb.last_at, (vb.last_at >= NOW() - INTERVAL 1 HOUR) AS just_came
+                               FROM visitor_connections vc
+                               LEFT JOIN visitor_brokers vb ON vb.visitor_session_id = vc.visitor_session_id AND vb.entry <> 'ip'
+                                                           AND vb.last_at >= NOW() - INTERVAL " . SD_MEM_KEEP_DAYS . " DAY
+                               WHERE vc.ip_hash = ? AND vc.visitor_session_id <> ? AND vc.last_at >= NOW() - INTERVAL " . SD_MEM_MATCH_DAYS . " DAY
+                               ORDER BY vc.last_at DESC LIMIT 200");
+        $st->execute($args);
+        $others = $st->fetchAll();
+        if (count($others) >= SD_MEM_QUIET) {   // busy: this browser makes one more
+            $device = sdMemDevice($ua);
+            $others = array_values(array_filter($others, static fn(array $o): bool => $o['device'] === $device && $o['now_on']));
+            if (count($others) !== 1 || !$others[0]['just_came']) {
                 return null;
             }
         }
-        $st = $pdo->prepare("SELECT broker_id, MAX(salesdesk_id) AS salesdesk_id, COUNT(DISTINCT visitor_session_id) AS people
-                             FROM broker_arrivals
-                             WHERE ip_hash = ? AND device = ? AND created_at >= NOW() - INTERVAL " . SD_MEM_CLUE_DAYS . " DAY
-                               AND entry <> 'asked' AND visitor_session_id <> ?
-                             GROUP BY broker_id LIMIT 2");
-        $st->execute([sdMemIpHash(), sdMemDevice((string) ($_SERVER['HTTP_USER_AGENT'] ?? '')), $vid]);
-        $rows = $st->fetchAll();
-        if (count($rows) !== 1 || (int) $rows[0]['people'] > SD_MEM_CLUE_PEOPLE) {
+        $brought = array_values(array_filter($others, static fn(array $o): bool => $o['broker_id'] !== null));
+        if (count(array_unique(array_column($brought, 'broker_id'))) !== 1) {
             return null;
         }
-        // A signed-in buyer who is already a broker's client needs no question.
-        require_once __DIR__ . '/buyer_accounts.php';
-        if (sdBuyerAccountsReady() && ($me = sdBuyerCurrent()) && sdBuyerBroker($me)) {
-            return null;
+        usort($brought, static fn(array $a, array $b): int => strcmp($b['last_at'], $a['last_at']));
+        $desk = sdMemDesk((int) $brought[0]['salesdesk_id']);
+        if ($desk && $vid > 0) {
+            sdMemSet($vid, $desk, 'ip', $brought[0]['source'], $brought[0]['first_at'], $brought[0]['last_at']);
+            sdMemTrailAdd($vid, $desk, 'ip', $brought[0]['source'], 'matched');
         }
-        return $memo[$vid] = sdMemDesk((int) $rows[0]['salesdesk_id']);
+        return $memo[$vid] = $desk;
     } catch (Throwable $e) {
-        error_log('[SalesDesk broker memory] clue: ' . $e->getMessage());
+        error_log('[SalesDesk broker memory] match: ' . $e->getMessage());
         return null;
-    }
-}
-
-/**
- * The buyer's answer to that question: the desk's id for yes, 'no' for no. The question is worked out again here, so
- * nobody can claim a buyer by sending another desk's id. Nothing happens for an empty or a stale answer.
- */
-function sdMemAnswer(array $visitor, mixed $answer): void
-{
-    if (!is_string($answer) || $answer === '' || empty($visitor['id'])) {
-        return;
-    }
-    try {
-        $desk = sdMemGuess($visitor);
-        if (!$desk) {
-            return;
-        }
-        if ($answer === 'no') {
-            sdMemTrailAdd((int) $visitor['id'], $desk, 'asked', 'direct', 'no');
-        } elseif (ctype_digit($answer) && (int) $answer === (int) $desk['id']) {
-            sdMemSet((int) $visitor['id'], $desk, 'asked', 'direct');
-            sdMemTrailAdd((int) $visitor['id'], $desk, 'asked', 'direct', 'first');
-        }
-    } catch (Throwable $e) {
-        error_log('[SalesDesk broker memory] answer: ' . $e->getMessage());
     }
 }
 
@@ -433,6 +450,7 @@ function sdMemLeadText(?array $credit): string
     return match ($credit['basis']) {
         'memory' => 'You brought this buyer to SalesDesk: they came through ' . sdMemThrough($credit['entry'], $credit['source']) . $on($credit['first_at']) . '.'
             . ($moved ? ' They enquired through another desk or straight on SalesDesk, and the lead came to you.' : ''),
+        'ip'     => 'Someone on this buyer’s internet connection came to SalesDesk through your link or desk' . $on($credit['first_at']) . ', so the lead came to you.',
         'asked'  => 'The buyer told us your desk sent them' . $on($credit['first_at']) . ', so the lead came to you.',
         'page'   => 'They enquired on your desk or through your link.',
         default  => '',
@@ -447,7 +465,7 @@ function sdMemForget(array $visitor): void
     if (!sdMemReady() || empty($visitor['id'])) {
         return;
     }
-    foreach (['visitor_brokers', 'broker_arrivals'] as $t) {
+    foreach (array_merge(['visitor_brokers', 'broker_arrivals'], sdMemMatchReady() ? ['visitor_connections'] : []) as $t) {
         Database::getInstance()->prepare("DELETE FROM {$t} WHERE visitor_session_id = ?")->execute([(int) $visitor['id']]);
     }
 }
@@ -461,6 +479,9 @@ function sdMemPrune(): array
     $pdo = Database::getInstance();
     $a   = (int) $pdo->exec("DELETE FROM visitor_brokers WHERE last_at < NOW() - INTERVAL " . SD_MEM_KEEP_DAYS . " DAY");
     $b   = (int) $pdo->exec("DELETE FROM broker_arrivals WHERE created_at < NOW() - INTERVAL " . SD_MEM_KEEP_DAYS . " DAY");
+    if (sdMemMatchReady()) {
+        $pdo->exec("DELETE FROM visitor_connections WHERE last_at < NOW() - INTERVAL " . SD_MEM_MATCH_DAYS . " DAY");
+    }
     // The old memory (one code on the visitor record), unused since 0081.
     $c   = (int) $pdo->exec("UPDATE visitor_sessions SET last_tracking_code = NULL, last_seen_at = last_seen_at
                              WHERE last_tracking_code IS NOT NULL AND last_seen_at < NOW() - INTERVAL " . SD_MEM_KEEP_DAYS . " DAY");

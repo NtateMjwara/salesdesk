@@ -44,6 +44,7 @@ $broker = static fn(array $r): string => $r['broker_id'] ? (trim(($r['broker_fir
 $used   = static fn(array $r): string => $r['used_salesdesk_id'] ? ($r['used_desk'] ?? 'A desk that was removed') : 'SalesDesk’s own page';
 $pill   = static fn(array $r): string => match ($r['basis']) {
     'memory' => sdUiPill('memory', 'Brought them', 'teal'),
+    'ip'     => sdUiPill('ip', 'Same connection', 'teal'),
     'asked'  => sdUiPill('asked', 'Buyer said so', 'teal'),
     'client' => sdUiPill('client', 'Client', 'blue'),
     'paid'   => sdUiPill('paid', 'Paid listing', 'purple'),
@@ -55,6 +56,7 @@ $outcomes = [
     'again' => 'Same broker again: their 30 days started over',
     'kept'  => 'Not counted: an earlier broker still kept them',
     'moved' => 'Took over: the earlier broker’s 30 days had passed, or their desk was off',
+    'matched' => 'Matched to this broker, who brought someone on that connection',
     'no'    => 'The buyer was asked, and said no',
 ];
 
@@ -82,7 +84,7 @@ ob_start();
         echo sdUiRow([
             'href'   => $url(['id' => (int) $r['lead_id']]),
             'icon'   => 'fa-solid fa-user-check',
-            'tone'   => in_array($r['basis'], ['memory', 'asked', 'client'], true) ? '' : 'grey',
+            'tone'   => in_array($r['basis'], ['memory', 'ip', 'asked', 'client'], true) ? '' : 'grey',
             'title'  => sdBuyerFirstName($r['buyer_name']) . ' → ' . $broker($r),
             'sub'    => $carOf($r) . ' · ' . $r['dealer_name'],
             'meta'   => ['#' . (int) $r['lead_id'], $date($r['created_at']), 'Enquired on ' . $used($r)],
@@ -122,8 +124,8 @@ ob_start();
           <div><dt>Their desk</dt><dd><?= $e($open['desk_name'] ?? '—') ?></dd></div>
           <?php endif; ?>
           <?php if ($open['first_at']): ?>
-          <div><dt>First brought them</dt><dd><?= $date($open['first_at']) ?><?= $open['entry'] !== 'asked' ? ', through ' . $e(sdMemThrough($open['entry'], $open['source'], 'their')) : '' ?></dd></div>
-          <div><dt>Last arrived through them</dt><dd><?= $date($open['last_at']) ?></dd></div>
+          <div><dt><?= $open['entry'] === 'ip' ? 'Brought someone on their connection' : 'First brought them' ?></dt><dd><?= $date($open['first_at']) ?><?= !in_array($open['entry'], ['ip', 'asked'], true) ? ', through ' . $e(sdMemThrough($open['entry'], $open['source'], 'their')) : '' ?></dd></div>
+          <div><dt><?= $open['entry'] === 'ip' ? 'Latest arrival there' : 'Last arrived through them' ?></dt><dd><?= $date($open['last_at']) ?></dd></div>
           <?php endif; ?>
           <div><dt>Enquired on</dt><dd><?= $e($used($open)) ?><?= $moved ? ' ' . sdUiPill('moved', 'Lead moved', 'amber') : '' ?></dd></div>
           <div><dt>Enquired</dt><dd><?= $date($open['created_at']) ?></dd></div>
@@ -143,7 +145,7 @@ ob_start();
             <li class="lc-trail__item">
               <span class="lc-trail__when"><?= $date($t['at'] ?? null) ?></span>
               <strong><?= $e($t['desk'] ?? 'A desk that was removed') ?></strong>
-              <?= ($t['entry'] ?? '') === 'asked' ? 'The buyer was asked' : $e(ucfirst(sdMemThrough($t['entry'] ?? null, $t['source'] ?? null, 'their'))) ?>
+              <?= ($t['entry'] ?? '') === 'ip' ? 'Another browser on the same internet connection' : (($t['entry'] ?? '') === 'asked' ? 'The buyer was asked' : $e(ucfirst(sdMemThrough($t['entry'] ?? null, $t['source'] ?? null, 'their')))) ?>
               <span class="lc-trail__note"><?= $e(($t['entry'] ?? '') === 'asked' && ($t['outcome'] ?? '') === 'first' ? 'The buyer said this desk sent them' : ($outcomes[$t['outcome'] ?? ''] ?? '')) ?></span>
             </li>
             <?php endforeach; ?>

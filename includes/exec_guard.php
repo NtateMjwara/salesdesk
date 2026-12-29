@@ -30,6 +30,7 @@
  *   pending   — "Awaiting approval" with dealer name
  *   rejected  — "Request declined" with reason + option to re-apply
  *   suspended — "Access suspended" with dealer contact prompt
+ *   deactivated — SalesDesk deactivated the dealership (0084)
  *   left      — "No longer on the team" (0057 audit, C2): apply to another dealership or accept an invitation
  *   no record — "No dealership linked" with link back to dashboard
  */
@@ -37,6 +38,7 @@
 require_once __DIR__ . '/functions.php';
 require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/session.php';
+require_once __DIR__ . '/schema.php';
 
 /**
  * Require the logged-in user to be a verified sales executive.
@@ -66,7 +68,7 @@ function requireExecVerified(): array
             se.job_title,
             se.verification_status,
             se.rejection_reason,
-            d.company_name   AS dealer_name,
+            d.company_name   AS dealer_name," . (sdSchemaHas('dealers', 'deactivated_at') ? ' d.deactivated_at,' : ' NULL AS deactivated_at,') . "
             p.first_name,
             p.last_name
         FROM sales_executives se
@@ -88,6 +90,9 @@ function requireExecVerified(): array
         );
     }
 
+    if ($exec['verification_status'] === 'verified' && $exec['deactivated_at'] !== null) {   // 0084
+        _renderStatusPage('deactivated', $exec['dealer_name'] ?? '', $exec['first_name'] ?? '', '');
+    }
     if ($exec['verification_status'] === 'verified') {
         return $exec;
     }
@@ -171,6 +176,15 @@ function _renderStatusPage(
                        . "Please contact your dealer principal for details.",
             'actions' => '<a href="/auth/login.php?action=logout" class="btn btn-ghost guard-btn">Sign out</a>',
         ],
+        'deactivated' => [
+            'icon'    => 'fa-power-off',
+            'iconBg'  => 'is-grey',
+            'title'   => 'Dealership deactivated',
+            'message' => "SalesDesk has deactivated <strong>{$dealer}</strong>, so you can't work in it for now. "
+                       . "Your cars and leads are kept. Ask your dealership, or write to SalesDesk.",
+            'actions' => '<a href="/app/messages" class="btn btn-primary guard-btn">Write to SalesDesk</a>'
+                       . '<a href="/auth/login.php?action=logout" class="btn btn-ghost guard-btn guard-btn--gap">Sign out</a>',
+        ],
         default => [ // no_record
             'icon'    => 'fa-building-circle-xmark',
             'iconBg'  => 'is-grey',
@@ -217,7 +231,7 @@ function _renderStatusPage(
     <i class="fa-regular fa-envelope-open"></i> View invitation<?= $inviteCount === 1 ? '' : 's' ?></a></div>
   <?php endif; ?>
   <div><?= $config['actions'] ?></div>
-  <?php if (in_array($status, ['pending', 'suspended'], true) && $dealerName !== '' && sdSchemaHas('sales_executives', 'left_at')):
+  <?php if (in_array($status, ['pending', 'suspended', 'deactivated'], true) && $dealerName !== '' && sdSchemaHas('sales_executives', 'left_at')):
       /* 0057 audit (C2, C3): withdraw a request, or leave the dealership, without asking SalesDesk */
       require_once __DIR__ . '/csrf.php'; ?>
   <details class="guard-leave">

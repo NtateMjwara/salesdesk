@@ -6,7 +6,9 @@
  * Tabs:
  *   team      — pending sales exec requests (approve / decline) + roster
  *               (suspend / reinstate). Same rules as app/dealer/team.php.
- *   details   — name, location, brand focus, logo, verification, active flag
+ *   details   — name, location, brand focus, logo, verification
+ *   status    — Status & principal (0084): deactivate / activate, online / offline, and the principal (install,
+ *               replace, move, remove). includes/dealer_status.php, includes/dealer_principal.php
  *   managers  — co-managing admins (add by email, remove; never the last one)
  *
  * Scope: only reachable if the admin has a dealer_managers row for this
@@ -20,6 +22,7 @@ require_once '../../includes/functions.php';
 require_once '../../includes/csrf.php';
 require_once '../../includes/ui.php';
 require_once '../../includes/admin_scope.php';
+require_once '../../includes/dealer_principal.php'; // Status & principal (loads dealer_status.php)
 require_once '../../includes/exec_lifecycle.php';   // 0057 audit: Remove from team
 require_once '../../includes/business.php';     // 0020: business org + plan card
 require_once '../../includes/entitlements.php'; // 0020: business plan (tab=business)
@@ -32,7 +35,7 @@ adminRequireSchema('Dealership');   // clear 'run migration' screen if the DB is
 $pdo      = Database::getInstance();
 $adminId  = (int) $_SESSION['user_id'];
 $dealerId = (int) ($_GET['id'] ?? $_POST['dealer_id'] ?? 0);
-$tab      = in_array($_GET['tab'] ?? '', ['team', 'details', 'business', 'managers', 'platform'], true) ? $_GET['tab'] : 'team';
+$tab      = in_array($_GET['tab'] ?? '', ['team', 'details', 'status', 'business', 'managers', 'platform'], true) ? $_GET['tab'] : 'team';
 
 $dealer = $dealerId ? getManagedDealer($adminId, $dealerId) : false;
 if (!$dealer) {
@@ -147,39 +150,74 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect($self . '&tab=details');
     }
 
-    // Take offline / bring back online (pauses / restores listings)
+    // Take offline / bring online (pauses / restores listings); who may is checked in adminSetDealerOnline()
     if ($action === 'deactivate' || $action === 'activate') {
-        if ($dealer['user_id']) {
-            // Principal-linked dealership: suspension is tied to the principal's
-            // login and handled from Users & Verifications, as before.
-            $_SESSION['flash_error'] = 'This dealership has a principal — suspend it from Users & Verifications.';
-        } else {
-            [$ok, $msg] = adminSetDealerOnline($adminId, $dealerId, $action === 'activate');
-            $_SESSION[$ok ? 'flash_ok' : 'flash_error'] = $msg;
-        }
-        redirect($self . '&tab=details');
+        [$ok, $msg] = adminSetDealerOnline($adminId, $dealerId, $action === 'activate');
+        $_SESSION[$ok ? 'flash_ok' : 'flash_error'] = $msg;
+        redirect($self . '&tab=status');
     }
 
-    // 0017: platform controls (superadmin only) — listing holds, handover
-    if (in_array($action, ['hold_listing', 'release_hold', 'handover'], true)) {
+    // 0084: deactivate / activate the dealership itself (superadmin, re-checked in includes/dealer_status.php)
+    if ($action === 'dealer_deactivate' || $action === 'dealer_activate') {
+        [$ok, $msg] = $action === 'dealer_activate'
+            ? sdDealerActivate($dealerId, $adminId)
+            : sdDealerDeactivate($dealerId, (string) ($_POST['reason'] ?? ''), $adminId);
+        $_SESSION[$ok ? 'flash_ok' : 'flash_error'] = $msg;
+        redirect($self . '&tab=status');
+    }
+
+    // Install, replace, move or remove the principal: form → review page → apply (superadmin, with a code)
+    if (in_array($action, ['principal_review', 'principal_apply', 'principal_cancel'], true)) {
+        if (!isSuperadmin($adminId)) {
+            $_SESSION['flash_error'] = 'Only a superadmin can change the principal.';
+            redirect($self . '&tab=status');
+        }
+        if ($action === 'principal_cancel') {
+            unset($_SESSION['principal_draft']);
+            redirect($self . '&tab=status#principal');
+        }
+        if ($action === 'principal_review') {
+            $in = [];
+            foreach (['do', 'email', 'first', 'last', 'to', 'reason'] as $k) {
+                $in[$k] = is_string($_POST[$k] ?? null) ? mb_substr(trim($_POST[$k]), 0, 255) : '';
+            }
+            $_SESSION['principal_draft'] = ['dealer_id' => $dealerId, 'in' => $in, 'at' => time()];
+            $plan = sdPrincipalPlan($dealerId, $in);
+            if (!$plan['ok']) {
+                $_SESSION['flash_error'] = $plan['error'];
+                $back = ['set' => $dealer['user_id'] ? '&change=replace' : '', 'move' => '&change=move', 'remove' => '&change=remove'][$in['do']] ?? '';
+                redirect($self . '&tab=status' . $back . '#principal');
+            }
+            redirect($self . '&tab=status&review=1');
+        }
+        $draft = $_SESSION['principal_draft'] ?? null;
+        if (!$draft || (int) $draft['dealer_id'] !== $dealerId) {
+            $_SESSION['flash_error'] = 'That took too long. Please choose again.';
+            redirect($self . '&tab=status#principal');
+        }
+        sdRequireStepUp($self . '&tab=status&review=1');
+        [$ok, $msg, $showId] = sdPrincipalApply($dealerId, $draft['in'], (string) ($_POST['key'] ?? ''), $adminId);
+        if ($ok) {
+            unset($_SESSION['principal_draft']);
+        }
+        $_SESSION[$ok ? 'flash_ok' : 'flash_error'] = $msg;
+        redirect('/app/admin/dealerships-view?id=' . $showId . '&tab=status' . ($ok ? '' : '&review=1'));
+    }
+
+    // 0017: platform controls (superadmin only) — listing holds
+    if (in_array($action, ['hold_listing', 'release_hold'], true)) {
         if (!isSuperadmin($adminId)) {
             $_SESSION['flash_error'] = 'Only a superadmin can do that.';
             redirect($self . '&tab=platform');
         }
-        if ($action === 'handover') {
-            sdRequireStepUp($self . '&tab=platform');
-            [$ok, $msg] = saHandoverToPrincipal($dealerId, (string) ($_POST['email'] ?? ''),
-                (string) ($_POST['first_name'] ?? ''), (string) ($_POST['last_name'] ?? ''), $adminId);
-        } else {
-            $carId = (int) ($_POST['car_id'] ?? 0);
-            $own   = $pdo->prepare("SELECT 1 FROM cars WHERE id = ? AND dealer_id = ?");
-            $own->execute([$carId, $dealerId]);
-            [$ok, $msg] = !$own->fetchColumn()
-                ? [false, 'That listing isn’t at this dealership.']
-                : ($action === 'hold_listing'
-                    ? sdHoldListing($carId, (string) ($_POST['reason'] ?? ''), $adminId)
-                    : sdReleaseHold($carId, $adminId));
-        }
+        $carId = (int) ($_POST['car_id'] ?? 0);
+        $own   = $pdo->prepare("SELECT 1 FROM cars WHERE id = ? AND dealer_id = ?");
+        $own->execute([$carId, $dealerId]);
+        [$ok, $msg] = !$own->fetchColumn()
+            ? [false, 'That listing isn’t at this dealership.']
+            : ($action === 'hold_listing'
+                ? sdHoldListing($carId, (string) ($_POST['reason'] ?? ''), $adminId)
+                : sdReleaseHold($carId, $adminId));
         $_SESSION[$ok ? 'flash_ok' : 'flash_error'] = $msg;
         redirect($self . '&tab=platform');
     }
@@ -276,6 +314,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     redirect($self);
 }
 
+// Principal change: the review asks for the confirmation code first, so confirming is one press.
+if ($tab === 'status' && isset($_GET['review']) && isset($_SESSION['principal_draft']) && isSuperadmin($adminId)) {
+    sdRequireStepUp($self . '&tab=status&review=1', 'Please confirm it’s you first. Nothing was changed yet.');
+}
+
 // ── Data ──────────────────────────────────────────────────────
 $pending = adminPendingExecApplications($adminId, $dealerId);
 
@@ -361,9 +404,9 @@ ob_start();
 
 <div class="adm-detail-head">
   <h1 class="ui-title"><?= htmlspecialchars($dealer['company_name']) ?></h1>
-  <?= adminStatusBadge($dealer['is_active'] ? 'active' : 'inactive') ?>
+  <?= sdDealerStatePill($dealer) ?>
   <?= adminStatusBadge($dealer['verification_status']) ?>
-  <span class="adm-detail-sub"><?= $dealer['user_id'] ? 'Principal: ' . htmlspecialchars($dealer['principal_email'] ?? '') : 'Admin-managed' ?></span>
+  <span class="adm-detail-sub"><?= $dealer['user_id'] ? 'Principal: ' . htmlspecialchars($dealer['principal_email'] ?? '') : 'Run by SalesDesk (no principal)' ?></span>
   <?php $wsCtx = sdResolveDealerAccess($adminId, 'admin', $dealerId); ?>
   <?php if ($wsCtx && $dealer['is_active']): ?>
   <form method="POST" action="/app/admin/workspace" class="adm-head-action">
@@ -380,6 +423,16 @@ ob_start();
   <span class="<?= $wsCtx && $dealer['is_active'] ? 'adm-head-next' : 'adm-head-action' ?>"><?= sdUiButton('Analytics', '/app/admin/analytics-dealer?id=' . (int) $dealerId, 'secondary', 'fa-solid fa-chart-column') ?></span>
 </div>
 
+<?php $dvState = sdDealerState($dealer); if ($dvState !== 'online' && $tab !== 'status'): ?>
+<div class="alert alert-warn adm-gap"><span class="alert-icon">!</span>
+  <div><?= match ($dvState) {
+      'deactivated' => 'This dealership is deactivated: its cars are off SalesDesk and nobody can work in it.',
+      'suspended'   => 'This dealership is offline because its principal is suspended.',
+      default       => 'This dealership is offline: buyers can’t see it or its cars.',
+  } ?> <a href="<?= $self ?>&amp;tab=status"><?= $dvState === 'deactivated' ? 'Activate it' : ($dvState === 'offline' ? 'Bring it online' : 'See its status') ?></a></div>
+</div>
+<?php endif; ?>
+
 <div class="ui-stats">
   <div class="ui-stat"><span class="ui-stat__value"><?= count($pending) ?></span><span class="ui-stat__label">Pending requests</span></div>
   <div class="ui-stat"><span class="ui-stat__value"><?= $teamSize ?></span><span class="ui-stat__label">Sales execs</span></div>
@@ -388,12 +441,12 @@ ob_start();
 </div>
 
 <nav class="ui-seg" aria-label="Dealership sections"><div class="ui-seg__track">
-  <?php $dvTabs = ['team' => 'Team & requests', 'details' => 'Details', 'business' => 'Business', 'managers' => 'Managers'];
+  <?php $dvTabs = ['team' => 'Team & requests', 'details' => 'Details', 'status' => 'Status & principal', 'business' => 'Business', 'managers' => 'Managers'];
         if (isSuperadmin($adminId)) { $dvTabs['platform'] = 'Platform controls'; } ?>
   <?php foreach ($dvTabs as $key => $label): ?>
   <a href="<?= $self ?>&amp;tab=<?= $key ?>" class="ui-seg__item<?= $tab === $key ? ' is-active' : '' ?>"
      <?= $tab === $key ? 'aria-current="page"' : '' ?>>
-    <?= $label ?>
+    <?= htmlspecialchars($label) ?>
     <?php if ($key === 'team' && $pending): ?><span class="ui-seg__count"><?= count($pending) ?></span><?php endif; ?>
   </a>
   <?php endforeach; ?>
@@ -511,31 +564,9 @@ ob_start();
     </form>
   </div>
 
-  <?php if (!$dealer['user_id']): ?>
-  <div class="ui-card adm-card adm-danger">
-    <div class="card-body">
-      <?php if ($dealer['is_active']): ?>
-        <h2 class="ui-card__title">Take offline</h2>
-        <p class="adm-muted">Hides the dealership from exec signup and pauses every live listing. Reversible.</p>
-        <form method="POST" data-ui-confirm="Take <?= htmlspecialchars($dealer['company_name']) ?> offline and pause all its listings?">
-          <?= csrf_hidden_field() ?>
-          <input type="hidden" name="dealer_id" value="<?= $dealerId ?>">
-          <input type="hidden" name="action" value="deactivate">
-          <button class="ui-btn ui-btn--danger" type="submit">Take offline</button>
-        </form>
-      <?php else: ?>
-        <h2 class="ui-card__title">Bring online</h2>
-        <p class="adm-muted">Makes the dealership visible again and restores paused listings.</p>
-        <form method="POST">
-          <?= csrf_hidden_field() ?>
-          <input type="hidden" name="dealer_id" value="<?= $dealerId ?>">
-          <input type="hidden" name="action" value="activate">
-          <button class="ui-btn ui-btn--secondary" type="submit">Bring online</button>
-        </form>
-      <?php endif; ?>
-    </div>
-  </div>
-  <?php endif; ?>
+<?php elseif ($tab === 'status'): /* 0084 */ ?>
+
+  <?php include __DIR__ . '/../../views/partials/admin/dealer-status-panel.php'; ?>
 
 <?php elseif ($tab === 'business'): /* 0020 */ ?>
 

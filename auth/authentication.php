@@ -347,10 +347,28 @@ function handleWizardDesk(): never
 // ═══════════════════════════════════════════════════════════
 // STEP 3 (dealer only) — Company profile
 // ═══════════════════════════════════════════════════════════
+/**
+ * A dealer whose sign-up is finished has no business in these steps: they write to whatever dealership the person runs.
+ * Happens when a superadmin installs someone as principal while they are still signing up (includes/dealer_principal.php).
+ */
+function wizardDealerDone(int $userId): void
+{
+    if (!$userId || !isDealer()) {
+        return;
+    }
+    $s = Database::getInstance()->prepare('SELECT onboarding_completed FROM profiles WHERE user_id = ?');
+    $s->execute([$userId]);
+    if ((int) $s->fetchColumn() === 1) {
+        unset($_SESSION['wz']);
+        redirect('/auth/login');
+    }
+}
+
 function handleWizardCompany(): never
 {
     $wz     = &$_SESSION['wz'];
     $userId = (int) ($wz['user_id'] ?? 0);
+    wizardDealerDone($userId);
 
     if (!$userId || !isDealer()) {
         wizardRedirect(1, 'Session expired. Please start again.');
@@ -650,6 +668,7 @@ function handleWizardAddress(): never
 {
     $wz     = &$_SESSION['wz'];
     $userId = (int) ($wz['user_id'] ?? 0);
+    wizardDealerDone($userId);
 
     if (!$userId) {
         wizardRedirect(1, 'Session expired. Please start again.');
@@ -702,6 +721,7 @@ function handleWizardSkipAddress(): never
 {
     $wz     = &$_SESSION['wz'];
     $userId = (int) ($wz['user_id'] ?? 0);
+    wizardDealerDone($userId);
 
     if (!$userId) {
         wizardRedirect(1, 'Session expired. Please start again.');
@@ -751,7 +771,8 @@ function finaliseOnboarding(): never
             $pdo->prepare("UPDATE salesdesks SET is_active = 1, updated_at = NOW() WHERE user_id = ? AND user_id IN (SELECT id FROM users WHERE status <> 'suspended')")
                 ->execute([$userId]);
         } elseif ($role === 'dealer') {
-            $pdo->prepare("UPDATE dealers SET is_active = 1, updated_at = NOW() WHERE user_id = ? AND user_id IN (SELECT id FROM users WHERE status <> 'suspended')")
+            require_once __DIR__ . '/../includes/dealer_status.php';
+            $pdo->prepare("UPDATE dealers SET is_active = 1, updated_at = NOW() WHERE user_id = ? AND user_id IN (SELECT id FROM users WHERE status <> 'suspended')" . sdDealerNotDeactivatedSql())
                 ->execute([$userId]);
         }
 

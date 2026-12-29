@@ -26,7 +26,7 @@ migration numbers) and what's still open.
 | `decisions/manual-payments.md` | **Payments by EFT (28 Dec 2026, 0079, 0080):** account numbers (DL / SE / BR) as the reference, Admin → Payments, bank statement upload, plans that start when they're paid, statements of account, our banking details (built in, changeable), online payment switched off; Pro R10 000 and Elite R20 000. Wins over `payments-stitch.md` |
 | `decisions/payments-stitch.md` | Payments on Stitch Express (decided and built 1 Dec 2026, 0043): Pay now on top-ups / invoices / commission invoices, monthly card subscriptions, payouts stay EFT, PayFast for existing subscribers, Admin → Stitch, open items |
 | `decisions/dealer-workspace.md` | How admins work inside dealerships: principal / operator / delegate / viewer, money controls, delegation, unplaced execs |
-| `decisions/superadmin.md` | Superadmin vs admin powers, Users page, guardrails |
+| `decisions/superadmin.md` | Superadmin vs admin powers, Users page, guardrails, a dealership's status (online / offline / deactivated) and its principal (0084) |
 | `decisions/desk-org-seo.md` | Attribution, desk/org titles, directory and hubs, canonical and noindex rules |
 | `decisions/public-ux-system.md` | Public site CSS layers, components, partials, JS hooks |
 | `decisions/brand-importers.md` | Brand importers per dealership: Motus Select, Westvaal, Hatfield, CFAO, NTT, CMH, NMI, Alpine, BB, Super Group, SMG, Eastvaal, Rola (McCarthy looked at and skipped) (how each source works, the rules they share) |

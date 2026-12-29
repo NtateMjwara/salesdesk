@@ -1230,6 +1230,7 @@ function sdCrmClaimAlert(int $leadId, string $type, string $anchorAt): bool
  */
 function sdCrmAlertsRun(): array
 {
+    require_once __DIR__ . '/dealer_status.php';   // 0084: a deactivated dealership's people can't act on a reminder
     if (!sdCrmReady()) {
         return ['CRM tables not installed yet (run 0027): nothing to do.'];
     }
@@ -1323,6 +1324,7 @@ function sdCrmAlertsRun(): array
         SELECT t.id, t.title, t.due_at, t.assignee_user_id, t.lead_id, l.dealer_id, l.buyer_name, c.year, c.make, c.model
         FROM lead_tasks t
         JOIN leads l ON l.id = t.lead_id
+        JOIN dealers d ON d.id = l.dealer_id" . sdDealerNotDeactivatedSql('d') . "
         JOIN cars c  ON c.id = l.car_id
         WHERE t.done_at IS NULL AND t.cancelled_at IS NULL AND t.reminded_at IS NULL
           AND t.due_at <= NOW() AND t.assignee_user_id IS NOT NULL

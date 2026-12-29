@@ -309,14 +309,30 @@ function requireDealerWorkspace(array $opts = []): array
         unset($_SESSION[SD_PRINCIPAL_ACTIVE_KEY]);   // no longer theirs to open: back to their own dealership
     }
 
+    if ($ctx === null && $role === 'dealer') {
+        // A dealer account that isn't a principal (any more): includes/dealer_principal.php. Say so.
+        $choices = $isApi ? [] : sdPrincipalDealerships($userId);
+        sdDealerStopPage($isApi, 'no_dealership', '', '', $choices);
+    }
     if ($ctx === null) {
-        if ($role === 'dealer') {
-            redirect('/auth/register.php');     // principal without a dealership row (unchanged behaviour)
-        }
         unset($_SESSION[SD_WORKSPACE_SESSION_KEY]);
         sdWorkspaceDeny($isApi, 403,
             $dealerId ? 'You no longer have access to that dealership.' : 'Choose a dealership to open first.',
             '/app/admin/dealerships');
+    }
+
+    // 0084: deactivated by a superadmin. Nobody works in it, SalesDesk staff included, until it's activated again.
+    if (!$ctx['is_active'] && ($off = sdDealerDeactivation($ctx['dealer_id']))) {
+        if ($role === 'admin') {
+            unset($_SESSION[SD_WORKSPACE_SESSION_KEY]);
+            sdWorkspaceDeny($isApi, 403, $ctx['company_name'] . ' is deactivated. Activate it first.', '/app/admin/dealerships-view?id=' . $ctx['dealer_id'] . '&tab=status');
+        }
+        if ($ctx['mode'] === 'group') {        // the business owner had switched to it: back to their own dealership
+            unset($_SESSION[SD_PRINCIPAL_ACTIVE_KEY]);
+            sdWorkspaceDeny($isApi, 403, $ctx['company_name'] . ' is deactivated, so you can’t open it for now.', '/app/dealer/dashboard');
+        }
+        sdDealerStopPage($isApi, 'deactivated', $ctx['company_name'], (string) $off['deactivated_reason'],
+            $isApi ? [] : sdPrincipalDealerships($userId), $ctx['dealer_id']);
     }
 
     // ── Superadmin stock refresh on a principal-owned dealership ──
@@ -349,6 +365,32 @@ function requireDealerWorkspace(array $opts = []): array
     }
 
     return $ctx;
+}
+
+/** 0084: the deactivation of a dealership (deactivated_at, deactivated_reason), or null when it isn't deactivated. */
+function sdDealerDeactivation(int $dealerId): ?array
+{
+    if (!sdSchemaHas('dealers', 'deactivated_at')) {
+        return null;
+    }
+    $s = Database::getInstance()->prepare('SELECT deactivated_at, deactivated_reason FROM dealers WHERE id = ? AND deactivated_at IS NOT NULL');
+    $s->execute([$dealerId]);
+    return $s->fetch() ?: null;
+}
+
+/**
+ * A dealer who can't work right now: their dealership is deactivated ('deactivated'), or they aren't a principal
+ * ('no_dealership'). A page that says so, with the other dealerships they can still open (business owners).
+ */
+function sdDealerStopPage(bool $isApi, string $why, string $company, string $reason, array $choices, int $exceptId = 0): never
+{
+    if ($isApi) {
+        sdWorkspaceDeny(true, 403, $why === 'deactivated' ? $company . ' is deactivated.' : 'You don’t run a dealership on SalesDesk.', '/');
+    }
+    $choices = array_values(array_filter($choices, static fn (array $c): bool => (int) $c['id'] !== $exceptId && !sdDealerDeactivation((int) $c['id'])));
+    http_response_code(403);
+    require __DIR__ . '/../views/dealer-stopped.php';
+    exit;
 }
 
 /** Stop the request: JSON for APIs, flash + redirect for pages. */

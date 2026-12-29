@@ -4,8 +4,6 @@
  *
  * Expects: array $dealer (getManagedDealer row), int $dealerId, PDO $pdo
  *
- *   • Access state: SalesDesk-run, principal-owned, delegation active?
- *   • Handover to a principal (SalesDesk-run dealerships only; step-up)
  *   • Listing holds: pull a listing for a platform reason (the dealer is
  *     told why and can't resume it) / release a hold
  *   • Brand importers (0029): switch Motus import (and later brands) on or off
@@ -17,7 +15,6 @@ if (!sdPhase3Ready()): ?>
 </div>
 <?php return; endif;
 
-$pcDeleg = sdActiveDelegation($dealerId);
 $pcCars  = $pdo->prepare("
     SELECT id, make, model, year, price, status, hold_reason, hold_at
     FROM cars WHERE dealer_id = ? AND status <> 'sold'
@@ -27,54 +24,6 @@ $pcCars  = $pdo->prepare("
 $pcCars->execute([$dealerId]);
 $pcCars = $pcCars->fetchAll();
 ?>
-
-<div class="ui-card adm-card adm-card-wide">
-  <div class="card-body">
-    <h2 class="ui-card__title">Who runs this dealership</h2>
-    <?php if ($dealer['user_id'] === null): ?>
-    <p class="adm-muted">Run by <strong>SalesDesk</strong> — admins with <em>Operate</em> can make changes.</p>
-    <?php else: ?>
-    <p class="adm-muted">
-      Owned by its principal (<?= htmlspecialchars($dealer['principal_email'] ?? '') ?>). SalesDesk staff can only view
-      it<?php if ($pcDeleg): ?> — <strong>except right now:</strong> the principal granted access until
-      <?= htmlspecialchars(date('j M Y, H:i', strtotime($pcDeleg['expires_at']))) ?><?= $pcDeleg['note'] ? ' (“' . htmlspecialchars($pcDeleg['note']) . '”)' : '' ?><?php endif; ?>.
-      Deals SalesDesk closes here need the principal’s confirmation.
-    </p>
-    <?php endif; ?>
-  </div>
-</div>
-
-<?php if ($dealer['user_id'] === null): ?>
-<div class="ui-card adm-card adm-card-wide">
-  <div class="card-body">
-    <h2 class="ui-card__title">Hand over to a principal</h2>
-    <p class="adm-muted adm-gap">
-      When the dealership’s owner is ready to run it themselves. Use their existing dealer account (one with no
-      dealership yet), or a new email and we’ll invite them. Afterwards SalesDesk staff can only view it, and the
-      principal gets a summary of the stock, leads and team you built. Needs a confirmation code.
-    </p>
-    <form method="POST" class="adm-inline-form" data-ui-confirm="Hand <?= htmlspecialchars($dealer['company_name'], ENT_QUOTES) ?> over? SalesDesk staff will lose the ability to change it.">
-      <?= csrf_hidden_field() ?>
-      <input type="hidden" name="action" value="handover">
-      <div class="adm-grid-2">
-        <div class="ui-field">
-          <label class="ui-field__label" for="hoFirst">First name <span class="ui-reason__opt">for a new account</span></label>
-          <input class="ui-input" id="hoFirst" name="first_name" maxlength="60">
-        </div>
-        <div class="ui-field">
-          <label class="ui-field__label" for="hoLast">Last name <span class="ui-reason__opt">optional</span></label>
-          <input class="ui-input" id="hoLast" name="last_name" maxlength="60">
-        </div>
-      </div>
-      <label class="ui-field__label" for="hoEmail">Principal’s email</label>
-      <div class="adm-inline">
-        <input class="ui-input" id="hoEmail" name="email" type="email" required placeholder="owner@dealership.co.za">
-        <button class="ui-btn ui-btn--primary" type="submit">Hand over</button>
-      </div>
-    </form>
-  </div>
-</div>
-<?php endif; ?>
 
 <?php require_once __DIR__ . '/../../../includes/imports.php'; $pcImpOn = sdDealerBrandImporterKeys($dealerId); ?>
 <div class="ui-card adm-card adm-card-wide" id="importers">

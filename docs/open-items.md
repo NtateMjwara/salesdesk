@@ -38,6 +38,7 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
 - [ ] **Paying brokers (0083):** upload, run 0083, Payouts → Turn on paying brokers, keep a copy of the key in a password
       manager, then delete database backups made before that (they hold plain account numbers). Delete
       `scripts/encrypt-bank-accounts.php` and `includes/encryption.php` on the server (`docs/decisions/broker-payouts.md`).
+- [ ] **Dealership status and principals (0084):** upload, run 0084 (`docs/decisions/superadmin.md`).
 - [ ] **Broker memory (0081, 0082):** ask an attorney to confirm that remembering the broker without asking first (on unless
       switched off), and matching by internet connection, is fine under POPIA (`docs/decisions/broker-memory.md`).
 - [ ] Check no live desk already uses a newly reserved slug (`pricing`, `plans`, `billing`, `salesdesk`, …):

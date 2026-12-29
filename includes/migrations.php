@@ -89,6 +89,7 @@ const SD_MIGRATIONS = [
     '0081_broker_memory.sql' => 'The broker who brought the buyer: remembered from the first link or desk they arrive through (30 days against other brokers, 90 days against SalesDesk), with proof on every lead',
     '0082_broker_connections.sql' => 'Buyers matched to their broker by internet connection when they carry on in another browser or device, without being asked',
     '0083_bank_encryption.sql' => 'Paying brokers: columns for encrypted bank account numbers (then turn it on in Admin → Payouts)',
+    '0084_dealer_status.sql' => 'Deactivate and activate a dealership (separate from online / offline)',
 ];
 
 /**

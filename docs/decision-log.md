@@ -168,6 +168,10 @@ decisions win. Undecided items are marked **(undecided)**: ask before building o
 - A broker is paid a commission only once the dealership has paid SalesDesk for it: already in the terms, now enforced.
 - Details in `decisions/broker-payouts.md`.
 
+## A dealership's status and principal (29 Dec 2026)
+- Superadmins can deactivate and activate any dealership, separate from online / offline, and install, replace, move or remove
+  its principal. Details in `decisions/superadmin.md`.
+
 ## Content admin
 - Whether content pages stay open to all admins: **(undecided)**. Most content features were removed in October,
   so this may be moot.

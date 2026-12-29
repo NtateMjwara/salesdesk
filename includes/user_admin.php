@@ -308,6 +308,7 @@ function uaRoleBadgeClass(string $role): string
 /** Full record for the view page (never admins), or false. */
 function uaGetUser(int $userId): array|false
 {
+    require_once __DIR__ . '/dealer_status.php';
     $stmt = Database::getInstance()->prepare("
         SELECT u.id, u.uuid, u.email, u.role, u.status, u.email_verified, u.last_login,
                u.created_at, u.updated_at, (u.password_hash <> '') AS has_password,
@@ -315,7 +316,7 @@ function uaGetUser(int $userId): array|false
                p.onboarding_step, p.onboarding_completed, p.car_limit,
                a.province, a.city, a.suburb, a.street_line1, a.postal_code,
                d.id AS dealer_id, d.company_name AS dealer_company, d.slug AS dealer_slug,
-               d.verification_status AS dealer_verification, d.is_active AS dealer_active,
+               d.verification_status AS dealer_verification, d.is_active AS dealer_active" . sdDealerStateCols('d') . ",
                se.id AS exec_id, se.dealer_id AS exec_dealer_id, se.job_title AS exec_job_title,
                se.verification_status AS exec_status, sed.company_name AS exec_dealer,
                sd.id AS desk_id, sd.display_name AS desk_name, sd.slug AS desk_slug, sd.is_active AS desk_active
@@ -502,7 +503,7 @@ function uaSetStatus(int $userId, string $status, int $actorId): array
     }
     if ($u['role'] === 'dealer' && $u['dealer_id']) {
         $r = reinstateDealer((int) $u['dealer_id'], $actorId);
-        return [true, "Dealer reinstated. {$r['cars_reinstated']} listing(s) restored, {$r['commissions_unfrozen']} commission(s) unfrozen." . sdDealerStillPausedText((int) $r['cars_still_paused'])];
+        return [true, "Dealer reinstated. {$r['cars_reinstated']} listing(s) restored, {$r['commissions_unfrozen']} commission(s) unfrozen." . sdDealerStillPausedText((int) $r['cars_still_paused']) . sdDealerNotOnlineText((int) $u['dealer_id'])];
     }
     Database::getInstance()->prepare("UPDATE users SET status = 'active', updated_at = NOW() WHERE id = ?")->execute([$userId]);
     writeAuditLog('user.reactivated', 'user', $userId, ['status' => 'suspended'], ['status' => 'active'], $actorId);
@@ -720,7 +721,8 @@ function uaCompleteOnboarding(int $userId, int $actorId): array
     if ($u['role'] === 'broker') {
         $pdo->prepare("UPDATE salesdesks SET is_active = 1, updated_at = NOW() WHERE user_id = ?")->execute([$userId]);
     } elseif ($u['role'] === 'dealer') {
-        $pdo->prepare("UPDATE dealers SET is_active = 1, updated_at = NOW() WHERE user_id = ?")->execute([$userId]);
+        require_once __DIR__ . '/dealer_status.php';
+        $pdo->prepare("UPDATE dealers SET is_active = 1, updated_at = NOW() WHERE user_id = ?" . sdDealerNotDeactivatedSql())->execute([$userId]);
     }
     writeAuditLog('user.onboarding_completed_by_admin', 'user', $userId,
         ['onboarding_step' => $u['onboarding_step']], ['onboarding_step' => 99, 'onboarding_completed' => 1], $actorId);

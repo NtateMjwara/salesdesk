@@ -95,9 +95,9 @@ $bizSuper = isSuperadmin($adminId);
                   <?= htmlspecialchars($bd['principal_name'] ?: $bd['principal_email']) ?>
                   <?php if ($bd['is_owner']): ?><span class="ui-pill ui-pill--green">Business owner</span><?php endif; ?>
                   <div class="adm-sub"><?= htmlspecialchars($bd['principal_email']) ?></div>
-                <?php else: ?><span class="adm-sub">Admin-managed</span><?php endif; ?>
+                <?php else: ?><span class="adm-sub">SalesDesk runs it</span><?php endif; ?>
               </td>
-              <td><?= adminStatusBadge($bd['is_active'] ? 'active' : 'inactive') ?>
+              <td><?= sdDealerStatePill($bd) ?>
                 <?php if (function_exists('sdDealerListingsPaused') && sdDealerListingsPaused((int) $bd['id'])): ?>
                 <span class="ui-pill ui-pill--amber" title="Over the business's dealership limit — can't add new cars">Listings paused</span>
                 <?php endif; ?>

@@ -283,11 +283,13 @@ function adminRemoveManager(string $type, int $entityId, int $targetAdminId, int
 
 
 // ============================================================
-// DEALERSHIP ONLINE / OFFLINE (admin-managed only)
-// Principal-linked dealerships keep using suspendDealer() /
-// reinstateDealer() from Users & Verifications, which suspend the
-// principal's login. An admin-managed dealership has no login, so
-// "offline" = dealers.is_active = 0 + its live listings paused.
+// DEALERSHIP ONLINE / OFFLINE: do buyers see it?
+// "Offline" = dealers.is_active = 0 + its live listings paused.
+// Managing admins switch the dealerships SalesDesk runs; superadmins
+// also those with their own principal (29 Dec 2026: until then one that
+// was offline when it got its principal couldn't be brought online).
+// Suspending the principal (suspendDealer()) and deactivating the
+// dealership (includes/dealer_status.php) are separate.
 // ============================================================
 
 /**
@@ -295,11 +297,26 @@ function adminRemoveManager(string $type, int $entityId, int $targetAdminId, int
  */
 function adminSetDealerOnline(int $adminId, int $dealerId, bool $online): array
 {
-    require_once __DIR__ . '/dealer_offline.php';   // 0075: which cars come back
+    require_once __DIR__ . '/dealer_status.php';   // 0075: which cars come back; 0084: deactivated
     $pdo = Database::getInstance();
+    $s   = $pdo->prepare('SELECT d.company_name, d.user_id, u.status AS principal_status' . sdDealerStateCols('d') . ' FROM dealers d LEFT JOIN users u ON u.id = d.user_id WHERE d.id = ?');
+    $s->execute([$dealerId]);
+    $d = $s->fetch();
+    if (!$d) {
+        return [false, 'That dealership was not found.'];
+    }
+    if ($d['user_id'] !== null && !isSuperadmin($adminId)) {
+        return [false, 'This dealership has its own principal, so only a superadmin can take it offline or bring it online.'];
+    }
+    if ($d['deactivated_at'] !== null) {
+        return [false, $d['company_name'] . ' is deactivated. Activate it first.'];
+    }
+    if ($online && $d['principal_status'] === 'suspended') {
+        return [false, 'Its principal is suspended. Reinstate them, or change the principal, then bring it online.'];
+    }
     $pdo->beginTransaction();
     try {
-        $up = $pdo->prepare("UPDATE dealers SET is_active = ?, updated_at = NOW() WHERE id = ? AND user_id IS NULL AND is_active <> ?");
+        $up = $pdo->prepare("UPDATE dealers SET is_active = ?, updated_at = NOW() WHERE id = ? AND is_active <> ?" . sdDealerNotDeactivatedSql());
         $up->execute([$online ? 1 : 0, $dealerId, $online ? 1 : 0]);
         if ($up->rowCount() === 0) {   // pressed twice: going off again would mark every car as "paused before"
             $pdo->rollBack();

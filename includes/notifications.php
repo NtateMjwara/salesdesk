@@ -38,7 +38,7 @@ function sdNotifLook(string $type): array
         str_contains($t, 'credit') || in_array($t, ['stitch', 'billing', 'invoice'], true) || str_contains($t, 'invoice')
                                                                 => ['fa-solid fa-wallet', '', 'Billing'],
         str_starts_with($t, 'push') || str_starts_with($t, 'listing') => ['fa-solid fa-rocket', '', 'Paid listings'],
-        str_starts_with($t, 'exec') || str_contains($t, 'delegation') || $t === 'dealer_handover' || $t === 'agent_status'
+        str_starts_with($t, 'exec') || str_contains($t, 'delegation') || str_starts_with($t, 'dealer_') || $t === 'agent_status'
                                                                 => ['fa-solid fa-users', '', 'Team'],
         str_starts_with($t, 'plan') || $t === 'tier'            => ['fa-solid fa-star', 'amber', 'Plan'],
         $t === 'reach'                                          => ['fa-solid fa-satellite-dish', '', 'Reach'],

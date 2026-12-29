@@ -63,7 +63,7 @@
 .ui-seg { position: relative; margin: 0 calc(-1 * var(--ui-gutter)) 16px; }
 .ui-seg__track {
   display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px var(--ui-gutter);
-  scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x proximity; scroll-padding-inline: var(--ui-gutter); -webkit-overflow-scrolling: touch;
 }
 .ui-seg__track::-webkit-scrollbar { display: none; }
 .ui-seg::after {   /* fade hinting there's more to scroll */

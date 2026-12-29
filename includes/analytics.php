@@ -57,14 +57,19 @@ const SD_AN_SOURCES = [
     'other'     => 'Other websites',
 ];
 
-/** The periods, in Sfiso's words: key => [label, days (null = all time), "vs the …" text, bar unit]. */
+/**
+ * The periods, in Sfiso's words: key => [label, days (null = all time), "vs the …" text, what one bar is, bars].
+ * One bar of the chart is one period (Sfiso, 29 Dec 2026: Day shows days, Week shows weeks…), so the last bar is always the
+ * number above it and the one before it is what that number is compared with. All time is by month.
+ */
 const SD_AN_PERIODS = [
-    '7'   => ['Week', 7, 'the week before', 'day'],
-    '30'  => ['Month', 30, 'the 30 days before', 'day'],
-    '90'  => ['90 days', 90, 'the 90 days before', 'week'],
-    '180' => ['6 months', 180, 'the 6 months before', 'week'],
-    '365' => ['Year', 365, 'the year before', 'month'],
-    'all' => ['All time', null, '', 'month'],
+    '1'   => ['Day', 1, 'the day before', 'day', 7],   // today, or any earlier day: the key is then the date itself (Y-m-d)
+    '7'   => ['Week', 7, 'the week before', 'week', 5],
+    '30'  => ['Month', 30, 'the 30 days before', 'month', 5],
+    '90'  => ['90 days', 90, 'the 90 days before', '90 days', 4],
+    '180' => ['6 months', 180, 'the 6 months before', '6 months', 4],
+    '365' => ['Year', 365, 'the year before', 'year', 3],
+    'all' => ['All time', null, '', 'month', 0],
 ];
 
 function sdAnReady(): bool
@@ -331,10 +336,31 @@ function sdAnPrune(): int
 // READING
 // ============================================================
 
-/** The period asked for (?range=), or the default. Old bookmarks (30, 90, 180, 365) are the same keys. */
+const SD_AN_DAY_BACK = 730;   // how far back a single day can be looked at
+
+/**
+ * The period asked for (?range=), or the default: a key of SD_AN_PERIODS, or one earlier day as Y-m-d ("Day" is today).
+ * A date travels as the key, so every link, list and cache that carries the period keeps the day too.
+ */
 function sdAnPeriodKey(mixed $asked, string $default = '30'): string
 {
-    return is_string($asked) && isset(SD_AN_PERIODS[$asked]) ? $asked : $default;
+    if (!is_string($asked)) {
+        return $default;
+    }
+    if (isset(SD_AN_PERIODS[$asked])) {
+        return $asked;
+    }
+    if (preg_match('/^(\d{4})-(\d\d)-(\d\d)$/D', $asked, $m) && checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
+        $today = sdAnToday();
+        return $asked >= $today ? '1' : max($asked, sdAnShift($today, -SD_AN_DAY_BACK));
+    }
+    return $default;
+}
+
+/** Is this period one day (today or an earlier one)? */
+function sdAnIsDay(string $key): bool
+{
+    return $key === '1' || !isset(SD_AN_PERIODS[$key]);
 }
 
 /** The address's settings as plain text only: ?show[]=x is ignored instead of breaking the page. */
@@ -357,19 +383,16 @@ function sdAnShift(string $day, int $days): string
  */
 function sdAnPeriod(string $key, ?string $first = null): array
 {
-    [$label, $days, $vs, $unit] = SD_AN_PERIODS[$key];
-    $to   = sdAnToday();
+    [$label, $days, $vs, $unit, $bars] = SD_AN_PERIODS[$key] ?? SD_AN_PERIODS['1'];
+    $to   = isset(SD_AN_PERIODS[$key]) ? sdAnToday() : $key;
     $from = $days !== null ? sdAnShift($to, 1 - $days) : min($first ?? $to, $to);
-    if ($days === null && $from > sdAnShift($to, -60)) {
-        $unit = $from > sdAnShift($to, -31) ? 'day' : 'week';   // a new desk's "all time": days or weeks, not one bar
-    } elseif ($days === null && $from < sdAnShift($to, -1100)) {
-        $unit = 'year';
+    if ($days === null && $from < sdAnShift($to, -1100)) {
+        $unit = 'year';   // all time, once there are more than three years of it
     }
     $buckets = [];
-    if ($unit === 'day' || $unit === 'week') {
-        $step = $unit === 'day' ? 1 : 7;
-        for ($end = $to; $end >= $from; $end = sdAnShift($end, -$step)) {   // whole weeks counted back from today
-            array_unshift($buckets, [max($from, sdAnShift($end, 1 - $step)), $end]);
+    if ($days !== null) {
+        for ($i = $bars - 1; $i >= 0; $i--) {
+            $buckets[] = [sdAnShift($from, -$i * $days), sdAnShift($to, -$i * $days)];
         }
     } else {
         $d = $from;
@@ -518,7 +541,7 @@ function sdAnSum(array $byDay, string $from, string $to): array
 function sdAnReport(array $scope, string $periodKey): array
 {
     $period = sdAnPeriod($periodKey, $periodKey === 'all' ? sdAnFirstDay($scope) : null);
-    $byDay  = sdAnByDay($scope, $period['prev'][0] ?? $period['from'], $period['to']);
+    $byDay  = sdAnByDay($scope, min($period['prev'][0] ?? $period['from'], $period['buckets'][0][0]), $period['to']);
     $since  = sdAnSince();
     $prev   = array_fill_keys(SD_AN_FIGURES, null);
     if ($period['prev']) {

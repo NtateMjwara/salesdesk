@@ -8,7 +8,7 @@
 .an-card__title + .ui-card__sub { margin-top: -10px; }
 .an-card__sub { margin: 0 0 12px; font-size: 14px; font-weight: 600; color: var(--text2); }
 .an-card .ui-seg { margin-left: 0; margin-right: 0; }
-.an-card .ui-seg__track { padding-left: 0; padding-right: 0; }
+.an-card .ui-seg__track { padding-left: 0; padding-right: 0; scroll-padding-inline: 0; }
 .an-two   { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 16px; }
 .an-three { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
 .an-bars + .ui-field__help { margin: 16px 0 0; }
@@ -19,11 +19,21 @@
   .an-three { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; }
 }
 
+/* One day: the day before · which day · the day after */
+.an-day { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 16px; }
+.an-day__name { font-weight: 600; color: var(--text); font-size: var(--ui-fs-body); }
+@media (max-width: 479px) {   /* arrows only, so it stays on one line; the links keep their full names */
+  .an-day { justify-content: space-between; }
+  .an-day .ui-btn { min-width: var(--ui-tap); padding-left: 0; padding-right: 0; justify-content: center; }
+  .an-day .ui-btn span { display: none; }
+  .an-day__name { flex: 1; text-align: center; }
+}
+
 /* Column chart: 180px of plot, bar heights from data-sd-h (app.js) */
 .an-chart { position: relative; display: flex; gap: 8px; padding-top: 8px; }
 .an-chart__scale { display: flex; flex-direction: column; justify-content: space-between; height: 194px; margin-top: -7px; text-align: right; font-size: var(--ui-fs-caption); line-height: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .an-chart__plot {
-  flex: 1; min-width: 0; display: flex; height: 208px; padding-bottom: 28px;
+  flex: 1; min-width: 0; display: flex; height: 222px; padding-bottom: 42px;
   background: linear-gradient(var(--border), var(--border)) 0 0 / 100% 1px no-repeat,
               linear-gradient(var(--border), var(--border)) 0 90px / 100% 1px no-repeat,
               linear-gradient(var(--border2), var(--border2)) 0 180px / 100% 1px no-repeat;
@@ -33,9 +43,20 @@
 .an-col__bar { width: 100%; max-width: 24px; background: var(--p-mid); border-radius: 4px 4px 0 0; }
 .is-dense .an-col__bar { border-radius: 2px 2px 0 0; }
 .an-col.is-on { background: var(--p-light); }
-.an-col.is-on .an-col__bar { background: var(--p); }
-.an-col__tick { position: absolute; top: 188px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: var(--ui-fs-caption); color: var(--muted); }
+.an-col.is-on .an-col__bar, .an-col.is-now .an-col__bar { background: var(--p); }
+.an-col.is-now .an-col__tick, .an-col.is-now .an-col__value { font-weight: 600; color: var(--text); }
+.an-col__tick { position: absolute; top: 186px; left: 50%; transform: translateX(-50%); white-space: nowrap; text-align: center; line-height: 1.35; font-size: var(--ui-fs-caption); color: var(--muted); }
 .an-col:last-child .an-col__tick { left: auto; right: 0; transform: none; }
+.is-few { padding-top: 26px; }   /* room for the number on the tallest bar */
+.is-few .an-col { flex-direction: column; align-items: center; justify-content: flex-end; }
+.is-few .an-col__bar { max-width: 44px; flex-shrink: 0; }   /* never squeezed by the number on top */
+.is-few .an-col:last-child .an-col__tick { left: 50%; right: auto; transform: translateX(-50%); }
+.an-col__value { margin-bottom: 2px; padding: 0 2px; background: var(--white); font-size: 13px; line-height: 16px; color: var(--text2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.an-col.is-on .an-col__value { background: none; }
+@media (max-width: 359px) {   /* smallest phones: the numbers are on the bars, so the scale makes room; every second date */
+  .is-few .an-chart__scale, .is-few .an-col:nth-last-child(even) .an-col__tick { display: none; }
+  .is-few .an-col__value { padding: 0; }
+}
 .an-tip { position: absolute; z-index: 2; top: 0; padding: 8px 12px; background: var(--ink); color: #fff; border-radius: var(--r-sm); font-size: 13px; line-height: 1.4; white-space: nowrap; pointer-events: none; }
 .an-tip strong { display: block; font-size: var(--ui-fs-body); }
 .an-table { margin-top: 12px; }

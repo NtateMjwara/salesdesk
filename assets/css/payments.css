@@ -4,6 +4,7 @@
 .pay-gap { margin-bottom: 12px; }
 .pay-act { margin-top: 12px; }
 .pay-act > *, .pay-act .ui-btn { width: auto; }
+@media (min-width: 768px) { .pay-act > .ui-inline-form { display: inline-flex; } }
 .pay-sub { display: block; font-size: 13px; color: var(--muted); }
 .pay-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .pay-find { display: grid; gap: 16px; margin-bottom: 24px; }
@@ -57,4 +58,17 @@
   .pay-table td.pay-what { display: block; text-align: left; font-weight: 600; }
   .pay-table td.pay-what::before { content: none; }
   .pay-table td.pay-what .pay-sub { font-weight: 400; }
+}
+
+/* Paying brokers (0083): the EFT details with a copy button per line, and the set-up steps */
+.pay-bank--copy > div { grid-template-columns: minmax(104px, 160px) minmax(0, 1fr) auto; align-items: center; min-height: 44px; }
+.pay-bank--copy .ui-btn { width: auto; }
+.pay-steps { margin: 8px 0 12px; padding-left: 20px; font-size: 15px; line-height: 1.6; color: var(--text2); }
+.pay-steps li { margin-bottom: 4px; }
+.pay-mono { font-family: var(--mono); font-size: 14px; overflow-wrap: anywhere; }
+@media (max-width: 767px) {   /* label above the value, so an account number never breaks */
+  .pay-bank--copy > div { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; }
+  .pay-bank--copy dt { grid-column: 1; grid-row: 1; }
+  .pay-bank--copy dd { grid-column: 1; grid-row: 2; font-size: 17px; }
+  .pay-bank--copy .ui-btn { grid-column: 2; grid-row: 1 / span 2; }
 }

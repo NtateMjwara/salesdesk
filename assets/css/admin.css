@@ -522,3 +522,4 @@ form.adm-head-action { margin: 0 0 0 auto; }
 .np-golive-form { display: grid; gap: 12px; margin-top: 8px; }
 .np-golive-confirm { display: flex; gap: 10px; align-items: flex-start; min-height: 44px; font-size: 14px; color: var(--text); line-height: 1.5; }
 .np-golive-confirm input { margin-top: 4px; width: 18px; height: 18px; flex: none; }
+.adm-paylink { display: inline-flex; align-items: center; min-height: 44px; }

@@ -104,7 +104,7 @@ widening the page.
 | `pricing.php` | /pricing data |
 | `desk-seo.php`, `desk-directory.php`, `structured-data.php` | Titles, canonicals, JSON-LD, directory |
 | `mailer.php` | All outgoing email (PHPMailer) |
-| `encryption.php` | AES-256-CBC for `bank_accounts.account_number` (key from env `BANK_ENCRYPTION_KEY`) |
+| `bank_accounts.php` | Brokers' bank accounts, encrypted (AES-256-GCM; key in the server-only `bank-key.config.php`), and whether brokers can be paid |
 | `migrations.php` | In-app migration runner (`SD_MIGRATIONS`, `SD_MIGRATION_POST`) |
 | `crm.php` | CRM (0027): timeline, follow-ups, assignment, alerts (`sdCrmReady()`) |
 | `popia.php` | POPIA buyer-data clean-up and erase (`sdPopiaReady()`) |

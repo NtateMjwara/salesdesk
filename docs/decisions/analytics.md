@@ -68,8 +68,12 @@ defaults, taken from the existing rules (not yet confirmed or changed by Sfiso):
 - **Sources:** the first outside site that day. WhatsApp and most apps don't say where a visitor came from, so our own
   WhatsApp share links carry `via=whatsapp`; other links opened in an app count as "Direct, or a link in an app".
 - **Day** is today, with buttons to the day before and after (up to two years back). In the address a past day is its date
-  (`?range=2026-12-28`), so links and lists keep it. Its chart shows the 14 days up to it, that day darker: traffic is stored
-  per day, not per hour, so there is no chart by hour. Today isn't over, so it shows yesterday's number, never a percentage.
+  (`?range=2026-12-28`), so links and lists keep it. Traffic is stored per day, not per hour, so there is no chart
+  by hour. Today isn't over, so it shows yesterday's number, never a percentage.
+- **The chart matches the timeframe** (Sfiso, 29 Dec 2026: "it should just correlate"): one bar is one timeframe. Day shows
+  days (7 bars), Week weeks (5), Month months (5, of 30 days), 90 days (4), 6 months (4), Year years (3). The last bar, darker,
+  is the number above it. All time is by calendar month (by year after three years). Up to 7 bars carry their number. A bar
+  from before counting started says "–", not 0.
 - **Comparisons** show only when the whole period before was counted (traffic) or came after the first enquiry (enquiries
   and sales). Under 10 before: the number, not a percentage.
 

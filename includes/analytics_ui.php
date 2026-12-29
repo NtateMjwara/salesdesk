@@ -28,11 +28,20 @@ function sdAnCount(float|int $n, string $one, string $many): string
     return sdAnNum($n) . ' ' . ((int) $n === 1 ? $one : $many);
 }
 
-/** "Up 12% on the week before", or "3 in the week before" when that was too few for a percentage, '' when there's nothing to compare. */
-function sdAnChange(float|int|null $now, float|int|null $prev, string $vs): string
+/**
+ * "Up 12% on the week before", or "3 in the week before" when that was too few for a percentage, '' when there's nothing to
+ * compare. $key: the period. Today isn't over, so it only says yesterday's number, never "Down 80%".
+ */
+function sdAnChange(float|int|null $now, float|int|null $prev, string $vs, string $key = ''): string
 {
     if ($prev === null) {
         return '';
+    }
+    if ($key === '1') {
+        return sdAnNum($prev) . ' yesterday';
+    }
+    if ($key !== '' && sdAnIsDay($key) && $prev < 10) {
+        return sdAnNum($prev) . ' ' . $vs;
     }
     if ($prev < 10) {
         return sdAnNum($prev) . ' in ' . $vs;
@@ -48,14 +57,24 @@ function sdAnUrl(string $path, array $params, array $change = []): string
     return $path . ($q ? '?' . http_build_query($q) : '');
 }
 
-/** The period buttons: Week · Month · 90 days · 6 months · Year · All time. */
+/** The period buttons: Day (with the day before and after) · Week · Month · 90 days · 6 months · Year · All time. */
 function sdAnPeriodTabs(string $active, string $path, array $params): string
 {
     $items = [];
     foreach (SD_AN_PERIODS as $k => [$label]) {
         $items[$k] = ['label' => $label, 'href' => sdAnUrl($path, $params, ['range' => (string) $k])];
     }
-    return sdUiSegmented($items, $active, 'Period');
+    if (!sdAnIsDay($active)) {
+        return sdUiSegmented($items, $active, 'Period');
+    }
+    $day   = $active === '1' ? sdAnToday() : $active;
+    $names = [sdAnToday() => 'Today', sdAnShift(sdAnToday(), -1) => 'Yesterday'];
+    $link  = static fn(string $to, string $html, string $label): string => '<a class="ui-btn ui-btn--secondary" href="' . sdUiE(sdAnUrl($path, $params, ['range' => $to >= sdAnToday() ? '1' : $to])) . '" aria-label="'
+        . $label . ', ' . sdUiE((new DateTimeImmutable($to))->format('j F Y')) . '">' . $html . '</a>';
+    return sdUiSegmented($items, '1', 'Period') . '<nav class="an-day" aria-label="Which day">'
+        . $link(sdAnShift($day, -1), '<i class="fa-solid fa-chevron-left" aria-hidden="true"></i><span>Day before</span>', 'Day before')
+        . '<strong class="an-day__name">' . (isset($names[$day]) ? $names[$day] . ', ' : '') . sdUiE((new DateTimeImmutable($day))->format('D j M Y')) . '</strong>'
+        . ($active === '1' ? '' : $link(sdAnShift($day, 1), '<span>Day after</span><i class="fa-solid fa-chevron-right" aria-hidden="true"></i>', 'Day after')) . '</nav>';
 }
 
 /** "3 Dec", "3 to 9 Dec", "December 2026": the days a bar covers. */
@@ -90,14 +109,14 @@ function sdAnScaleTop(float $max): int
     return (int) (10 * $p);
 }
 
-/** Column chart of one measure, with a pop-up per column and the same figures as a table underneath. */
-function sdAnChart(array $series, string $measure, string $unit): string
+/** Column chart of one measure, with a pop-up per column and the same figures as a table underneath. $day: one day, the last bar. */
+function sdAnChart(array $series, string $measure, string $unit, bool $day = false): string
 {
     [$label, $one, $many] = SD_AN_MEASURES[$measure];
     $vals  = array_column($series, $measure);
     $total = array_sum($vals);
     if (!$total) {
-        return '<p class="an-none">No ' . sdUiE($measure === 'sold' ? 'sales' : $many) . ' in this period yet.</p>';
+        return '<p class="an-none">No ' . sdUiE($measure === 'sold' ? 'sales' : $many) . ($day ? ' in these ' . count($series) . ' days.' : ' in this period yet.') . '</p>';
     }
     $top   = sdAnScaleTop((float) max($vals));
     $n     = count($series);
@@ -109,7 +128,7 @@ function sdAnChart(array $series, string $measure, string $unit): string
         $d    = new DateTimeImmutable($s['from']);
         $tick = ($n - 1 - $i) % $every === 0 ? ($unit === 'year' ? $d->format('Y') : ($unit === 'month' ? $d->format('M') . ($d->format('n') === '1' || $i === 0 ? ' ' . $d->format('y') : '') : $d->format('j M'))) : '';
         $h    = $v > 0 ? max(2, round($v / $top * 180, 1)) : 0;
-        $cols .= '<div class="an-col" data-an-tip="' . sdUiE($text) . '" data-an-value="' . sdUiE(sdAnCount($v, $one, $many)) . '">'
+        $cols .= '<div class="an-col' . ($day && $i === $n - 1 ? ' is-day' : '') . '" data-an-tip="' . sdUiE($text) . '" data-an-value="' . sdUiE(sdAnCount($v, $one, $many)) . '">'
             . '<div class="an-col__bar" data-sd-h="' . $h . '"></div>'
             . ($tick !== '' ? '<span class="an-col__tick">' . sdUiE($tick) . '</span>' : '') . '</div>';
         $rows .= '<tr><td class="is-primary" data-label="When">' . sdUiE($text) . '</td><td class="is-num" data-label="' . sdUiE($label) . '">' . sdAnNum($v) . '</td></tr>';
@@ -231,12 +250,13 @@ function sdAnReportHtml(array $r, array $o): string
     if (!$r['visits'] && $measure === 'visits') {
         $measure = 'views';
     }
-    $chg  = static fn(string $k): string => sdAnChange($n[$k], $r['prev'][$k], $p['vs']);
+    $chg  = static fn(string $k): string => sdAnChange($n[$k], $r['prev'][$k], $p['vs'], (string) $p['key']);
+    $day  = sdAnIsDay((string) $p['key']);
     $html = sdAnPeriodTabs((string) $p['key'], $path, array_diff_key($params, ['range' => 1]) + ($measure !== 'visits' ? ['show' => $measure] : []));
 
     if ($r['since'] === null) {
         $html .= '<p class="an-note">Traffic isn’t counted yet. Enquiries and sales are below.</p>';
-    } elseif ($r['since'] > $p['from']) {
+    } elseif ($r['since'] > min($p['from'], $r['series'][0]['from'])) {
         $html .= '<p class="an-note">Traffic is counted from ' . date('j F Y', strtotime($r['since'])) . '. Enquiries and sales go back to the start.</p>';
     }
     if ($r['visits'] && ($r['visits_since'] ?? null) !== null && $r['visits_since'] > max($p['from'], (string) $r['since'])) {
@@ -257,8 +277,9 @@ function sdAnReportHtml(array $r, array $o): string
             $tabs[$k] = ['label' => $label, 'href' => sdAnUrl($path, $params, ['show' => $k]) . '#trend'];
         }
     }
-    $html .= '<section class="ui-card an-card" id="trend"><h2 class="an-card__title">' . sdUiE(SD_AN_MEASURES[$measure][0]) . ' by ' . $p['unit'] . '</h2>'
-        . sdUiSegmented($tabs, $measure, 'What the chart shows') . sdAnChart($r['series'], $measure, $p['unit']) . '</section>';
+    $html .= '<section class="ui-card an-card" id="trend"><h2 class="an-card__title">' . sdUiE(SD_AN_MEASURES[$measure][0])
+        . ($day ? ', ' . SD_AN_DAY_CHART . ' days to ' . ($p['key'] === '1' ? 'today' : date('j F', strtotime($p['to']))) : ' by ' . $p['unit']) . '</h2>'
+        . sdUiSegmented($tabs, $measure, 'What the chart shows') . sdAnChart($r['series'], $measure, $p['unit'], $day) . '</section>';
 
     $html .= '<div class="an-two"><section class="ui-card an-card"><h2 class="an-card__title">From list to sale</h2>' . sdAnFunnel($r) . '</section>'
         . '<section class="ui-card an-card"><h2 class="an-card__title">What people tapped</h2>'

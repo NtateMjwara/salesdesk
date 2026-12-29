@@ -8,7 +8,7 @@
 .an-card__title + .ui-card__sub { margin-top: -10px; }
 .an-card__sub { margin: 0 0 12px; font-size: 14px; font-weight: 600; color: var(--text2); }
 .an-card .ui-seg { margin-left: 0; margin-right: 0; }
-.an-card .ui-seg__track { padding-left: 0; padding-right: 0; }
+.an-card .ui-seg__track { padding-left: 0; padding-right: 0; scroll-padding-inline: 0; }
 .an-two   { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 16px; }
 .an-three { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
 .an-bars + .ui-field__help { margin: 16px 0 0; }
@@ -17,6 +17,16 @@
 @media (min-width: 900px) {
   .an-two   { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .an-three { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; }
+}
+
+/* One day: the day before · which day · the day after */
+.an-day { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 16px; }
+.an-day__name { font-weight: 600; color: var(--text); font-size: var(--ui-fs-body); }
+@media (max-width: 479px) {   /* arrows only, so it stays on one line; the links keep their full names */
+  .an-day { justify-content: space-between; }
+  .an-day .ui-btn { min-width: var(--ui-tap); padding-left: 0; padding-right: 0; justify-content: center; }
+  .an-day .ui-btn span { display: none; }
+  .an-day__name { flex: 1; text-align: center; }
 }
 
 /* Column chart: 180px of plot, bar heights from data-sd-h (app.js) */
@@ -33,7 +43,8 @@
 .an-col__bar { width: 100%; max-width: 24px; background: var(--p-mid); border-radius: 4px 4px 0 0; }
 .is-dense .an-col__bar { border-radius: 2px 2px 0 0; }
 .an-col.is-on { background: var(--p-light); }
-.an-col.is-on .an-col__bar { background: var(--p); }
+.an-col.is-on .an-col__bar, .an-col.is-day .an-col__bar { background: var(--p); }
+.an-col.is-day .an-col__tick { font-weight: 600; color: var(--text); }
 .an-col__tick { position: absolute; top: 188px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: var(--ui-fs-caption); color: var(--muted); }
 .an-col:last-child .an-col__tick { left: auto; right: 0; transform: none; }
 .an-tip { position: absolute; z-index: 2; top: 0; padding: 8px 12px; background: var(--ink); color: #fff; border-radius: var(--r-sm); font-size: 13px; line-height: 1.4; white-space: nowrap; pointer-events: none; }

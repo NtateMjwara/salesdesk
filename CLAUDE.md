@@ -335,11 +335,12 @@ without a new check (savers and matching alerts emailed, "was R …" for 30 days
 no agreement of sale). Trade-ins: after a dealership enquiry, "Got a car to trade in?" lists the buyer's car for
 dealership offers only; **that dealership sees it alone for 48 hours from SalesDesk's check**, then everyone.
 **Analytics** (0074, 27 Dec 2026, `docs/decisions/analytics.md`, `includes/analytics.php`): traffic, taps, enquiries and sales
-for brokers, dealerships and execs over a week / month / 90 days / 6 months / year / all time (`/app/{role}/analytics`).
+for brokers, dealerships and execs over a day / week / month / 90 days / 6 months / year / all time (`/app/{role}/analytics`).
 **Dealerships and execs see all of any broker's analytics** (`/app/{dealer,exec}/brokers`, `/broker?desk=`), never earnings or
 buyers; free on every plan (Sfiso). Counting is our own (`car-activity.js` → `api/cars/activity.php`): each person once a day, totals only, no bots or
 signed-in staff, no private cars. A new public car card must keep `.vc[data-car-id]` with a `.vc__link`; a new share link to
-WhatsApp gets `via=whatsapp`. Time-period buttons come from `sdAnPeriodTabs()`.
+WhatsApp gets `via=whatsapp`. Time-period buttons come from `sdAnPeriodTabs()`; a single day's
+period key is its date, so test for it with `sdAnIsDay()`.
 **Admins** (0078, 28 Dec 2026, `includes/analytics_admin.php`, `/app/admin/analytics`): superadmins see all of SalesDesk, with who
 joined, money and dealer groups; other admins only the dealerships they manage. A dealer group is `SD_DIR_GROUPS`.
 **Payments by EFT** (0079, 0080, 28 Dec 2026, `docs/decisions/manual-payments.md`, `includes/account_payments.php`): no payment

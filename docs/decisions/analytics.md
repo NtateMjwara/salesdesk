@@ -5,8 +5,8 @@ Decided by Sfiso, 27 Dec 2026. Built the same day. Code: `includes/analytics.php
 
 ## Decisions
 
-- Brokers, dealerships and sales execs all have an **Analytics** page, over a **week, month, 90 days, 6 months, year or all
-  time**.
+- Brokers, dealerships and sales execs all have an **Analytics** page, over a **day, week, month, 90 days, 6 months, year or
+  all time** (Day added by Sfiso, 29 Dec 2026).
 - **Dealerships and execs see all of any broker's analytics** (Sfiso, 27 Dec 2026: "the data will help them decide to push
   their cars into the broker's desk"), whether or not the broker carries their cars.
 - **Free on every plan and tier**, seeing brokers' analytics included (Sfiso, 27 Dec 2026). Never put it behind a plan limit.
@@ -67,6 +67,9 @@ defaults, taken from the existing rules (not yet confirmed or changed by Sfiso):
 - **Which desk:** the broker's link (`?ref=`) if valid, else the desk in the address. None: straight on SalesDesk.
 - **Sources:** the first outside site that day. WhatsApp and most apps don't say where a visitor came from, so our own
   WhatsApp share links carry `via=whatsapp`; other links opened in an app count as "Direct, or a link in an app".
+- **Day** is today, with buttons to the day before and after (up to two years back). In the address a past day is its date
+  (`?range=2026-12-28`), so links and lists keep it. Its chart shows the 14 days up to it, that day darker: traffic is stored
+  per day, not per hour, so there is no chart by hour. Today isn't over, so it shows yesterday's number, never a percentage.
 - **Comparisons** show only when the whole period before was counted (traffic) or came after the first enquiry (enquiries
   and sales). Under 10 before: the number, not a percentage.
 

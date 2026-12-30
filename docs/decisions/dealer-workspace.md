@@ -35,7 +35,7 @@ Access comes from a person's relationship to a dealership, not their rank. Super
   - Confirm: sends the invoice and notifies the closer.
   - Dispute (reason required): lead goes back to negotiation, the commission row is deleted (audited), and the closer and broker are notified.
 - `cars.hold_*`: superadmin listing holds with a required reason; the dealer and exec can't resume and CSV re-import can't reactivate. Release keeps the listing paused.
-- Handover (superadmin, step-up): links an existing dealer account with no dealership, or invites a new one. Sets `dealers.user_id`, sets managers to view, and sends a summary notification and email.
+- Handover (replaced 29 Dec 2026 by install / replace / move / remove on the Status & principal tab, see `superadmin.md`): links an existing dealer account with no dealership, or invites a new one. Sets `dealers.user_id`, sets managers to view, and sends a summary notification and email.
 - UI: dealer Settings → SalesDesk access; Leads → Confirm / Dispute panel; admin dealership → Platform controls tab; delegate banner.
 
 ## Phase 4 — DONE (branch `claude/unplaced-execs`, migration 0018)

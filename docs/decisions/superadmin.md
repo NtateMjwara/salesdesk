@@ -51,6 +51,36 @@
 - `reinstateDealer()` reactivates every paused car, including ones under a superadmin listing hold.
 - User deletion (permanent delete for accounts with no history; erase personal data for the rest): proposed, not decided.
 
+## A dealership's status and its principal (29 Dec 2026, 0084)
+Asked for by Sfiso: activate and deactivate a dealership, apart from online / offline, and remove, reassign and install its
+principal. Everything is on one tab, Admin → Dealerships → (dealership) → **Status & principal**
+(`views/partials/admin/dealer-status-panel.php`).
+- **Two switches, four words** (`sdDealerState()`, shown with `sdDealerStatePill()` everywhere in admin):
+
+  | Status | Buyers see it | Its people can work in it |
+  |---|---|---|
+  | Online | yes | yes |
+  | Offline | no | yes |
+  | Principal suspended | no | its sales execs, not the principal |
+  | Deactivated | no | nobody, SalesDesk staff included |
+
+- **Online / offline** (`adminSetDealerOnline()`): managing admins on dealerships SalesDesk runs, superadmins on all of them.
+  Until this release a dealership with a principal couldn't be brought online from its page at all: one that was offline
+  when it got its principal stayed offline. Refused while deactivated, and while the principal is suspended.
+- **Deactivate / activate** (superadmins, `includes/dealer_status.php`): `dealers.deactivated_at`, optional reason, no code
+  needed. Its cars come off (`sdDealerCarsOff()`), its offers on private cars end, and its people get a page saying so
+  (`views/dealer-stopped.php`, `exec_guard.php`); no reminders go to them. Nothing is deleted, importers keep its stock up
+  to date, and **the plan and invoices don't change** (Business tab). Activating puts it back as it was, online or offline
+  (`deactivated_was_online`). Paid listings end like for any car taken off sale, without credit back.
+- **Principal** (superadmins, with a code, `includes/dealer_principal.php`): **install**, **replace**, **move** to another
+  dealership, **remove**. A review page lists what will happen first; if something changed meanwhile, it's shown again
+  instead of done (`sdPrincipalKey()`). The person needs an active dealer account, or gets one by email.
+  - The outgoing principal keeps their account but can't open the dealership from that moment; their open leads go back to
+    the dealership (or the SalesDesk team), access they gave SalesDesk staff ends, and owning the business passes to the
+    replacement, or to nobody.
+  - Cars, team, leads, plan, invoices and commission stay with the dealership. No principal means SalesDesk runs it.
+  - Both people, and the managing admins, are told; everything is in the audit log.
+
 ## Suspensions (safety release, 27 Dec 2026, 0075)
 - Everyone signed in to the portal is checked against their account on every request (`includes/session.php`, one
   primary-key query): suspended, deleted or changed role means signed out at once. Portal pages go to the sign-in page with

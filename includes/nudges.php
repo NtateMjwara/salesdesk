@@ -23,6 +23,7 @@ require_once __DIR__ . '/crm.php';
 /** Run the nudge check. Returns log lines. Throws on a database error. */
 function sdNudgeCheckRun(): array
 {
+    require_once __DIR__ . '/dealer_status.php';
     $notes = [];
     $pdo   = Database::getInstance();
 
@@ -53,7 +54,7 @@ function sdNudgeCheckRun(): array
             MAX(CASE WHEN n.nudge_type = '5d'       THEN 1 ELSE 0 END) AS sent_5d,
             MAX(CASE WHEN n.nudge_type = '10d_flag' THEN 1 ELSE 0 END) AS sent_10d
         FROM leads l
-        JOIN dealers d  ON d.id = l.dealer_id
+        JOIN dealers d  ON d.id = l.dealer_id" . sdDealerNotDeactivatedSql('d') . "   -- 0084
         LEFT JOIN users u ON u.id = d.user_id   -- 0012: NULL = admin-managed
         JOIN cars    c  ON c.id = l.car_id
         LEFT JOIN profiles p ON p.user_id = d.user_id

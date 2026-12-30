@@ -251,7 +251,14 @@ ob_start();
             <span class="adm-sub">Dealer principal of</span><br>
             <a class="adm-strong" href="/app/admin/dealerships-view?id=<?= (int) $user['dealer_id'] ?>"><?= htmlspecialchars($user['dealer_company']) ?></a>
             <?= adminStatusBadge((string) $user['dealer_verification']) ?>
-            <?= $user['dealer_active'] ? '' : adminStatusBadge('inactive') ?>
+            <?= $user['dealer_active'] ? '' : sdDealerStatePill($user) ?>
+          </div>
+          <?php if ($isSuperadmin): ?><a href="/app/admin/dealerships-view?id=<?= (int) $user['dealer_id'] ?>&amp;tab=status#principal">Change principal</a><?php endif; ?>
+          </li>
+          <?php elseif ($user['role'] === 'dealer'): ?>
+          <li class="adm-list-row"><div>
+            <span class="adm-muted">Doesn’t run a dealership.</span>
+            <?php if ($isSuperadmin): ?><div class="adm-sub">Open a dealership’s Status &amp; principal tab to install them.</div><?php endif; ?>
           </div></li>
           <?php endif; ?>
           <?php if ($user['exec_id']): ?>

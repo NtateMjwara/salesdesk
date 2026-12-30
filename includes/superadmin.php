@@ -485,10 +485,11 @@ function saPortfolioCounts(int $adminId): array
  */
 function saPortfolio(int $adminId): array
 {
+    require_once __DIR__ . '/dealer_status.php';
     $pdo = Database::getInstance();
     $acc = function_exists('sdWorkspaceSchemaReady') && sdWorkspaceSchemaReady() ? 'dm.access' : "'view'";
     $d = $pdo->prepare("
-        SELECT d.id, d.company_name AS name, d.is_active, d.verification_status, a.city, a.province,
+        SELECT d.id, d.company_name AS name, d.verification_status, a.city, a.province" . sdDealerStateCols('d') . ",
                {$acc} AS access, d.user_id AS principal_user_id,
                (SELECT COUNT(*) FROM dealer_managers x JOIN users xu ON xu.id = x.admin_user_id AND xu.status = 'active'
                  WHERE x.dealer_id = d.id AND x.admin_user_id <> ?) AS other_managers

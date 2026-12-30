@@ -523,3 +523,20 @@ form.adm-head-action { margin: 0 0 0 auto; }
 .np-golive-confirm { display: flex; gap: 10px; align-items: flex-start; min-height: 44px; font-size: 14px; color: var(--text); line-height: 1.5; }
 .np-golive-confirm input { margin-top: 4px; width: 18px; height: 18px; flex: none; }
 .adm-paylink { display: inline-flex; align-items: center; min-height: 44px; }
+
+/* ── Status & principal (0084) ──────────────────────────────── */
+.adm-points { margin: 0 0 20px; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: var(--ui-fs-body); color: var(--text2); line-height: 1.55; overflow-wrap: anywhere; }
+.adm-status-row .adm-strong { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 2px; }
+.adm-status-row > :first-child { flex: 1 1 auto; min-width: 0; }
+.adm-status-row > :last-child { flex: 0 0 auto; }
+.adm-status-row:last-child { padding-bottom: 0; }
+.adm-list:has(> .adm-status-row) { margin-bottom: 0; }
+.adm-principal-who { margin-bottom: 8px; }
+.adm-principal-nav { margin-top: 12px; }
+.adm-principal-nav .is-on { border-color: var(--p); color: var(--p); }
+.adm-card .adm-principal-form { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border); }
+.adm-principal-form .ui-section-title { margin-top: 0; }
+.adm-principal-form .adm-grid-2 > * { margin: 0; }
+.adm-principal-form .adm-grid-2 { gap: 16px; margin-bottom: 16px; }
+.adm-principal-form .adm-sub { margin-top: 8px; }
+@media (max-width: 767px) { .adm-status-row { flex-direction: column; align-items: stretch; } }

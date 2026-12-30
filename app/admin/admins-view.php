@@ -148,7 +148,7 @@ ob_start();
             <?php if ($type === 'dealer'): ?>
             <?= sdWorkspaceAccessBadge(($r['access'] ?? 'view') === 'operate' && $r['principal_user_id'] === null ? 'operator' : 'viewer') ?>
             <?php endif; ?>
-            <?= $r['is_active'] ? '' : adminStatusBadge('inactive') ?>
+            <?= $r['is_active'] ? '' : ($type === 'dealer' ? sdDealerStatePill($r) : adminStatusBadge('inactive')) ?>
             <div class="adm-sub"><?= htmlspecialchars(implode(', ', array_filter([$r['city'], $r['province']])) ?: '—') ?>
               · <?= (int) $r['other_managers'] ?> other active manager<?= (int) $r['other_managers'] === 1 ? '' : 's' ?></div>
           </div>

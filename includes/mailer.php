@@ -292,8 +292,8 @@ HTML;
     return sendEmail($to, 'Invitation to join ' . $companyName . ' on SalesDesk', $body);
 }
 
-/** 0017: a SalesDesk-run dealership has been handed to its principal. */
-function sendDealerHandover(string $to, string $firstName, string $companyName, string $summary, bool $invited): bool
+/** Someone is the principal of a dealership from now on (includes/dealer_principal.php). $leaves: the dealership they no longer run. */
+function sendDealerHandover(string $to, string $firstName, string $companyName, string $summary, bool $invited, string $leaves = ''): bool
 {
     $e       = static fn(string $v): string => htmlspecialchars($v, ENT_QUOTES, 'UTF-8');
     $ctaUrl  = SITE_URL . ($invited ? '/auth/reset_password.php' : '/auth/login.php');
@@ -301,20 +301,63 @@ function sendDealerHandover(string $to, string $firstName, string $companyName, 
     $how     = $invited
         ? 'An account has been created for <strong>' . $e($to) . '</strong> — choose <em>Forgot password</em> to set your password.'
         : 'Sign in with <strong>' . $e($to) . '</strong> to take over.';
+    $gone = $leaves !== '' ? ' You no longer run ' . $e($leaves) . '.' : '';
     $body = <<<HTML
-<h2 style="font-size:20px;font-weight:700;color:#0f4c9e;margin:0 0 8px;">{$e($companyName)} is yours</h2>
+<h2 style="font-size:20px;font-weight:700;color:#0f4c9e;margin:0 0 8px;">You’re the principal of {$e($companyName)}</h2>
 <p style="font-size:15px;color:#475569;line-height:1.65;margin:0 0 16px;">
-  Hi {$e($firstName)}, SalesDesk has been running {$e($companyName)} on your behalf and is now handing it over to you:
-  {$e($summary)}
+  Hi {$e($firstName)}, SalesDesk has put you in charge of {$e($companyName)}: {$e($summary)}{$gone}
 </p>
 <p style="font-size:15px;color:#475569;line-height:1.65;margin:0 0 20px;">
-  From now on SalesDesk staff can only view your dealership. If you'd like help, you can let them in for 7 or 30 days
+  SalesDesk staff can only view your dealership. If you'd like help, you can let them in for 7 or 30 days
   from <em>Settings → SalesDesk access</em>. {$how}
 </p>
 <a href="{$ctaUrl}" style="display:inline-block;background:#0f4c9e;color:#fff;font-size:14px;font-weight:600;
    padding:12px 24px;border-radius:8px;text-decoration:none;">{$ctaText}</a>
 HTML;
     return sendEmail($to, 'Your dealership on SalesDesk: ' . $companyName, $body);
+}
+
+/** Someone is no longer a dealership's principal (includes/dealer_principal.php). */
+function sendDealerPrincipalRemovedEmail(string $to, string $firstName, string $companyName, string $reason = ''): bool
+{
+    $e   = static fn(string $v): string => htmlspecialchars($v, ENT_QUOTES, 'UTF-8');
+    $why = $reason !== '' ? '<p style="font-size:15px;color:#475569;line-height:1.65;margin:0 0 16px;">Reason: “' . $e($reason) . '”</p>' : '';
+    $hi  = $firstName !== '' ? 'Hi ' . $e($firstName) . ', ' : '';
+    $url = SITE_URL . '/app/messages';
+    $body = <<<HTML
+<h2 style="font-size:20px;font-weight:700;color:#0f4c9e;margin:0 0 8px;">You no longer run {$e($companyName)} on SalesDesk</h2>
+<p style="font-size:15px;color:#475569;line-height:1.65;margin:0 0 16px;">
+  {$hi}SalesDesk changed who runs {$e($companyName)}, so you can’t open it any more. You keep your SalesDesk account.
+</p>
+{$why}
+<p style="font-size:15px;color:#475569;line-height:1.65;margin:0 0 20px;">If this isn’t right, sign in and write to us.</p>
+<a href="{$url}" style="display:inline-block;background:#0f4c9e;color:#fff;font-size:14px;font-weight:600;
+   padding:12px 24px;border-radius:8px;text-decoration:none;">Write to SalesDesk</a>
+HTML;
+    return sendEmail($to, 'You no longer run ' . $companyName . ' on SalesDesk', $body);
+}
+
+/** 0084: a dealership was deactivated, or is active again (includes/dealer_status.php). To its principal. */
+function sendDealerStatusEmail(string $to, string $firstName, string $companyName, bool $active, string $reason = '', bool $online = false): bool
+{
+    $e    = static fn(string $v): string => htmlspecialchars($v, ENT_QUOTES, 'UTF-8');
+    $hi   = $firstName !== '' ? 'Hi ' . $e($firstName) . ', ' : '';
+    $head = $active ? $e($companyName) . ' is active again' : $e($companyName) . ' is deactivated';
+    $text = $active
+        ? 'you and your team can work in ' . $e($companyName) . ' on SalesDesk again.' . ($online ? ' Its cars are back on sale.' : '')
+        : 'SalesDesk has deactivated ' . $e($companyName) . '. Its cars are off SalesDesk, and you and your team can’t work in it for now. Nothing is deleted: when we activate it again, everything is where you left it.';
+    $text = $hi !== '' ? $hi . $text : ucfirst($text);
+    $why  = $reason !== '' ? '<p style="font-size:15px;color:#475569;line-height:1.65;margin:0 0 20px;">Reason: “' . $e($reason) . '”</p>' : '';
+    $url  = SITE_URL . ($active ? '/app/dealer/dashboard' : '/app/messages');
+    $btn  = $active ? 'Open my dealership' : 'Write to SalesDesk';
+    $body = <<<HTML
+<h2 style="font-size:20px;font-weight:700;color:#0f4c9e;margin:0 0 8px;">{$head}</h2>
+<p style="font-size:15px;color:#475569;line-height:1.65;margin:0 0 20px;">{$text}</p>
+{$why}
+<a href="{$url}" style="display:inline-block;background:#0f4c9e;color:#fff;font-size:14px;font-weight:600;
+   padding:12px 24px;border-radius:8px;text-decoration:none;">{$btn}</a>
+HTML;
+    return sendEmail($to, $companyName . ($active ? ' is active again' : ' is deactivated') . ' on SalesDesk', $body);
 }
 
 /** CRM 0027: a lead was assigned to this person. Buyer first name only. */

@@ -358,7 +358,10 @@ function suspendDealer(int $dealerId, int $adminId): array
     $pdo->beginTransaction();
     try {
         $pdo->prepare("UPDATE users SET status = 'suspended', updated_at = NOW() WHERE id = ?")->execute([$dealerUserId]);
-        $carsPaused = sdDealerCarsOff($dealerId);
+        $isOff = $pdo->prepare('SELECT is_active = 0 FROM dealers WHERE id = ? FOR UPDATE');
+        $isOff->execute([$dealerId]);
+        // Offline or deactivated already (0084): its cars are paused and marked, and it stays off for that reason.
+        $carsPaused = sdDealerOfflineReady() && $isOff->fetchColumn() ? 0 : sdDealerCarsOff($dealerId);
         if (sdDealerOfflineReady()) {   // offline too: nothing its team or an importer does can show buyers a car
             $pdo->prepare('UPDATE dealers SET is_active = 0, suspended_at = NOW(), updated_at = NOW() WHERE id = ? AND is_active = 1')->execute([$dealerId]);
         }
@@ -415,6 +418,34 @@ function suspendDealer(int $dealerId, int $adminId): array
     ];
 }
 
+/** Take the "[dealer_suspended: …]" marker off a dealership's pending commissions (reinstated, or its principal changed). */
+function sdDealerCommissionsUnfreeze(int $dealerId): int
+{
+    $pdo = Database::getInstance();
+    $commissionsUnfrozen = 0;
+    if (sdCommissionNotesReady()) {
+        $unfreezeStmt = $pdo->prepare("
+            UPDATE commissions
+            SET dealer_notes = NULLIF(
+                  TRIM(
+                    REGEXP_REPLACE(
+                      IFNULL(dealer_notes, ''),
+                      '\\n?\\[dealer_suspended:[^\\]]*\\]',
+                      ''
+                    )
+                  ),
+                  ''
+                ),
+                updated_at = NOW()
+            WHERE dealer_id = ? AND status = 'pending'
+              AND dealer_notes LIKE '%[dealer_suspended:%'
+        ");
+        $unfreezeStmt->execute([$dealerId]);
+        $commissionsUnfrozen = $unfreezeStmt->rowCount();
+    }
+    return $commissionsUnfrozen;
+}
+
 function reinstateDealer(int $dealerId, int $adminId): array
 {
     $pdo = Database::getInstance();
@@ -444,9 +475,21 @@ function reinstateDealer(int $dealerId, int $adminId): array
     $pdo->beginTransaction();
     try {
         $pdo->prepare("UPDATE users SET status = 'active', updated_at = NOW() WHERE id = ?")->execute([$dealerUserId]);
-        [$carsReinstated, $carsStillPaused] = sdDealerCarsBack($dealerId);   // never a SalesDesk hold, or a car paused before
-        if (sdDealerOfflineReady()) {
-            $pdo->prepare('UPDATE dealers SET is_active = 1, suspended_at = NULL, updated_at = NOW() WHERE id = ? AND suspended_at IS NOT NULL')->execute([$dealerId]);
+        // Only a dealership the suspension took offline comes back. One that is deactivated (0084) waits for that, and one
+        // a superadmin had taken offline stays offline.
+        require_once __DIR__ . '/dealer_status.php';
+        $carsReinstated = $carsStillPaused = 0;
+        if (!sdDealerOfflineReady()) {
+            [$carsReinstated, $carsStillPaused] = sdDealerCarsBack($dealerId);
+        } else {
+            if (sdDealerStatusReady()) {
+                $pdo->prepare('UPDATE dealers SET deactivated_was_online = 1, suspended_at = NULL, updated_at = NOW() WHERE id = ? AND suspended_at IS NOT NULL AND deactivated_at IS NOT NULL')->execute([$dealerId]);
+            }
+            $on = $pdo->prepare('UPDATE dealers SET is_active = 1, suspended_at = NULL, updated_at = NOW() WHERE id = ? AND suspended_at IS NOT NULL');
+            $on->execute([$dealerId]);
+            if ($on->rowCount() > 0) {
+                [$carsReinstated, $carsStillPaused] = sdDealerCarsBack($dealerId);   // never a SalesDesk hold, or a car paused before
+            }
         }
         $pdo->commit();
     } catch (Throwable $e) {
@@ -454,27 +497,7 @@ function reinstateDealer(int $dealerId, int $adminId): array
         throw $e;
     }
 
-    $commissionsUnfrozen = 0;
-    if (sdCommissionNotesReady()) {
-        $unfreezeStmt = $pdo->prepare("
-            UPDATE commissions
-            SET dealer_notes = NULLIF(
-                  TRIM(
-                    REGEXP_REPLACE(
-                      IFNULL(dealer_notes, ''),
-                      '\\n?\\[dealer_suspended:[^\\]]*\\]',
-                      ''
-                    )
-                  ),
-                  ''
-                ),
-                updated_at = NOW()
-            WHERE dealer_id = ? AND status = 'pending'
-              AND dealer_notes LIKE '%[dealer_suspended:%'
-        ");
-        $unfreezeStmt->execute([$dealerId]);
-        $commissionsUnfrozen = $unfreezeStmt->rowCount();
-    }
+    $commissionsUnfrozen = sdDealerCommissionsUnfreeze($dealerId);
 
     writeAuditLog(
         'dealer.reinstated',

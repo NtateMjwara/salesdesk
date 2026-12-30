@@ -262,11 +262,12 @@ function sdBackfillBusinessOrgs(int $actorId = 0): array
 /** Dealerships in a business, owner's first. */
 function sdOrgDealerships(int $orgId): array
 {
+    require_once __DIR__ . '/dealer_status.php';
     if (!sdBusinessReady()) {
         return [];
     }
     $s = Database::getInstance()->prepare("
-        SELECT d.id, d.company_name, d.slug, d.user_id, d.is_active, d.verification_status,
+        SELECT d.id, d.company_name, d.slug, d.user_id, d.verification_status" . sdDealerStateCols('d') . ",
                u.email AS principal_email,
                TRIM(CONCAT(COALESCE(p.first_name, ''), ' ', COALESCE(p.last_name, ''))) AS principal_name,
                a.city, a.province,

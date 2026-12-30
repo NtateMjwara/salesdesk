@@ -22,10 +22,7 @@
  *      reason (reason required, principal notified). The dealer can't
  *      resume it and imports can't reactivate it until it's released.
  *
- *   4. HANDOVER — a superadmin hands a SalesDesk-run dealership to its new
- *      principal (existing dealer account without a dealership, or a new
- *      invited one). Operators drop to View automatically (Phase 1 rule)
- *      and the principal gets a summary of what SalesDesk built.
+ *   4. HANDOVER — moved to includes/dealer_principal.php (29 Dec 2026): install, replace, move or remove a principal.
  *
  * Before 0017 runs every helper degrades to "not available".
  */
@@ -511,111 +508,4 @@ function sdCarHold(int $carId): ?string
     $s->execute([$carId]);
     $v = $s->fetchColumn();
     return $v ?: null;
-}
-
-
-// ============================================================
-// 4. HANDOVER TO A PRINCIPAL
-// ============================================================
-
-/**
- * Hand a SalesDesk-run dealership to its principal.
- *   • existing ACTIVE dealer account with no dealership → linked
- *   • no account with that email → a dealer account is created and
- *     invited (they set their own password)
- *   • anything else → refused
- * Operators drop to View automatically; their rows are set to 'view' too
- * so the record matches. @return array{0:bool,1:string}
- */
-function saHandoverToPrincipal(int $dealerId, string $email, string $first, string $last, int $actorId): array
-{
-    $email = strtolower(trim($email));
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        return [false, 'Enter the principal’s email address.'];
-    }
-    $pdo = Database::getInstance();
-    $d = $pdo->prepare("SELECT id, company_name, user_id FROM dealers WHERE id = ? LIMIT 1");
-    $d->execute([$dealerId]);
-    $dealer = $d->fetch();
-    if (!$dealer) {
-        return [false, 'That dealership was not found.'];
-    }
-    if ($dealer['user_id'] !== null) {
-        return [false, $dealer['company_name'] . ' already has a principal.'];
-    }
-
-    $user    = getUserByEmail($email);
-    $created = false;
-    if ($user) {
-        if ($user['role'] !== 'dealer') {
-            return [false, $email . ' is a ' . str_replace('_', ' ', $user['role']) . ' account. A principal needs a dealer account.'];
-        }
-        if ($user['status'] !== 'active') {
-            return [false, $email . ' isn’t active.'];
-        }
-        $has = $pdo->prepare("SELECT company_name FROM dealers WHERE user_id = ? LIMIT 1");
-        $has->execute([(int) $user['id']]);
-        if ($other = $has->fetchColumn()) {
-            return [false, $email . ' is already the principal of ' . $other . '.'];
-        }
-    }
-    if (!$user && trim($first) === '') {
-        return [false, 'There’s no account for ' . $email . ' yet — add their first name and we’ll invite them.'];
-    }
-
-    $pdo->beginTransaction();
-    try {
-        if (!$user) {
-            $pdo->prepare("
-                INSERT INTO users (uuid, email, role, password_hash, status, email_verified, created_at, updated_at)
-                VALUES (?, ?, 'dealer', ?, 'active', 1, NOW(), NOW())
-            ")->execute([generateUuidV4(), $email, password_hash(bin2hex(random_bytes(32)), PASSWORD_ALGO)]);
-            $uid = (int) $pdo->lastInsertId();
-            $pdo->prepare("
-                INSERT INTO profiles (user_id, first_name, last_name, onboarding_step, onboarding_completed, created_at, updated_at)
-                VALUES (?, ?, ?, 0, 1, NOW(), NOW())
-            ")->execute([$uid, mb_substr(trim($first), 0, 60), mb_substr(trim($last), 0, 60) ?: null]);
-            $created = true;
-        } else {
-            $uid = (int) $user['id'];
-        }
-
-        $pdo->prepare("UPDATE dealers SET user_id = ?, updated_at = NOW() WHERE id = ? AND user_id IS NULL")
-            ->execute([$uid, $dealerId]);
-        if (function_exists('sdWorkspaceSchemaReady') && sdWorkspaceSchemaReady()) {
-            $pdo->prepare("UPDATE dealer_managers SET access = 'view' WHERE dealer_id = ?")->execute([$dealerId]);
-        }
-        writeAuditLog('dealer.handed_over', 'dealer', $dealerId, ['user_id' => null],
-            ['user_id' => $uid, 'email' => $email, 'invited' => $created], $actorId);
-        sdSyncOrgFromDealer($dealerId);   // 0020: the principal now owns the business org
-        $pdo->commit();
-    } catch (Throwable $e) {
-        $pdo->rollBack();
-        error_log('[SalesDesk saHandoverToPrincipal] ' . $e->getMessage());
-        return [false, 'Could not hand it over. Nothing was changed.'];
-    }
-
-    // Handover summary: what SalesDesk built for them.
-    $sum = $pdo->prepare("
-        SELECT
-            (SELECT COUNT(*) FROM cars WHERE dealer_id = ? AND status = 'active')                         AS live_cars,
-            (SELECT COUNT(*) FROM leads WHERE dealer_id = ? AND status NOT IN ('closed','lost'))           AS open_leads,
-            (SELECT COUNT(*) FROM sales_executives WHERE dealer_id = ? AND verification_status = 'verified') AS team,
-            (SELECT COUNT(*) FROM commissions WHERE dealer_id = ? AND status IN ('pending','approved','scheduled')) AS open_commissions
-    ");
-    $sum->execute([$dealerId, $dealerId, $dealerId, $dealerId]);
-    $s = $sum->fetch();
-    $summary = sprintf('%d live car(s), %d open lead(s), %d sales exec(s) and %d commission(s) in progress.',
-        $s['live_cars'], $s['open_leads'], $s['team'], $s['open_commissions']);
-
-    sdNotify($uid, 'dealer_handover', 'Welcome to ' . $dealer['company_name'],
-        'SalesDesk has handed ' . $dealer['company_name'] . ' over to you: ' . $summary
-        . ' SalesDesk staff can now only view it — you can let them help from Settings → SalesDesk access.',
-        ['dealer_id' => $dealerId]);
-    if (function_exists('sendDealerHandover')) {
-        sendDealerHandover($email, trim($first) ?: 'there', $dealer['company_name'], $summary, $created);
-    }
-
-    return [true, $dealer['company_name'] . ' now belongs to ' . $email . ($created ? ' (invited)' : '')
-        . '. SalesDesk staff can only view it from now on. ' . $summary];
 }

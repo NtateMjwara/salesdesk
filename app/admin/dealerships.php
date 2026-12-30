@@ -21,6 +21,7 @@ require_once '../../includes/private_sellers.php';   // 0071
 require_once '../../includes/csrf.php';
 require_once '../../includes/ui.php';
 require_once '../../includes/admin_scope.php';
+require_once '../../includes/dealer_status.php';   // 0084
 require_once '../../includes/business.php';     // 0020: every dealership is a business org
 
 applyCachePolicy('auth');
@@ -107,9 +108,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 // ── GET: my dealerships ───────────────────────────────────────
 $search = trim($_GET['q'] ?? '');
+$state  = in_array($_GET['status'] ?? '', ['online', 'offline', 'deactivated'], true) ? $_GET['status'] : '';
 $sql = "
-    SELECT d.id, d.company_name, d.slug, d.verification_status, d.is_active,
-           d.user_id, d.created_at,
+    SELECT d.id, d.company_name, d.slug, d.verification_status" . sdDealerStateCols('d') . ",
+           d.user_id, d.created_at, pu.email AS principal_email,
+           TRIM(CONCAT(COALESCE(pp.first_name, ''), ' ', COALESCE(pp.last_name, ''))) AS principal_name,
            a.city, a.province,
            (SELECT COUNT(*) FROM sales_executives se
              WHERE se.dealer_id = d.id AND se.verification_status = 'pending')  AS pending_execs,
@@ -120,9 +123,12 @@ $sql = "
     FROM dealers d
     " . adminScopeJoin($adminId) . " dealer_managers dm ON dm.dealer_id = d.id AND dm.admin_user_id = ?   -- 0014: superadmins see all
     LEFT JOIN addresses a   ON a.id = d.address_id
+    LEFT JOIN users pu      ON pu.id = d.user_id
+    LEFT JOIN profiles pp   ON pp.user_id = d.user_id
 ";
 $params = [$adminId];
 $sql .= ' WHERE ' . sdNotPrivateDealerSql('d');   // 0071: private sellers' hidden rows are in Admin → Private cars
+$sql .= sdDealerStateSql($state);
 if ($search !== '') {
     $sql     .= " AND d.company_name LIKE ?";
     $params[] = '%' . $search . '%';
@@ -140,7 +146,7 @@ ob_start();
 ?>
 <?php
 $csrfIn  = [CSRF_TOKEN_NAME => generateCSRFToken()];
-$subLine = count($dealers) . ' ' . (isSuperadmin($adminId) ? 'on the platform' : 'managed by you')
+$subLine = count($dealers) . ' ' . ($search !== '' || $state !== '' ? 'found' : (isSuperadmin($adminId) ? 'on the platform' : 'managed by you'))
          . ($totalPending > 0 ? ' · ' . (int) $totalPending . ' exec request' . ($totalPending === 1 ? '' : 's') . ' waiting' : '');
 ?>
 <?= sdUiPageHeader('Dealerships', $subLine,
@@ -164,13 +170,14 @@ $subLine = count($dealers) . ' ' . (isSuperadmin($adminId) ? 'on the platform' :
     'action' => '/app/admin/dealerships',
     'params' => $_GET,
     'search' => ['name' => 'q', 'placeholder' => 'Search dealerships…'],
+    'fields' => [['name' => 'status', 'label' => 'Status', 'options' => ['' => 'All', 'online' => 'Online', 'offline' => 'Offline', 'deactivated' => 'Deactivated']]],
     'count'  => count($dealers),
     'noun'   => ['dealership', 'dealerships'],
 ]) ?>
 
 <?php if (!$dealers): ?>
-<?= $search !== ''
-    ? sdUiEmpty('No dealerships match that search.', '', [['Clear search', '/app/admin/dealerships']], 'fa-solid fa-building', 'no-results')
+<?= $search !== '' || $state !== ''
+    ? sdUiEmpty('No dealerships match that.', '', [['Show all', '/app/admin/dealerships']], 'fa-solid fa-building', 'no-results')
     : sdUiEmpty('You don’t manage any dealerships yet.', 'Add one to get started, or ask a superadmin to assign you one.', [['Add dealership', '/app/admin/dealerships?new=1']], 'fa-solid fa-building') ?>
 <?php else: ?>
 <div class="ui-table-wrap">
@@ -190,10 +197,10 @@ $subLine = count($dealers) . ' ' . (isSuperadmin($adminId) ? 'on the platform' :
         </td>
         <td data-label="Location"><?= htmlspecialchars(implode(', ', array_filter([$d['city'], $d['province']])) ?: '—') ?></td>
         <td data-label="Status"><span class="ui-actions">
-          <?= $d['is_active'] ? sdUiPill('active') : sdUiPill('inactive', 'Inactive', 'grey') ?>
+          <?= sdDealerStatePill($d) ?>
           <?= $d['verification_status'] === 'verified' ? sdUiPill('verified') : '' ?></span>
         </td>
-        <td data-label="Principal"><?= $d['user_id'] ? 'Linked' : 'Admin-managed' ?></td>
+        <td data-label="Principal"><?= $d['user_id'] ? htmlspecialchars($d['principal_name'] ?: (string) $d['principal_email']) : '<span class="adm-muted">SalesDesk runs it</span>' ?></td>
         <td class="is-num" data-label="Team"><?= (int) $d['team_size'] ?></td>
         <td class="is-num" data-label="Live cars"><?= (int) $d['active_cars'] ?></td>
         <td data-label="">

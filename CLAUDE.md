@@ -156,8 +156,8 @@ c/                    legacy /c/ redirect shims only
 
 **Database**
 - New migration = `db/00NN_name.sql`, idempotent (safe to re-run). Register it in `SD_MIGRATIONS` in
-  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0083** (brokers'
-  bank account numbers encrypted). The next new one is 0084.
+  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0084** (deactivate
+  and activate a dealership). The next new one is 0085.
 - Never drop tables holding real data without Sfiso's say-so. The October 2026 lean-up removed features but kept their tables.
 - Never run anything against production. Use a local copy.
 
@@ -360,6 +360,11 @@ account on every request (suspended or changed role = signed out). A dealership 
 other way. A suspended broker's desk is offline (`includes/desk_offline.php`): anything that names or credits a car's desk
 joins `salesdesks` with `is_active = 1`. Paid listings running on it end and their unused days are credited back
 (`includes/push_credit_back.php`), the only refund on paid listings.
+**A dealership's status and principal** (0084, 29 Dec 2026, `docs/decisions/superadmin.md`): Admin → Dealerships → Status &
+principal. **Deactivated** (superadmins, `includes/dealer_status.php`) is separate from offline: cars off and nobody works in it;
+activating puts it back as it was. Show a dealership's status only with `sdDealerStatePill()`; anything that sets
+`dealers.is_active = 1` adds `sdDealerNotDeactivatedSql()`. Changing `dealers.user_id` goes only through
+`sdPrincipalApply()` (`includes/dealer_principal.php`: install, replace, move, remove, with a review and a code).
 **Dealerships directory** (19 Dec 2026, `docs/decisions/dealerships-directory.md`, `includes/dealer_directory.php`, no
 migration): `/dealerships/` (search with suggestions, province chips, Near me, town / dealer group / brands / stock /
 budget filters, phone bottom sheet), `/dealerships/{province}/`, `/dealerships/group/{group}/` and one page per dealership

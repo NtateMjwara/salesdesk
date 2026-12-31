@@ -137,6 +137,13 @@ ob_start();
             reported conversation, close it, or take the car off.</li>
           <li>You may lower your price at any time without a new check; buyers who saved the car or whose alerts match
             are told. Any other change, a higher price included, is checked again.</li>
+          <li>Private seller accounts are for people selling their own cars. SalesDesk may check whether an account looks
+            like a dealer’s (for example the same mobile number on several accounts, many cars sold, or photos of
+            another car on SalesDesk) and may take a car off or suggest a dealership account.</li>
+          <li>Viewings booked in a conversation are arranged between the buyer and the seller. SalesDesk doesn’t hold
+            addresses and isn’t at the viewing: meet in daylight, somewhere public.</li>
+          <li>“What’s my car worth?” is a guide from other cars’ asking prices on SalesDesk, not a valuation or an
+            offer.</li>
           <li>The sale is between you and the buyer. SalesDesk isn’t a party to it and doesn’t hold any money.</li>
           <li>SalesDesk asks every <?= (int) $f['private_still_days'] ?> days whether your car is still for sale, and
             hides it if you don’t answer within <?= (int) $f['private_answer_days'] ?> days.</li>

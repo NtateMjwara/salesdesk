@@ -258,7 +258,7 @@ const SD_CRON_JOBS = [
     ],
     'comms_hourly' => [
         'label'  => 'Communications (hourly)',
-        'what'   => 'Sends scheduled announcements when their time comes, sends waiting announcement emails (up to 80 an hour, so the shared mail account isn’t overloaded), clears the name, address and source of broker invites older than 7 days, deletes message conversations with no new message in 2 years, and deletes contact form messages 12 months after they were sent.',
+        'what'   => 'Sends scheduled announcements when their time comes, sends waiting announcement emails (up to 80 an hour, so the shared mail account isn’t overloaded), clears the name, address and source of broker invites older than 7 days, deletes message conversations with no new message in 2 years, deletes contact form messages 12 months after they were sent, and from 06:00 emails the morning reminder of private-car viewings booked for that day.',
         'script' => 'cron/comms-hourly.php',
         'cron'   => '27 * * * *',
         'when'   => 'Every hour at :27',
@@ -279,7 +279,7 @@ const SD_CRON_JOBS = [
     ],
     'photo_thumbs' => [
         'label'  => 'Photo thumbnails',
-        'what'   => 'Makes the small card copies (640 px WebP) of car photos uploaded by hand that don’t have one yet: photos uploaded before thumbnails existed, or whose copy failed. Imported and linked photos are left as they are. Runs for up to a minute; run it again until it says every photo has one.',
+        'what'   => 'Makes the small card copies (640 px WebP) of car photos uploaded by hand that don’t have one yet: photos uploaded before thumbnails existed, or whose copy failed. Imported and linked photos are left as they are. Then makes photo fingerprints for Admin’s private-car checks (every photo of a private car, the first two of other cars on sale; only a number is kept) and removes those of cars sold over 30 days ago. Runs for about three minutes and carries on the next night; Run now speeds up the first catch-up.',
         'script' => 'cron/car-thumbs.php',
         'cron'   => '50 3 * * *',
         'when'   => 'Daily at 03:50',
@@ -405,13 +405,16 @@ function sdCronJobWork(string $job, string $operator): array
             require_once $inc . '/announcements.php';   // 0065: also loads comms.php
             require_once $inc . '/messages.php';        // 0066
             require_once $inc . '/contact.php';         // 0068
-            return array_merge(sdAnnPublishDue(), sdAnnSendQueued(), sdCommsCleanupInvites(), sdMsgCleanupOld(), sdContactCleanupOld());
+            require_once $inc . '/private_viewings.php'; // 0085
+            return array_merge(sdAnnPublishDue(), sdAnnSendQueued(), sdCommsCleanupInvites(), sdMsgCleanupOld(), sdContactCleanupOld(),
+                               sdPrivateViewingReminders());
         case 'push_payouts_monthly':
             require_once $inc . '/push_earnings.php';
             return sdPushPayoutsRunMonthly();
         case 'photo_thumbs':
             require_once $inc . '/car_thumbs.php';
-            return sdCarThumbsBackfill(50.0);
+            require_once $inc . '/private_checks.php';   // 0085: photo fingerprints
+            return array_merge(sdCarThumbsBackfill(50.0), sdPhotoPrintsBackfill(120.0));
     }
     throw new InvalidArgumentException("Unknown job: {$job}");
 }

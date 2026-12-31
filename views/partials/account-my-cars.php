@@ -4,7 +4,8 @@
  * $me, $myId, $myCars (sdPrivateListings()), $myCarCount, $myStats (sdPrivateStats()), $e, $carName.
  *
  * Each car: status (Live / Being checked / Not live / Hidden / Offer accepted / Sold), its figures, its enquiries
- * (name, when, message, Call, Email), Edit, Mark as sold, Remove. Buyers' details are cleared when the car is sold or
+ * (name, when, message, Call, Email), Edit, Mark as sold, Remove (0085: live cars have one "Take it off SalesDesk",
+ * which asks "Did it sell?", for SalesDesk only). Buyers' details are cleared when the car is sold or
  * removed.
  * 0072 (phase 2): "Still for sale?" at the top (asked every 2 weeks; no answer in 7 days hides the car), each car's
  * figures (views and enquiries in 14 days, saves, offers, dealerships that looked), a hint when a car buyers see gets
@@ -133,10 +134,27 @@ $asks = $offersOn ? array_values(array_filter($myCars, static fn($c) => $c['list
         <?php if ($open && $st !== 'reserved'): ?>
         <a class="pub-btn pub-btn-ghost pub-btn-sm" href="/account/sell/?edit=<?= $lid ?>">Edit</a>
         <?php endif; ?>
-        <?php if (in_array($st, ['live', 'hidden'], true)): ?>
+        <?php $offAsk = in_array($st, ['live', 'hidden'], true) && sdPrivatePhase4Ready(); ?>
+        <?php if ($offAsk):   // 0085: one way off, which asks "Did it sell?" (for SalesDesk only) ?>
+        <details class="msd-sell__more msd-off">
+          <summary class="pub-btn pub-btn-ghost pub-btn-sm">Take it off SalesDesk</summary>
+          <form class="msd-off__form" method="post" action="/account/?tab=cars">
+            <?= csrf_hidden_field() ?><input type="hidden" name="do" value="private"><input type="hidden" name="id" value="<?= $lid ?>">
+            <fieldset class="msd-off__answers">
+              <legend class="pub-form-label">Did it sell?</legend>
+              <?php foreach (SD_PRIVATE_SOLD_VIA as $vk => [$vt, $vs]): ?>
+              <label class="msd-off__answer"><input type="radio" name="sold_via" value="<?= $e($vk) ?>" required>
+                <span><strong><?= $e($vt) ?></strong><small><?= $e($vs) ?></small></span></label>
+              <?php endforeach; ?>
+            </fieldset>
+            <button class="pub-btn pub-btn-primary pub-btn-sm" type="submit" name="action" value="off">Take it off</button>
+            <p class="msd-hint">Your answer is for SalesDesk only. Buyers and dealerships don’t see it. Its messages close<?= $offersOn && $aud !== 'buyers' ? ', open offers end' : '' ?> and buyers’ details on its enquiries are cleared.</p>
+          </form>
+        </details>
+        <?php elseif (in_array($st, ['live', 'hidden'], true)): ?>
         <?= $post($lid, 'private', 'sold', 'Mark as sold', 'pub-btn pub-btn-primary pub-btn-sm') ?>
         <?php endif; ?>
-        <?php if ($open && $st !== 'reserved'): ?>
+        <?php if ($open && $st !== 'reserved' && !$offAsk): ?>
         <details class="msd-sell__more">
           <summary class="bx-link msd-danger">Remove</summary>
           <form method="post" action="/account/?tab=cars">

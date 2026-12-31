@@ -90,6 +90,32 @@ function sdPrivatePhase3Ready(): bool
     return $ready;
 }
 
+/**
+ * 0085 (phase 4): viewings, Did it sell on SalesDesk?, photo fingerprints and warning signs. Before the migration
+ * the Sell your car page and its estimate still work; the rest stays as phase 3.
+ */
+function sdPrivatePhase4Ready(): bool
+{
+    static $ready = null;
+    if ($ready === null) {
+        try {
+            $ready = sdPrivatePhase3Ready() && sdSchemaHasTables('private_viewings', 'photo_prints')
+                && sdSchemaHas('private_listings', 'sold_via') && sdSchemaHas('buyer_accounts', 'dealer_suggested_at');
+        } catch (Throwable) {
+            $ready = false;
+        }
+    }
+    return $ready;
+}
+
+/** 0085: "Did it sell on SalesDesk?" answers when a seller takes a car off (private_listings.sold_via). For SalesDesk only. */
+const SD_PRIVATE_SOLD_VIA = [
+    'buyer'     => ['Yes, to a buyer I met on SalesDesk', 'Someone who messaged or enquired'],
+    'dealer'    => ['Yes, to a dealership through SalesDesk', 'From an offer on SalesDesk'],
+    'elsewhere' => ['I sold it somewhere else', 'Another site, a friend, a dealership directly'],
+    'keep'      => ['I’m not selling it any more', 'You can list it again any time'],
+];
+
 /** The cars row's status for a listing: buyers see it only when it's live and not for dealerships only. */
 function sdPrivateCarStatusFor(string $listingStatus, string $audience): string
 {
@@ -395,11 +421,22 @@ function sdPrivateSave(array $account, ?int $listingId, array $post, array $file
     return [true, $msg, $v, $id];
 }
 
-/** Close the listing: buyers' details on its enquiries are cleared, and so is the registration number. */
-function sdPrivateClose(int $listingId, string $status): void
+/**
+ * Close the listing: buyers' details on its enquiries are cleared, and so is the registration number.
+ * 0085: $via is the seller's answer to "Did it sell on SalesDesk?" (buyer | dealer | elsewhere | keep), and open
+ * viewings end (a buyer with one booked is told).
+ */
+function sdPrivateClose(int $listingId, string $status, ?string $via = null): void
 {
     $pdo = Database::getInstance();
     $pdo->prepare("UPDATE private_listings SET status = ?, closed_at = NOW(), reg_number = NULL WHERE id = ?")->execute([$status, $listingId]);
+    if (sdPrivatePhase4Ready()) {
+        if ($via !== null && in_array($via, ['buyer', 'dealer', 'elsewhere', 'keep'], true)) {
+            $pdo->prepare("UPDATE private_listings SET sold_via = ? WHERE id = ?")->execute([$via, $listingId]);
+        }
+        require_once __DIR__ . '/private_viewings.php';
+        sdPrivateViewingsEnd($listingId);
+    }
     $pdo->prepare("UPDATE private_enquiries SET buyer_name = NULL, buyer_phone = NULL, buyer_email = NULL, buyer_message = NULL,
                           phone_key = NULL, cleared_at = NOW()
                    WHERE listing_id = ? AND cleared_at IS NULL")->execute([$listingId]);
@@ -421,8 +458,11 @@ function sdPrivateEndOpenOffers(int $listingId): void
         ->execute([$listingId]);
 }
 
-/** The seller marks a car sold or removes it. Returns [ok, message]. */
-function sdPrivateSellerAction(int $accountId, int $listingId, string $action): array
+/**
+ * The seller marks a car sold or removes it. Returns [ok, message].
+ * 0085: $via is their answer to "Did it sell on SalesDesk?" (buyer | dealer | elsewhere | keep).
+ */
+function sdPrivateSellerAction(int $accountId, int $listingId, string $action, ?string $via = null): array
 {
     $l = sdPrivateListingForSeller($accountId, $listingId);
     if (!$l || !in_array($l['listing_status'], SD_PRIVATE_OPEN, true)) {
@@ -438,8 +478,8 @@ function sdPrivateSellerAction(int $accountId, int $listingId, string $action): 
             sdPrivateAcceptedOfferBought($listingId, 'seller');
         }
         $pdo->prepare("UPDATE cars SET status = 'sold', sold_at = NOW() WHERE id = ?")->execute([(int) $l['car_id']]);
-        sdPrivateClose($listingId, 'sold');
-        writeAuditLog('private_car.sold', 'private_listing', $listingId, null, null, null);
+        sdPrivateClose($listingId, 'sold', $l['listing_status'] === 'reserved' ? 'dealer' : $via);
+        writeAuditLog('private_car.sold', 'private_listing', $listingId, null, $via ? ['sold_via' => $via] : null, null);
         return [true, 'Marked sold. It comes off SalesDesk now, and you can list another car.'];
     }
     if ($action === 'remove') {
@@ -447,8 +487,8 @@ function sdPrivateSellerAction(int $accountId, int $listingId, string $action): 
             return [false, 'You accepted a dealership’s offer on this car. Say whether it sold or fell through first.'];
         }
         $pdo->prepare("UPDATE cars SET status = 'paused' WHERE id = ?")->execute([(int) $l['car_id']]);
-        sdPrivateClose($listingId, 'removed');
-        writeAuditLog('private_car.removed', 'private_listing', $listingId, null, ['by' => 'seller'], null);
+        sdPrivateClose($listingId, 'removed', $via);
+        writeAuditLog('private_car.removed', 'private_listing', $listingId, null, ['by' => 'seller'] + ($via ? ['sold_via' => $via] : []), null);
         return [true, 'Removed from SalesDesk.'];
     }
     return [false, 'Unknown action.'];

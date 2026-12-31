@@ -302,8 +302,8 @@ foreach (array_slice(array_keys($GLOBALS['sdPreconnectOrigins'] ?? []), 0, 3) as
                alt="SalesDesk" width="161" height="40" loading="lazy">
         </a>
         <p class="sd-footer__desc">
-          Cars from verified South African dealerships, with independent
-          brokers to help you buy. Find the car, then talk to a real person.
+          Cars from verified South African dealerships and private sellers, with
+          independent brokers to help you buy. Find the car, then talk to a real person.
         </p>
         <div class="sd-footer__socials">
           <a href="https://x.com/salesdesk_za" class="sd-footer__social" aria-label="SalesDesk on X" rel="noopener" target="_blank">
@@ -316,7 +316,7 @@ foreach (array_slice(array_keys($GLOBALS['sdPreconnectOrigins'] ?? []), 0, 3) as
       </div>
 
       <div class="sd-footer__col">
-        <div class="sd-footer__col-title">Buy</div>
+        <div class="sd-footer__col-title">Buy a car</div>
         <div class="sd-footer__links">
           <a href="/cars-for-sale/"                class="sd-footer__link">All cars for sale</a>
           <a href="/cars-for-sale/?condition=new"  class="sd-footer__link">New cars</a>
@@ -330,8 +330,11 @@ foreach (array_slice(array_keys($GLOBALS['sdPreconnectOrigins'] ?? []), 0, 3) as
       </div>
 
       <div class="sd-footer__col">
-        <div class="sd-footer__col-title">Brokers &amp; dealerships</div>
+        <div class="sd-footer__col-title">Sell a car</div>
         <div class="sd-footer__links">
+          <a href="/sell-my-car"              class="sd-footer__link">Sell your car</a>
+          <a href="/sell-my-car#estimate"     class="sd-footer__link">What’s my car worth?</a>
+          <a href="/sell-my-car#dealerships"  class="sd-footer__link">Sell to a dealership</a>
           <a href="/brokers"                  class="sd-footer__link">For brokers</a>
           <a href="/dealers"                  class="sd-footer__link">For dealerships</a>
           <a href="/auth/register"            class="sd-footer__link">Create your desk</a>

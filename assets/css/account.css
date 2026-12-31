@@ -545,3 +545,43 @@
 .msd-check-list__item strong { color: var(--text); }
 .msd-check-list__foot { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
 .msd-check-list__foot .msd-hint { margin: 0; }
+
+/* ── 0085 (phase 4): viewings in a conversation ─────────────── */
+.pview { padding: 14px; border-radius: var(--r-md); border: 1px solid var(--border); background: var(--white); display: grid; gap: 8px; }
+.pview--booked { background: var(--gr-bg); border-color: var(--gr-b); }
+.pview--none { padding: 0; border: 0; background: none; }
+.pview__title { margin: 0; font-size: var(--fs-md); font-weight: 700; color: var(--text); display: flex; gap: 8px; align-items: center; }
+.pview__when { margin: 0; font-size: var(--fs-xl); font-weight: 700; color: var(--text); }
+.pview .msd-hint { margin: 0; }
+.pview__slots { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.pview__slot { min-height: 44px; padding: 0 14px; display: flex; align-items: center; border-radius: var(--r-md); border: 1px solid var(--border2);
+  background: var(--white); font: inherit; font-size: var(--fs-md); font-weight: 600; color: var(--text); text-align: left; cursor: pointer; }
+button.pview__slot:hover, button.pview__slot:focus-visible { border-color: var(--p); background: var(--p-light); }
+.pview__slot--static { cursor: default; font-weight: 500; }
+.pview__actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pview__actions form { margin: 0; }
+.pview__actions .pub-btn { --btn-h: 44px; }
+.pview__safe { margin: 0; font-size: var(--fs-sm); line-height: 1.5; color: var(--text2); }
+.pview form .bx-link { min-height: 44px; }
+.pview__suggest > summary { list-style: none; cursor: pointer; --btn-h: 44px; display: inline-flex; }
+.pview__suggest > summary::-webkit-details-marker { display: none; }
+.pview__form { display: grid; gap: 8px; margin-top: 8px; padding: 14px; border-radius: var(--r-md); background: var(--bg); max-width: 520px; }
+.pview__form .msd-hint { margin: 0; }
+.pview__form .pub-btn { justify-self: start; --btn-h: 44px; }
+.pview__row { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 8px; }
+.pview__row .pub-field { margin: 0; }
+
+/* ── 0085: Take it off SalesDesk, Did it sell? ──────────────── */
+.msd-off > summary { --btn-h: 44px; padding: 0 14px; }
+.msd-off[open] { flex-basis: 100%; }
+.msd-sell__more .msd-off__form { max-width: 440px; align-items: stretch; padding: 14px; border-radius: var(--r-md); background: var(--bg); }
+.msd-off__answers { margin: 0; padding: 0; border: 0; display: grid; gap: 6px; }
+.msd-off__answer { display: flex; gap: 10px; align-items: flex-start; min-height: 44px; padding: 10px 12px; border-radius: var(--r-md);
+  border: 1px solid var(--border2); background: var(--white); cursor: pointer; }
+.msd-off__answer:has(input:checked) { border-color: var(--p); box-shadow: inset 0 0 0 1px var(--p); background: var(--p-light); }
+.msd-off__answer input { margin-top: 3px; }
+.msd-off__answer span { display: grid; gap: 2px; }
+.msd-off__answer strong { font-size: var(--fs-md); color: var(--text); }
+.msd-off__answer small { font-size: var(--fs-sm); color: var(--muted); }
+.msd-off__form .pub-btn { align-self: flex-start; --btn-h: 44px; }
+.msd-off__form .msd-hint { margin: 0; }

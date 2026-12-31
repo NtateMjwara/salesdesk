@@ -7,6 +7,8 @@
  *   [data-sell-file]      photos: each is made smaller here (longest side 1600 px, JPEG) so phone photos fit the
  *                         2 MB limit, then shown with a Remove button
  *   [data-sell-preview-*] step 4's card, filled from the fields
+ *   [data-sell-single]    0085: the short trade-in form, everything on one screen (no steps); checked on Send
+ *   [data-sell-worth]     0085: a line under the price with what similar cars ask (/api/private/worth)
  */
 (function () {
   'use strict';
@@ -118,6 +120,26 @@
   });
   updateCount();
 
+  /* ── 0085: what similar cars ask, under the price ─────── */
+  var worth = form.querySelector('[data-sell-worth]');
+  if (worth && window.fetch) {
+    var wTimer = null;
+    var askWorth = function () {
+      var g = function (n) { var el = form.querySelector('[name="' + n + '"]'); return el ? String(el.value || '').trim() : ''; };
+      if (!g('make') || !g('model') || !g('year')) { worth.textContent = ''; return; }
+      var q = new URLSearchParams({ make: g('make'), model: g('model'), year: g('year'), km: g('mileage') });
+      fetch('/api/private/worth?' + q.toString(), { credentials: 'same-origin' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) { worth.textContent = j && j.text ? j.text : ''; })
+        .catch(function () { worth.textContent = ''; });
+    };
+    ['make', 'model', 'year', 'mileage'].forEach(function (n) {
+      var el = form.querySelector('[name="' + n + '"]');
+      if (el) el.addEventListener('change', function () { clearTimeout(wTimer); wTimer = setTimeout(askWorth, 250); });
+    });
+    askWorth();
+  }
+
   /* ── Steps ─────────────────────────────────────────────── */
   function fieldOk(el) {
     if (el.disabled || !el.required) return true;
@@ -197,6 +219,20 @@
     go(n);
     var top = form.getBoundingClientRect().top + window.pageYOffset - 120;
     if (window.pageYOffset > top) window.scrollTo({ top: top, behavior: 'smooth' });
+  }
+
+  if (root.hasAttribute('data-sell-single')) {
+    // 0085: one screen. Check everything on Send.
+    form.addEventListener('submit', function (e) {
+      var p = check(1);
+      if (!p && photoCount() < minPhotos) {
+        p = { el: fileIn, msg: 'Please add at least ' + minPhotos + ' photos: the front, the back, the side and the inside.' };
+      }
+      if (p) { e.preventDefault(); showError(p.msg); if (p.el && p.el.focus) p.el.focus(); errBox.scrollIntoView({ block: 'center' }); return; }
+      submit.disabled = true;
+      submit.textContent = 'Sending…';
+    });
+    return;
   }
 
   nav.hidden = false;

@@ -156,8 +156,8 @@ c/                    legacy /c/ redirect shims only
 
 **Database**
 - New migration = `db/00NN_name.sql`, idempotent (safe to re-run). Register it in `SD_MIGRATIONS` in
-  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0084** (deactivate
-  and activate a dealership). The next new one is 0085.
+  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0085** (private
+  sellers, phase 4). The next new one is 0086.
 - Never drop tables holding real data without Sfiso's say-so. The October 2026 lean-up removed features but kept their tables.
 - Never run anything against production. Use a local copy.
 
@@ -334,6 +334,15 @@ seller can counter a dealership's offer once (the dealership accepts it or offer
 without a new check (savers and matching alerts emailed, "was R …" for 30 days), and tick the sold checklist (a guide,
 no agreement of sale). Trade-ins: after a dealership enquiry, "Got a car to trade in?" lists the buyer's car for
 dealership offers only; **that dealership sees it alone for 48 hours from SalesDesk's check**, then everyone.
+**Private sellers, phase 4** (0085, 31 Dec 2026, same doc, `includes/car_worth.php`, `includes/private_viewings.php`,
+`includes/private_checks.php`): `/sell-my-car` with **What's my car worth?** (no sign-in; the middle half of the asking
+prices of 5+ similar cars on SalesDesk, else "Too few to compare"; a guide, never an offer); a **Sell a car** header menu
+and footer column (footer: Buy a car, Sell a car, Help); **viewings** booked in the conversation (up to 3 times, the other
+side picks one, .ics and Google Calendar, a reminder that morning from the hourly comms job; **SalesDesk never holds an
+address**); a one-screen trade-in form; **Did it sell on SalesDesk?** when a seller takes a car off (`sold_via`, for
+SalesDesk only); Admin → Private cars **warning signs, flag only** (same mobile on other accounts, 3+ sold in 90 days,
+a photo matching another car: photo fingerprints in `photo_prints`, made by the nightly photo_thumbs job), "Suggest a
+dealership account" (one email) and a Did it sell? tab. Still on hold: boosts, fees, brokers, SMS, ID badge, agreement of sale.
 **Analytics** (0074, 27 Dec 2026, `docs/decisions/analytics.md`, `includes/analytics.php`): traffic, taps, enquiries and sales
 for brokers, dealerships and execs over a day / week / month / 90 days / 6 months / year / all time (`/app/{role}/analytics`).
 **Dealerships and execs see all of any broker's analytics** (`/app/{dealer,exec}/brokers`, `/broker?desk=`), never earnings or

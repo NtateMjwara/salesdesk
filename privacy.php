@@ -169,6 +169,10 @@ ob_start();
           numbers are cleared when the car comes off SalesDesk, and the conversation is deleted
           <?= $e(sdLegalDuration($f['pmsg_days'])) ?> later, or after <?= (int) $f['pmsg_idle_months'] ?> months with no
           message.</p>
+        <p>In the conversation, either of you can suggest times to <strong>view the car</strong>, and the other picks one.
+          We keep the times and email you both, with a calendar invite and a reminder on the day. The calendar invite
+          has the car and the time only. SalesDesk never asks for or keeps an address: you agree where to meet between
+          yourselves. Viewings are deleted with the conversation.</p>
 
         <h3>Trading in your car</h3>
         <p>After you enquire about a dealership’s car, you can put your own car up for offers from dealerships. It’s
@@ -188,6 +192,10 @@ ob_start();
           phone number (if you give it), what you wrote and what it’s about, so we can reply. Your IP address is kept
           only in scrambled form, to stop one connection sending too many messages. We email you a copy, and delete
           the message <?= $e($f['contact_months']) ?> months after you sent it.</p>
+
+        <h3>What’s my car worth?</h3>
+        <p>When you ask what your car is worth on our <a href="/sell-my-car">Sell your car</a> page, we compare it with
+          the asking prices of similar cars on SalesDesk. We keep nothing about you or the car you asked about.</p>
 
         <h3>Emailing a comparison</h3>
         <p>When you email a car comparison to yourself or someone else, we send it and keep nothing about the
@@ -213,7 +221,17 @@ ob_start();
             is shown to a buyer only if you share it in your conversation with them.</li>
           <li><strong>Your car’s figures</strong>: how often it was viewed and saved, and which dealerships looked at
             it. We show you the totals, never who the buyers were.</li>
+          <li><strong>Whether it sold on SalesDesk</strong>, if you tell us when you take it off (to a buyer you met
+            here, to a dealership through SalesDesk, somewhere else, or not selling). Only SalesDesk sees your answer; we
+            use it to count how well SalesDesk works for sellers.</li>
         </ul>
+        <p>To keep dealers posing as private sellers, and scams, off SalesDesk, we check each car before it goes live:
+          whether your mobile number is on other SalesDesk accounts, how many private cars those accounts sold lately,
+          and whether a photo matches another car on SalesDesk. For the photo check we keep a <strong>fingerprint</strong>
+          of each photo (a short number worked out from the picture, from which the photo can’t be rebuilt), and delete
+          it <?= $e(sdLegalDuration($f['print_days'])) ?> after the car is sold or with the car. These checks only flag a
+          car for a person at SalesDesk to look at; they never decide anything by themselves. If it looks like you sell
+          cars for a living, we may email you once to suggest a dealership account.</p>
         <p>Every <?= (int) $f['private_still_days'] ?> days we email to ask whether the car is still for sale. With no
           answer in <?= (int) $f['private_answer_days'] ?> days the car is hidden until you answer, and a car hidden for
           <?= $e(sdLegalDuration($f['private_hidden_days'])) ?> is taken off SalesDesk.</p>
@@ -409,6 +427,8 @@ ob_start();
                   <td data-label="Kept for">Numbers until the car comes off SalesDesk; messages <?= $e(sdLegalDuration($f['pmsg_days'])) ?> after that, or <?= (int) $f['pmsg_idle_months'] ?> months after the last message</td></tr>
               <tr><td data-label="Information">A report on a private car or a buyer (what was written)</td>
                   <td data-label="Kept for"><?= (int) $f['preport_months'] ?> months after SalesDesk handles it</td></tr>
+              <tr><td data-label="Information">Fingerprints of car photos (a number, not the photo)</td>
+                  <td data-label="Kept for">While the car is on SalesDesk, and <?= $e(sdLegalDuration($f['print_days'])) ?> after it’s sold</td></tr>
               <tr><td data-label="Information">A private seller’s registration number</td>
                   <td data-label="Kept for">Until the car is sold or taken off SalesDesk</td></tr>
               <tr><td data-label="Information">A private seller’s first name, mobile number and registration number on an accepted dealership offer</td>

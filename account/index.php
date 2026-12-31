@@ -36,6 +36,7 @@ require_once '../includes/private_sellers.php';
 require_once '../includes/private_offers.php';   // 0072: still for sale?, figures, dealership offers
 require_once '../includes/private_messages.php'; // 0073: messages, reports
 require_once '../includes/private_tools.php';    // 0073: lower the price, sold checklist, trade-ins
+require_once '../includes/private_viewings.php'; // 0085: viewings in conversations
 require_once '../includes/assets.php';
 
 applyCachePolicy('auth');
@@ -73,7 +74,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $res = sdBuyerUpdateDetails($myId, (string) ($_POST['first_name'] ?? ''), (string) ($_POST['phone'] ?? ''));
                 break;
             case 'private':
-                $res = sdPrivateSellerAction($myId, (int) ($_POST['id'] ?? 0), (string) ($_POST['action'] ?? ''));
+                // 0085: "Take it off SalesDesk" answers "Did it sell?" (sold_via); keep = not selling any more.
+                $via = (string) ($_POST['sold_via'] ?? '');
+                $via = array_key_exists($via, SD_PRIVATE_SOLD_VIA) ? $via : null;
+                $act = (string) ($_POST['action'] ?? '');
+                if ($act === 'off') {
+                    $act = $via === null ? '' : ($via === 'keep' ? 'remove' : 'sold');
+                    if ($act === '') {
+                        $res = [false, 'Please choose whether it sold.'];
+                        break;
+                    }
+                }
+                $res = sdPrivateSellerAction($myId, (int) ($_POST['id'] ?? 0), $act, $via);
+                if ($res[0] && $via !== null) {
+                    $res[1] = $via === 'keep' ? 'It’s off SalesDesk. Its messages close and buyers can’t see it.'
+                                              : 'Sold. Well done! Before you hand it over, tick through the sold checklist.';
+                }
+                $back .= '#car-' . (int) ($_POST['id'] ?? 0);
                 break;
             case 'still':   // 0072: still for sale? yes / sold
                 $l   = sdPrivateOffersReady() ? sdPrivateListingForSeller($myId, (int) ($_POST['id'] ?? 0)) : null;
@@ -122,6 +139,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 } else {
                     $back = sdPrivateCarPagePath($carId);
                 }
+                break;
+            // ── 0085 (phase 4): viewings ──
+            case 'view_propose':
+            case 'view_pick':
+            case 'view_cancel':
+                $tid = (int) ($_POST['thread'] ?? 0);
+                $thr = sdPrivateThreadFor($myId, $tid);
+                if (!$thr) {
+                    $res = [false, 'That conversation isn’t there any more.'];
+                    break;
+                }
+                $vid = (int) ($_POST['viewing'] ?? 0);
+                $res = match ($do) {
+                    'view_propose' => sdPrivateViewingPropose($myId, $tid, array_values(array_filter((array) ($_POST['slot'] ?? []), 'is_array'))),
+                    'view_pick'    => sdPrivateViewingPick($myId, $tid, $vid, (int) ($_POST['slot'] ?? 0)),
+                    default        => sdPrivateViewingCancel($myId, $tid, $vid),
+                };
+                $back = ($thr['side'] === 'buyer' ? '/account/?tab=messages&t=' . $tid
+                      : '/account/?tab=cars&thread=' . $tid . '#car-' . (int) $thr['listing_id']);
                 break;
             case 'counter':     // the seller counters a dealership's offer once
                 $res = sdPrivateCounterOffer($myId, (int) ($_POST['id'] ?? 0), (string) ($_POST['amount'] ?? ''));

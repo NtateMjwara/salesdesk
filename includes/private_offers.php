@@ -831,7 +831,7 @@ function sdPrivateDealerOutcome(int $dealerId, int $offerId, string $what, int $
     $pdo->prepare("UPDATE private_offers SET status = 'bought', outcome_at = NOW() WHERE id = ?")->execute([$offerId]);
     if ($l && $l['listing_status'] === 'reserved') {
         $pdo->prepare("UPDATE cars SET status = 'sold', sold_at = NOW() WHERE id = ?")->execute([(int) $l['car_id']]);
-        sdPrivateClose($lid, 'sold');
+        sdPrivateClose($lid, 'sold', 'dealer');   // 0085: sold to a dealership through SalesDesk
     }
     writeAuditLog('private_offer.bought', 'private_offer', $offerId, null, ['by' => 'dealer'], $userId);
     if ($l && ($acc = sdPrivateSellerContact($l))) {

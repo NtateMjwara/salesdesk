@@ -44,6 +44,16 @@ if (!sdPrivateReady()) {
 $me      = sdBuyerCurrent();
 $editId  = (int) ($_GET['edit'] ?? 0);
 $tradeId = $editId ? 0 : (int) ($_GET['trade'] ?? 0);
+// 0085: from Sell your car's estimate (/sell-my-car: ?for=buyers|offers&make=&model=&year=&km=), kept through signing in.
+if (isset($_GET['for']) && !$editId && !$tradeId) {
+    $_SESSION['sell_prefill'] = [
+        'audience' => in_array($_GET['for'], ['buyers', 'offers'], true) ? (string) $_GET['for'] : 'both',
+        'make'     => mb_substr(trim((string) ($_GET['make'] ?? '')), 0, 60),
+        'model'    => mb_substr(trim((string) ($_GET['model'] ?? '')), 0, 100),
+        'year'     => ($y = (int) ($_GET['year'] ?? 0)) > 0 ? (string) $y : '',
+        'mileage'  => isset($_GET['km']) && $_GET['km'] !== '' ? (string) (int) $_GET['km'] : '',
+    ];
+}
 if (!$me) {
     redirect($tradeId > 0
         ? '/auth/login?as=buyer&redirect=' . rawurlencode('/account/sell/?trade=' . $tradeId)
@@ -172,6 +182,11 @@ if ($sent && $p3 && !empty($sent['trade_in_dealer_id'])) {
 if ($isTrade) {
     $v['audience'] = 'offers';
 }
+$short = $isTrade && !$editing && sdPrivatePhase4Ready();   // 0085: the short, one-screen trade-in form
+if (!$posted && !$editing && !$isTrade && $screen === 'form' && !empty($_SESSION['sell_prefill'])) {
+    $v = array_merge($v, array_filter($_SESSION['sell_prefill'], static fn($x) => $x !== ''));
+    unset($_SESSION['sell_prefill']);
+}
 
 // ── Layout ────────────────────────────────────────────────────
 $pageTitle         = ($editing ? 'Change your car' : ($isTrade ? 'Your trade-in' : 'List your car')) . ' | SalesDesk';
@@ -247,7 +262,11 @@ ob_start();
   <header class="sl-head">
     <h1 class="sl-title"><?= $editing ? 'Change your car' : ($isTrade ? 'Your trade-in' : 'List your car') ?></h1>
     <?php if ($isTrade && !$editing): ?>
+    <?php if ($short): ?>
+    <p class="sl-lead"><?= $e($tradeDealer) ?> sees it first, for <?= SD_PRIVATE_FIRST_LOOK_HOURS ?> hours. One screen: add the rest later in My cars if you like.</p>
+    <?php else: ?>
     <p class="sl-lead">For <?= $e($tradeDealer) ?>, who you enquired with about the <?= $e($trade['car']) ?>. Only dealerships see it, never buyers. Your name and number stay hidden until you accept an offer.</p>
+    <?php endif; ?>
     <p class="sl-hint">It’s saved in your free SalesDesk account as <?= $e($me['email']) ?>, and counts as car <?= $carNo ?> of the <?= SD_PRIVATE_MAX_CARS ?> you can list.</p>
     <?php else: ?>
     <p class="sl-lead"><?= $editing
@@ -258,6 +277,100 @@ ob_start();
   <?php if ($flashError): ?><div class="pub-alert pub-alert--error sl-flash" role="alert"><span><?= $e($flashError) ?></span></div><?php endif; ?>
   <?php if ($flashOk): ?><div class="pub-alert pub-alert--success sl-flash" role="status"><span><?= $e($flashOk) ?></span></div><?php endif; ?>
 
+  <?php if ($short):   // 0085: the short trade-in form, one screen ?>
+  <div class="sl-layout sl-layout--short" data-sell data-sell-single>
+    <form class="sl-card sl-main" method="post" action="<?= $e($self) ?>" enctype="multipart/form-data" novalidate data-sell-form>
+      <?= csrf_hidden_field() ?><input type="hidden" name="do" value="save"><input type="hidden" name="audience" value="offers">
+      <?php if ($formError !== ''): ?><div class="pub-alert pub-alert--error sl-flash" role="alert"><span><?= $e($formError) ?></span></div><?php endif; ?>
+      <p class="pub-alert pub-alert--error sl-flash" role="alert" hidden data-sell-error></p>
+      <fieldset class="sl-step" data-sell-step="1">
+        <legend class="sl-step__title">Get offers for your car</legend>
+        <div class="pub-field">
+          <label class="pub-form-label" for="slReg">Registration number</label>
+          <input class="pub-form-input sl-reg" type="text" id="slReg" name="reg_number" value="<?= $e($v['reg_number']) ?>" maxlength="16" autocomplete="off" autocapitalize="characters" required placeholder="e.g. CA 123-456">
+        </div>
+        <div class="sl-grid">
+          <div class="pub-field">
+            <label class="pub-form-label" for="slMake">Make</label>
+            <select class="pub-form-input" id="slMake" name="make" required data-model-lists="<?= $e(json_encode($modelLists, JSON_UNESCAPED_UNICODE)) ?>">
+              <option value="">Choose a make</option>
+              <?= sdCarSelectOptions(array_merge($opts['makes'], ['Other']), (string) $v['make']) ?>
+            </select>
+          </div>
+          <div class="pub-field">
+            <label class="pub-form-label" for="slModel">Model</label>
+            <input class="pub-form-input" type="text" id="slModel" name="model" value="<?= $e($v['model']) ?>" maxlength="100" required list="slModels" autocomplete="off" placeholder="e.g. Polo Vivo">
+            <datalist id="slModels">
+              <?php foreach ($modelLists[(string) $v['make']] ?? [] as $md): ?><option value="<?= $e($md) ?>"></option><?php endforeach; ?>
+            </datalist>
+          </div>
+          <div class="pub-field">
+            <label class="pub-form-label" for="slYear">Year</label>
+            <select class="pub-form-input" id="slYear" name="year" required>
+              <option value="">Choose</option>
+              <?php for ($y = (int) date('Y') + 1; $y >= 1950; $y--): ?>
+              <option value="<?= $y ?>"<?= (int) $v['year'] === $y ? ' selected' : '' ?>><?= $y ?></option>
+              <?php endfor; ?>
+            </select>
+          </div>
+          <div class="pub-field">
+            <label class="pub-form-label" for="slKm">Kilometres</label>
+            <input class="pub-form-input" type="number" id="slKm" name="mileage" value="<?= $e($v['mileage']) ?>" min="0" step="1" inputmode="numeric" required placeholder="e.g. 84000">
+          </div>
+          <div class="pub-field">
+            <label class="pub-form-label" for="slGear">Gearbox</label>
+            <select class="pub-form-input" id="slGear" name="transmission" required>
+              <option value="">Choose</option>
+              <?= sdCarSelectOptions($opts['transmissions'], (string) $v['transmission']) ?>
+            </select>
+          </div>
+          <div class="pub-field">
+            <label class="pub-form-label" for="slProv">Province</label>
+            <select class="pub-form-input" id="slProv" name="province" required>
+              <option value="">Choose</option>
+              <?= sdCarSelectOptions(SD_TAX_PROVINCES, (string) $v['province']) ?>
+            </select>
+          </div>
+          <div class="pub-field">
+            <label class="pub-form-label" for="slTown">Town</label>
+            <input class="pub-form-input" type="text" id="slTown" name="town" value="<?= $e($v['town']) ?>" maxlength="80" required autocomplete="address-level2" placeholder="e.g. Boksburg">
+          </div>
+          <div class="pub-field">
+            <label class="pub-form-label" for="slPrice">What you’d like for it (R)</label>
+            <input class="pub-form-input" type="number" id="slPrice" name="price" value="<?= $e($v['price']) ?>" min="1000" step="1" inputmode="numeric" required placeholder="e.g. 180000">
+            <p class="sl-hint" data-sell-worth aria-live="polite"></p>
+          </div>
+        </div>
+        <p class="pub-form-label sl-photos-label"><?= SD_PRIVATE_PHOTOS_MIN ?> photos: front, back, side, inside</p>
+        <div class="sl-photos" data-sell-photos data-min="<?= SD_PRIVATE_PHOTOS_MIN ?>" data-max="<?= SD_PRIVATE_PHOTOS_MAX ?>">
+          <label class="sl-photo sl-photo--add" data-sell-add>
+            <i class="fa-solid fa-camera" aria-hidden="true"></i>
+            <span>Add photos</span>
+            <input type="file" name="photos[]" accept="image/jpeg,image/png,image/webp" multiple data-sell-file class="sr-only">
+          </label>
+        </div>
+        <p class="sl-hint" data-sell-count aria-live="polite"></p>
+        <label class="sl-check"><input type="checkbox" name="own_it" value="1" required data-sell-own> The car is mine to sell (or my bank agrees).</label>
+      </fieldset>
+      <div class="sl-actions">
+        <button class="pub-btn pub-btn-accent pub-btn-lg" type="submit" data-sell-submit>Send for offers</button>
+      </div>
+      <p class="sl-hint">Dealerships see your town, never your name or number, until you accept an offer. Finance, service history and a description can be added later in My cars.</p>
+    </form>
+
+    <aside class="sl-side">
+      <div class="msd-card">
+        <p class="msd-card__label">How it works</p>
+        <ol class="sl-how">
+          <li>SalesDesk checks your car, usually within one working day.</li>
+          <li><?= $e($tradeDealer !== '' ? $tradeDealer : 'The dealership') ?> sees it first, for <?= SD_PRIVATE_FIRST_LOOK_HOURS ?> hours, and can make an offer.</li>
+          <li>Then other dealerships in your province can make offers too.</li>
+          <li>You accept the offer you like, or none. Offers come to My SalesDesk and by email.</li>
+        </ol>
+      </div>
+    </aside>
+  </div>
+  <?php else: ?>
   <div class="sl-layout" data-sell data-start="<?= $formStep ?>">
     <nav class="sl-steps" aria-label="Steps" hidden data-sell-nav>
       <ol>
@@ -452,6 +565,7 @@ ob_start();
       </div>
     </aside>
   </div>
+  <?php endif; ?>
 <?php endif; ?>
 </div>
 <?php

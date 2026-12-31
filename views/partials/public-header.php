@@ -82,6 +82,45 @@ require_once __DIR__ . '/../../includes/vehicle_taxonomy.php';   // body type la
         </div>
       </div>
 
+      <!-- ── SELL (private sellers phase 4, 31 Dec 2026) ─── -->
+      <div class="pub-nav__browse">
+        <button class="pub-nav__trigger" id="navSellBtn" type="button"
+                aria-haspopup="true" aria-expanded="false" aria-controls="navSellPanel">
+          Sell a car
+          <span class="pub-chevron" aria-hidden="true"><i class="fa-solid fa-chevron-down"></i></span>
+        </button>
+
+        <div class="pub-mega-panel pub-mega-panel--single" id="navSellPanel">
+          <div class="pub-mega-col">
+            <a href="/sell-my-car" class="pub-mega-item">
+              <span class="pub-mega-item-text">Sell your car
+                <span class="pub-mega-item-sub">Free, to buyers and dealerships</span>
+              </span>
+            </a>
+            <a href="/sell-my-car#estimate" class="pub-mega-item">
+              <span class="pub-mega-item-text">What’s my car worth?
+                <span class="pub-mega-item-sub">What similar cars are asking</span>
+              </span>
+            </a>
+            <a href="/sell-my-car#dealerships" class="pub-mega-item">
+              <span class="pub-mega-item-text">Sell to a dealership
+                <span class="pub-mega-item-sub">Offers from dealerships near you</span>
+              </span>
+            </a>
+            <a href="/brokers" class="pub-mega-item">
+              <span class="pub-mega-item-text">For brokers
+                <span class="pub-mega-item-sub">Run a desk and sell dealership cars</span>
+              </span>
+            </a>
+            <a href="/dealers" class="pub-mega-item">
+              <span class="pub-mega-item-text">For dealerships
+                <span class="pub-mega-item-sub">List your stock on SalesDesk</span>
+              </span>
+            </a>
+          </div>
+        </div>
+      </div>
+
       <!-- ── TOOLS ───────────────────────────────────────── -->
       <div class="pub-nav__browse">
         <button class="pub-nav__trigger" id="navToolsBtn" type="button"
@@ -260,6 +299,17 @@ require_once __DIR__ . '/../../includes/vehicle_taxonomy.php';   // body type la
           <a href="/cars-for-sale/?fuel_type[]=Electric" class="pub-mobile-nav__item">Electric vehicles</a>
           <a href="/dealerships/"                        class="pub-mobile-nav__item">Find a dealership</a>
           <a href="/desks/"                              class="pub-mobile-nav__item">Find a SalesDesk</a>
+        </div>
+      </details>
+
+      <details class="pub-mobile-nav__group">
+        <summary>Sell a car</summary>
+        <div class="pub-mobile-nav__links">
+          <a href="/sell-my-car"             class="pub-mobile-nav__item">Sell your car</a>
+          <a href="/sell-my-car#estimate"    class="pub-mobile-nav__item">What’s my car worth?</a>
+          <a href="/sell-my-car#dealerships" class="pub-mobile-nav__item">Sell to a dealership</a>
+          <a href="/brokers"                 class="pub-mobile-nav__item">For brokers</a>
+          <a href="/dealers"                 class="pub-mobile-nav__item">For dealerships</a>
         </div>
       </details>
 

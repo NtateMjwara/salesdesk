@@ -40,6 +40,7 @@ $xml = smCached('sitemap-static', SITEMAP_CACHE_TTL, function (): string {
         '/dealers'                       => 'info',   // Dealerships homepage (was /how-it-works/dealers)
         '/tools/compare/'                => 'info',
         '/tools/finance-calculator/'     => 'info',
+        '/sell-my-car'                   => 'info',   // Sell your car (private sellers phase 4, 31 Dec 2026)
         '/contact'                       => 'info',
         '/privacy'                       => 'legal',
         '/terms'                         => 'legal',

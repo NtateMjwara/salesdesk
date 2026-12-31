@@ -27,7 +27,7 @@ const SD_LEGAL = [
 ];
 
 /** "Last updated" on /privacy and /terms. */
-const SD_LEGAL_UPDATED = '2026-12-28';
+const SD_LEGAL_UPDATED = '2026-12-31';
 
 /** "12 months", "2 years", "90 days": a number of days in words. */
 function sdLegalDuration(int $days): string
@@ -77,6 +77,7 @@ function sdLegalFacts(): array
         'pmsg_idle_months'    => 12,   // ... or after this long with no message (0073)
         'preport_months'      => 12,   // a report's detail is cleared this long after it's handled (0073)
         'trade_hours'         => 48,   // a trade-in's first look for the dealership the buyer enquired with (0073)
+        'print_days'          => 30,   // photo fingerprints of a sold car are deleted this long after it sold (0085)
     ];
     $inc = __DIR__;
     try {

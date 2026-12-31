@@ -61,3 +61,6 @@
 .pc-thread__text { font-size: 14px; line-height: 1.5; color: var(--text); overflow-wrap: anywhere; }
 .pc-report-form { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
 .pc-check { display: flex; gap: 8px; align-items: center; min-height: 44px; font-size: 14px; color: var(--text); }
+.pc-figures__lead { margin: 0 0 var(--sp-4); }
+.pc-signs .pc-flags { margin-top: 8px; }
+.pc-signs form { margin-top: 10px; }

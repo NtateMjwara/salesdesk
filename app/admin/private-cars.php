@@ -10,6 +10,9 @@
  * 0073 (phase 3): Reports (?view=reports, ?report= opens one): what a buyer or seller reported, the reported
  * conversation (only that one), "Close the conversation" and "Mark done" with a note. A trade-in shows which
  * dealership has the 48-hour first look, which starts when it's approved.
+ * 0085 (phase 4): warning signs, flag only (the mobile number on other accounts, many cars sold in 90 days, a photo
+ * matching another car on SalesDesk: includes/private_checks.php), "N warning signs" on cars to check, "Suggest a
+ * dealership account" (an email, once per seller), and Did it sell? (?view=figures: sellers' answers, last 90 days).
  */
 
 declare(strict_types=1);
@@ -28,6 +31,7 @@ require_once '../../includes/private_sellers.php';
 require_once '../../includes/private_offers.php';   // 0072
 require_once '../../includes/private_messages.php'; // 0073: reports
 require_once '../../includes/private_tools.php';    // 0073: trade-ins
+require_once '../../includes/private_checks.php';   // 0085: warning signs, suggest a dealership account, Did it sell?
 
 applyCachePolicy('auth');
 requireSuperadmin();
@@ -40,9 +44,13 @@ $p3      = sdPrivatePhase3Ready();
 if ($p3) {
     $views['reports'] = 'Reports';
 }
+$p4 = sdPrivatePhase4Ready();
+if ($p4) {
+    $views['figures'] = 'Did it sell?';
+}
 $view    = isset($views[$_GET['view'] ?? '']) ? (string) $_GET['view'] : 'pending';
 $q       = trim((string) ($_GET['q'] ?? ''));
-$openId  = $view === 'reports' ? 0 : max(0, (int) ($_GET['id'] ?? 0));
+$openId  = in_array($view, ['reports', 'figures'], true) ? 0 : max(0, (int) ($_GET['id'] ?? 0));
 $reportId = $view === 'reports' ? max(0, (int) ($_GET['report'] ?? 0)) : 0;
 
 $url = static function (array $set = []) use ($self, $view, $q): string {
@@ -66,6 +74,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $ready) {
         $rid  = (int) ($_POST['report_id'] ?? 0);
         $res  = sdPrivateReportHandle($rid, $adminId, (string) ($_POST['outcome'] ?? ''), !empty($_POST['close_thread']));
         $back = $self . '?view=reports&report=' . $rid;
+    } elseif ($do === 'suggest_dealer' && $p4) {
+        $res = sdPrivateSuggestDealer($id, $adminId);
     } elseif ($do === 'decline') {
         $res = sdPrivateDecline($id, $adminId, (string) ($_POST['reason'] ?? ''));
         if (!$res[0]) {
@@ -85,7 +95,9 @@ $counts = sdPrivateAdminCounts();
 if ($p3) {
     $counts['reports'] = sdPrivateReportCount();
 }
-$rows    = $ready && $view !== 'reports' ? sdPrivateAdminList($view, $q) : [];
+$counts['figures'] = null;
+$rows    = $ready && !in_array($view, ['reports', 'figures'], true) ? sdPrivateAdminList($view, $q) : [];
+$figures = $p4 && $view === 'figures' ? sdPrivateSoldFigures() : null;
 $reports = $p3 && $view === 'reports' ? sdPrivateReports() : [];
 $report  = $reportId ? sdPrivateReportRow($reportId) : null;
 $reasonText = static fn(array $r): string => SD_PREPORT_REASONS[$r['by_role']][$r['reason']] ?? $r['reason'];
@@ -123,7 +135,24 @@ ob_start();
       }
     ?>
     <?= sdUiSegmented($seg, $view, 'Private cars') ?>
-    <?php if ($view === 'reports'): ?>
+    <?php if ($view === 'figures'):
+        $fTotal = array_sum($figures);
+        $fAnswered = $fTotal - $figures['none'];
+        $pct = static fn(int $n, int $of): string => $of > 0 ? round($n * 100 / $of) . '% of answers' : ''; ?>
+    <p class="adm-muted pc-figures__lead">Private cars taken off SalesDesk in the last <?= SD_PCHECK_FIGURE_DAYS ?> days, by what their sellers answered to “Did it sell?”. Only SalesDesk sees these answers.</p>
+    <?php if ($fTotal === 0): ?>
+    <?= sdUiEmpty('Nothing yet', 'When sellers take cars off SalesDesk, their answers show here.', [], 'fa-solid fa-chart-column') ?>
+    <?php else: ?>
+    <div class="ui-stats">
+      <?= sdUiStat((string) ($figures['buyer'] + $figures['dealer']), 'Sold through SalesDesk', $pct($figures['buyer'] + $figures['dealer'], $fAnswered), null, 'green') ?>
+      <?= sdUiStat((string) $figures['buyer'], 'To a buyer met on SalesDesk', $pct($figures['buyer'], $fAnswered)) ?>
+      <?= sdUiStat((string) $figures['dealer'], 'To a dealership through SalesDesk', $pct($figures['dealer'], $fAnswered)) ?>
+      <?= sdUiStat((string) $figures['elsewhere'], 'Sold somewhere else', $pct($figures['elsewhere'], $fAnswered)) ?>
+      <?= sdUiStat((string) $figures['keep'], 'Not selling any more', $pct($figures['keep'], $fAnswered)) ?>
+      <?= sdUiStat((string) $figures['none'], 'No answer', 'Taken off another way: the still-for-sale email, Admin, or before the question') ?>
+    </div>
+    <?php endif; ?>
+    <?php elseif ($view === 'reports'): ?>
     <?php if (!$reports): ?>
     <?= sdUiEmpty('No reports', 'When a buyer reports a car, or a seller reports a buyer, it shows here.', [], 'fa-solid fa-flag', 'done') ?>
     <?php else: ?>
@@ -155,6 +184,8 @@ ob_start();
     <?php else: ?>
     <div class="ui-list">
       <?php foreach ($rows as $r):
+        // 0085: warning signs on cars to check (fingerprints already made; the car's own are made when it's opened).
+        $signs = $p4 && $view === 'pending' ? sdPrivateWarningSigns($r, false)['count'] : 0;
         echo sdUiRow([
             'href'   => $url(['id' => (int) $r['id']]),
             'icon'   => 'fa-solid fa-user',
@@ -162,7 +193,7 @@ ob_start();
             'title'  => trim($r['year'] . ' ' . $carOf($r)),
             'sub'    => sdRand($r['price']) . ' · ' . ($r['town'] ?: '—') . ' · ' . ($r['first_name'] ?: ($r['email'] ?: 'account deleted')),
             'meta'   => [$r['status'] === 'pending' ? 'Sent ' . $date($r['submitted_at']) : ($r['closed_at'] ? $date($r['closed_at'], 'j M Y') : 'Sent ' . $date($r['submitted_at'], 'j M Y'))],
-            'pill'   => $statusPill((string) $r['status']),
+            'pill'   => ($signs > 0 ? sdUiPill('signs', $signs . ' warning sign' . ($signs === 1 ? '' : 's'), 'red') . ' ' : '') . $statusPill((string) $r['status']),
             'active' => $open && (int) $open['listing_id'] === (int) $r['id'],
         ]);
       endforeach; ?>
@@ -288,6 +319,44 @@ ob_start();
           <?php endforeach; ?>
         </ul>
 
+        <?php if ($p4):
+            $signs = sdPrivateWarningSigns($open);
+            $suggested = sdPrivateDealerSuggestedAt($open); ?>
+        <section class="cl-section pc-signs" aria-labelledby="pcSigns">
+          <h3 class="cl-section__title" id="pcSigns"><?= $signs['count'] ? $signs['count'] . ' warning sign' . ($signs['count'] === 1 ? '' : 's') : 'No warning signs' ?></h3>
+          <p class="adm-muted">Signs that the seller may be a dealer or a scam. They flag only: you decide.</p>
+          <ul class="pc-flags">
+            <?php if ($signs['linked']): ?>
+            <li class="pc-flag pc-flag--warn"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+              <span>The same mobile number is on <?= count($signs['linked']) ?> other account<?= count($signs['linked']) === 1 ? '' : 's' ?>:
+              <?= $e(implode('; ', array_map(static fn($a) => trim(($a['first_name'] ?: 'no name') . ', ' . $a['email']) . ' (' . (int) $a['cars'] . ' car' . ((int) $a['cars'] === 1 ? '' : 's') . ')', $signs['linked']))) ?></span></li>
+            <?php endif; ?>
+            <?php if ($signs['sold']): ?>
+            <li class="pc-flag pc-flag--warn"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+              <span><?= (int) $signs['sold'] ?> private cars sold in the last <?= SD_PCHECK_SOLD_DAYS ?> days<?= $signs['linked'] ? ', across these accounts' : '' ?>.</span></li>
+            <?php endif; ?>
+            <?php foreach ($signs['photos'] as $pm): ?>
+            <li class="pc-flag pc-flag--warn"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+              <span>A photo matches <a href="<?= $e($pm['url']) ?>"<?= $pm['private'] ? '' : ' target="_blank" rel="noopener"' ?>><?= $e($pm['title']) ?></a>, from <?= $e($pm['who']) ?> (listed <?= $e($pm['listed']) ?><?= $pm['status'] === 'sold' ? ', sold' : '' ?>).</span></li>
+            <?php endforeach; ?>
+            <?php if (!$signs['count']): ?>
+            <li class="pc-flag pc-flag--ok"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> No other account shares the mobile number, no run of sales, and no photo matches another car on SalesDesk.</li>
+            <?php endif; ?>
+          </ul>
+          <?php if ($signs['count'] && !empty($open['account_id'])): ?>
+          <?php if ($suggested): ?>
+          <p class="adm-muted">A dealership account was suggested to this seller on <?= $e(sdLocalTime($suggested, 'j M Y')) ?>.</p>
+          <?php else: ?>
+          <form method="post" action="<?= $e($url(['id' => (int) $open['listing_id']])) ?>"
+                <?= sdUiConfirmAttrs('Suggest a dealership account?', 'We email the seller once, saying private sellers can have ' . SD_PRIVATE_MAX_CARS . ' cars at a time and that dealerships list all their stock. Nothing changes on the car.', 'Send the email') ?>>
+            <?= csrf_hidden_field() ?><input type="hidden" name="do" value="suggest_dealer"><input type="hidden" name="listing_id" value="<?= (int) $open['listing_id'] ?>">
+            <?= sdUiButton('Suggest a dealership account', null, 'secondary', 'fa-solid fa-building-user', ['type' => 'submit']) ?>
+          </form>
+          <?php endif; ?>
+          <?php endif; ?>
+        </section>
+        <?php endif; ?>
+
         <dl class="cl-facts">
           <div><dt>Seller</dt><dd><?= $acc ? $e(trim(($acc['first_name'] ?? '') . ' · ' . $acc['email'], ' ·')) . ($acc['seller_since'] ? ' · selling since ' . $e($date($acc['seller_since'], 'j M Y')) : '') : 'Account deleted' ?></dd></div>
           <div><dt>Mobile</dt><dd><?= $acc && $acc['phone'] ? '<a href="tel:' . $e(preg_replace('/\D/', '', (string) $acc['phone'])) . '">' . $e($acc['phone']) . '</a>' : '—' ?></dd></div>
@@ -305,6 +374,9 @@ ob_start();
           <?php if ($offersOn): $pcOffers = sdPrivateSellerOffers((int) $open['listing_id']); ?>
           <div><dt>Selling to</dt><dd><?= $e($audText($open['audience'] ?? 'buyers')) ?></dd></div>
           <div><dt>Dealership offers</dt><dd><?= $pcOffers ? $e(implode('; ', array_map(static fn($o) => sdRand($o['amount']) . ' from ' . $o['company_name'] . ' (' . $o['label'] . ')', $pcOffers))) : 'None' ?></dd></div>
+          <?php endif; ?>
+          <?php if ($p4 && in_array($st, ['sold', 'removed'], true)): ?>
+          <div><dt>Did it sell?</dt><dd><?= $e(isset($open['sold_via'], SD_PRIVATE_SOLD_VIA[$open['sold_via']]) ? SD_PRIVATE_SOLD_VIA[$open['sold_via']][0] : 'No answer') ?></dd></div>
           <?php endif; ?>
           <?php if ($open['decline_reason'] && $st === 'declined'): ?>
           <div><dt>Turned down because</dt><dd><?= $e($open['decline_reason']) ?></dd></div>

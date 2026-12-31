@@ -205,6 +205,17 @@ const SD_CRON_JOBS = [
         'log'    => 'rola-nightly.log',
         'long'   => true,
     ],
+    'photo_links' => [
+        'label'  => 'Photo links (hourly)',
+        'what'   => 'Keeps the photos of imported cars showing. Renews photo links that have run out or are about to (Motus, Rola, Super Group), then opens the main photo of 15 cars per dealer group, going round all cars in turn. A photo that doesn\'t open is repaired, or its car page is read again that night. Superadmins get a notification and an email when a group\'s photos can\'t be repaired, or when any scheduled job stops working. Takes a few minutes at most.',
+        'script' => 'cron/photo-links-hourly.php',
+        'cron'   => '47 * * * *',
+        'when'   => 'Every hour at :47',
+        'every'  => 60,
+        'lock'   => 'sd_cron_photo_links',
+        'log'    => 'photo-links.log',
+        'long'   => true,
+    ],
     'broker_stock_weekly' => [
         'label'  => 'Broker stock email (weekly)',
         'what'   => 'Emails each broker the new cars of the past week at the dealerships they work with, and how many desk cars sold. Hourly on Mondays from 07:00: waits while an import is still running, sends up to 150 per run, and never emails a broker twice in a week.',
@@ -313,7 +324,8 @@ function sdCronJobWork(string $job, string $operator): array
         case 'crm_alerts':
             require_once $inc . '/crm.php';
             require_once $inc . '/lead_outcomes.php';   // 0057 audit: cars that sold with open leads
-            return array_merge(sdCrmAlertsRun(), sdCrmDigestRun(), sdSaleSoldCarNotices());
+            // The watchdog runs from two jobs, so it still speaks up when one of them is the job that stopped.
+            return array_merge(sdCrmAlertsRun(), sdCrmDigestRun(), sdSaleSoldCarNotices(), sdCronWatchdog());
         case 'billing_daily':
             require_once $inc . '/billing.php';
             require_once $inc . '/plan_grace.php';
@@ -384,6 +396,9 @@ function sdCronJobWork(string $job, string $operator): array
         case 'rola_nightly':
             require_once $inc . '/rola.php';
             return sdRolaNightlyRun($operator);
+        case 'photo_links':
+            require_once $inc . '/photo_links.php';     // 0086
+            return array_merge(sdCronWatchdog(), sdPhotoLinksRun());
         case 'broker_stock_weekly':
             require_once $inc . '/stock_digest.php';
             return sdStockDigestRun($operator);
@@ -452,6 +467,7 @@ function sdCronRun(string $job, string $trigger = 'cron', ?int $actorId = null):
         $pdo->prepare("INSERT INTO cron_runs (job, trigger_type, triggered_by_user_id, started_at, status) VALUES (?, ?, ?, NOW(), 'running')")
             ->execute([$job, $trigger, $actorId]);
         $runId = (int) $pdo->lastInsertId();
+        sdCronRecordFatal($runId);
     }
 
     $status = 'ok';
@@ -484,6 +500,29 @@ function sdCronRun(string $job, string $trigger = 'cron', ?int $actorId = null):
         $pdo->prepare('SELECT RELEASE_LOCK(?)')->execute([$def['lock']]);
     }
     return [$status, $lines];
+}
+
+/**
+ * When PHP itself ends a run (out of memory, out of time, a fatal error), nothing after it runs and the run would stay
+ * "running" with no reason. This writes the reason on the run. A process the host kills outright can't be caught: that
+ * shows as "Stopped before finishing" (sdCronHealth() 'stopped').
+ */
+function sdCronRecordFatal(int $runId): void
+{
+    register_shutdown_function(static function () use ($runId): void {
+        $e = error_get_last();
+        if (!$e || !in_array($e['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR], true)) {
+            return;
+        }
+        try {
+            Database::getInstance()->prepare("
+                UPDATE cron_runs SET finished_at = NOW(), status = 'failed', output = ? WHERE id = ? AND status = 'running'
+            ")->execute(['[' . date('Y-m-d H:i:s') . '] ERROR: PHP stopped the job. ' . mb_substr($e['message'], 0, 1000)
+                . ' (' . basename($e['file']) . ', line ' . $e['line'] . ')', $runId]);
+        } catch (Throwable) {
+            // the database went away with it: the run then shows as stopped before finishing
+        }
+    });
 }
 
 /**
@@ -735,7 +774,8 @@ function sdCronRecentRuns(int $perJob = 10): array
 }
 
 /**
- * Health of a job from its runs: 'never' (no run recorded), 'failed' (last finished run failed),
+ * Health of a job from its runs: 'never' (no run recorded), 'stopped' (the latest run ended without finishing: the
+ * host ended the process; it used to count as 'ok'), 'failed' (last finished run failed),
  * 'late' (no run started by cron within 2.5× the expected gap: the server's cron has probably
  * stopped or was never set up), or 'ok'.
  */
@@ -743,6 +783,15 @@ function sdCronHealth(string $job, array $runs): string
 {
     if (!$runs) {
         return 'never';
+    }
+    foreach ($runs as $r) {
+        if ($r['status'] === 'skipped') {
+            continue;
+        }
+        if ($r['status'] === 'running' && !sdCronLockBusy($job)) {
+            return 'stopped';
+        }
+        break;
     }
     foreach ($runs as $r) {
         if (in_array($r['status'], ['ok', 'failed'], true)) {
@@ -761,4 +810,96 @@ function sdCronHealth(string $job, array $runs): string
     }
     $limit = (int) round(SD_CRON_JOBS[$job]['every'] * 60 * 2.5);
     return ($lastCron === null || time() - $lastCron > $limit) ? 'late' : 'ok';
+}
+
+/**
+ * The jobs that need someone: stopped before finishing, failed, or no longer started by the server's cron. Jobs that
+ * have never run aren't listed (they may not be set up on purpose). @return list<array{job:string, label:string, why:string}>
+ */
+function sdCronProblems(): array
+{
+    if (!sdCronReady()) {
+        return [];
+    }
+    $out = [];
+    foreach (sdCronRecentRuns(10) as $job => $runs) {
+        $why = match (sdCronHealth($job, $runs)) {
+            'stopped' => 'starts but is stopped before it finishes',
+            'failed'  => 'failed on its last run',
+            'late'    => 'isn’t being started by the server',
+            default   => null,
+        };
+        if ($why !== null) {
+            $good = null;
+            foreach ($runs as $r) {
+                if ($r['status'] === 'ok') {
+                    $good = $r['started_at'];
+                    break;
+                }
+            }
+            $out[] = ['job' => $job, 'label' => SD_CRON_JOBS[$job]['label'],
+                      'why' => $why . ($good ? ' (last worked ' . date('j M', strtotime((string) $good)) . ')' : '')];
+        }
+    }
+    return $out;
+}
+
+/**
+ * Tell superadmins about jobs that stopped working, at most once a day while it lasts (31 Dec 2026: the stock jobs
+ * hadn't finished for a week and only this page would have said so). @return list<string> log lines
+ */
+function sdCronWatchdog(): array
+{
+    try {
+        $problems = sdCronProblems();
+        if (!$problems) {
+            return [];
+        }
+        $n    = count($problems);
+        $list = implode('; ', array_map(static fn($p) => "{$p['label']} {$p['why']}", $problems)) . '.';
+        $told = sdCronTellSuperadmins('job_alert', $n === 1 ? 'A scheduled job needs attention' : "{$n} scheduled jobs need attention",
+            $list . ' Until it’s fixed, prices, photos and sold cars can be out of date.', '/app/admin/cron', 'Open Scheduled jobs', 24);
+        return ["Jobs needing attention: {$list}" . ($told ? " Told {$told} superadmin(s)." : '')];
+    } catch (Throwable $e) {
+        error_log('[SalesDesk cron watchdog] ' . $e->getMessage());
+        return [];
+    }
+}
+
+/**
+ * A notification and an email to every active superadmin. With $quietHours, someone told about this type within that
+ * time isn't told again. @return int superadmins told
+ */
+function sdCronTellSuperadmins(string $type, string $title, string $body, string $link, string $cta, int $quietHours = 0): int
+{
+    if (!sdSchemaHas('users', 'is_superadmin')) {
+        return 0;
+    }
+    require_once __DIR__ . '/mailer.php';
+    $pdo    = Database::getInstance();
+    $people = $pdo->query("
+        SELECT u.id, u.email, p.first_name FROM users u LEFT JOIN profiles p ON p.user_id = u.id
+        WHERE u.role = 'admin' AND u.status = 'active' AND u.is_superadmin = 1
+    ")->fetchAll();
+    $recent = $pdo->prepare('SELECT 1 FROM notifications WHERE user_id = ? AND type = ? AND created_at > NOW() - INTERVAL ? HOUR LIMIT 1');
+    $insert = $pdo->prepare('INSERT INTO notifications (user_id, type, title, body, meta, created_at) VALUES (?, ?, ?, ?, ?, NOW())');
+    $told   = 0;
+    foreach ($people as $u) {
+        if ($quietHours > 0) {
+            $recent->execute([(int) $u['id'], $type, $quietHours]);
+            $already = $recent->fetchColumn() !== false;
+            $recent->closeCursor();
+            if ($already) {
+                continue;
+            }
+        }
+        $insert->execute([(int) $u['id'], $type, mb_substr($title, 0, 150), $body, json_encode(['link' => $link], JSON_UNESCAPED_SLASHES)]);
+        try {
+            sendCrmAlertEmail((string) $u['email'], (string) ($u['first_name'] ?? ''), 'SalesDesk: ' . $title, $title, $body, SITE_URL . $link, $cta);
+        } catch (Throwable $e) {
+            error_log('[SalesDesk cron] alert email failed: ' . $e->getMessage());
+        }
+        $told++;
+    }
+    return $told;
 }

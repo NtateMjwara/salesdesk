@@ -73,6 +73,10 @@ if (is_file(__DIR__ . '/../../includes/westvaal.php')) {
     $wvStatus = sdWestvaalStatus();
 }
 
+// Photo links (0086): how each dealer group's photos did in the latest hourly check.
+require_once __DIR__ . '/../../includes/photo_links.php';
+$photoChecks = sdPhotoCheckSummary();
+
 $fmtWhen = static function (?string $at): string {
     if (!$at) {
         return '—';
@@ -102,6 +106,7 @@ $healthText = [
     'ok'     => ['Running on schedule', 'cj-health--ok'],
     'late'   => ['Not running on schedule', 'cj-health--late'],
     'failed' => ['Last run failed', 'cj-health--failed'],
+    'stopped' => ['Stopped before finishing', 'cj-health--failed'],
     'never'  => ['Never run', 'cj-health--late'],
 ];
 
@@ -168,6 +173,32 @@ ob_start();
   </p>
   <?php endif; ?>
 
+  <?php if ($key === 'photo_links' && !sdPhotoChecksReady()): ?>
+  <p class="cj-note">Run <strong>0086</strong> in <a href="/app/admin/migrations">Database updates</a> to switch on the photo check. Until then this job only renews links.</p>
+  <?php elseif ($key === 'photo_links' && $photoChecks): ?>
+  <div class="ui-table-wrap adm-gap">
+    <table class="ui-table">
+      <thead><tr><th>Cars from</th><th>Photos</th><th>Links renewed</th><th>Checked</th></tr></thead>
+      <tbody>
+      <?php foreach ($photoChecks as $pc): $bad = (int) $pc['broken']; ?>
+      <tr>
+        <td><?= htmlspecialchars((string) $pc['name']) ?></td>
+        <td><span class="cj-status <?= $bad ? 'cj-status--failed' : 'cj-status--ok' ?>"><?= (int) $pc['checked'] === 0 ? 'No answer' : ($bad ? $bad . ' of ' . (int) $pc['checked'] . ' don’t open' : 'All ' . (int) $pc['checked'] . ' open') ?></span></td>
+        <td class="adm-sub"><?= (int) $pc['renewed'] ?: '—' ?></td>
+        <td class="adm-sub"><?= htmlspecialchars($fmtWhen((string) $pc['checked_at'])) ?></td>
+      </tr>
+      <?php endforeach; ?>
+      </tbody>
+    </table>
+  </div>
+  <?php endif; ?>
+
+  <?php if ($health === 'stopped'): ?>
+  <p class="cj-warn">
+    The last run started but never finished: the server ended it part-way. Press Run now and see whether it finishes. If
+    it keeps happening, ask your host whether it limits how long a cron job may run, or how much memory it may use.
+  </p>
+  <?php endif; ?>
   <?php if ($health === 'late' || $health === 'never'): ?>
   <p class="cj-warn">
     The server’s cron hasn’t started this job <?= $health === 'never' ? 'yet' : 'recently' ?>. Check that its line is set up

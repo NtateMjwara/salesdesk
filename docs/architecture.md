@@ -108,7 +108,8 @@ widening the page.
 | `migrations.php` | In-app migration runner (`SD_MIGRATIONS`, `SD_MIGRATION_POST`) |
 | `crm.php` | CRM (0027): timeline, follow-ups, assignment, alerts (`sdCrmReady()`) |
 | `popia.php` | POPIA buyer-data clean-up and erase (`sdPopiaReady()`) |
-| `cron.php` | Scheduled-job runner and registry (`sdCronReady()`, 0028) |
+| `cron.php` | Scheduled-job runner and registry (`sdCronReady()`, 0028); `sdCronWatchdog()` tells superadmins when a job stops |
+| `photo_links.php` | Imported cars' photo links: renewed before they run out, checked every hour (`photo_checks`, 0086) |
 | `nudges.php` | Daily lead nudges / 10-day admin flag |
 | `importers/` | Stock importers (each `insertCar` calls `sdAssertDealerCanList()`) |
 | `imports.php` | Which importers exist and who may use them: `SD_IMPORTERS`, brand importers per dealership (0029), exec access |
@@ -169,7 +170,9 @@ Every job runs through `sdCronRun()` in `includes/cron.php` (registry `SD_CRON_J
 CLI wrappers (`sdCronCli()`), and superadmin **Admin → Scheduled jobs** (`app/admin/cron.php`) can "Run now" (step-up,
 audited `cron.run_now`). Each job takes a MySQL `GET_LOCK` so runs never overlap (a second one is recorded as
 skipped), and every run is recorded in `cron_runs` (0028; pruned after 90 days). The page shows the crontab lines for
-this server and warns when a job hasn't been started by cron within 2.5× its schedule.
+this server and warns when a job hasn't been started by cron within 2.5× its schedule, or when its last run was ended
+part-way ("Stopped before finishing"). `sdCronWatchdog()` (0086, run by `crm_alerts` and `photo_links`) tells superadmins
+about such jobs by notification and email, at most once a day, and the admin dashboard lists them under Needs you.
 
 **Long jobs run in the background** (`'long' => true`: the Motus, Westvaal, Hatfield, CFAO, NTT, CMH, NMI, Alpine, BB, Super Group, SMG, Eastvaal and Rola nightly jobs; 30 Nov 2026). The host cuts web
 requests off after about a minute, so "Run now" for these doesn't run them inside the request. `sdCronStartBackground()`
@@ -279,6 +282,11 @@ Motors (same platform): the stock list (`/cars-for-sale/`, one request, ~1 060 c
 by name in `rola_dealers`; logged in `rola_crawls`), then car pages (cars at dealerships on SalesDesk first) for VIN and
 photos, renewing the signed photo links as they expire. Then every dealership with Rola switched on is refreshed from
 its dealership (`rola_dealer_branches`) and two commissions. Same no-photo rule as Alpine.
+
+`cron/photo-links-hourly.php` (hourly at :47, job `photo_links`, 0086): `sdPhotoLinksRun()` in `includes/photo_links.php`.
+Renews imported photo links that have run out or are about to (Motus's token; Rola's and Super Group's signed links), then
+opens the main photo of 15 cars per source, going round all cars (`photo_checks`), has broken ones repaired or their page
+read again, and tells superadmins when a source stays broken. About 7 minutes at most. See `decisions/photo-links.md`.
 
 `cron/car-thumbs.php` (daily 03:50, job `photo_thumbs`, Dec 2026): `sdCarThumbsBackfill()` in `includes/car_thumbs.php`
 makes the 640 px WebP card copy (`/uploads/cars/thumbs/<name>.webp`) of every hand-uploaded photo that hasn't one yet.

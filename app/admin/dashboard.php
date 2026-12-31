@@ -107,11 +107,17 @@ $recentLeads = $pdo->query("
 // ── Render ────────────────────────────────────────────────────
 require_once __DIR__ . '/../../includes/ui.php';
 $pendingCount = (int) ($commTotals['pending_count'] ?? 0);
+// Scheduled jobs that stopped working: shown here too, because no alert goes out if the server's cron stops altogether.
+$jobProblems = [];
+if (isSuperadmin()) {
+    require_once __DIR__ . '/../../includes/cron.php';
+    try { $jobProblems = sdCronProblems(); } catch (Throwable) { $jobProblems = []; }
+}
 ob_start();
 ?>
 <?= sdUiPageHeader('Dashboard', date('l, j F Y')) ?>
 
-<?php if ($pendingVerificationsTotal > 0 || $failedPayouts > 0): ?>
+<?php if ($pendingVerificationsTotal > 0 || $failedPayouts > 0 || $jobProblems): ?>
 <h2 class="ui-section-title">Needs you</h2>
 <div class="adm-list adm-gap">
   <?php if ($pendingVerificationsTotal > 0): ?>
@@ -122,6 +128,11 @@ ob_start();
   <?php if ($failedPayouts > 0): ?>
   <?= sdUiRow(['href' => '/app/admin/payouts', 'icon' => 'fa-solid fa-triangle-exclamation', 'tone' => 'red',
         'title' => $failedPayouts . ' payout' . ($failedPayouts !== 1 ? 's' : '') . ' failed', 'sub' => 'Check the bank details and retry']) ?>
+  <?php endif; ?>
+  <?php if ($jobProblems): $jobN = count($jobProblems); ?>
+  <?= sdUiRow(['href' => '/app/admin/cron#job-' . $jobProblems[0]['job'], 'icon' => 'fa-solid fa-clock-rotate-left', 'tone' => 'red',
+        'title' => $jobN . ' scheduled job' . ($jobN !== 1 ? 's need' : ' needs') . ' attention',
+        'sub' => $jobProblems[0]['label'] . ' ' . $jobProblems[0]['why'] . ($jobN > 1 ? ', and ' . ($jobN - 1) . ' more' : '')]) ?>
   <?php endif; ?>
 </div>
 <?php endif; ?>

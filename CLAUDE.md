@@ -55,7 +55,7 @@ c/                    legacy /c/ redirect shims only
 - `php -S` ignores `.htaccess`, so clean URLs and desk slugs won't route. Test through Apache (or a local
   Apache/MariaDB container) when routing matters.
 - Cron: `php cron/crm-alerts.php` (every 15 minutes), `billing-daily.php` (daily 02:15), `nudge-check.php` (daily
-  08:00), `popia-scrub.php` (Sundays 02:00), `motus-nightly.php` (daily 04:10), `westvaal-nightly.php` (daily 01:30), `broker-stock-weekly.php` (Mondays hourly 07:00–17:00), `car-requests.php` (daily 07:40), `reach-nightly.php` (daily 03:20), `pushes-hourly.php` (hourly at :07), `push-payouts-monthly.php` (1st of the month, 05:40), `car-thumbs.php` (daily 03:50), `hatfield-nightly.php` (daily 00:50), `cfao-nightly.php` (daily 23:10), `ntt-nightly.php` (daily 21:40), `cmh-nightly.php` (daily 22:20), `nmi-nightly.php` (daily 20:50), `alpine-nightly.php` (daily 00:20), `bb-nightly.php` (daily 19:50), `supergroup-nightly.php` (daily 02:40), `smg-nightly.php` (daily 03:10), `eastvaal-nightly.php` (daily 01:50), `rola-nightly.php` (daily 04:40), `comms-hourly.php` (hourly at :27), `private-sellers-daily.php` (daily 09:20). All run through `includes/cron.php`; Admin → Scheduled jobs shows their runs,
+  08:00), `popia-scrub.php` (Sundays 02:00), `motus-nightly.php` (daily 04:10), `westvaal-nightly.php` (daily 01:30), `broker-stock-weekly.php` (Mondays hourly 07:00–17:00), `car-requests.php` (daily 07:40), `reach-nightly.php` (daily 03:20), `pushes-hourly.php` (hourly at :07), `push-payouts-monthly.php` (1st of the month, 05:40), `car-thumbs.php` (daily 03:50), `hatfield-nightly.php` (daily 00:50), `cfao-nightly.php` (daily 23:10), `ntt-nightly.php` (daily 21:40), `cmh-nightly.php` (daily 22:20), `nmi-nightly.php` (daily 20:50), `alpine-nightly.php` (daily 00:20), `bb-nightly.php` (daily 19:50), `supergroup-nightly.php` (daily 02:40), `smg-nightly.php` (daily 03:10), `eastvaal-nightly.php` (daily 01:50), `rola-nightly.php` (daily 04:40), `comms-hourly.php` (hourly at :27), `photo-links-hourly.php` (hourly at :47), `private-sellers-daily.php` (daily 09:20). All run through `includes/cron.php`; Admin → Scheduled jobs shows their runs,
   the exact crontab lines, and has "Run now".
 
 ## Conventions (follow these)
@@ -156,8 +156,8 @@ c/                    legacy /c/ redirect shims only
 
 **Database**
 - New migration = `db/00NN_name.sql`, idempotent (safe to re-run). Register it in `SD_MIGRATIONS` in
-  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0085** (private
-  sellers, phase 4). The next new one is 0086.
+  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0086** (photo
+  checks). The next new one is 0087.
 - Never drop tables holding real data without Sfiso's say-so. The October 2026 lean-up removed features but kept their tables.
 - Never run anything against production. Use a local copy.
 
@@ -374,6 +374,10 @@ principal. **Deactivated** (superadmins, `includes/dealer_status.php`) is separa
 activating puts it back as it was. Show a dealership's status only with `sdDealerStatePill()`; anything that sets
 `dealers.is_active = 1` adds `sdDealerNotDeactivatedSql()`. Changing `dealers.user_id` goes only through
 `sdPrincipalApply()` (`includes/dealer_principal.php`: install, replace, move, remove, with a review and a code).
+**Photo links** (0086, 31 Dec 2026, `docs/decisions/photo-links.md`, `includes/photo_links.php`): imported photos stay on the
+dealer groups' servers and some links expire (Motus one token for all, Rola and Super Group per photo). A short hourly job
+renews them, opens a sample of every group's photos and tells superadmins when they stay broken; never rely on a long nightly
+job for something that has an end date. `sdCronWatchdog()` tells superadmins when a scheduled job is late, failed or stopped.
 **Dealerships directory** (19 Dec 2026, `docs/decisions/dealerships-directory.md`, `includes/dealer_directory.php`, no
 migration): `/dealerships/` (search with suggestions, province chips, Near me, town / dealer group / brands / stock /
 budget filters, phone bottom sheet), `/dealerships/{province}/`, `/dealerships/group/{group}/` and one page per dealership

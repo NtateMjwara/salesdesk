@@ -14,8 +14,10 @@
  *      address and map position) and the description. New cars first, then the cars read longest ago (each about every
  *      SD_MS_RECHECK_DAYS days), one at a time with a pause, until the run's time is up. So a price change can take a
  *      few days to show; a car that leaves the site leaves the sitemap and is caught after two reads.
- *   3. Photos: Motus's photo store needs a signed token on every photo address (one token for the whole store). When a
- *      run sees a new token, it swaps it into every stored Motus photo address at once.
+ *   3. Photos: Motus's photo store needs a signed token on every photo address (one token for the whole store), with an
+ *      end date. sdMotusSelectRenewPhotos() keeps the newest one on every stored Motus photo address: at the start of
+ *      this job, and every hour in the photo links job (includes/photo_links.php), so photos don't depend on this long
+ *      job finishing (they broke on 31 Dec 2026 when it hadn't).
  *
  * robots.txt allows ordinary crawlers (it blocks named AI crawlers, its /api/, /search/, /filter/ and /_next/data/,
  * which are never used). Never stored: the dealerships' staff emails and phone numbers, reviews.
@@ -39,6 +41,7 @@ const SD_MS_RECHECK_DAYS = 5;            // re-read each car's page about this o
 const SD_MS_MAX_ATTEMPTS = 5;
 const SD_MS_GONE_AFTER   = 2;
 const SD_MS_FRESH_HOURS  = 72;
+const SD_MS_TOKEN_DAYS   = 3;            // look for a new photo token once the current one has this many days left
 const SD_MS_REF_PREFIX   = 'motus-select:';  // vehicle_imports.source_ref = 'motus-select:<dealership id>'
 
 /** The 0049 tables and the two commission columns exist. */
@@ -292,24 +295,128 @@ function sdMotusSelectParseCarPage(string $html): array
     ]];
 }
 
-/**
- * When the photo store's token changes, put the new one into every stored Motus photo address (the copy and the
- * listed cars). @return int cars updated
- */
-function sdMotusSelectSwapPhotoToken(?string $old, ?string $new): int
+/** When a photo token stops working (its se= time), or 0 when it doesn't say. */
+function sdMotusSelectTokenExpiry(string $token): int
 {
-    if ($old === null || $new === null || $old === '' || $new === '' || $old === $new) {
+    parse_str($token, $q);
+    return isset($q['se']) && is_string($q['se']) ? (int) strtotime($q['se']) : 0;
+}
+
+/** SQL: the token on the first photo of a row's image_urls ('' when it has none). */
+function sdMotusSelectTokenSql(): string
+{
+    $first = "JSON_UNQUOTE(JSON_EXTRACT(image_urls, '$[0]'))";
+    return "IF(LOCATE('?', {$first}) > 0, SUBSTRING_INDEX({$first}, '?', -1), '')";
+}
+
+/** The photo tokens on stored Motus photo addresses ('cars' = listings, else the copy). @return list<string> */
+function sdMotusSelectStoredTokens(bool $listings): array
+{
+    $from = $listings ? "cars WHERE source_platform = 'motus' AND LOCATE(?, image_urls) > 0" : 'motus_stock WHERE LOCATE(?, image_urls) > 0';
+    $s = Database::getInstance()->prepare('SELECT DISTINCT ' . sdMotusSelectTokenSql() . " AS token FROM {$from}");
+    $s->execute([SD_MS_PHOTO_HOST]);
+    return array_values(array_filter($s->fetchAll(PDO::FETCH_COLUMN), static fn($t) => is_string($t) && $t !== ''));
+}
+
+/**
+ * Put this photo token on every stored Motus photo address (the copy and the listed cars), whatever token each has now.
+ * A listing's "updated" time stays as it is. @return int listed cars updated
+ */
+function sdMotusSelectSwapPhotoToken(?string $new): int
+{
+    if ($new === null || $new === '') {
         return 0;
     }
-    $pdo = Database::getInstance();
-    $pdo->prepare("UPDATE motus_stock SET image_urls = REPLACE(image_urls, ?, ?) WHERE image_urls LIKE ?")
-        ->execute([$old, $new, '%' . $old . '%']);
-    $c = $pdo->prepare("
-        UPDATE cars SET image_urls = REPLACE(image_urls, ?, ?), source_image_urls = REPLACE(source_image_urls, ?, ?)
-        WHERE source_platform = 'motus' AND image_urls LIKE ?
+    $pdo   = Database::getInstance();
+    $stock = $pdo->prepare('UPDATE motus_stock SET image_urls = REPLACE(image_urls, ?, ?) WHERE LOCATE(?, image_urls) > 0');
+    foreach (sdMotusSelectStoredTokens(false) as $old) {
+        if ($old !== $new) {
+            $stock->execute([$old, $new, $old]);
+        }
+    }
+    $cars = $pdo->prepare("
+        UPDATE cars SET image_urls = REPLACE(image_urls, ?, ?), source_image_urls = REPLACE(source_image_urls, ?, ?), updated_at = updated_at
+        WHERE source_platform = 'motus' AND LOCATE(?, image_urls) > 0
     ");
-    $c->execute([$old, $new, $old, $new, '%' . $old . '%']);
-    return $c->rowCount();
+    $n = 0;
+    foreach (sdMotusSelectStoredTokens(true) as $old) {
+        if ($old !== $new) {
+            $cars->execute([$old, $new, $old, $new, $old]);
+            $n += $cars->rowCount();
+        }
+    }
+    return $n;
+}
+
+/**
+ * This token opens photos of cars other than the one it came from: tried on up to 3 cars from different ends of the
+ * stock. If Motus ever gives each photo its own token, this says no, and nothing is swapped.
+ */
+function sdMotusSelectTokenOpens(string $token): bool
+{
+    require_once __DIR__ . '/photo_links.php';
+    $pdo  = Database::getInstance();
+    $sql  = "SELECT JSON_UNQUOTE(JSON_EXTRACT(image_urls, '$[0]')) FROM cars WHERE source_platform = 'motus' AND status IN ('active', 'paused')
+             AND LOCATE('" . SD_MS_PHOTO_HOST . "', image_urls) > 0 ORDER BY id ";
+    $urls = array_merge($pdo->query($sql . 'LIMIT 1')->fetchAll(PDO::FETCH_COLUMN), $pdo->query($sql . 'DESC LIMIT 2')->fetchAll(PDO::FETCH_COLUMN));
+    $urls = array_values(array_unique(array_map(static fn($u) => strtok((string) $u, '?') . '?' . $token, $urls)));
+    $opens = array_filter(sdPhotosOpen($urls), static fn($o) => $o === true);
+    return $urls !== [] && count($opens) >= min(2, count($urls));       // one car's own photo may be gone
+}
+
+/**
+ * Keep Motus's photos showing: when the token on any listed car has run out, is about to, or isn't the newest one known,
+ * find the newest (first in our own copy, which a nightly job may have filled before it was stopped; else on a few of
+ * Motus Select's car pages), try it on real photos, then put it on every Motus photo. A handful of requests at most.
+ * $force: photos were found broken, so look for a new token anyway. $fetch is injectable for tests.
+ *
+ * @return array{cars:int, note:string}
+ */
+function sdMotusSelectRenewPhotos(bool $force = false, ?callable $fetch = null): array
+{
+    if (!sdMotusSelectReady()) {
+        return ['cars' => 0, 'note' => 'Motus: nothing to renew (0049 hasn’t run).'];
+    }
+    $fetch ??= 'sdMotusSelectFetch';
+    $listed = sdMotusSelectStoredTokens(true);
+    if (!$listed) {
+        return ['cars' => 0, 'note' => 'Motus: no listed cars with Motus photos.'];
+    }
+    $soon   = time() + SD_MS_TOKEN_DAYS * 86400;
+    $newest = static function (array $tokens): ?string {
+        usort($tokens, static fn($a, $b) => sdMotusSelectTokenExpiry($b) <=> sdMotusSelectTokenExpiry($a));
+        return $tokens[0] ?? null;
+    };
+    $best = $newest(array_merge($listed, sdMotusSelectStoredTokens(false)));
+    if (!$force && $listed === [$best] && sdMotusSelectTokenExpiry($best) > $soon) {
+        return ['cars' => 0, 'note' => 'Motus: photo token fine, valid until ' . date('j M Y', sdMotusSelectTokenExpiry($best)) . '.'];
+    }
+    if ($force || sdMotusSelectTokenExpiry((string) $best) <= $soon) {
+        $q = Database::getInstance()->query("SELECT url FROM motus_stock WHERE gone_at IS NULL AND detail_fetched_at IS NOT NULL
+                                             ORDER BY last_seen_at DESC, detail_fetched_at DESC LIMIT 6");
+        foreach ($q->fetchAll(PDO::FETCH_COLUMN) as $i => $url) {
+            if ($i > 0) {
+                usleep(SD_MS_PAUSE_US);
+            }
+            $page = $fetch((string) $url);
+            $seen = $page['body'] !== null ? sdMotusSelectParseCarPage($page['body'])['token'] : null;
+            if ($seen !== null) {
+                $best = $force ? $seen : $newest([$seen, (string) $best]);
+                break;
+            }
+        }
+    }
+    $until = sdMotusSelectTokenExpiry((string) $best);
+    if ($listed === [$best]) {
+        return ['cars' => 0, 'note' => $until > time()
+            ? 'Motus: photo token valid until ' . date('j M Y, H:i', $until) . '; Motus has no newer one yet.'
+            : 'Motus: the photo token has run out and Motus has no newer one yet. Tried again next hour.'];
+    }
+    if (!sdMotusSelectTokenOpens((string) $best)) {
+        return ['cars' => 0, 'note' => 'Motus: found another photo token, but photos don’t open with it, so nothing was changed.'];
+    }
+    $n = sdMotusSelectSwapPhotoToken($best);
+    return ['cars' => $n, 'note' => "Motus: new photo token (valid until " . date('j M Y', $until) . ") put on {$n} listed car(s)."];
 }
 
 /** The nightly read: the vehicle sitemap, then car pages (new first, then oldest) until $deadline. */
@@ -410,17 +517,19 @@ function sdMotusSelectCrawl(float $deadline, ?callable $fetch = null): array
             continue;
         }
         $save->execute(array_merge(array_map(static fn($c) => $p['row'][$c], $cols), [$row['stock_key']]));
-        $token = $p['token'] ?? $token;
+        if ($p['token'] !== null && ($token === null || sdMotusSelectTokenExpiry($p['token']) > sdMotusSelectTokenExpiry($token))) {
+            $token = $p['token'];                              // the newest one seen, not simply the last
+        }
         $read++;
     }
     $gone += $closed;
-    $swapped = sdMotusSelectSwapPhotoToken(is_string($prevToken) ? $prevToken : null, $token);
+    $renewed = sdMotusSelectRenewPhotos();                     // pages read above may have brought a newer photo token
 
     $left = (int) $pdo->query("SELECT COUNT(*) FROM motus_stock WHERE gone_at IS NULL AND detail_fetched_at IS NULL AND detail_attempts < " . SD_MS_MAX_ATTEMPTS)->fetchColumn();
     $lines[] = "Read {$read} car page(s)" . ($closed ? ", {$closed} no longer on the site" : '') . ($failed ? ", {$failed} failed (retried next run)" : '')
              . ($left > 0 ? ", {$left} never read yet (carried over)." : '.');
-    if ($swapped > 0) {
-        $lines[] = "Motus’s photo token changed: updated the photo addresses of {$swapped} listed car(s).";
+    if ($renewed['cars'] > 0) {
+        $lines[] = $renewed['note'];
     }
     $lines[] = $complete ? "{$gone} car(s) gone from the site." : 'Nothing marked gone from the sitemap, because it wasn’t read.';
 
@@ -698,7 +807,13 @@ function sdMotusSelectNightlyRun(string $operator = 'cron', ?int $budgetSeconds 
     $commandLine = function_exists('sdCronIsCommandLine') ? sdCronIsCommandLine() : PHP_SAPI === 'cli';
     $budget   = $budgetSeconds ?? ($commandLine ? 3300 : 1500);
     $deadline = microtime(true) + $budget;
-    $lines    = sdMotusSelectCrawl($deadline - min(900, $budget * 0.3));
+    // Photos first: a quick step that must not wait for (or depend on) the long read below.
+    try {
+        $photos = [sdMotusSelectRenewPhotos()['note']];
+    } catch (Throwable $e) {
+        $photos = ['Motus: renewing photo links failed. ' . $e->getMessage()];
+    }
+    $lines    = array_merge($photos, sdMotusSelectCrawl($deadline - min(900, $budget * 0.3)));
     foreach (sdMotusSelectAutoLink() as $l) {
         $lines[] = $l;
     }

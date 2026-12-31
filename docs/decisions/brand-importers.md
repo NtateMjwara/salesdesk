@@ -350,7 +350,8 @@ Azure photo store and only open with the signed token in their address (one toke
   addresses). Then it links any old Motus dealership not linked yet, and refreshes every dealership with Motus import on.
 - `motus_stock` is keyed by the car's **VIN** (the end of its address), else the address. `motus_crawls.photo_token`
   keeps the photo token last seen; when Motus changes it, the job swaps the new token into every stored Motus photo
-  address (the copy and listed cars) in one go, so photos don't break.
+  address (the copy and listed cars) in one go, so photos don't break. Since 0086 this happens at the start of the job and
+  in the hourly photo links job too (`decisions/photo-links.md`).
 - `motus_dealer_branches` links one SalesDesk dealership to one Motus Select dealership.
   `cars.source_external_id = '<VIN or address>:<dealership id>'`; VIN, stock number and M&M code are kept. Cars keep
   `source_platform = 'motus'`.
@@ -381,8 +382,9 @@ Azure photo store and only open with the signed token in their address (one toke
   change dates can't be trusted). Shorten `SD_MS_RECHECK_DAYS` if that matters once the first full read is done.
 - getWorth (Motus's buying arm) is listed as a dealership, about a fifth of the cars. Whether SalesDesk lists its cars is
   Sfiso's call; it isn't ticked any differently from the others today.
-- The photo token is valid until 31 Dec 2026 as seen today. The job picks up a new one automatically; if Motus moves to
-  per-photo tokens, the photos would need copying instead.
+- The photo token ran out on 31 Dec 2026 and every Motus photo broke, because the nightly job hadn't finished for about a
+  week. Since 0086 an hourly job renews it (`decisions/photo-links.md`); the new token is valid until 31 Dec 2027. If Motus
+  moves to per-photo tokens, the photos would need renewing one by one, as for Super Group.
 - Ask Motus for a stock feed once they're a customer.
 
 ## CMH Group (0050, 6 Dec 2026)
@@ -645,8 +647,8 @@ run (the 3 were sold cars whose pages had gone), and a newly added dealership go
 **Open:**
 
 - Ask Super Group for a stock feed once they're a customer.
-- If Super Group renews a car's photo links later than they expire, its photos can be broken for up to a day until the
-  next nightly read. Watch for broken photos in the first weeks.
+- Photo links are renewed by the hourly photo links job since 0086 (`decisions/photo-links.md`), so a link renewed late is
+  picked up within hours, not at the next nightly read.
 - Two list addresses have no town (Jaguar Land Rover East Rand: "Bentel Road"; Rand Stadium Toyota The Glen: "4a Amanda
   Avenue Gleneagles"): add it on those dealerships. Addresses without commas take a known town from the address or the
   dealership's name ("Jetour Midrand").
@@ -780,4 +782,4 @@ stock list's one photo, as on Rola's own site.
 **Open:**
 
 - Ask Rola for a stock feed once they're a customer.
-- Watch the photos in the first weeks, as for Super Group (signed links renewed as they expire).
+- Photo links are renewed by the hourly photo links job since 0086, as for Super Group (`decisions/photo-links.md`).

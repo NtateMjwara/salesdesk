@@ -452,6 +452,7 @@ $buyerAccountJs = $buyerSheetHtml !== '' || str_contains($pageContent, 'data-buy
        5. $featureJs            share.js / finance.js / car-request.js, only where the page has their markup
        6. $extraJs              page scripts
      ══════════════════════════════════════════════════════ -->
+<script src="<?= sdAsset('/assets/js/photo-fallback.js') ?>" defer></script>
 <script src="<?= sdAsset('/assets/js/global.js') ?>" defer></script>
 <script src="<?= sdAsset('/assets/js/search-typeahead.js') ?>" defer></script>
 <script src="<?= sdAsset('/assets/js/public.js') ?>" defer></script>

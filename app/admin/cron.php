@@ -6,7 +6,8 @@
  * the exact crontab lines to set up on the server, when each job last ran and what it did,
  * and a warning when the server's cron seems to have stopped. "Run now" runs a job straight
  * away through the same runner as the server's cron (includes/cron.php), after a fresh
- * step-up code; it's audited as cron.run_now.
+ * step-up code; it's audited as cron.run_now. The two buttons at the top run every stock job, or
+ * every other job, that's due today (includes/cron_groups.php).
  */
 
 declare(strict_types=1);
@@ -18,17 +19,27 @@ require_once '../../includes/database.php';
 require_once '../../includes/functions.php';
 require_once '../../includes/csrf.php';
 require_once '../../includes/superadmin.php';
-require_once '../../includes/cron.php';
+require_once '../../includes/cron_groups.php';   // with cron.php
 
 applyCachePolicy('auth');
 requireSuperadmin();
 
 $adminId = (int) $_SESSION['user_id'];
+$pdo     = Database::getInstance();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     validateCSRF();
     $job = (string) ($_POST['job'] ?? '');
     sdRequireStepUp('/app/admin/cron', 'Confirm it’s you, then press Run now again. Nothing was run.');
+    if (($_POST['action'] ?? '') === 'run_group' && isset(SD_CRON_GROUPS[(string) ($_POST['group'] ?? '')])) {
+        $group = (string) $_POST['group'];
+        [$ok, $msg, $detach] = sdCronGroupStart($group, $adminId);
+        $_SESSION[$ok ? 'flash_ok' : 'flash_error'] = $msg;
+        if ($detach) {
+            sdCronGroupDetached($group, $adminId, '/app/admin/cron');
+        }
+        redirect('/app/admin/cron');
+    }
     if (($_POST['action'] ?? '') === 'run' && isset(SD_CRON_JOBS[$job])) {
         $back = '/app/admin/cron?ran=' . urlencode($job) . '#job-' . $job;
         if (!empty(SD_CRON_JOBS[$job]['long'])) {
@@ -64,7 +75,12 @@ $busy = [];
 foreach (array_keys(SD_CRON_JOBS) as $k) {
     $busy[$k] = $ready && isset($runs[$k][0]) && $runs[$k][0]['status'] === 'running' && sdCronLockBusy($k);
 }
-$anyBusy = in_array(true, $busy, true);
+$groups  = $ready ? array_combine(array_keys(SD_CRON_GROUPS), array_map('sdCronGroupState', array_keys(SD_CRON_GROUPS))) : [];
+$anyBusy = in_array(true, $busy, true) || in_array(true, array_column($groups, 'busy'), true);
+$jobNames = static fn(array $keys): string => implode(', ', array_map(static fn($k) => preg_replace('/ \(.*$/', '', SD_CRON_JOBS[$k]['label']), $keys));
+// The newest run the server's own cron started, of any job.
+$lastCronAt = $ready ? $pdo->query("SELECT MAX(started_at) FROM cron_runs WHERE trigger_type = 'cron'")->fetchColumn() : null;
+$cronDead   = $ready && (!$lastCronAt || strtotime((string) $lastCronAt) < time() - 3 * 3600);
 
 // Westvaal: how far the stock copy has got, shown while its job runs (and after a run that stopped early).
 $wvStatus = null;
@@ -100,7 +116,9 @@ $statusLabel = static function (array $r, bool $busyNow): array {
 };
 $healthText = [
     'ok'     => ['Running on schedule', 'cj-health--ok'],
+    'manual' => ['Run by hand', 'cj-health--ok'],
     'late'   => ['Not running on schedule', 'cj-health--late'],
+    'stopped' => ['Stopped before finishing', 'cj-health--failed'],
     'failed' => ['Last run failed', 'cj-health--failed'],
     'never'  => ['Never run', 'cj-health--late'],
 ];
@@ -122,6 +140,51 @@ ob_start();
 <?php if (!$ready): ?>
 <div class="adm-viewnote"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><div>Run <strong>0028 Scheduled jobs</strong> in <a href="/app/admin/migrations">Database updates</a> so this page can
   record each run. Until then the jobs still run; they just aren’t shown here.</div></div>
+<?php endif; ?>
+
+<?php if ($ready): ?>
+<section class="card card-body adm-gap" id="today">
+  <h2 class="ui-card__title">Run today’s jobs</h2>
+  <?php if ($cronDead): ?>
+  <p class="cj-warn">
+    The server <?= $lastCronAt ? 'last started a job by itself on ' . htmlspecialchars(date('D j M, H:i', strtotime((string) $lastCronAt))) : 'has never started a job by itself' ?>.
+    Until that’s fixed, press both buttons once a day, stock first.
+  </p>
+  <?php endif; ?>
+  <div class="cj-groups">
+  <?php $primaryUsed = false;
+  foreach (SD_CRON_GROUPS as $gKey => $g): $gs = $groups[$gKey]; $gDue = count($gs['due']); $gAll = count($g['jobs']); ?>
+    <div class="cj-group"<?= $gs['busy'] ? ' data-cj-running="1"' : '' ?>>
+      <h3 class="cj-group__title"><?= htmlspecialchars($g['label']) ?></h3>
+      <p class="cj-group__text"><?= htmlspecialchars($g['what']) ?> <?= htmlspecialchars($g['time']) ?></p>
+      <p class="cj-group__state">
+        <?php if ($gs['busy']): ?>
+        <span class="cj-status cj-status--running"><i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> <?= count($gs['done']) ?> of <?= $gAll ?> done</span>
+        <?php if ($gs['running']): ?><span class="adm-sub">Now: <?= htmlspecialchars($jobNames($gs['running'])) ?></span><?php endif; ?>
+        <?php elseif ($gDue === 0 && !$gs['running']): ?>
+        <span class="cj-status cj-status--ok"><i class="fa-solid fa-check" aria-hidden="true"></i> Up to date</span>
+        <?php else: ?>
+        <span class="cj-status"><?= $gDue ?> of <?= $gAll ?> to run</span>
+        <?php if ($gs['running']): ?><span class="adm-sub">Now: <?= htmlspecialchars($jobNames($gs['running'])) ?></span><?php endif; ?>
+        <?php endif; ?>
+        <?php if ($gs['last']): ?><span class="adm-sub">Last finished run <?= htmlspecialchars($fmtWhen(date('Y-m-d H:i:s', $gs['last']))) ?></span><?php endif; ?>
+      </p>
+      <?php if ($gs['failed']): ?>
+      <p class="cj-group__failed">Didn’t finish last time: <?php foreach ($gs['failed'] as $i => $fj): ?><?= $i ? ', ' : '' ?><a href="#job-<?= htmlspecialchars($fj) ?>"><?= htmlspecialchars($jobNames([$fj])) ?></a><?php endforeach; ?>.</p>
+      <?php endif; ?>
+      <?php if (!$gs['busy']): $primary = $gDue > 0 && !$primaryUsed; $primaryUsed = $primaryUsed || $primary; ?>
+      <form method="POST">
+        <?= csrf_hidden_field() ?>
+        <input type="hidden" name="action" value="run_group">
+        <input type="hidden" name="group" value="<?= htmlspecialchars($gKey) ?>">
+        <?= sdUiButton($gKey === 'stock' ? 'Run stock jobs' : 'Run everything else', null, $primary ? 'primary' : 'secondary', 'fa-solid fa-play',
+              ['type' => 'submit'] + ($gDue === 0 ? ['disabled' => true] : [])) ?>
+      </form>
+      <?php endif; ?>
+    </div>
+  <?php endforeach; ?>
+  </div>
+</section>
 <?php endif; ?>
 
 <?php foreach (SD_CRON_JOBS as $key => $job):
@@ -168,6 +231,12 @@ ob_start();
   </p>
   <?php endif; ?>
 
+  <?php if ($health === 'stopped'): ?>
+  <p class="cj-warn">
+    The last run started but never finished: the server ended it part-way. Press Run now and see whether it finishes. If
+    it keeps happening, ask your host how long a background job may run and how much memory it may use.
+  </p>
+  <?php endif; ?>
   <?php if ($health === 'late' || $health === 'never'): ?>
   <p class="cj-warn">
     The server’s cron hasn’t started this job <?= $health === 'never' ? 'yet' : 'recently' ?>. Check that its line is set up

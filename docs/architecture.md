@@ -109,6 +109,7 @@ widening the page.
 | `crm.php` | CRM (0027): timeline, follow-ups, assignment, alerts (`sdCrmReady()`) |
 | `popia.php` | POPIA buyer-data clean-up and erase (`sdPopiaReady()`) |
 | `cron.php` | Scheduled-job runner and registry (`sdCronReady()`, 0028) |
+| `cron_groups.php` | Run all stock jobs, or all other jobs, that are due (`SD_CRON_GROUPS`; the two buttons on Scheduled jobs) |
 | `nudges.php` | Daily lead nudges / 10-day admin flag |
 | `importers/` | Stock importers (each `insertCar` calls `sdAssertDealerCanList()`) |
 | `imports.php` | Which importers exist and who may use them: `SD_IMPORTERS`, brand importers per dealership (0029), exec access |
@@ -169,7 +170,10 @@ Every job runs through `sdCronRun()` in `includes/cron.php` (registry `SD_CRON_J
 CLI wrappers (`sdCronCli()`), and superadmin **Admin → Scheduled jobs** (`app/admin/cron.php`) can "Run now" (step-up,
 audited `cron.run_now`). Each job takes a MySQL `GET_LOCK` so runs never overlap (a second one is recorded as
 skipped), and every run is recorded in `cron_runs` (0028; pruned after 90 days). The page shows the crontab lines for
-this server and warns when a job hasn't been started by cron within 2.5× its schedule.
+this server and warns when a job hasn't been started by cron within 2.5× its schedule, or was stopped part-way.
+
+**Run by hand** (`includes/cron_groups.php`, 31 Dec 2026): two buttons at the top of that page start `cron/run-group.php stock` or
+`other`, which runs the group's jobs that are due, each in its own process. See `decisions/scheduled-jobs.md`.
 
 **Long jobs run in the background** (`'long' => true`: the Motus, Westvaal, Hatfield, CFAO, NTT, CMH, NMI, Alpine, BB, Super Group, SMG, Eastvaal and Rola nightly jobs; 30 Nov 2026). The host cuts web
 requests off after about a minute, so "Run now" for these doesn't run them inside the request. `sdCronStartBackground()`

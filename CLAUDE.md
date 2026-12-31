@@ -374,6 +374,10 @@ principal. **Deactivated** (superadmins, `includes/dealer_status.php`) is separa
 activating puts it back as it was. Show a dealership's status only with `sdDealerStatePill()`; anything that sets
 `dealers.is_active = 1` adds `sdDealerNotDeactivatedSql()`. Changing `dealers.user_id` goes only through
 `sdPrincipalApply()` (`includes/dealer_principal.php`: install, replace, move, remove, with a review and a code).
+**Scheduled jobs by hand** (31 Dec 2026, `docs/decisions/scheduled-jobs.md`, `includes/cron_groups.php`): the server isn't starting cron
+jobs, so Sfiso runs them daily with two buttons on Admin → Scheduled jobs (stock / everything else); only due jobs run. A new job
+must also be added to a group in `SD_CRON_GROUPS`. Imported photos stay on the dealer groups' servers, and Motus, Rola and Super
+Group links run out unless their stock job runs.
 **Dealerships directory** (19 Dec 2026, `docs/decisions/dealerships-directory.md`, `includes/dealer_directory.php`, no
 migration): `/dealerships/` (search with suggestions, province chips, Near me, town / dealer group / brands / stock /
 budget filters, phone bottom sheet), `/dealerships/{province}/`, `/dealerships/group/{group}/` and one page per dealership

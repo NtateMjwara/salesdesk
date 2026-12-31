@@ -381,8 +381,9 @@ Azure photo store and only open with the signed token in their address (one toke
   change dates can't be trusted). Shorten `SD_MS_RECHECK_DAYS` if that matters once the first full read is done.
 - getWorth (Motus's buying arm) is listed as a dealership, about a fifth of the cars. Whether SalesDesk lists its cars is
   Sfiso's call; it isn't ticked any differently from the others today.
-- The photo token is valid until 31 Dec 2026 as seen today. The job picks up a new one automatically; if Motus moves to
-  per-photo tokens, the photos would need copying instead.
+- The photo token ran out on 31 Dec 2026 while the server wasn't starting the nightly job, so every Motus photo broke until the
+  job was run by hand (`decisions/scheduled-jobs.md`). The new token is valid until 31 Dec 2027. The job picks up a new one
+  automatically; if Motus moves to per-photo tokens, the photos would need copying instead.
 - Ask Motus for a stock feed once they're a customer.
 
 ## CMH Group (0050, 6 Dec 2026)

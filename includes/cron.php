@@ -452,6 +452,7 @@ function sdCronRun(string $job, string $trigger = 'cron', ?int $actorId = null):
         $pdo->prepare("INSERT INTO cron_runs (job, trigger_type, triggered_by_user_id, started_at, status) VALUES (?, ?, ?, NOW(), 'running')")
             ->execute([$job, $trigger, $actorId]);
         $runId = (int) $pdo->lastInsertId();
+        sdCronRecordFatal($runId);
     }
 
     $status = 'ok';
@@ -484,6 +485,29 @@ function sdCronRun(string $job, string $trigger = 'cron', ?int $actorId = null):
         $pdo->prepare('SELECT RELEASE_LOCK(?)')->execute([$def['lock']]);
     }
     return [$status, $lines];
+}
+
+/**
+ * When PHP itself ends a run (out of memory, out of time, a fatal error), nothing after it runs and the run would stay
+ * "running" with no reason. This writes the reason on the run. A process the host kills outright can't be caught: that
+ * shows as "Stopped before finishing" (sdCronHealth() 'stopped').
+ */
+function sdCronRecordFatal(int $runId): void
+{
+    register_shutdown_function(static function () use ($runId): void {
+        $e = error_get_last();
+        if (!$e || !in_array($e['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR], true)) {
+            return;
+        }
+        try {
+            Database::getInstance()->prepare("
+                UPDATE cron_runs SET finished_at = NOW(), status = 'failed', output = ? WHERE id = ? AND status = 'running'
+            ")->execute(['[' . date('Y-m-d H:i:s') . '] ERROR: PHP stopped the job. ' . mb_substr($e['message'], 0, 1000)
+                . ' (' . basename($e['file']) . ', line ' . $e['line'] . ')', $runId]);
+        } catch (Throwable) {
+            // the database went away with it: the run then shows as stopped before finishing
+        }
+    });
 }
 
 /**
@@ -626,6 +650,12 @@ function sdCronLogDir(): string
  */
 function sdCronSpawn(string $job, int $actorId): bool
 {
+    return sdCronSpawnScript(SD_CRON_JOBS[$job]['script'], ['--run-now=' . $actorId], SD_CRON_JOBS[$job]['log'], $job);
+}
+
+/** Start one of our scripts in the background. True once a Run now of $job (any job when null) was recorded. */
+function sdCronSpawnScript(string $script, array $args, string $logFile, ?string $job = null): bool
+{
     $php = sdCronPhpBinary();
     if ($php === null || !function_exists('exec') || !sdCronReady()) {
         return false;
@@ -633,11 +663,8 @@ function sdCronSpawn(string $job, int $actorId): bool
     $pdo    = Database::getInstance();
     $before = (int) $pdo->query('SELECT COALESCE(MAX(id), 0) FROM cron_runs')->fetchColumn();
     $root   = realpath(__DIR__ . '/..') ?: dirname(__DIR__);
-    $logDir = sdCronLogDir();
-    $log    = (@is_dir($logDir) && @is_writable($logDir)) ? $logDir . '/' . SD_CRON_JOBS[$job]['log'] : '/dev/null';
-    $cmd = 'nohup ' . escapeshellarg($php) . ' ' . escapeshellarg($root . '/' . SD_CRON_JOBS[$job]['script'])
-         . ' ' . escapeshellarg('--run-now=' . $actorId)
-         . ' >> ' . escapeshellarg($log) . ' 2>&1 < /dev/null &';
+    $cmd = 'nohup ' . implode(' ', array_map('escapeshellarg', array_merge([$php, $root . '/' . $script], $args)))
+         . ' >> ' . escapeshellarg(sdCronLogPath($logFile)) . ' 2>&1 < /dev/null &';
     try {
         $out = [];
         $code = 0;
@@ -645,15 +672,22 @@ function sdCronSpawn(string $job, int $actorId): bool
     } catch (Throwable) {
         return false;
     }
-    $check = $pdo->prepare("SELECT id FROM cron_runs WHERE id > ? AND job = ? AND trigger_type = 'manual' LIMIT 1");
+    $check = $pdo->prepare("SELECT id FROM cron_runs WHERE id > ? AND trigger_type = 'manual'" . ($job !== null ? ' AND job = ?' : '') . ' LIMIT 1');
     for ($i = 0; $i < 16; $i++) {          // up to 8 seconds
         usleep(500000);
-        $check->execute([$before, $job]);
+        $check->execute($job !== null ? [$before, $job] : [$before]);
         if ($check->fetchColumn()) {
             return true;
         }
     }
     return false;
+}
+
+/** Full path of a job's log, or /dev/null when the log folder isn't there or can't be written to. */
+function sdCronLogPath(string $logFile): string
+{
+    $dir = sdCronLogDir();
+    return (@is_dir($dir) && @is_writable($dir)) ? $dir . '/' . $logFile : '/dev/null';
 }
 
 /**
@@ -735,14 +769,24 @@ function sdCronRecentRuns(int $perJob = 10): array
 }
 
 /**
- * Health of a job from its runs: 'never' (no run recorded), 'failed' (last finished run failed),
- * 'late' (no run started by cron within 2.5× the expected gap: the server's cron has probably
- * stopped or was never set up), or 'ok'.
+ * Health of a job from its runs: 'never' (no run recorded), 'stopped' (the latest run ended without finishing: the
+ * host ended the process; it used to count as 'ok'), 'failed' (last finished run failed),
+ * 'manual' (the server's cron hasn't started it within 2.5× the expected gap, but it was run by hand since 19:00 last
+ * night), 'late' (neither: the server's cron has probably stopped or was never set up), or 'ok'.
  */
 function sdCronHealth(string $job, array $runs): string
 {
     if (!$runs) {
         return 'never';
+    }
+    foreach ($runs as $r) {
+        if ($r['status'] === 'skipped') {
+            continue;
+        }
+        if ($r['status'] === 'running' && !sdCronLockBusy($job)) {
+            return 'stopped';
+        }
+        break;
     }
     foreach ($runs as $r) {
         if (in_array($r['status'], ['ok', 'failed'], true)) {
@@ -752,13 +796,25 @@ function sdCronHealth(string $job, array $runs): string
             break;
         }
     }
-    $lastCron = null;
+    $lastCron = $lastManual = null;
     foreach ($runs as $r) {
         if ($r['trigger_type'] === 'cron') {
-            $lastCron = strtotime((string) $r['started_at']);
-            break;
+            $lastCron ??= strtotime((string) $r['started_at']);
+        } elseif ($r['status'] !== 'skipped') {
+            $lastManual ??= strtotime((string) $r['started_at']);
         }
     }
     $limit = (int) round(SD_CRON_JOBS[$job]['every'] * 60 * 2.5);
-    return ($lastCron === null || time() - $lastCron > $limit) ? 'late' : 'ok';
+    if ($lastCron !== null && time() - $lastCron <= $limit) {
+        return 'ok';
+    }
+    // By hand once a day is enough for a job due more often; a weekly or monthly job keeps its own gap.
+    $since = SD_CRON_JOBS[$job]['every'] > 1440 ? time() - $limit : sdCronDayStart();
+    return $lastManual !== null && $lastManual >= $since ? 'manual' : 'late';
+}
+
+/** A working day for the jobs starts at 19:00 the evening before, when the first nightly stock job is scheduled. */
+function sdCronDayStart(): int
+{
+    return (int) strtotime('yesterday 19:00');
 }

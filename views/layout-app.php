@@ -477,6 +477,7 @@ foreach ($sdBanners as $sdB):
 <!-- ── Scripts ─────────────────────────────────────────────── -->
 <script src="<?= sdAsset('/assets/js/global.js') ?>"></script>
 <script src="<?= sdAsset('/assets/js/app.js') ?>" defer></script>
+<script src="<?= sdAsset('/assets/js/photo-fallback.js') ?>" defer></script>
 <?php foreach (($pageScripts ?? []) as $pageScriptSrc): ?>
 <script src="<?= sdAsset($pageScriptSrc) ?>" defer></script>
 <?php endforeach; ?>

@@ -107,17 +107,17 @@ $recentLeads = $pdo->query("
 // ── Render ────────────────────────────────────────────────────
 require_once __DIR__ . '/../../includes/ui.php';
 $pendingCount = (int) ($commTotals['pending_count'] ?? 0);
-// Scheduled jobs that stopped working: shown here too, because no alert goes out if the server's cron stops altogether.
-$jobProblems = [];
+// Scheduled jobs: what still has to be run by hand today (when the server's cron isn't starting them), and any that failed.
+$jobsToday = ['waiting' => [], 'broken' => []];
 if (isSuperadmin()) {
-    require_once __DIR__ . '/../../includes/cron.php';
-    try { $jobProblems = sdCronProblems(); } catch (Throwable) { $jobProblems = []; }
+    require_once __DIR__ . '/../../includes/cron_groups.php';
+    try { $jobsToday = sdCronToday(); } catch (Throwable $e) { error_log('[SalesDesk dashboard jobs] ' . $e->getMessage()); }
 }
 ob_start();
 ?>
 <?= sdUiPageHeader('Dashboard', date('l, j F Y')) ?>
 
-<?php if ($pendingVerificationsTotal > 0 || $failedPayouts > 0 || $jobProblems): ?>
+<?php if ($pendingVerificationsTotal > 0 || $failedPayouts > 0 || $jobsToday['waiting'] || $jobsToday['broken']): ?>
 <h2 class="ui-section-title">Needs you</h2>
 <div class="adm-list adm-gap">
   <?php if ($pendingVerificationsTotal > 0): ?>
@@ -129,10 +129,14 @@ ob_start();
   <?= sdUiRow(['href' => '/app/admin/payouts', 'icon' => 'fa-solid fa-triangle-exclamation', 'tone' => 'red',
         'title' => $failedPayouts . ' payout' . ($failedPayouts !== 1 ? 's' : '') . ' failed', 'sub' => 'Check the bank details and retry']) ?>
   <?php endif; ?>
-  <?php if ($jobProblems): $jobN = count($jobProblems); ?>
-  <?= sdUiRow(['href' => '/app/admin/cron#job-' . $jobProblems[0]['job'], 'icon' => 'fa-solid fa-clock-rotate-left', 'tone' => 'red',
-        'title' => $jobN . ' scheduled job' . ($jobN !== 1 ? 's need' : ' needs') . ' attention',
-        'sub' => $jobProblems[0]['label'] . ' ' . $jobProblems[0]['why'] . ($jobN > 1 ? ', and ' . ($jobN - 1) . ' more' : '')]) ?>
+  <?php if ($jobsToday['waiting']): ?>
+  <?= sdUiRow(['href' => '/app/admin/cron#today', 'icon' => 'fa-solid fa-play', 'tone' => 'amber', 'title' => 'Run today’s jobs',
+        'sub' => implode(' · ', array_map(static fn($g, $n) => SD_CRON_GROUPS[$g]['label'] . ': ' . $n . ' to run', array_keys($jobsToday['waiting']), $jobsToday['waiting']))]) ?>
+  <?php endif; ?>
+  <?php if ($jobsToday['broken']): $jobN = count($jobsToday['broken']); $jobB = $jobsToday['broken'][0]; ?>
+  <?= sdUiRow(['href' => '/app/admin/cron#job-' . $jobB['job'], 'icon' => 'fa-solid fa-triangle-exclamation', 'tone' => 'red',
+        'title' => $jobN . ' scheduled job' . ($jobN !== 1 ? 's' : '') . ' didn’t finish',
+        'sub' => $jobB['label'] . ' ' . $jobB['why'] . ($jobN > 1 ? ', and ' . ($jobN - 1) . ' more' : '')]) ?>
   <?php endif; ?>
 </div>
 <?php endif; ?>

@@ -38,10 +38,8 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
 - [ ] **Paying brokers (0083):** upload, run 0083, Payouts → Turn on paying brokers, keep a copy of the key in a password
       manager, then delete database backups made before that (they hold plain account numbers). Delete
       `scripts/encrypt-bank-accounts.php` and `includes/encryption.php` on the server (`docs/decisions/broker-payouts.md`).
-- [ ] **Photo links (0086):** upload, run 0086, add the crontab line `47 * * * *` for `cron/photo-links-hourly.php`, Run now on
-      "Photo links (hourly)" (`docs/decisions/photo-links.md`).
-- [ ] **Nightly stock jobs stopped on the server** around 24 Dec 2026 (listings weren't being refreshed). Cause not known: see each
-      job's last runs in Admin → Scheduled jobs, then the host's time and memory limits for cron jobs.
+- [ ] **The server isn't starting scheduled jobs** (found 31 Dec 2026). Until it's fixed, press both buttons on Admin → Scheduled
+      jobs once a day (`docs/decisions/scheduled-jobs.md`). Check the Cron Jobs page in the hosting control panel.
 - [ ] **Dealership status and principals (0084):** upload, run 0084 (`docs/decisions/superadmin.md`).
 - [ ] **Broker memory (0081, 0082):** ask an attorney to confirm that remembering the broker without asking first (on unless
       switched off), and matching by internet connection, is fine under POPIA (`docs/decisions/broker-memory.md`).

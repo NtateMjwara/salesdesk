@@ -1,8 +1,8 @@
 /**
  * SalesDesk — a car photo that doesn't load shows "Photo coming soon" instead of the browser's broken-picture icon
- * (0086, docs/decisions/photo-links.md). Loaded by the public and portal layouts.
+ * (docs/decisions/scheduled-jobs.md). Loaded by the public and portal layouts.
  *
- * Car photos come from the dealer groups' own servers, so one can stop working at any time; the hourly photo links job
+ * Car photos come from the dealer groups' own servers, so one can stop working at any time; the next stock job
  * repairs it. Covers photos on the page, photos that failed before this script ran, and ones added later (galleries).
  */
 (function () {

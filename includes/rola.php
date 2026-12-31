@@ -372,11 +372,9 @@ function sdRolaCrawl(float $deadline, ?callable $fetch = null): array
  * 2026, Super Group: cars showed one photo for days while the first read went through all its pages in no particular order), and
  * within each group new cars, then photo links about to expire (or expired), then pages not read for
  * SD_ROLA_RECHECK_DAYS. $clientIds limits it to those Rola dealerships (used when they're added on
- * SalesDesk). $stockIds reads exactly those cars' pages (the hourly photo links job, includes/photo_links.php). A car
- * whose page failed too often is still tried once a night when its photo links have run out. $fetch is injectable for
- * tests. @return array{read:int, failed:int, left:int}
+ * SalesDesk). $fetch is injectable for tests. @return array{read:int, failed:int, left:int}
  */
-function sdRolaReadPages(float $deadline, ?array $clientIds = null, ?callable $fetch = null, ?array $stockIds = null): array
+function sdRolaReadPages(float $deadline, ?array $clientIds = null, ?callable $fetch = null): array
 {
     $fetch ??= 'sdRolaFetch';
     $pdo  = Database::getInstance();
@@ -390,24 +388,13 @@ function sdRolaReadPages(float $deadline, ?array $clientIds = null, ?callable $f
         $only = ' AND s.client_id IN (' . implode(',', array_fill(0, count($clientIds), '?')) . ')';
         $args = array_merge($args, $clientIds);
     }
-    $due = "(s.detail_fetched_at IS NULL
-               OR s.photos_expire_at IS NULL OR s.photos_expire_at < NOW() + INTERVAL " . SD_ROLA_RENEW_HOURS . " HOUR
-               OR s.detail_fetched_at < NOW() - INTERVAL " . SD_ROLA_RECHECK_DAYS . " DAY)";
-    $tries = '(s.detail_attempts < ? OR s.photos_expire_at < NOW())';
-    if ($stockIds !== null) {
-        $stockIds = array_values(array_unique(array_map('strval', $stockIds)));
-        if (!$stockIds) {
-            return ['read' => 0, 'failed' => 0, 'left' => 0];
-        }
-        $only .= ' AND s.stock_id IN (' . implode(',', array_fill(0, count($stockIds), '?')) . ')';
-        $args  = array_merge($args, $stockIds);
-        $due   = '1 = 1';
-        $tries = 's.detail_attempts < ?';
-    }
     $q = $pdo->prepare("
         SELECT s.stock_id, s.url, s.stock_code FROM rola_stock s
         LEFT JOIN rola_dealer_branches b ON b.client_id = s.client_id
-        WHERE s.gone_at IS NULL AND {$tries}{$only} AND {$due}
+        WHERE s.gone_at IS NULL AND s.detail_attempts < ?{$only}
+          AND (s.detail_fetched_at IS NULL
+               OR s.photos_expire_at IS NULL OR s.photos_expire_at < NOW() + INTERVAL " . SD_ROLA_RENEW_HOURS . " HOUR
+               OR s.detail_fetched_at < NOW() - INTERVAL " . SD_ROLA_RECHECK_DAYS . " DAY)
         ORDER BY b.client_id IS NULL, s.detail_fetched_at IS NOT NULL, s.photos_expire_at IS NOT NULL, s.photos_expire_at,
                  s.detail_fetched_at, s.first_seen_at
         LIMIT 5000

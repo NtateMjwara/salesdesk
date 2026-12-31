@@ -91,7 +91,6 @@ const SD_MIGRATIONS = [
     '0083_bank_encryption.sql' => 'Paying brokers: columns for encrypted bank account numbers (then turn it on in Admin → Payouts)',
     '0084_dealer_status.sql' => 'Deactivate and activate a dealership (separate from online / offline)',
     '0085_private_sellers_4.sql' => 'Private sellers, phase 4: viewings in conversations, Did it sell on SalesDesk?, photo fingerprints and warning signs for Admin',
-    '0086_photo_checks.sql' => 'Photo links: the hourly check that imported cars’ photos open, with an alert to superadmins when a dealer group’s photos break',
 ];
 
 /**

@@ -373,14 +373,18 @@ function sdNttCrawl(float $deadline, ?callable $fetch = null): array
         $lines[] = 'The car list had only ' . count($listed) . " cars against {$active} in the copy, so nothing was marked gone.";
     }
 
-    // ── 4. Car pages: changed ones first, then new ones, then any not read for SD_NTT_RECHECK_DAYS ──
+    // ── 4. Car pages: new ones first (a car can't be listed until its page is read, and sold cars leave straight away: read
+    //    last, they waited behind every re-read and the stock shrank, 2 Jan 2027), then changed ones, then any not read for
+    //    SD_NTT_RECHECK_DAYS ──
     $q = $pdo->prepare("
         SELECT stock_key, url FROM ntt_stock
         WHERE gone_at IS NULL AND detail_attempts < ?
           AND (detail_fetched_at IS NULL
                OR (source_modified IS NOT NULL AND (detail_modified IS NULL OR source_modified > detail_modified))
                OR detail_fetched_at < NOW() - INTERVAL " . SD_NTT_RECHECK_DAYS . " DAY)
-        ORDER BY detail_fetched_at IS NULL, detail_fetched_at, first_seen_at
+        ORDER BY detail_fetched_at IS NOT NULL,
+                 source_modified IS NULL OR (detail_modified IS NOT NULL AND source_modified <= detail_modified),
+                 detail_fetched_at, first_seen_at
         LIMIT 5000
     ");
     $q->execute([SD_NTT_MAX_ATTEMPTS]);
@@ -697,10 +701,10 @@ function sdNttNightlyRun(string $operator = 'cron', ?int $budgetSeconds = null):
                 'new_commission_type'   => $t['commission']['new']['type'],
                 'new_commission_value'  => $t['commission']['new']['value'],
             ]);
-            $lines[] = sprintf('%s: %d new, %d updated, %d marked sold, %d failed.', $name, $r['imported'], $r['updated'], $r['marked_sold'], $r['failed']);
+            $lines[] = sprintf('%s: %d new, %d updated, %d marked sold, %d failed.', $name, $r['imported'], $r['updated'], $r['marked_sold'], $r['failed']) . ($r['relisted'] > 0 ? " {$r['relisted']} back on sale." : '');
             writeAuditLog('vehicle_import.scheduled', 'dealer', $t['dealer_id'], null, [
                 'source_platform' => 'ntt', 'dealer_term_id' => $t['term_id'], 'imported' => $r['imported'],
-                'updated' => $r['updated'], 'marked_sold' => $r['marked_sold'], 'operator' => $operator,
+                'updated' => $r['updated'], 'marked_sold' => $r['marked_sold'], 'relisted' => $r['relisted'], 'operator' => $operator,
             ], null);
         } catch (Throwable $e) {
             $failed++;

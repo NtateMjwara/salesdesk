@@ -171,6 +171,7 @@ class CmhImporter implements InventoryImporterInterface
         $rows     = $this->crawlDealership((string) $branchId);
         $importId = $this->createImportRun($dealerId, SD_CMH_REF_PREFIX . $branchId, $initiatedBy);
         $counts   = ['imported' => 0, 'updated' => 0, 'skipped' => 0, 'failed' => 0];
+        $found    = [];   // cars already on SalesDesk that are on the site now
         $errors   = [];
 
         foreach ($rows as $i => $row) {
@@ -179,6 +180,7 @@ class CmhImporter implements InventoryImporterInterface
                 $existing = $this->findCmhCar($dealerId, $v['external_id'], $v['dealer_stock_no']);
                 if ($existing !== null) {
                     $this->updateCar($existing, $dealerId, $v, $importId);
+                    $found[] = (int) $existing['id'];
                     $counts['updated']++;
                 } else {
                     [$t, $val] = $v['condition_type'] === 'new' ? [$newType, $newValue] : [$usedType, $usedValue];
@@ -196,11 +198,12 @@ class CmhImporter implements InventoryImporterInterface
         }
 
         sdCmhLinkBranch($dealerId, $branchId, $initiatedBy);
+        $relisted   = sdImportRelist($dealerId, $found, $this->getSourceName());   // 0086: marked sold by an import, and back on the site
         $markedSold = sdCmhStatus()['fresh'] ? $this->markGoneAsSold($dealerId, $branchId) : 0;
         $this->completeImportRun($importId, count($rows), $counts, $errors);
         writeAuditLog('vehicle_import.completed', 'vehicle_import', $importId, null,
             ['source' => 'cmh', 'dealer_id' => $dealerId, 'dealer_term_id' => $branchId, 'total' => count($rows),
-             'marked_sold' => $markedSold, ...$counts], $initiatedBy);
+             'marked_sold' => $markedSold, 'relisted' => $relisted, ...$counts], $initiatedBy);
 
         return [
             'import_id'   => $importId,
@@ -211,6 +214,7 @@ class CmhImporter implements InventoryImporterInterface
             'failed'      => $counts['failed'],
             'errors'      => $errors,
             'marked_sold' => $markedSold,
+            'relisted'    => $relisted,
         ];
     }
 
@@ -268,10 +272,7 @@ class CmhImporter implements InventoryImporterInterface
         if (!$ids) {
             return 0;
         }
-        foreach (array_chunk($ids, 500) as $chunk) {
-            $ph = implode(',', array_fill(0, count($chunk), '?'));
-            $this->pdo->prepare("UPDATE cars SET status = 'sold', sold_at = NOW(), updated_at = NOW() WHERE id IN ({$ph})")->execute($chunk);
-        }
+        sdImportMarkSold($ids);
         writeAuditLog('vehicle_import.marked_sold', 'dealer', $dealerId, null,
             ['source' => 'cmh', 'count' => count($ids), 'car_ids' => array_slice($ids, 0, 500)], null);
         return count($ids);

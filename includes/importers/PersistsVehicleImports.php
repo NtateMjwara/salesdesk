@@ -42,6 +42,8 @@
  * SalesDesk no storage). Hand uploads and re-hosted CSV photos keep platform_config.max_images_per_car (10).
  * Motus keeps every photo its showroom lists.
  */
+require_once __DIR__ . '/../import_sold.php';   // sdImportMarkSold(), sdImportRelist(): every brand importer (0086)
+
 if (!defined('SD_IMPORT_MAX_PHOTOS')) {
     define('SD_IMPORT_MAX_PHOTOS', 30);
 }

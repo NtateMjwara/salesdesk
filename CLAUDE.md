@@ -156,8 +156,8 @@ c/                    legacy /c/ redirect shims only
 
 **Database**
 - New migration = `db/00NN_name.sql`, idempotent (safe to re-run). Register it in `SD_MIGRATIONS` in
-  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0085** (private
-  sellers, phase 4). The next new one is 0086.
+  `includes/migrations.php`, and in `SD_MIGRATION_POST` if it needs a PHP backfill step. Latest is **0086** (cars
+  that come back). The next new one is 0087.
 - Never drop tables holding real data without Sfiso's say-so. The October 2026 lean-up removed features but kept their tables.
 - Never run anything against production. Use a local copy.
 
@@ -180,7 +180,9 @@ c/                    legacy /c/ redirect shims only
   (0083). The business network takes no cut.
 - **Commission is locked on the lead** (0032): the broker earns the commission showing when the buyer enquired. Close a
   lead with `sdLeadCommissionSql()` / `sdCommissionGross()` (`includes/car_listing.php`), never from the car directly.
-- **Importer refreshes never change a car's commission**, only its first import sets it.
+- **Importer refreshes never change a car's commission**, only its first import sets it. An importer marks cars sold only
+  through `sdImportMarkSold()` and puts returning ones back with `sdImportRelist()` (0086, `includes/import_sold.php`); a car
+  a person marked sold stays sold.
 - **Brokers never own or create organisations.** The org is the business account (one per business).
 - **Open marketplace:** joining a network adds access and perks. It never restricts what a broker can list.
 - **Dealer workspace:** access comes from a person's relationship to a dealership (principal / operator / delegate /

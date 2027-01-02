@@ -91,6 +91,7 @@ const SD_MIGRATIONS = [
     '0083_bank_encryption.sql' => 'Paying brokers: columns for encrypted bank account numbers (then turn it on in Admin → Payouts)',
     '0084_dealer_status.sql' => 'Deactivate and activate a dealership (separate from online / offline)',
     '0085_private_sellers_4.sql' => 'Private sellers, phase 4: viewings in conversations, Did it sell on SalesDesk?, photo fingerprints and warning signs for Admin',
+    '0086_import_relist.sql' => 'Imported cars: a car that comes back to a dealer group’s site goes back on sale, including ones wrongly marked sold before',
 ];
 
 /**
@@ -106,6 +107,7 @@ const SD_MIGRATION_POST = [
     '0067_client_locks.sql' => ['client_locks.php', 'sdClientLocksBackfill'],
     '0079_account_payments.sql' => ['account_payments.php', 'sdAccountsBackfill'],
     '0080_dealer_prices.sql' => ['pricing_golive.php', 'sdDealerPricesNotice'],
+    '0086_import_relist.sql' => ['import_sold.php', 'sdImportSoldBackfill'],
 ];
 
 /**

@@ -406,7 +406,7 @@ function sdNotifyExecImport(array $exec, string $key, array $result): void
         require_once __DIR__ . '/principal_controls.php';
         $imp   = SD_IMPORTERS[$key];
         $parts = [];
-        foreach (['imported' => 'new', 'updated' => 'updated', 'marked_sold' => 'marked sold'] as $k => $label) {
+        foreach (['imported' => 'new', 'updated' => 'updated', 'marked_sold' => 'marked sold', 'relisted' => 'back on sale'] as $k => $label) {
             $n = (int) ($result[$k] ?? 0);
             if ($n > 0) {
                 $parts[] = "{$n} {$label}";

@@ -653,10 +653,10 @@ function sdWestvaalNightlyRun(string $operator = 'cron', ?int $budgetSeconds = n
                 'default_commission_value' => $t['commission_value'],
             ]);
             $lines[] = sprintf('%s: %d new, %d updated, %d marked sold, %d failed.', $name,
-                $r['imported'], $r['updated'], $r['marked_sold'], $r['failed']);
+                $r['imported'], $r['updated'], $r['marked_sold'], $r['failed']) . ($r['relisted'] > 0 ? " {$r['relisted']} back on sale." : '');
             writeAuditLog('vehicle_import.scheduled', 'dealer', $t['dealer_id'], null, [
                 'source_platform' => 'westvaal', 'branches' => $t['branches'], 'imported' => $r['imported'],
-                'updated' => $r['updated'], 'marked_sold' => $r['marked_sold'], 'operator' => $operator,
+                'updated' => $r['updated'], 'marked_sold' => $r['marked_sold'], 'relisted' => $r['relisted'], 'operator' => $operator,
             ], null);
         } catch (Throwable $e) {
             $failed++;

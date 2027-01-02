@@ -770,10 +770,10 @@ function sdBbNightlyRun(string $operator = 'cron', ?int $budgetSeconds = null): 
                 'used_commission_value' => $t['commission']['used']['value'],
             ]);
             $lines[] = sprintf('%s: %d new, %d updated, %d marked sold, %d failed, %d not listed (no photos)%s.', $name,
-                $r['imported'], $r['updated'], $r['marked_sold'], $r['failed'], $r['skipped'], $r['removed'] ? ", {$r['removed']} deleted (no photos)" : '');
+                $r['imported'], $r['updated'], $r['marked_sold'], $r['failed'], $r['skipped'], $r['removed'] ? ", {$r['removed']} deleted (no photos)" : '') . ($r['relisted'] > 0 ? " {$r['relisted']} back on sale." : '');
             writeAuditLog('vehicle_import.scheduled', 'dealer', $t['dealer_id'], null, [
                 'source_platform' => 'bb', 'branch_code' => $t['code'], 'imported' => $r['imported'],
-                'updated' => $r['updated'], 'marked_sold' => $r['marked_sold'], 'operator' => $operator,
+                'updated' => $r['updated'], 'marked_sold' => $r['marked_sold'], 'relisted' => $r['relisted'], 'operator' => $operator,
             ], null);
         } catch (Throwable $e) {
             $failed++;

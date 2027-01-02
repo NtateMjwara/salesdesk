@@ -162,6 +162,7 @@ class CfaoImporter implements InventoryImporterInterface
         $rows     = $this->crawlDealership((string) $branchId);
         $importId = $this->createImportRun($dealerId, SD_CFAO_REF_PREFIX . $branchId, $initiatedBy);
         $counts   = ['imported' => 0, 'updated' => 0, 'skipped' => 0, 'failed' => 0];
+        $found    = [];   // cars already on SalesDesk that are on the site now
         $errors   = [];
 
         foreach ($rows as $i => $row) {
@@ -170,6 +171,7 @@ class CfaoImporter implements InventoryImporterInterface
                 $existing = $this->findCfaoCar($dealerId, $v['external_id'], $v['vin']);
                 if ($existing !== null) {
                     $this->updateCar($existing, $dealerId, $v, $importId);
+                    $found[] = (int) $existing['id'];
                     $counts['updated']++;
                 } else {
                     [$t, $val] = $v['condition_type'] === 'new' ? [$newType, $newValue] : [$usedType, $usedValue];
@@ -187,11 +189,12 @@ class CfaoImporter implements InventoryImporterInterface
         }
 
         sdCfaoLinkBranch($dealerId, $branchId, $initiatedBy);
+        $relisted   = sdImportRelist($dealerId, $found, $this->getSourceName());   // 0086: marked sold by an import, and back on the site
         $markedSold = sdCfaoStatus()['fresh'] ? $this->markGoneAsSold($dealerId, $branchId) : 0;
         $this->completeImportRun($importId, count($rows), $counts, $errors);
         writeAuditLog('vehicle_import.completed', 'vehicle_import', $importId, null,
             ['source' => 'cfao', 'dealer_id' => $dealerId, 'branch_id' => $branchId, 'total' => count($rows),
-             'marked_sold' => $markedSold, ...$counts], $initiatedBy);
+             'marked_sold' => $markedSold, 'relisted' => $relisted, ...$counts], $initiatedBy);
 
         return [
             'import_id'   => $importId,
@@ -202,6 +205,7 @@ class CfaoImporter implements InventoryImporterInterface
             'failed'      => $counts['failed'],
             'errors'      => $errors,
             'marked_sold' => $markedSold,
+            'relisted'    => $relisted,
         ];
     }
 
@@ -259,10 +263,7 @@ class CfaoImporter implements InventoryImporterInterface
         if (!$ids) {
             return 0;
         }
-        foreach (array_chunk($ids, 500) as $chunk) {
-            $ph = implode(',', array_fill(0, count($chunk), '?'));
-            $this->pdo->prepare("UPDATE cars SET status = 'sold', sold_at = NOW(), updated_at = NOW() WHERE id IN ({$ph})")->execute($chunk);
-        }
+        sdImportMarkSold($ids);
         writeAuditLog('vehicle_import.marked_sold', 'dealer', $dealerId, null,
             ['source' => 'cfao', 'count' => count($ids), 'car_ids' => array_slice($ids, 0, 500)], null);
         return count($ids);

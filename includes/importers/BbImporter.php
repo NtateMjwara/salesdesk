@@ -171,6 +171,7 @@ class BbImporter implements InventoryImporterInterface
         $rows     = $this->crawlDealership((string) $branchId);
         $importId = $this->createImportRun($dealerId, SD_BB_REF_PREFIX . $branchId, $initiatedBy);
         $counts   = ['imported' => 0, 'updated' => 0, 'skipped' => 0, 'failed' => 0];
+        $found    = [];   // cars already on SalesDesk that are on the site now
         $removed  = 0;                                                // listed cars without photos, deleted
         $errors   = [];
 
@@ -189,6 +190,7 @@ class BbImporter implements InventoryImporterInterface
                 }
                 if ($existing !== null) {
                     $this->updateCar($existing, $dealerId, $v, $importId);
+                    $found[] = (int) $existing['id'];
                     $counts['updated']++;
                 } else {
                     [$t, $val] = [$usedType, $usedValue];
@@ -206,11 +208,12 @@ class BbImporter implements InventoryImporterInterface
         }
 
         sdBbLinkBranch($dealerId, $branchId, $initiatedBy);
+        $relisted   = sdImportRelist($dealerId, $found, $this->getSourceName());   // 0086: marked sold by an import, and back on the site
         $markedSold = sdBbStatus()['fresh'] ? $this->markGoneAsSold($dealerId, $branchId) : 0;
         $this->completeImportRun($importId, count($rows), $counts, $errors);
         writeAuditLog('vehicle_import.completed', 'vehicle_import', $importId, null,
             ['source' => 'bb', 'dealer_id' => $dealerId, 'branch_code' => $branchId, 'total' => count($rows),
-             'marked_sold' => $markedSold, ...$counts], $initiatedBy);
+             'marked_sold' => $markedSold, 'relisted' => $relisted, ...$counts], $initiatedBy);
 
         return [
             'import_id'   => $importId,
@@ -222,6 +225,7 @@ class BbImporter implements InventoryImporterInterface
             'failed'      => $counts['failed'],
             'errors'      => $errors,
             'marked_sold' => $markedSold,
+            'relisted'    => $relisted,
         ];
     }
 
@@ -322,10 +326,7 @@ class BbImporter implements InventoryImporterInterface
         if (!$ids) {
             return 0;
         }
-        foreach (array_chunk($ids, 500) as $chunk) {
-            $ph = implode(',', array_fill(0, count($chunk), '?'));
-            $this->pdo->prepare("UPDATE cars SET status = 'sold', sold_at = NOW(), updated_at = NOW() WHERE id IN ({$ph})")->execute($chunk);
-        }
+        sdImportMarkSold($ids);
         writeAuditLog('vehicle_import.marked_sold', 'dealer', $dealerId, null,
             ['source' => 'bb', 'count' => count($ids), 'car_ids' => array_slice($ids, 0, 500)], null);
         return count($ids);

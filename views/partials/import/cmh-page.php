@@ -70,6 +70,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'impor
                     'imported'        => $result['imported'],
                     'updated'         => $result['updated'],
                     'marked_sold'     => $result['marked_sold'],
+                    'relisted'        => $result['relisted'],
                 ], $userId);
                 if ($isExec) {
                     sdNotifyExecImport($cmhCtx['exec'], 'cmh', $result);
@@ -160,6 +161,13 @@ if (!$isExec) {
     <?= sdUiStat((string) $result['marked_sold'], 'Marked sold', '', null, $result['marked_sold'] > 0 ? 'amber' : '') ?>
     <?= sdUiStat((string) $result['failed'], 'Failed', '', null, $result['failed'] > 0 ? 'red' : '') ?>
   </div>
+  <?php if ($result['relisted'] > 0): ?>
+  <p class="imp-note">
+    <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+    <?= (int) $result['relisted'] ?> <?= $plural((int) $result['relisted'], 'car that had left the site is', 'cars that had left the site are') ?> back on it, so
+    <?= $plural((int) $result['relisted'], 'it is', 'they are') ?> for sale on SalesDesk again.
+  </p>
+  <?php endif; ?>
   <?php if ($result['marked_sold'] > 0): ?>
   <p class="imp-note imp-note--amber">
     <i class="fa-solid fa-tag" aria-hidden="true"></i>

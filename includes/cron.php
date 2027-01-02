@@ -97,7 +97,7 @@ const SD_CRON_JOBS = [
     ],
     'cfao_nightly' => [
         'label'  => 'CFAO stock (nightly)',
-        'what'   => 'Reads CFAO Mobility\'s vehicle sitemaps and the car pages that are new or changed (one at a time, up to about 55 minutes; the first complete read takes several nights), then refreshes every dealership with CFAO import switched on: new cars added, prices updated, cars gone from the site marked sold.',
+        'what'   => 'Reads CFAO Mobility\'s vehicle sitemaps and the car pages that are new or changed (one at a time, up to about 55 minutes; the first complete read takes several nights), checks the page of every car missing from the sitemaps, then refreshes every dealership with CFAO import switched on: new cars added, prices updated, cars gone from the site marked sold.',
         'script' => 'cron/cfao-nightly.php',
         'cron'   => '10 23 * * *',
         'when'   => 'Daily at 23:10',

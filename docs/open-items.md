@@ -40,6 +40,9 @@ Gathered from every decision doc. Tick items off here, and in the source doc, wh
       `scripts/encrypt-bank-accounts.php` and `includes/encryption.php` on the server (`docs/decisions/broker-payouts.md`).
 - [ ] **The server isn't starting scheduled jobs** (found 31 Dec 2026). Until it's fixed, press both buttons on Admin → Scheduled
       jobs once a day (`docs/decisions/scheduled-jobs.md`). Check the Cron Jobs page in the hosting control panel.
+- [ ] **Cars that come back (0086):** upload, run 0086, then press Run stock jobs (`docs/decisions/brand-importers.md`, "Cars that
+      come back"). CFAO catches up over a few runs. Brokers whose desk goes over its limit get the usual 7-day notice.
+- [ ] **Ask CFAO for a stock feed** (or to fix their sitemaps): a new car missing from the sitemaps can't be found.
 - [ ] **Dealership status and principals (0084):** upload, run 0084 (`docs/decisions/superadmin.md`).
 - [ ] **Broker memory (0081, 0082):** ask an attorney to confirm that remembering the broker without asking first (on unless
       switched off), and matching by internet connection, is fine under POPIA (`docs/decisions/broker-memory.md`).

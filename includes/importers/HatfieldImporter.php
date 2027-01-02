@@ -222,6 +222,7 @@ class HatfieldImporter implements InventoryImporterInterface
         $rows     = $this->crawlDealership((string) $clientId);
         $importId = $this->createImportRun($dealerId, SD_HATFIELD_REF_PREFIX . $clientId, $initiatedBy);
         $counts   = ['imported' => 0, 'updated' => 0, 'skipped' => 0, 'failed' => 0];
+        $found    = [];   // cars already on SalesDesk that are on the site now
         $errors   = [];
 
         foreach ($rows as $i => $row) {
@@ -230,6 +231,7 @@ class HatfieldImporter implements InventoryImporterInterface
                 $existing = $this->findHatfieldCar($dealerId, $v['external_id'], $v['vin']);
                 if ($existing !== null) {
                     $this->updateCar($existing, $dealerId, $v, $importId);
+                    $found[] = (int) $existing['id'];
                     $counts['updated']++;
                 } else {
                     [$t, $val] = $v['condition_type'] === 'new' ? [$newType, $newValue] : [$usedType, $usedValue];
@@ -247,11 +249,12 @@ class HatfieldImporter implements InventoryImporterInterface
         }
 
         sdHatfieldLinkBranch($dealerId, $clientId, $initiatedBy);
+        $relisted   = sdImportRelist($dealerId, $found, $this->getSourceName());   // 0086: marked sold by an import, and back on the site
         $markedSold = sdHatfieldStatus()['fresh'] ? $this->markGoneAsSold($dealerId, $clientId) : 0;
         $this->completeImportRun($importId, count($rows), $counts, $errors);
         writeAuditLog('vehicle_import.completed', 'vehicle_import', $importId, null,
             ['source' => 'hatfield', 'dealer_id' => $dealerId, 'client_id' => $clientId, 'total' => count($rows),
-             'marked_sold' => $markedSold, ...$counts], $initiatedBy);
+             'marked_sold' => $markedSold, 'relisted' => $relisted, ...$counts], $initiatedBy);
 
         return [
             'import_id'   => $importId,
@@ -262,6 +265,7 @@ class HatfieldImporter implements InventoryImporterInterface
             'failed'      => $counts['failed'],
             'errors'      => $errors,
             'marked_sold' => $markedSold,
+            'relisted'    => $relisted,
         ];
     }
 
@@ -323,10 +327,7 @@ class HatfieldImporter implements InventoryImporterInterface
         if (!$ids) {
             return 0;
         }
-        foreach (array_chunk($ids, 500) as $chunk) {
-            $ph = implode(',', array_fill(0, count($chunk), '?'));
-            $this->pdo->prepare("UPDATE cars SET status = 'sold', sold_at = NOW(), updated_at = NOW() WHERE id IN ({$ph})")->execute($chunk);
-        }
+        sdImportMarkSold($ids);
         writeAuditLog('vehicle_import.marked_sold', 'dealer', $dealerId, null,
             ['source' => 'hatfield', 'count' => count($ids), 'car_ids' => array_slice($ids, 0, 500)], null);
         return count($ids);
@@ -369,7 +370,7 @@ class HatfieldImporter implements InventoryImporterInterface
     }
 
     /**
-     * Refresh a car from the copy. Commission and status are never touched (a sold or paused car stays so). Photos only
+     * Refresh a car from the copy. Commission and status are never touched here (a paused car stays so; sold: sdImportRelist()). Photos only
      * change when the copy has some. VIN and stock number are only filled in, never changed to one another car has.
      */
     private function updateCar(array $existing, int $dealerId, array $v, int $importId): void

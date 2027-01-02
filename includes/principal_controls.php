@@ -255,7 +255,7 @@ function sdNotifyStockRefresh(array $ws, string $sourceLabel, array $result): vo
     }
 
     $parts = [];
-    foreach (['imported' => 'new', 'updated' => 'updated', 'marked_sold' => 'marked sold'] as $key => $label) {
+    foreach (['imported' => 'new', 'updated' => 'updated', 'marked_sold' => 'marked sold', 'relisted' => 'back on sale'] as $key => $label) {
         $n = (int) ($result[$key] ?? 0);
         if ($n > 0) {
             $parts[] = "{$n} {$label}";

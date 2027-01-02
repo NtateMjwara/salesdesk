@@ -796,10 +796,10 @@ function sdCmhNightlyRun(string $operator = 'cron', ?int $budgetSeconds = null):
                 'new_commission_type'   => $t['commission']['new']['type'],
                 'new_commission_value'  => $t['commission']['new']['value'],
             ]);
-            $lines[] = sprintf('%s: %d new, %d updated, %d marked sold, %d failed.', $name, $r['imported'], $r['updated'], $r['marked_sold'], $r['failed']);
+            $lines[] = sprintf('%s: %d new, %d updated, %d marked sold, %d failed.', $name, $r['imported'], $r['updated'], $r['marked_sold'], $r['failed']) . ($r['relisted'] > 0 ? " {$r['relisted']} back on sale." : '');
             writeAuditLog('vehicle_import.scheduled', 'dealer', $t['dealer_id'], null, [
                 'source_platform' => 'cmh', 'dealer_term_id' => $t['term_id'], 'imported' => $r['imported'],
-                'updated' => $r['updated'], 'marked_sold' => $r['marked_sold'], 'operator' => $operator,
+                'updated' => $r['updated'], 'marked_sold' => $r['marked_sold'], 'relisted' => $r['relisted'], 'operator' => $operator,
             ], null);
         } catch (Throwable $e) {
             $failed++;

@@ -166,6 +166,7 @@ class WestvaalImporter implements InventoryImporterInterface
         $rows     = $this->crawlDealership($sourceRef);
         $importId = $this->createImportRun($dealerId, mb_substr(SD_WESTVAAL_REF_PREFIX . $sourceRef, 0, 255), $initiatedBy);
         $counts   = ['imported' => 0, 'updated' => 0, 'skipped' => 0, 'failed' => 0];
+        $found    = [];   // cars already on SalesDesk that are on the site now
         $errors   = [];
 
         foreach ($rows as $i => $row) {
@@ -174,6 +175,7 @@ class WestvaalImporter implements InventoryImporterInterface
                 $existing = $this->findExistingCar($dealerId, null, $v['dealer_stock_no']);
                 if ($existing !== null) {
                     $this->updateCar($existing['id'], $dealerId, $v, $importId);
+                    $found[] = (int) $existing['id'];
                     $counts['updated']++;
                 } else {
                     $this->insertCar($dealerId, $v, $commType, $commValue, $importId, $execId);
@@ -190,11 +192,12 @@ class WestvaalImporter implements InventoryImporterInterface
         }
 
         sdWestvaalLinkBranches($dealerId, $hashes, $initiatedBy, true);
+        $relisted   = sdImportRelist($dealerId, $found, $this->getSourceName());   // 0086: marked sold by an import, and back on the site
         $markedSold = sdWestvaalStatus()['fresh'] ? $this->markGoneAsSold($dealerId, $hashes) : 0;
         $this->completeImportRun($importId, count($rows), $counts, $errors);
         writeAuditLog('vehicle_import.completed', 'vehicle_import', $importId, null,
             ['source' => 'westvaal', 'dealer_id' => $dealerId, 'branches' => $hashes, 'total' => count($rows),
-             'marked_sold' => $markedSold, ...$counts], $initiatedBy);
+             'marked_sold' => $markedSold, 'relisted' => $relisted, ...$counts], $initiatedBy);
 
         return [
             'import_id'   => $importId,
@@ -205,6 +208,7 @@ class WestvaalImporter implements InventoryImporterInterface
             'failed'      => $counts['failed'],
             'errors'      => $errors,
             'marked_sold' => $markedSold,
+            'relisted'    => $relisted,
         ];
     }
 
@@ -227,9 +231,7 @@ class WestvaalImporter implements InventoryImporterInterface
         if (!$ids) {
             return 0;
         }
-        $ph = implode(',', array_fill(0, count($ids), '?'));
-        $this->pdo->prepare("UPDATE cars SET status = 'sold', sold_at = NOW(), updated_at = NOW() WHERE id IN ({$ph})")
-            ->execute($ids);
+        sdImportMarkSold($ids);
         writeAuditLog('vehicle_import.marked_sold', 'dealer', $dealerId, null,
             ['source' => 'westvaal', 'count' => count($ids), 'car_ids' => $ids], null);
         return count($ids);
@@ -268,8 +270,8 @@ class WestvaalImporter implements InventoryImporterInterface
     }
 
     /**
-     * Refresh a car from the copy. Commission and status are never touched (a sold or paused car stays so; a car
-     * marked sold that reappears is left for the dealership to relist). Photos only change when the copy has some.
+     * Refresh a car from the copy. Commission and status are never touched here (a paused car stays so; sold: sdImportRelist(); a car
+     * an import marked sold goes back on sale in sdImportRelist()). Photos only change when the copy has some.
      */
     private function updateCar(int $carId, int $dealerId, array $v, int $importId): void
     {

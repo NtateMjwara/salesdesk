@@ -20,7 +20,8 @@
  * Never stored: registration and engine numbers, the dealerships' phone numbers and email, CFAO's AI "market
  * analysis", and CFAO's AI-edited ("showroom") photos: the original photos are used.
  *
- * A car is gone after two complete sitemap reads in a row without it, or when its page answers "not found" and the
+ * CFAO's sitemaps leave some cars out (2 Jan 2027: 5 760 listed, about 5 940 on the site), so a car missing from two complete
+ * sitemap reads in a row has its own page checked: it's gone only when that page is. Also gone: its page is gone and the
  * sitemaps no longer list it. Guard: sdCfaoReady() (0047).
  */
 
@@ -36,6 +37,8 @@ const SD_CFAO_PAUSE_US     = 1_000_000;   // between requests
 const SD_CFAO_RECHECK_DAYS = 14;          // re-read a car page after this long even if the sitemap shows no change
 const SD_CFAO_MAX_ATTEMPTS = 5;           // car pages that keep failing are left alone after this
 const SD_CFAO_GONE_AFTER   = 2;           // complete sitemap reads in a row without a car before it counts as gone
+const SD_CFAO_PAGE_GONE_AFTER = 7;        // ... and when its page opens but shows no car, this many reads in a row
+const SD_CFAO_CATCH_UP_DAYS = 45;         // cars gone on the sitemaps alone (before 2 Jan 2027) checked once, this far back
 const SD_CFAO_FRESH_HOURS  = 72;          // a dealership import only marks cars sold if the copy is this fresh
 const SD_CFAO_REF_PREFIX   = 'cfao:';     // vehicle_imports.source_ref = 'cfao:<branch id>'
 const SD_CFAO_TYPES        = ['Car', 'LCV'];   // cars and bakkies (Sfiso, 5 Dec 2026)
@@ -347,42 +350,75 @@ function sdCfaoCrawl(float $deadline, ?callable $fetch = null): array
     $newCars = (int) $nc->fetchColumn();
     $lines[] = count($listed) . " car and bakkie pages in CFAO’s sitemaps ({$newCars} new).";
 
-    // ── 2. Cars that left ──
-    $gone   = 0;
+    $cols = ['vehicle_id', 'vehicle_type', 'branch_id', 'branch_name', 'branch_slug', 'branch_address', 'branch_city',
+             'province', 'branch_lat', 'branch_lng', 'condition_type', 'make', 'model', 'variant', 'year', 'price', 'mileage',
+             'colour', 'fuel_type', 'transmission', 'drive', 'body_type', 'engine_cc', 'doors', 'seats', 'vin',
+             'stock_number', 'mm_code', 'service_history', 'description', 'features', 'image_urls'];
+    $save = $pdo->prepare("
+        UPDATE cfao_stock SET " . implode(', ', array_map(static fn($c) => "`{$c}` = ?", $cols)) . ",
+               detail_fetched_at = NOW(), detail_lastmod = source_lastmod, detail_attempts = 0, detail_error = NULL
+        WHERE stock_key = ?
+    ");
+
+    // ── 2. Cars that left: missing from SD_CFAO_GONE_AFTER reads, and their own page is gone too ──
+    $gone   = $unlisted = 0;
     $active = (int) $pdo->query("SELECT COUNT(*) FROM cfao_stock WHERE gone_at IS NULL")->fetchColumn();
     if ($complete && count($listed) > 0 && count($listed) >= 0.5 * $active) {
         $pdo->prepare("UPDATE cfao_stock SET missed_reads = LEAST(missed_reads + 1, 99) WHERE gone_at IS NULL AND last_seen_at < ?")
             ->execute([$started]);
-        $g = $pdo->prepare("UPDATE cfao_stock SET gone_at = NOW() WHERE gone_at IS NULL AND missed_reads >= ?");
-        $g->execute([SD_CFAO_GONE_AFTER]);
-        $gone = $g->rowCount();
+        $m = $pdo->prepare("SELECT stock_key, url, missed_reads FROM cfao_stock WHERE gone_at IS NULL AND missed_reads >= ? ORDER BY missed_reads DESC, last_seen_at");
+        $m->execute([SD_CFAO_GONE_AFTER]);
+        $missing = $m->fetchAll();
+        $leave   = $pdo->prepare("UPDATE cfao_stock SET gone_at = NOW(), detail_error = ? WHERE stock_key = ?");
+        $until   = microtime(true) + 0.5 * max(0.0, $deadline - microtime(true));     // leave half the time for new and changed cars
+        $checked = 0;
+        foreach ($missing as $row) {
+            if (microtime(true) >= $until) {
+                $lines[] = (count($missing) - $checked) . ' car(s) missing from the sitemaps still to check (carried over).';
+                break;
+            }
+            usleep(SD_CFAO_PAUSE_US);
+            $checked++;
+            $res = $fetch((string) $row['url']);
+            if (in_array($res['code'], [404, 410], true) || ($res['code'] >= 300 && $res['code'] < 400)) {
+                $leave->execute(["Not in the sitemaps, and its page answered HTTP {$res['code']}", $row['stock_key']]);
+                $gone++;
+                continue;
+            }
+            if ($res['body'] === null) {
+                continue;                                   // the site didn't answer: asked again next run
+            }
+            $p = sdCfaoParseCarPage($res['body']);
+            if ($p['ok']) {
+                $save->execute(array_merge(array_map(static fn($c) => $p['row'][$c], $cols), [$row['stock_key']]));
+                $unlisted++;                                // still for sale; its page is checked every run until it's listed again or gone
+            } elseif ((int) $row['missed_reads'] >= SD_CFAO_PAGE_GONE_AFTER) {
+                $leave->execute(['Not in the sitemaps, and its page shows no car', $row['stock_key']]);
+                $gone++;
+            }
+        }
     } elseif ($complete) {
         $complete = false;
         $lines[] = 'The sitemaps listed only ' . count($listed) . " cars against {$active} in the copy, so nothing was marked gone "
                  . '(the site may have changed). Check CFAO’s site if this repeats.';
     }
 
-    // ── 3. Car pages: changed ones first, then new ones, then any not read for SD_CFAO_RECHECK_DAYS ──
+    // ── 3. Car pages: new ones first (a car can't be listed until its page is read, and sold cars leave straight away: read
+    //    last, they waited behind every re-read and the stock shrank, 2 Jan 2027), then changed ones, then any not read for
+    //    SD_CFAO_RECHECK_DAYS ──
     $q = $pdo->prepare("
         SELECT stock_key, url FROM cfao_stock
         WHERE gone_at IS NULL AND detail_attempts < ?
           AND (detail_fetched_at IS NULL
                OR (source_lastmod IS NOT NULL AND (detail_lastmod IS NULL OR source_lastmod > detail_lastmod))
                OR detail_fetched_at < NOW() - INTERVAL " . SD_CFAO_RECHECK_DAYS . " DAY)
-        ORDER BY detail_fetched_at IS NULL, detail_fetched_at, first_seen_at
+        ORDER BY detail_fetched_at IS NOT NULL,
+                 source_lastmod IS NULL OR (detail_lastmod IS NOT NULL AND source_lastmod <= detail_lastmod),
+                 detail_fetched_at, first_seen_at
         LIMIT 8000
     ");
     $q->execute([SD_CFAO_MAX_ATTEMPTS]);
     $queue = $q->fetchAll();
-    $cols  = ['vehicle_id', 'vehicle_type', 'branch_id', 'branch_name', 'branch_slug', 'branch_address', 'branch_city',
-              'province', 'branch_lat', 'branch_lng', 'condition_type', 'make', 'model', 'variant', 'year', 'price', 'mileage',
-              'colour', 'fuel_type', 'transmission', 'drive', 'body_type', 'engine_cc', 'doors', 'seats', 'vin',
-              'stock_number', 'mm_code', 'service_history', 'description', 'features', 'image_urls'];
-    $save = $pdo->prepare("
-        UPDATE cfao_stock SET " . implode(', ', array_map(static fn($c) => "`{$c}` = ?", $cols)) . ",
-               detail_fetched_at = NOW(), detail_lastmod = source_lastmod, detail_attempts = 0, detail_error = NULL
-        WHERE stock_key = ?
-    ");
     $fail    = $pdo->prepare("UPDATE cfao_stock SET detail_attempts = detail_attempts + 1, detail_error = ? WHERE stock_key = ?");
     $goneOne = $pdo->prepare("UPDATE cfao_stock SET gone_at = NOW(), detail_error = ? WHERE stock_key = ? AND last_seen_at < ?");
     $read = $failed = $closed = 0;
@@ -415,12 +451,51 @@ function sdCfaoCrawl(float $deadline, ?callable $fetch = null): array
         $read++;
     }
     $gone += $closed;
+
+    // ── 4. With time left: cars that counted as gone before 2 Jan 2027 on the sitemaps alone (no reason recorded). Their own
+    //    pages are checked once, newest first; the ones still for sale come back (sdImportRelist()). Each answer records a
+    //    reason, so this runs out by itself. ──
+    $returned = 0;
+    $old = $pdo->query("
+        SELECT stock_key, url FROM cfao_stock
+        WHERE gone_at > NOW() - INTERVAL " . SD_CFAO_CATCH_UP_DAYS . " DAY AND detail_error IS NULL AND branch_id IS NOT NULL
+        ORDER BY gone_at DESC
+    ")->fetchAll();
+    $still  = $pdo->prepare("UPDATE cfao_stock SET gone_at = NULL, missed_reads = ? WHERE stock_key = ?");
+    $reason = $pdo->prepare("UPDATE cfao_stock SET detail_error = ? WHERE stock_key = ?");
+    foreach ($old as $row) {
+        if (microtime(true) >= $deadline) {
+            break;
+        }
+        usleep(SD_CFAO_PAUSE_US);
+        $res = $fetch((string) $row['url']);
+        if ($res['body'] === null) {
+            if ($res['code'] >= 300 && $res['code'] < 500 && $res['code'] !== 429) {
+                $reason->execute(["Not in the sitemaps, and its page answered HTTP {$res['code']}", $row['stock_key']]);
+            }
+            continue;
+        }
+        $p = sdCfaoParseCarPage($res['body']);
+        if (!$p['ok']) {
+            $reason->execute(['Not in the sitemaps, and its page shows no car', $row['stock_key']]);
+            continue;
+        }
+        $save->execute(array_merge(array_map(static fn($c) => $p['row'][$c], $cols), [$row['stock_key']]));
+        $still->execute([SD_CFAO_GONE_AFTER, $row['stock_key']]);
+        $returned++;
+    }
     $left = (int) $pdo->query("
         SELECT COUNT(*) FROM cfao_stock WHERE gone_at IS NULL AND detail_attempts < " . SD_CFAO_MAX_ATTEMPTS . "
           AND (detail_fetched_at IS NULL OR (source_lastmod IS NOT NULL AND (detail_lastmod IS NULL OR source_lastmod > detail_lastmod)))
     ")->fetchColumn();
     $lines[] = "Read {$read} car page(s)" . ($closed ? ", {$closed} no longer on the site" : '')
              . ($failed ? ", {$failed} failed (retried next run)" : '') . ($left > 0 ? ", {$left} still to read (carried over)." : '.');
+    if ($unlisted > 0) {
+        $lines[] = "{$unlisted} car(s) missing from the sitemaps are still for sale on CFAO’s site, so they stay listed.";
+    }
+    if ($returned > 0) {
+        $lines[] = "{$returned} car(s) counted as gone before are still for sale on CFAO’s site, so they come back.";
+    }
     $lines[] = $complete ? "{$gone} car(s) gone from the site." : 'Nothing marked gone from the sitemaps, because they weren’t read in full.';
 
     $pdo->prepare("
@@ -696,10 +771,10 @@ function sdCfaoNightlyRun(string $operator = 'cron', ?int $budgetSeconds = null)
                 'new_commission_value'  => $t['commission']['new']['value'],
             ]);
             $lines[] = sprintf('%s: %d new, %d updated, %d marked sold, %d failed.', $name,
-                $r['imported'], $r['updated'], $r['marked_sold'], $r['failed']);
+                $r['imported'], $r['updated'], $r['marked_sold'], $r['failed']) . ($r['relisted'] > 0 ? " {$r['relisted']} back on sale." : '');
             writeAuditLog('vehicle_import.scheduled', 'dealer', $t['dealer_id'], null, [
                 'source_platform' => 'cfao', 'branch_id' => $t['branch_id'], 'imported' => $r['imported'],
-                'updated' => $r['updated'], 'marked_sold' => $r['marked_sold'], 'operator' => $operator,
+                'updated' => $r['updated'], 'marked_sold' => $r['marked_sold'], 'relisted' => $r['relisted'], 'operator' => $operator,
             ], null);
         } catch (Throwable $e) {
             $failed++;

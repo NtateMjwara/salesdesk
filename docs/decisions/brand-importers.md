@@ -12,7 +12,8 @@ Decided with Sfiso, 29 Nov 2026. Code: `includes/imports.php` (the list and the 
 - **Adding a brand** is a class, a page pair and one `SD_IMPORTERS` entry; the switch, hub card, exec menu and history
   come for free. A brand needing its own stored data gets one migration.
 - **Same rules for every brand importer:** commission is set once, on a car's first import (re-imports never change
-  it); cars that leave the source are marked **sold**, never deleted, and a car the dealership paused stays paused;
+  it); cars that leave the source are marked **sold**, never deleted, and go back on sale if they return ("Cars that come
+  back", below); a car the dealership paused stays paused;
   photos are the source's own addresses (not copied to our server). **Imported cars keep up to 30 photos** (Sfiso,
   5 Dec 2026; `SD_IMPORT_MAX_PHOTOS`): brands often have 15–30 a car and they cost SalesDesk no storage. Hand uploads
   stay at the platform's 10 (`max_images_per_car`).
@@ -20,6 +21,24 @@ Decided with Sfiso, 29 Nov 2026. Code: `includes/imports.php` (the list and the 
   SalesDesk keeps 40 characters, and two-tone names ("Chronos Grey Metallic/Mythos Black Metallic Roof") made those
   cars fail to import (e.g. ~65 Hatfield cars). The body colour before the "/" is kept, else the name is cut at a word.
 - **Website import is retired** (hidden; delete later, see `open-items.md`).
+
+## Cars that come back (0086, 2 Jan 2027)
+
+Sfiso saw the CFAO and Hatfield stock shrink. Part of it is real: between early December and 2 January the groups' own sites
+went from 6 127 to about 5 940 (CFAO), 4 570 to 4 436 (Hatfield), 2 384 to 2 134 (NTT) and 1 875 to 1 780 (SMG); Alpine and
+Eastvaal grew. The rest was ours, and is fixed:
+
+- **A car an importer marked sold never came back**, for every group. Now it goes back on sale when it's on the group's site
+  again (`includes/import_sold.php`: `sdImportMarkSold()`, `sdImportRelist()`; every importer uses them, and a new one must).
+  `cars.import_sold_at` is set to the same time as `sold_at`, which is how an importer's sale is told from a person's.
+  **It stays sold** when a person marked it sold, a lead on it was closed or an exec asked to close one as sold, it's on a
+  SalesDesk hold, or the exec who listed it no longer works there. Commission and broker desks stay as they were; ended
+  paid listings stay ended. Logged as `vehicle_import.relisted`; "N back on sale" in the job log and on the Import page.
+- **Earlier mistakes:** running 0086 finds the cars importers marked sold (from the audit log); the next stock run puts back
+  the ones still on the sites.
+- **CFAO and NTT read new cars last.** Sold cars left straight away while new ones waited behind every re-read, so after the
+  days the jobs weren't running the stock dipped (a test copy fell 18% below the site). New cars are now read first.
+- **CFAO's sitemaps leave cars out** (see CFAO, below).
 
 ## Motus (0029; replaced by Motus Select in 0049, below)
 
@@ -245,8 +264,11 @@ Hatfield and Westvaal had nothing like it.
   1 100 pages; the rest carry over). Then it refreshes every dealership with CFAO switched on. The first complete read
   (~6 100 pages) takes about 5–6 nights; Run now in Scheduled jobs speeds it up. Reads logged in `cfao_crawls`.
 - `cfao_stock` is keyed by the **stock number at the end of the car's address** (unique across all 6 127 on 5 Dec 2026),
-  which stays the same when CFAO changes the make, model or year in the address. A car is gone after **two complete
-  sitemap reads** without it, or when its page answers not found and the sitemaps no longer list it. Only cars whose
+  which stays the same when CFAO changes the make, model or year in the address. A car missing from **two complete
+  sitemap reads** has its own page checked each run, and is gone only when that page is (a page of a car that left redirects
+  to the model's page). On 2 Jan 2027 the sitemaps stopped at 5 760 addresses (4 files of 1 440) while the site had about
+  5 940, and cars still for sale were missing. A new car that's never in the sitemaps still can't be found. Cars counted as
+  gone on the sitemaps alone in the 45 days before the fix are checked once, when a run has time left. Only cars whose
   page is read, with vehicle type Car or LCV, are imported.
 - **The page parser** (`sdCfaoParseCarPage`) reads the car record from the page's embedded Next.js data (`{"id":…,
   "stockNumber":…}`), and the description from its schema.org Car. CFAO sends some yes/no fields as the text
